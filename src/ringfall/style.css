@@ -4916,6 +4916,11 @@ body.touch #hub .ws-card .src-goal {
   box-shadow: none;
   filter: brightness(1.08);
 }
+/* A line's reasons after its count (the trophies' （…）), quieter than the count. */
+.trop-why {
+  margin-left: 4px;
+  color: var(--muted);
+}
 .island-news .news-line {
   display: flex;
   flex-wrap: wrap;

@@ -4,7 +4,7 @@ import { neighboursNowOnMap } from "../island-net";
 import type { ModKind, ValuableKind } from "../sim/config";
 import { modGist } from "./modgist";
 import type { Island } from "../meta/island";
-import { aiLabel, attackCapturing, attackCapturePrompt, attackSeized, goalCompass, leagueChangeLine, PHRASE, TERM, moduleRaiseReady, newsIncursion, raidStarsLine, relayOf, trophyHead, trophyLine, winBonusMark } from "./copy";
+import { aiLabel, lineHtml, attackCapturing, attackCapturePrompt, attackSeized, goalCompass, leagueChangeLine, PHRASE, TERM, moduleRaiseReady, newsIncursion, raidStarsLine, relayOf, trophyHead, trophyLine, winBonusMark } from "./copy";
 import { raidTrophyDelta } from "../meta/trophies";
 import { isContestedShore, neighbourNameByCode } from "../meta/neighbours";
 import { capturedIds } from "../sim/front";
@@ -60,7 +60,7 @@ const newsBlock = (news: readonly string[], revenge = false) => {
     const btn = t
       ? `<button type="button" class="revenge" data-act="revenge" data-arg="${esc(`${t.owner}|${t.id}`)}">${TERM.revenge}</button>`
       : "";
-    return `<span class="news-line">${esc(n)}${btn}</span>`;
+    return `<span class="news-line">${lineHtml(n)}${btn}</span>`;
   });
   return `<h3>${TERM.islandNews}</h3><p class="island-news">${rows.join("")}</p>`;
 };
@@ -1548,7 +1548,7 @@ export class Hud {
     const statsBox = document.getElementById("stats-box");
     if (statsBox) (statsBox as HTMLElement).hidden = true;
     $("stats").innerHTML = "";
-    const tropLine = trop ? `<p class="trop-line">${trop}</p>` : "";
+    const tropLine = trop ? `<p class="trop-line">${lineHtml(trop)}</p>` : "";
     $("home").innerHTML = `<div id="island-news">${newsBlock(lines, true)}</div>` + tropLine;
     const tip = next || nextHandFor(after);
     const nextEl = $("next-hand");
@@ -1673,7 +1673,7 @@ export class Hud {
         ? `<p class="trop-line">${esc(raidStarsLine(trop.stars, starDelta))}</p>`
         : "";
     const tropBreakdown = tropMoved
-      ? `<p class="trop-line">${trophyLine(trop!.before, trop!.after, trop!.gained, trop!.lost, trop!.defended ?? 0, trop!.failed ?? 0)}</p>`
+      ? `<p class="trop-line">${lineHtml(trophyLine(trop!.before, trop!.after, trop!.gained, trop!.lost, trop!.defended ?? 0, trop!.failed ?? 0))}</p>`
       : "";
     const leagueLine = settled?.league
       ? `<p class="trop-line">${esc(leagueChangeLine(settled.league.from, settled.league.to))}</p>`

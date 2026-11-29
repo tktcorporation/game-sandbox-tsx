@@ -21,7 +21,7 @@ import { sfx } from "./sfx";
 import { rarityText } from "./palette";
 import { islandDay } from "../meta/days";
 import { collect } from "../meta/income";
-import { NEWS_KEEP, PLAN_GOAL, PHRASE, TERM, aiLabel, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
+import { NEWS_KEEP, PLAN_GOAL, PHRASE, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
@@ -74,7 +74,7 @@ export function nextHandFor(p: Profile): string {
   // 倉庫を含む隠れ家設備は作業場で上げる（工場は工場）。
   if (MODULES.some((m) => canBuild(p, m))) return PHRASE.nextWorkshopRaise;
   const sortie = sortieTopFor(p);
-  if (sortie) return nextAttack(sortie.title);
+  if (sortie) return nextAttack(sortie.hubName);
   const pick = frontPickFor(p);
   return pick ? nextFront(pick.name) : PHRASE.nextGate;
 }
@@ -1101,7 +1101,7 @@ export class Hub {
       const btn = t
         ? `<button type="button" class="revenge" data-act="revenge" data-arg="${esc(`${t.owner}|${t.id}`)}">${TERM.revenge}</button>`
         : "";
-      return `<li>${esc(line)}${btn}</li>`;
+      return `<li>${lineHtml(line)}${btn}</li>`;
     });
     return items.length ? `<h3 class="hub-sub">${TERM.islandNews}</h3><ul class="island-news signal-news">${items.join("")}</ul>` : "";
   }
