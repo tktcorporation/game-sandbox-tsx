@@ -327,6 +327,16 @@ function openBin(s: State, binIndex: number) {
   }
   if (table.armor.length && nth !== 0 && hashed(s, b, 13) < BIN_GEAR.armor) spill(s, b.x, b.y, b.z, { kind: "armor", rarity: table.armor[nth % table.armor.length] });
   for (let i = 0; i < table.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
+  // What the POI's stock puts in this bin for sure (`Poi.stock`): nothing lies loose on the floor.
+  if (!b.outside) {
+    const own = s.bins.filter((o) => o.poi === b.poi && !o.outside).indexOf(b);
+    for (const k of POIS[b.poi].stock) {
+      if (k.bin !== own) continue;
+      if (k.weapon) spill(s, b.x, b.y, b.z, { kind: "weapon", rarity: k.weapon[1], weapon: { kind: k.weapon[0], rarity: k.weapon[1], mag: -1 } });
+      if (k.armor !== undefined) spill(s, b.x, b.y, b.z, { kind: "armor", rarity: k.armor });
+      if (k.heal) spill(s, b.x, b.y, b.z, { kind: "heal", heal: k.heal, rarity: 1 });
+    }
+  }
   // One valuable per bin, by the POI's tier; the tall buildings' top floors are worth the climb.
   const rolled = "kinds" in holds ? weighted(s, holds.kinds) : "parts";
   spillValuable(s, b, rolled, b.outside ? -1 : b.poi);

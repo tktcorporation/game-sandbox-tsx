@@ -972,15 +972,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
   POIS.forEach((p, poi) => p.bins.forEach((b) => bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi, open: false, top: false, vault: !!b.vault, outside: false })));
   for (const b of EXTRA_BINS) bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi: poiIndex(b.table), open: false, top: !!b.top, vault: false, outside: true });
   const loot: Loot[] = [];
-  POIS.forEach((p) =>
-    p.floor.forEach((f) => {
-      const pos = { x: f.x, y: f.y ?? 0, z: f.z };
-      const vel = { x: 0, y: 0, z: 0 };
-      if (f.weapon) loot.push({ id: id++, kind: "weapon", rarity: f.weapon[1], weapon: { kind: f.weapon[0], rarity: f.weapon[1], mag: -1 }, pos, vel, age: 99 });
-      if (f.armor !== undefined) loot.push({ id: id++, kind: "armor", rarity: f.armor, pos, vel, age: 99 });
-      if (f.heal) loot.push({ id: id++, kind: "heal", heal: f.heal, rarity: 1, pos, vel, age: 99 });
-    }),
-  );
   const defence: Record<string, number> = {};
   if (sortie) defence[sortie.owner] = sortie.factory;
   for (const d of start.defence ?? []) {
@@ -1150,7 +1141,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     p.yaw = from.yaw;
   }
   if (s.sortie) {
-    // A sortie is played at the holding alone: only its own bins and floor loot are there.
+    // A sortie is played at the holding alone: only its own bins and what spills from them are there.
     const at = s.sortie.poi;
     const there = POIS[at];
     s.bins = s.bins.filter((b) => b.poi === at && !b.outside);

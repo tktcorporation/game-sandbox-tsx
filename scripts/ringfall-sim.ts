@@ -206,7 +206,8 @@ function checkLayout(): string[] {
   POIS.forEach((p, i) => {
     point(`POI ${i} entry`, p.entry.x, p.entry.z);
     p.bins.forEach((b) => point(`POI ${i} bin`, b.x, b.z, b.y));
-    p.floor.forEach((f) => point(`POI ${i} floor loot`, f.x, f.z, f.y));
+    // Each thing of its stock goes into one of its plain bins, never the vault.
+    for (const k of p.stock) if (!p.bins[k.bin] || p.bins[k.bin].vault) bad.push(`POI ${i} stock: bin ${k.bin} is no plain bin`);
     p.squads.forEach((sq) => squad(`POI ${i} ${sq.name}`, sq));
     if (p.carePackage) point(`POI ${i} care package`, p.carePackage.x, p.carePackage.z);
   });
@@ -3192,7 +3193,15 @@ function checkUnlocks(): string | null {
       r.player.search = { bin: r.bins.indexOf(b), t: 99 };
       r.player.pos = { x: b.x, y: b.y, z: b.z };
       step(r, idleInput(), false);
-      for (const l of r.loot) if (l.kind === "weapon" || l.kind === "armor") out.push(`${b.id}:${l.kind}${l.rarity}`);
+      // What the POI's stock puts in this bin for sure is authored, not drawn: it is left out.
+      const own = b.outside ? -1 : r.bins.filter((o) => o.poi === b.poi && !o.outside).indexOf(b);
+      const sure = POIS[b.poi].stock.filter((k) => k.bin === own).flatMap((k) => [...(k.weapon ? [`weapon${k.weapon[1]}`] : []), ...(k.armor !== undefined ? [`armor${k.armor}`] : [])]);
+      for (const l of r.loot) {
+        if (l.kind !== "weapon" && l.kind !== "armor") continue;
+        const at = sure.indexOf(`${l.kind}${l.rarity}`);
+        if (at >= 0) sure.splice(at, 1);
+        else out.push(`${b.id}:${l.kind}${l.rarity}`);
+      }
     }
     return { out, bins: r.bins.filter((x) => !x.vault).length };
   };
