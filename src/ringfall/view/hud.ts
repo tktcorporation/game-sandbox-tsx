@@ -197,7 +197,6 @@ export class Hud {
     if (this.mapOpen) {
       // The neighbours out at sea show on the whole world's view (N), as on the camp's maps.
       this.map.neighbours = neighboursNowOnMap();
-      this.map.resetCam();
       this.map.bindNav();
       this.showWhole(false);
       // Mark map-open before unlocking so pointerlockchange does not open the pause screen.
@@ -208,15 +207,17 @@ export class Hud {
     this.map.picked = -1;
   }
 
-  /** Switch the open map between the region the player is in and the whole world. */
+  /** Switch the open map between the ground round the player and the whole world. */
   toggleMapView() {
     if (this.mapOpen) this.showWhole(!this.map.whole);
   }
 
   private showWhole(whole: boolean) {
     this.map.whole = whole;
+    // Round the player at one scale wherever they are (`NEAR`, at the next draw), or the whole world at once.
     this.map.resetCam();
-    const to = whole ? "地域" : "全体";
+    this.map.onPlayer = !whole;
+    const to = whole ? "周り" : "全体";
     $("map-zoom").textContent = to;
     $("map-view-key").textContent = to;
   }

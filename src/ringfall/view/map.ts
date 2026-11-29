@@ -24,10 +24,11 @@ import { UI, alpha } from "./palette";
  * the compass. Ground the player has not walked near (`State.seen`) lies under fog; the
  * POIs and exits show through it, since the map is how a first raid finds its way.
  *
- * Framing (docs/ringfall/map-readability.md): fit the framed bounds with a pad so edge
- * names stay whole; the raid map opens on the region the player is in and switches to the
- * whole world (N); the departure opens on the whole island. Wheel and pinch zoom, drag to
- * pan, within the fitted frame; off-screen goals get an edge arrow.
+ * Framing (docs/ringfall/map-readability.md): every map but the minimap and a small map of
+ * one place fits the whole world with a pad so edge names stay whole. The raid map opens on
+ * the player at one scale wherever they are (`NEAR`, `focus()`) and switches to the whole
+ * world (N); the departure opens on the whole island. Wheel and pinch zoom, drag to pan,
+ * anywhere over the world; off-screen goals get an edge arrow.
  */
 
 /** A rectangle of the world in metres. */
@@ -36,8 +37,10 @@ const WHOLE: View = { x0: WORLD.x0, z0: WORLD.z0, x1: WORLD.x1, z1: WORLD.z1 };
 
 /** Metres of empty margin around a fitted view so names and marks near the edge stay whole. */
 export const VIEW_PAD = 110;
-/** Closest zoom: fitted view divided by this. */
-const ZOOM_MAX = 4;
+/** The fewest metres from the top of the map to its bottom when zoomed closest. */
+const CLOSEST = 220;
+/** Metres from the top of the raid map to its bottom as it opens on the player, wherever they are. */
+export const NEAR = 620;
 /** Screen-edge inset for off-screen goal arrows, in CSS pixels. */
 const EDGE_INSET = 18;
 
@@ -400,12 +403,12 @@ export class IslandMap {
   private readonly width = Math.ceil((WORLD.x1 - WORLD.x0) / CELL);
   private readonly height = Math.ceil((WORLD.z1 - WORLD.z0) / CELL);
 
-  /** Whether the map shows the whole world rather than the region the player is in. */
+  /** Whether the raid map was last set to the whole world (N) rather than round the player. */
   whole = false;
+  /** Set to open the next draw round the player at `NEAR` (`focus()`), as the raid map does each time it opens. */
+  onPlayer = false;
   /** The ways in the base offers; null when the map is drawn without a profile, as all of them. */
   known: EntryId[] | null = null;
-  /** The region framed when the scene has no player on it (the departure's map). */
-  region: RegionId = HOME_REGION.id;
   /**
    * Cleared by callers that once marked a taken contract; always null (quest board removed).
    * Kept so hub/depart can still assign without a type error during the cutover.
@@ -472,6 +475,21 @@ export class IslandMap {
     this.cam = { zoom: 1, ox: 0, oz: 0 };
   }
 
+  /** The closest zoom over a fitted view: `CLOSEST` metres from top to bottom. */
+  private maxZoom(fit: View): number {
+    return Math.max(1, (fit.z1 - fit.z0) / CLOSEST);
+  }
+
+  /**
+   * Shows `span` metres from top to bottom round (x, z) of the fitted view, held over it
+   * (`clampCam()`): the raid map opens so on the player, the same scale in every region.
+   */
+  focus(s: MapScene, x: number, z: number, span = NEAR) {
+    const fit = this.fitView(s);
+    this.cam = { zoom: Math.min(this.maxZoom(fit), Math.max(1, (fit.z1 - fit.z0) / span)), ox: x - (fit.x0 + fit.x1) / 2, oz: z - (fit.z0 + fit.z1) / 2 };
+    this.clampCam(s);
+  }
+
   /**
    * Wheel, drag and pinch on this canvas. Safe to call more than once. `onNav` runs after a change
    * (the departure re-lays its starts). The minimap does not bind.
@@ -492,7 +510,7 @@ export class IslandMap {
         const old = this.proj;
         const wx = old ? WORLD.x0 + (e.clientX - r.left - old.ox) / old.m : 0;
         const wz = old ? WORLD.z0 + (e.clientY - r.top - old.oy) / old.m : 0;
-        const next = Math.min(ZOOM_MAX, Math.max(1, this.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+        const next = Math.min(this.maxZoom(this.fitView(this.last)), Math.max(1, this.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
         if (next === this.cam.zoom) return;
         this.cam.zoom = next;
         this.clampCam(this.last);
@@ -538,7 +556,10 @@ export class IslandMap {
     el.addEventListener("pointercancel", endDrag);
     el.addEventListener("dblclick", () => {
       if (!this.last) return;
-      this.resetCam();
+      // Back to how it opened: round the player on the raid map, the whole world else.
+      const p = this.last.player;
+      if (p && !this.whole) this.focus(this.last, p.pos.x, p.pos.z);
+      else this.resetCam();
       this.draw(this.last);
       this.onNav?.();
     });
@@ -561,7 +582,7 @@ export class IslandMap {
         const [a, b] = [...pts.values()];
         const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
         if (this.pinch.dist > 0) {
-          this.cam.zoom = Math.min(ZOOM_MAX, Math.max(1, this.pinch.zoom * (dist / this.pinch.dist)));
+          this.cam.zoom = Math.min(this.maxZoom(this.fitView(this.last)), Math.max(1, this.pinch.zoom * (dist / this.pinch.dist)));
           this.clampCam(this.last);
           this.draw(this.last);
           this.onNav?.();
@@ -624,8 +645,8 @@ export class IslandMap {
   }
 
   /**
-   * The fitted part of the world (before zoom/pan), with a pad so edge names stay whole. The
-   * region's frame grows to take in the player, who may stand on the way between the regions.
+   * The fitted part of the world (before zoom/pan), with a pad so edge names stay whole: the
+   * whole world, but for the minimap's square round the player and a small map's `frame`.
    */
   fitView(s: MapScene): View {
     if (this.frame) return this.frame;
@@ -633,20 +654,7 @@ export class IslandMap {
       const { x, z } = s.player.pos;
       return { x0: x - this.mini, z0: z - this.mini, x1: x + this.mini, z1: z + this.mini };
     }
-    let v: View;
-    if (this.whole) v = { ...WHOLE };
-    else if (!s.player) v = { ...regionOf(this.region).bounds };
-    else {
-      const b = regionHere(s.player.pos).bounds;
-      const { x, z } = s.player.pos;
-      const pad = 40;
-      v = {
-        x0: Math.min(b.x0, x - pad),
-        z0: Math.min(b.z0, z - pad),
-        x1: Math.max(b.x1, x + pad),
-        z1: Math.max(b.z1, z + pad),
-      };
-    }
+    const v = WHOLE;
     const p = VIEW_PAD;
     return { x0: v.x0 - p, z0: v.z0 - p, x1: v.x1 + p, z1: v.z1 + p };
   }
@@ -840,6 +848,10 @@ export class IslandMap {
 
   draw(s: MapScene) {
     this.last = s;
+    if (this.onPlayer && s.player) {
+      this.onPlayer = false;
+      this.focus(s, s.player.pos.x, s.player.pos.z);
+    }
     // The minimap draws as plainly as the results' map, but keeps the ways off (as marks) and the player.
     const plain = this.plain || this.mini > 0;
     const base = (shared ??= this.build());
@@ -1397,7 +1409,7 @@ export class IslandMap {
     // Minimap: only the hunt target (player is centred; threats stay on the full map).
     if (!this.mini && s.player) goals.push({ x: s.player.pos.x, z: s.player.pos.z, color: UI.white });
     if (!this.mini && s.battle?.threat) s.battle.threat.forEach((hot, i) => hot && goals.push({ x: NODES[i].x, z: NODES[i].z, color: UI.alert }));
-    // Front nodes only once the player has zoomed or panned: the fitted region already shows its own.
+    // Front nodes once the map is closer than the whole world (as the raid map opens, round the player): off it, an arrow points to each.
     if (!this.mini && !this.whole && this.cam.zoom > 1 && s.nodes) {
       const front = frontNodes(s.nodes);
       NODES.forEach((n, i) => front[i] && goals.push({ x: n.x, z: n.z, color: UI.paper }));
