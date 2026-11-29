@@ -242,7 +242,8 @@ export function tail(buf: AudioBuffer): number {
 }
 
 /** Renders one cue offline through a fresh mixer at full volume. */
-async function render(cue: Cue, secs = 3.2): Promise<CueReport> {
+/** A cue rendered offline through the game's own mixer. */
+async function cueBuffer(cue: Cue, secs = 3.2): Promise<AudioBuffer> {
   const sr = 44100;
   const off = new OfflineAudioContext(2, Math.floor(sr * secs), sr);
   const m = new Mixer(off, false);
@@ -253,7 +254,42 @@ async function render(cue: Cue, secs = 3.2): Promise<CueReport> {
   } finally {
     swapMixer(prev);
   }
-  const buf = await off.startRendering();
+  return off.startRendering();
+}
+
+/** A buffer as a 16-bit stereo WAV file, base64. */
+function wavBase64(buf: AudioBuffer): string {
+  const n = buf.length;
+  const ch = buf.numberOfChannels;
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o: number, t: string) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  out.setUint32(4, 36 + n * ch * 2, true);
+  str(8, "WAVEfmt ");
+  out.setUint32(16, 16, true);
+  out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true);
+  out.setUint32(24, buf.sampleRate, true);
+  out.setUint32(28, buf.sampleRate * ch * 2, true);
+  out.setUint16(32, ch * 2, true);
+  out.setUint16(34, 16, true);
+  str(36, "data");
+  out.setUint32(40, n * ch * 2, true);
+  const data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+  for (let i = 0; i < n; i++)
+    for (let c = 0; c < ch; c++) {
+      const x = Math.max(-1, Math.min(1, Number.isFinite(data[c][i]) ? data[c][i] : 0));
+      out.setInt16(44 + (i * ch + c) * 2, Math.round(x * 32767), true);
+    }
+  let bin = "";
+  const bytes = new Uint8Array(out.buffer);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function render(cue: Cue, secs = 3.2): Promise<CueReport> {
+  const sr = 44100;
+  const buf = await cueBuffer(cue, secs);
   let peak = 0;
   let sum = 0;
   let nan = 0;
@@ -412,6 +448,8 @@ declare global {
   interface Window {
     ringfallSfxCheck?: typeof checkAll;
     ringfallMusicRender?: (mood: Exclude<Mood, "off">, secs?: number, region?: RegionId) => Promise<number[]>;
+    ringfallListen?: () => { cues: { id: string; label: string; group: string }[]; moods: string[]; regions: string[] };
+    ringfallRenderWav?: (what: string) => Promise<string>;
   }
 }
 
@@ -423,6 +461,19 @@ export function setupSoundCheck() {
   window.ringfallMusicRender = async (mood: Exclude<Mood, "off">, secs = 21, region: RegionId = "reservoir") => {
     const d = (await moodBuffer(mood, secs, region)).getChannelData(0);
     return Array.from({ length: Math.floor(d.length / 2) }, (_, i) => Math.round(d[i * 2] * 32767));
+  };
+  // The listening sheet (scripts/ringfall-listen.mjs): every cue and every mood of every region, as WAV.
+  window.ringfallListen = () => ({ cues: CUES.map(({ id, label, group }) => ({ id, label, group })), moods: [...MOODS], regions: REGIONS.map((r) => r.id) });
+  window.ringfallRenderWav = async (what: string) => {
+    const [kind, a, b] = what.split(":");
+    let buf: AudioBuffer;
+    if (kind === "mood") buf = await moodBuffer(a as Exclude<Mood, "off">, 16, b as RegionId);
+    else {
+      const cue = CUES.find((c) => c.id === a);
+      if (!cue) throw new Error(`no cue ${a}`);
+      buf = await cueBuffer(cue);
+    }
+    return wavBase64(buf);
   };
   const panel = document.createElement("aside");
   panel.id = "sfx-panel";
