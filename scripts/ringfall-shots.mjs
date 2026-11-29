@@ -1993,15 +1993,15 @@ if (part("battle")) for (const phone of [false, true]) {
   // The factory's panel is the factory's alone: the other islands are the signal station's.
   if (await pg.evaluate(() => !!document.querySelector("#hub-exped"))) errors.push("battle: the factory's panel holds the signal station's section");
   await closePanel(pg, phone);
-  // The signal station: with no island server (the gate sends no request) it says so in one line and offers no code to type;
-  // the game's own islands still fill the neighbours' slots.
+  // The signal station: with no island server (the gate sends no request) it says so in one line; it lists no other
+  // players' islands and offers no code to type (those to attack are found from the departure and the cores).
   await useStation(pg, "signal", cdp);
   await pg.waitForTimeout(200);
   const exped = await pg.evaluate(() => {
     const el = document.querySelector("#hub-exped");
     return { text: el?.textContent ?? "", form: !!document.querySelector("#exp-code"), near: document.querySelectorAll("#hub-exped .exp-near button").length, ai: document.querySelectorAll("#hub-exped .exp-near .ai-tag").length };
   });
-  if (!exped.text.includes("島のサーバーにつながっていません") || exped.form || exped.near !== 4 || exped.ai !== 4) errors.push(`battle: the signal station reads "${exped.text.slice(0, 120)}" (${JSON.stringify({ form: exped.form, near: exped.near, ai: exped.ai })})`);
+  if (!exped.text.includes("島のサーバーにつながっていません") || exped.form || exped.near || exped.ai) errors.push(`battle: the signal station reads "${exped.text.slice(0, 120)}" (${JSON.stringify({ form: exped.form, near: exped.near, ai: exped.ai })})`);
   const fitSignal = await spills(pg);
   if (fitSignal.length) errors.push(`battle signal panel (${phone ? "phone" : "1280x720"}): ${fitSignal.join(", ")}`);
   await pg.waitForTimeout(100);

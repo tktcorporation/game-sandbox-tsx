@@ -194,7 +194,6 @@ export const PHRASE = {
   nextGate: `${TERM.nextHand}${TERM.gate}から${TERM.sortie}`,
   sortieDo: `${TERM.sortie}する`,
   /** The departure set to 攻める with no holding on its list. */
-  noAttackTarget: "攻め先なし",
   /** The core's sortie (view/jump.ts): its sheet's title, its way back, the prompt at the core and the banners on the way out and back. */
   jumpBack: "戻る",
   jumpPrompt: `別プレイヤーを${TERM.attack}`,

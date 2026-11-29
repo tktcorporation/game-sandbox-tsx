@@ -458,7 +458,6 @@ export class Hub {
       () => this.profile,
       (p) => this.set(p),
       (n) => this.takeNews(n),
-      () => this.sortieTargets(),
     );
     $("hub").addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-hub-tab]");
@@ -676,7 +675,7 @@ export class Hub {
     }
     if (act.startsWith("exp-")) {
       sfx.click();
-      return this.exped.act(act, arg);
+      return this.exped.act(act);
     }
     if (act === "src-open" && kind) {
       // A workshop chip: its card and the kind (the factory's rows give the kind alone, below).
@@ -1079,7 +1078,7 @@ export class Hub {
   }
 
   /**
-   * The signal station's panel (信号所): トロフィーと別プレイヤーの島、攻められた記録、島の知らせの控え.
+   * The signal station's panel (信号所): トロフィーとその日の守り、攻められた記録、島の知らせの控え.
    * The top section draws itself (`#hub-exped`); under it the records and one 島の知らせ list.
    */
   private signalPanel(): string {

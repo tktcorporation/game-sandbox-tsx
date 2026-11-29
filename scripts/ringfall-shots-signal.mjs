@@ -77,18 +77,9 @@ export async function signalShots({ browser, port, out, errors }) {
   await pg.evaluate(() => window.ringfallNews([{ seq: 3, at: 0, t: "wiped", node: "relay", by: { code: "H4N8WD", name: "砂丘の人" } }]));
   const more = await pg.evaluate(() => document.querySelectorAll(".island-news.signal-news li").length);
   if (more !== 3) errors.push(`signal: news that came with the station open shows ${more} items, not 3`);
-  // The other players first: whose, how much they hold, what they did last (the kept list's last raid read back).
-  const near = await pg.evaluate(() => [...document.querySelectorAll("#hub-exped .exp-near button")].map((b) => b.textContent));
-  // Slot 1 (the waterworks' sea) is left free by the server: one of the game's own islands stands there, marked AI.
-  const ai = await pg.evaluate(() => document.querySelectorAll("#hub-exped .exp-near .ai-tag").length);
-  if (near.length !== 4 || ai !== 1 || !/となり.*7\/21.*3h.*\+2/.test(near[0] ?? "")) errors.push(`signal: the other players read ${JSON.stringify(near)}, ${ai} marked AI`);
+  // No other players' islands are listed, and no code is typed: those to attack are found from the departure and the cores.
+  if (await pg.evaluate(() => !!document.querySelector("#hub-exped .exp-near, #exp-code"))) errors.push("signal: the station still lists other players' islands or a code to type");
   await pg.screenshot({ path: `${out}/150-signal-news.png` });
-  // Looking at one of the game's own islands shows its nodes, read only.
-  await pg.click("#hub-exped .exp-near button:has(.ai-tag)");
-  await pg.waitForTimeout(200);
-  const nodes = await pg.evaluate(() => document.querySelectorAll("#hub-exped .exp-target .exp-nodes .exp-node").length);
-  if (!nodes) errors.push("signal: looking at an AI player's island shows no nodes");
-  await pg.screenshot({ path: `${out}/154-signal-look.png` });
   await close();
   // The factory's panel is the factory's alone.
   await open("factory");

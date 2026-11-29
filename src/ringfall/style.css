@@ -4820,32 +4820,10 @@ body.touch .bag-card:nth-last-child(n + 3) {
   margin: 0;
   color: var(--muted);
 }
-.exp-code {
-  font-family: var(--num);
-  letter-spacing: 0.12em;
-}
 .exp-foot {
   margin-top: 12px;
   padding-top: 8px;
   border-top: 1px solid rgb(var(--white-rgb) / 0.12);
-}
-/* Island codes folded away from daily entry (Option A); お隣 cards are primary. */
-.exp-codes {
-  margin: 0;
-}
-.exp-codes > summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  list-style: none;
-}
-.exp-codes > summary::-webkit-details-marker {
-  display: none;
-}
-.exp-codes[open] > summary {
-  margin-bottom: 6px;
-  color: var(--mist);
 }
 /* 攻められた記録 on the signal station (view/attacks.ts): who, where, stars, cost, when; its track on a small map. */
 #hub ul.attack-records {
@@ -4925,35 +4903,6 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-size: 13px;
   font-weight: 800;
 }
-.exp-near .overnight {
-  gap: 4px;
-}
-.exp-near .overnight .took {
-  color: var(--rival-light);
-}
-.exp-near .overnight .lost {
-  color: var(--muted);
-}
-.exp-own {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 2px 0 6px;
-}
-.exp-own small {
-  font-size: 12px;
-  color: var(--muted);
-}
-.exp-own > b.exp-code {
-  font-size: 24px;
-  color: var(--hot);
-}
-#hub .exp-own button {
-  margin: 0;
-  padding: 3px 12px;
-  font-size: 13px;
-}
 .exp-cost {
   display: flex;
   gap: 16px;
@@ -4970,151 +4919,8 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-family: var(--num);
   font-size: 16px;
 }
-/* The neighbours: a card each, whose island and a bar of the nodes its owner holds. */
-.exp-near {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
-  margin-top: 6px;
-}
-#hub .exp-near button {
-  min-width: 0;
-  overflow: hidden;
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 0;
-  border-left: 3px solid var(--rival);
-  background: rgb(var(--rival-rgb) / 0.14);
-  color: var(--white);
-  text-align: left;
-}
-#hub .exp-near button.on {
-  background: rgb(var(--rival-rgb) / 0.32);
-  box-shadow: inset 0 0 0 2px var(--rival-light);
-}
-.exp-near b {
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.exp-near small {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--num);
-  font-size: 12px;
-  color: var(--rival-light);
-}
-#hub .exp-near small.exp-n-trop {
-  color: var(--muted);
-  font-weight: 800;
-}
-.exp-held {
-  height: 4px;
-  background: linear-gradient(90deg, var(--rival) var(--w), rgb(var(--white-rgb) / 0.15) var(--w));
-}
-.exp-send {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-}
-.exp-send input {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 220px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 0;
-  background: rgb(var(--shade-rgb) / 0.35);
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.25);
-  color: var(--white);
-  font-family: var(--num);
-  font-size: 20px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.exp-send input::placeholder {
-  font-family: var(--jp);
-  font-size: 14px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
-.exp-send input:focus {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--hot);
-}
-#hub .exp-send button {
-  margin: 0;
-}
-.exp-target {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-}
-.exp-target > small {
-  font-size: 13px;
-  color: var(--muted);
-}
-.exp-target > small b {
-  color: var(--white);
-}
-.exp-nodes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#hub .exp-nodes .exp-node b {
-  margin-left: 6px;
-  color: var(--rival);
-}
-#hub .exp-nodes .exp-node {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  padding: 6px 10px;
-  font-size: 14px;
-  background: rgb(var(--shade-rgb) / 0.3);
-  color: var(--white);
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.2);
-}
-.exp-note {
-  margin: 4px 0 0;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ring);
-}
-.exp-note.good {
-  color: var(--hot);
-}
 .island-news .who {
   color: var(--rival-light);
-}
-/* A neighbour listed on the signal station: whose, how much they hold, and what they did last. */
-.island-news .held,
-.island-news .last,
-.exp-near .last {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: var(--num);
-  font-size: 12px;
-  color: var(--muted);
-}
-.island-news .last .cores,
-.exp-near .last .cores {
-  display: inline-flex;
-  align-items: center;
-  color: var(--rival-light);
-}
-.exp-near .last {
-  margin-left: 6px;
 }
 /* An island the game runs itself (AI の島): said so beside its name, wherever it is listed. */
 .ai-tag {
@@ -5126,19 +4932,6 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-weight: 800;
   color: var(--rival-light);
   vertical-align: middle;
-}
-/* What changed overnight on its island: the nodes it took, and those it lost. */
-.island-news .overnight {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 12px;
-}
-.island-news .overnight .took {
-  color: var(--rival-light);
-}
-.island-news .overnight .lost {
-  color: var(--muted);
 }
 .island-news em {
   font-style: normal;

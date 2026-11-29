@@ -10,7 +10,7 @@ import { loadIdentity, rememberCode, type Identity } from "./meta/identity";
 import { isApiError, type ApiError, type NetError } from "./meta/island-errors";
 import { isIslandCode } from "./meta/island-code";
 import { parseNeighbours, type Neighbour } from "./meta/neighbours";
-import { aiByCode, aiChanges, aiIslands, aiView, withAi } from "./meta/ai-islands";
+import { aiByCode, aiIslands, aiView, withAi } from "./meta/ai-islands";
 import { awayAttacks, battleLosses } from "./meta/away-attacks";
 import { aiLabel } from "./meta/neighbours";
 import { islandDay } from "./meta/days";
@@ -137,16 +137,6 @@ function holdingsOf(v: IslandView): Holdings[string] {
 }
 
 /** Keeps what island `v` (a real player's, just looked at) offers a sortie, so the 攻める list and the signal station show it at once. */
-export function rememberHoldings(v: IslandView) {
-  const all = { ...storedHoldings(), [v.code]: holdingsOf(v) };
-  lastHoldings = all;
-  try {
-    localStorage.setItem(HOLDINGS_KEY, JSON.stringify(all));
-  } catch {
-    // Kept for this session only.
-  }
-}
-
 /** Reads each real neighbour's island for the nodes it holds (a sortie's targets). */
 async function readHoldings(list: readonly Neighbour[]) {
   const out: Holdings = {};
@@ -233,12 +223,6 @@ const raiderIslands = () => {
 /** The holdings a raid's battle lost, as the AI players' attacks (`battleLosses()`). */
 // Against every one of the game's islands, not the slots free now: the neighbours may have changed since the raid began.
 export const lossesFor = (p: Profile, lost: readonly { node: NodeId; by: string }[], now = Date.now()) => battleLosses(p, aiIslands(aiSalt()), lost, now);
-
-/** What changed overnight on neighbour `n` if it is one of the game's own islands (its nodes taken and lost on day `day`); null for a player's. */
-export function aiOvernight(n: Neighbour, day: number): { took: NodeId[]; lost: NodeId[] } | null {
-  const a = n.ai ? aiByCode(aiSalt(), n.code) : null;
-  return a ? aiChanges(a, aiSalt(), day) : null;
-}
 
 /** Whether `code` is one of the game's own islands now. */
 export const isAi = (code: string): boolean => !!aiByCode(aiSalt(), code, serverSlots());

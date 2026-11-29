@@ -1382,6 +1382,7 @@ declare global {
       walkTo: (id: CampSpot["id"]) => boolean;
       toGate: () => void;
       openDepart: () => boolean;
+      reach: (n?: number) => boolean;
       resetMpHowto: () => void;
       use: () => void;
       open: (id: StationId) => boolean;
@@ -1951,6 +1952,11 @@ window.ringfallCamp = {
     inside = { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw };
     askDepart(true);
     return true;
+  },
+  /** Points the next departure at the `n`th holding a sortie may attack, as やり返す does (shots / automation). */
+  reach: (n = 0) => {
+    const t = hub.sortieTargets()[n];
+    return !!t && hub.revenge(`${t.owner}|${t.id}`);
   },
   /** Shots: clear the first-time multiplayer guide so the next 出撃 shows it again. */
   resetMpHowto: () => resetMpHowtoSeen(),
