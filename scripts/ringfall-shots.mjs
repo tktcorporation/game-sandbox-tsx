@@ -773,7 +773,7 @@ const read = async () => JSON.parse(await page.evaluate(() => window.render_game
   await seen("shop");
   await useStation(page, "shop");
   await page.screenshot({ path: `${out}/00-panel-shop.png` });
-  if ((await page.locator("#hub-side .shelf-tiers .tier.on").count()) !== 1 || (await page.locator("#hub-side [data-act=buy]", { hasText: "レア" }).count())) errors.push("camp: holding no node the trader's shelf is not common only");
+  if ((await page.locator("#hub-side .item.locked").count()) !== 3 || (await page.locator("#hub-side [data-act=buy]", { hasText: "レア" }).count())) errors.push("camp: holding no node the trader's shelf is not common only");
   await page.click('#hub-side [data-act=buy][data-arg="3"]');
   const h1 = await read();
   if (!(h1.profile.cash < h0.profile.cash && h1.profile.stash === h0.profile.stash + 1)) errors.push(`camp: buying did not take cash and fill the stash (${JSON.stringify(h0.profile)} -> ${JSON.stringify(h1.profile)})`);
@@ -1395,7 +1395,7 @@ if (part("meta")) {
   await circuit.click();
   if ((await readOf(pg)).profile.res?.circuit !== (h1.profile.res?.circuit ?? 0) - 1) errors.push("hideout: the second press did not sell the circuit");
   // The starter weapons stand at the head of the stash with their pins, and the trader buys neither: no button, no price.
-  const pinned = await pg.evaluate(() => [...document.querySelectorAll("#hub-stash .item")].filter((e) => e.querySelector(".starter")).map((e) => ({ button: e.tagName === "BUTTON", price: /売る/.test(e.textContent ?? "") })));
+  const pinned = await pg.evaluate(() => [...document.querySelectorAll("#hub-stash .item")].filter((e) => e.querySelector(".starter")).map((e) => ({ button: e.tagName === "BUTTON", price: !!e.querySelector("b") })));
   if (pinned.length !== 2 || pinned.some((x) => x.button || x.price)) errors.push(`hideout: the trader's side shows the starter weapons as ${JSON.stringify(pinned)}`);
   await pg.screenshot({ path: `${out}/43-hub-shop-starters.png` });
   await closePanel(pg);
@@ -1895,7 +1895,7 @@ if (part("battle")) for (const phone of [false, true]) {
   // The trader's shelf by the nodes held: the supply depot and the quarry light common, rare and epic.
   await useStation(pg, "shop", cdp);
   await pg.waitForTimeout(200);
-  const lit = await pg.locator("#hub-side .shelf-tiers .tier.on").count();
+  const lit = 4 - (await pg.locator("#hub-side .item.locked").count());
   const epics = await pg.locator('#hub-side [data-act=buy]', { hasText: "エピック" }).count();
   const legends = await pg.locator('#hub-side [data-act=buy]', { hasText: "レジェンド" }).count();
   if (lit !== 3 || !epics || legends) errors.push(`battle: holding the supply depot and the quarry the shelf lights ${lit} rarities, sells ${epics} epic and ${legends} legendary things`);

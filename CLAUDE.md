@@ -626,7 +626,11 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   landing on the compass (`scout`, the HUD's red chevron; the tracking radar opens this too), no boats on the north shore (`shore`,
   `CONQUEST.net.shore`), one more heal issued (`heal`, `issuedHeals()`), the leap's charge at the start (`ult`), a known mod part worn at the start (`mod`), more turrets (`turret`); every node opens something. The world map draws each node's plate as a shield and what it opens as
   small marks beside it (`drawShield()`, `drawUnlocks()` in `view/map.ts`); the trader's shelf
-  shows the rarities lit by the nodes held.
+  ends its gear with a locked row for each rarity not open yet, naming the nodes that open it
+  (`lockedTiers()` in `view/hub.ts`). The shelves and the stall are laid out as an extraction
+  shooter's: the station's own column on the left (持っていく物 as gear slots, a press on a filled one
+  taking it off and on an empty one going to the stash; 買う), the stash on the right under its count
+  (picked from; 売る with each price), the narrow layout's tabs in that order, opening on the left.
 - `ally.ts` is the teammate: it walks the player's footsteps (`State.trail`), shoots only engaged
   robots, revives the player once the self-revive is spent, and is revived with the use key.
   Robots choose between the player and the teammate in `chooseTarget()` (`enemies.ts`), and in a

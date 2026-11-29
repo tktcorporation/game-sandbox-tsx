@@ -53,6 +53,10 @@ export type TermId =
   | "hideout"
   | "islandNews"
   | "wares"
+  | "buy"
+  | "sell"
+  | "picked"
+  | "emptySlot"
   | "loadout"
   | "otherPlayers"
   | "island"
@@ -153,6 +157,13 @@ export const TERM = {
   hideout: "隠れ家",
   islandNews: "島の知らせ",
   wares: "売り物",
+  /** 商人の屋台の二つの列（左が売り物、右が倉庫）。 */
+  buy: "買う",
+  sell: "売る",
+  /** 倉庫の棚で、次の出撃に持っていく物に入っている印。 */
+  picked: "持っていく",
+  /** 持っていく物の、何も入っていない枠。 */
+  emptySlot: "空き",
   loadout: "持っていく物",
   /**
    * 信号所の側見出し・カード見出し（glossary.md 別プレイヤー）。
