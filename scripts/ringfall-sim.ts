@@ -48,7 +48,7 @@ import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashC
 import { BIN_VALUABLES, CONQUEST, CORE, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT, type ValuableKind } from "../src/ringfall/sim/config";
 import { blankIsland, islandHolds, applyRaid, holds, playerNodes, type RaidDay } from "../src/ringfall/meta/island";
 import { ROUTE_SHORES } from "../src/ringfall/meta/neighbours";
-import { garrison, isVaultGuard } from "../src/ringfall/sim/island";
+import { binHolds, garrison, isVaultGuard } from "../src/ringfall/sim/island";
 import { kill } from "../src/ringfall/sim/combat";
 import { META } from "../src/ringfall/sim/config";
 import { fireRange } from "../src/ringfall/sim/awareness";
@@ -1796,6 +1796,12 @@ function checkHideout(): string | null {
   const hunt = newRun(21, starterKit(), "harbor", { goal: "core", goalHave: 0, goalNeed: 1 });
   const spot = huntSpot(hunt);
   if (!spot || !POIS.some((o) => o.name === spot.place && (TIER[o.id as NodeId] ?? 0) >= CORE.tier)) return `hideout scenario: a hunt for cores in the harbor points at ${spot?.place ?? "nothing"}`;
+  // Once that POI's vault and top bins are open it holds no more cores, though its plain bins are shut: the hunt moves on.
+  const spent = POIS.findIndex((o) => o.name === spot.place);
+  for (const b of hunt.bins) if (b.poi === spent && binHolds(b, "core")) b.open = true;
+  if (!hunt.bins.some((b) => b.poi === spent && !b.open)) return "hideout scenario: the hunted POI has no plain bin to leave shut";
+  const moved = huntSpot(hunt);
+  if (moved?.place === spot.place) return `hideout scenario: a hunt for cores still points at ${spot.place} with its vault and top bins open`;
   // The infirmary's first level: a part short it cannot be built; with them it takes exactly its valuables and credits, from the base's counts.
   const first = HIDEOUT.infirmary.levels[0];
   const lacking = first.items.map(([k, n]): [ValuableKind, number] => [k, k === "parts" ? n - 1 : n]);

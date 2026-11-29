@@ -1,4 +1,4 @@
-import { ALLY, AWARE, BAG, BIN_GEAR, BIN_VALUABLES, CORE, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, TICK, TOP_BINS, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
+import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
 import { grabZip, zipInReach, zipPoint } from "./zips";
 import { dist2d, groundAt, los, solidAt } from "./geom";
 import { highGround, steepAt, terrainHeight } from "./terrain";
@@ -6,7 +6,7 @@ import { DEPOTS, ENTRIES, EXTRACTS, inCamp, NODES, PARTY_STOPS, POIS, REGIONS, r
 import { spawnEnemy, spawnSpot } from "./enemies";
 import { cellsAround, fieldTo, nextStep, onMainGround } from "./hunt";
 import { raiseAlly, startHelp } from "./ally";
-import { lootTier } from "./island";
+import { binLoot } from "./island";
 import { callLeft, strengthLevel, raidClock, cellOf, exploreSize, mix, rand, roamRand, type Bin, type Input, type Loot, type PartySlot, type PartyTrip, type Player, type Point, type State, type Weapon } from "./state";
 import { interceptSpot, located, makeNoise } from "./awareness";
 import { hasMod, modScale, spillBinMod, wearMod } from "./mods";
@@ -305,17 +305,14 @@ function openBin(s: State, binIndex: number) {
   s.events.push({ t: "binOpen", id: b.id });
   // A mod part comes out first, by its own hash and id: the rest of the bin is drawn as without it.
   spillBinMod(s, b);
-  // Cores lie only at the deep POIs: in their vaults and top bins.
-  const tier = lootTier(b.poi);
-  // (A top bin stands outside its POI's ground, in `EXTRA_BINS`, and is deep by the POI whose table it names.)
-  const deep = tier >= CORE.tier && (b.top || !b.outside);
+  // What it holds of the valuables (`binLoot()`): cores only at the deep POIs, in their vaults and top bins.
+  const holds = binLoot(b);
   if (b.vault) {
     const [kind, rarity] = VAULT.weapon[Math.floor(rand(s) * VAULT.weapon.length)];
     spill(s, b.x, b.y, b.z, { kind: "weapon", rarity, weapon: { kind, rarity, mag: -1 } });
     spill(s, b.x, b.y, b.z, { kind: "armor", rarity: VAULT.armor });
     for (let i = 0; i < VAULT.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
-    const sets = deep ? VAULT.valuables.deep : VAULT.valuables.shallow;
-    for (const v of sets[Math.floor(rand(s) * sets.length)]) spillValuable(s, b, v, b.poi);
+    if ("sets" in holds) for (const v of holds.sets[Math.floor(rand(s) * holds.sets.length)]) spillValuable(s, b, v, b.poi);
     if (!s.stats.vaults.includes(b.poi)) s.stats.vaults.push(b.poi);
     return;
   }
@@ -329,7 +326,7 @@ function openBin(s: State, binIndex: number) {
   if (table.armor.length && nth !== 0 && hashed(s, b, 13) < BIN_GEAR.armor) spill(s, b.x, b.y, b.z, { kind: "armor", rarity: table.armor[nth % table.armor.length] });
   for (let i = 0; i < table.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
   // One valuable per bin, by the POI's tier; the tall buildings' top floors are worth the climb.
-  const rolled = weighted(s, b.top ? (deep ? TOP_BINS.deep : TOP_BINS.shallow) : BIN_VALUABLES[Math.min(tier, BIN_VALUABLES.length - 1)]);
+  const rolled = "kinds" in holds ? weighted(s, holds.kinds) : "parts";
   spillValuable(s, b, rolled, b.outside ? -1 : b.poi);
 }
 
