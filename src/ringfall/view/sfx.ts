@@ -103,6 +103,12 @@ const latch = (at: number, freq: number, vol = 0.16) => {
 /** The enemy's plasma bolt, by kind. */
 const BOLT: Record<EnemyKind, [number, number]> = { drone: [760, 380], grunt: [540, 250], charger: [400, 200], heavy: [300, 130], titan: [200, 80] };
 
+/** What the player's boots strike: built floors and paving, loose stones, sand and salt, earth and mud, a steel deck. */
+export type FootSurface = "hard" | "gravel" | "sand" | "dirt" | "deck";
+
+/** Each surface's footfall brought to one loudness (the soft ones carry less of their own). */
+const FOOT_GAIN: Record<FootSurface, number> = { hard: 1.8, gravel: 1, sand: 1.1, dirt: 2, deck: 1.4 };
+
 export const sfx = {
   shot(kind: WeaponKind) {
     own(kind === "talon" ? 1 : kind === "hornet" ? 0.5 : 0.8, () => gun(GUNS[kind]), kind === "talon" || kind === "lance" ? 0.35 : 0.2, kind === "hornet" ? 2.6 : kind === "pike" ? 2 : 1);
@@ -280,6 +286,49 @@ export const sfx = {
       tone(80, 0.12, { type: "sine", vol: Math.min(0.5, 0.12 + speed * 0.028), to: 45 });
       hiss(0.1, { freq: 300, vol: Math.min(0.3, speed * 0.02) });
       hiss(0.06, { freq: 2000, q: 2, vol: Math.min(0.1, speed * 0.008) });
+    });
+  },
+  /**
+   * The player's own footfall on what lies under the boots (`FootSurface`, soundscape.ts): a heel's
+   * thump with its harmonic (heard on a phone's speaker too), then the surface's own texture: a
+   * hard scuff, a crunch of stones, a hiss of sand, a dull pat of earth, a steel deck's ring. `pace`
+   * is 0.4 crouched, 0.7 walking, 1 sprinting; `foot` alternates so the two feet differ a little.
+   */
+  footstep(surface: FootSurface, pace: number, foot: number) {
+    const k = vary(1, 0.06) * (foot ? 0.96 : 1.04);
+    me(0.12, () => {
+      tone(110 * k, 0.05, { type: "sine", to: 70, vol: 0.22 * pace });
+      tone(220 * k, 0.03, { type: "triangle", to: 150, vol: 0.05 * pace });
+      if (surface === "hard") {
+        hiss(0.018, { freq: 2600 * k, q: 2.5, vol: 0.22 * pace });
+        hiss(0.05, { freq: 1300 * k, q: 1.2, vol: 0.09 * pace, at: 0.012 });
+      } else if (surface === "gravel") {
+        for (let i = 0; i < 4; i++) hiss(0.012, { freq: vary(3800, 0.25), q: 4, vol: vary(0.16, 0.3) * pace, at: i * 0.017 + Math.random() * 0.01 });
+        hiss(0.07, { freq: 1500 * k, q: 1, vol: 0.06 * pace, at: 0.01 });
+      } else if (surface === "sand") {
+        hiss(0.11, { type: "lowpass", freq: 1400 * k, vol: 0.16 * pace, attack: 0.025 });
+        hiss(0.05, { freq: 4200, q: 1.5, vol: 0.03 * pace, at: 0.04 });
+      } else if (surface === "deck") {
+        hiss(0.015, { freq: 3000 * k, q: 3, vol: 0.18 * pace });
+        tone(340 * k, 0.12, { type: "sine", vol: 0.05 * pace });
+        tone(820 * k, 0.07, { type: "sine", vol: 0.025 * pace });
+      } else {
+        hiss(0.06, { freq: 800 * k, q: 1.2, vol: 0.13 * pace });
+        hiss(0.03, { freq: 2200 * k, q: 2, vol: 0.05 * pace, at: 0.01 });
+      }
+    }, 0.06, FOOT_GAIN[surface]);
+  },
+  /** A round of the player's striking the world: a crack on what is built, a puff of dirt on the ground, out where it struck. */
+  impact(pos: P3, hard: boolean) {
+    at(pos, { level: 0.12, ref: 4, maxDist: 60, send: 0.2, gain: 5 }, () => {
+      if (hard) {
+        hiss(0.012, { freq: vary(4200, 0.15), q: 2, vol: 0.4 });
+        tone(vary(1700, 0.2), 0.04, { type: "sine", vol: 0.06, to: 1200 });
+        hiss(0.06, { freq: 1600, q: 1, vol: 0.12, at: 0.008 });
+      } else {
+        hiss(0.07, { freq: vary(900, 0.15), q: 0.9, vol: 0.3 });
+        hiss(0.12, { type: "lowpass", freq: 700, vol: 0.12, at: 0.02, attack: 0.02 });
+      }
     });
   },
   /** A jump out of a slide: the air torn past the ears, rising with the speed carried. */
