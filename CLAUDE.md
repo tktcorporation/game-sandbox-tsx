@@ -69,7 +69,7 @@ is its nearest POI's, but for a region written `ground` (the city, the launch si
 are its own (`regionIdHere()`). The reservoir is built at the scale of real places, its
 neighbouring POIs and districts 250 to 400 m apart; the harbor's POIs stand 270 to 330 m apart;
 all are built at that scale. Five smaller walled works stand on the open ground between them
-(the weather station, the waterworks, the lodge at the pass's foot, the cannery, the cold store), each
+(the weather station, the waterworks, the lodge at the pass's foot with the valley station of a ropeway whose pylon and cable climb the mountain, `LODGE`, the cannery, the cold store), each
 a POI of two squads 110 to 200 m from its neighbours.
 `POI_DEFS` in `map.ts` is each POI in one place, keyed by its id: its own frame's data, its region,
 its depot's distance out and, for a node, its tier, what holding it opens and the landing ground it
