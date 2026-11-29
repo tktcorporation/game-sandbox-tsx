@@ -1802,6 +1802,16 @@ function checkHideout(): string | null {
   if (!hunt.bins.some((b) => b.poi === spent && !b.open)) return "hideout scenario: the hunted POI has no plain bin to leave shut";
   const moved = huntSpot(hunt);
   if (moved?.place === spot.place) return `hideout scenario: a hunt for cores still points at ${spot.place} with its vault and top bins open`;
+  // A core out of a top bin lies on the ground with no POI named (`from` -1): the hunt still reads it as its POI's while it lies there.
+  const topRun = newRun(22, starterKit(), "harbor", { goal: "core", goalHave: 0, goalNeed: 1 });
+  const topBin = topRun.bins.find((b) => b.top && binHolds(b, "core"));
+  if (!topBin) return "hideout scenario: no top bin holds a core";
+  const topPoi = POIS[topBin.poi];
+  topRun.player.pos = { x: topPoi.x, y: topRun.player.pos.y, z: topPoi.z };
+  for (const b of topRun.bins) if (b.poi === topBin.poi && binHolds(b, "core")) b.open = true;
+  if (huntSpot(topRun)?.place === topPoi.name) return `hideout scenario: a hunt for cores points at ${topPoi.name} with nothing of it left`;
+  topRun.loot.push({ id: topRun.nextId++, kind: "valuable", valuable: "core", rarity: VALUABLES.core.rarity, from: -1, pos: { x: topBin.x + 2, y: topBin.y, z: topBin.z }, vel: { x: 0, y: 0, z: 0 }, age: 1 });
+  if (huntSpot(topRun)?.place !== topPoi.name) return `hideout scenario: a core lying by ${topPoi.name}'s top bin is not hunted (${huntSpot(topRun)?.place ?? "nothing"})`;
   // The infirmary's first level: a part short it cannot be built; with them it takes exactly its valuables and credits, from the base's counts.
   const first = HIDEOUT.infirmary.levels[0];
   const lacking = first.items.map(([k, n]): [ValuableKind, number] => [k, k === "parts" ? n - 1 : n]);

@@ -187,6 +187,19 @@ export function objectiveSteps(s: State, task: Task | null = null): Objective {
 /** The current step, or null once every step is done. */
 export const currentStep = (o: Objective): Step | null => o.steps[o.current] ?? null;
 
+/**
+ * Whether a valuable on the ground came out of a bin of POI `pi`: by its `from`, or, for a bin outside
+ * its POI's ground (a top bin, whose drops name no POI), by lying beside one of that POI's open bins
+ * that may hold its kind.
+ */
+const fromBinOf = (s: State, l: State["loot"][number], pi: number, kind: ValuableKind): boolean =>
+  l.kind === "valuable" &&
+  l.valuable === kind &&
+  (l.from === pi || s.bins.some((b) => b.poi === pi && b.outside && b.open && binHolds(b, kind) && dist2d(l.pos, b) < SPILL_NEAR));
+
+/** How far from its bin a spilled valuable may lie and still be read as that bin's (m). */
+const SPILL_NEAR = 6;
+
 /** Whether this raid can still take `kind` at `id` (unopened bins that may hold it, living タイタン, or that loot on the ground). */
 function poiStillYields(s: State, id: PoiId, kind: ValuableKind, ranked: Source[]): boolean {
   const pi = poiIndex(id);
@@ -199,7 +212,7 @@ function poiStillYields(s: State, id: PoiId, kind: ValuableKind, ranked: Source[
     }
     if (src.from === "bin") {
       if (s.bins.some((b) => b.poi === pi && !b.open && binHolds(b, kind))) return true;
-      if (s.loot.some((l) => l.kind === "valuable" && l.valuable === kind && l.from === pi)) return true;
+      if (s.loot.some((l) => fromBinOf(s, l, pi, kind))) return true;
     }
   }
   return false;
@@ -237,7 +250,7 @@ export function huntSpot(s: State): { x: number; y: number; z: number; label: st
   const atBest = ranked.filter((r) => r.poi === bestId);
   const titanLive = s.enemies.find((e) => e.kind === "titan");
   const nearDrop = (l: (typeof s.loot)[number]) => l.kind === "valuable" && l.valuable === kind && dist2d(l.pos, poi) < 80;
-  const fromBin = (l: (typeof s.loot)[number]) => l.kind === "valuable" && l.valuable === kind && l.from === pi;
+  const fromBin = (l: (typeof s.loot)[number]) => fromBinOf(s, l, pi, kind);
   const binOpen = s.bins.some((b) => b.poi === pi && !b.open && binHolds(b, kind));
   const binLoot = s.loot.some(fromBin);
   const titanLoot = s.loot.some(nearDrop);
