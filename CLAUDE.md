@@ -94,8 +94,10 @@ packs that fly long loops over the ground between the POIs (`PACKS` in `map.ts`,
 that walk from stop to stop of their region (`PARTY_STOPS` in `map.ts`, `PARTY` in `config.ts`,
 `stepParties()` in `world.ts`), replaced out of sight a while after they are wiped out; plus
 reinforcements (`REINFORCE` in `config.ts`) that beam in
-out of sight on a timer and come looking, and once per raid an elite squad (`RAIDERS` / `ELITE`)
-that flanks. The packs' starts and the parties' line-ups, stops, spawns and waits draw on a
+out of sight on a timer and come looking, the third of them (`RAIDERS.wave`) an elite squad
+(`RAIDERS` / `ELITE`) that flanks: the one clock that tells a raid's length (the raiders' own clock,
+the sweep sent after a quiet stretch, `SWEEP`, and the ambush at choke points near a way off,
+`AMBUSH`, were **removed**, code deleted 2026-11-29; revive from Git history, not a feature flag). The packs' starts and the parties' line-ups, stops, spawns and waits draw on a
 random stream of their own (`roamRand()`, `State.roamRng`), so they do not shift the rest of the
 raid's draws. Bins take time to search (`SEARCH`) and valuables fill a bag of `BAG.slots`. The valuables are of three kinds (`VALUABLES`: 部品 `parts`, 回路 `circuit`, コア `core`; glossary.md): a plain bin holds one by its POI's tier (`BIN_VALUABLES`, `lootTier()` in `sim/island.ts`: parts everywhere, circuits the deeper), and cores lie only at POIs of `CORE.tier` or deeper, in their vaults (`VAULT.valuables.deep`) and top bins (`TOP_BINS.deep`), and with the titan (`ROBOT_DROPS`). The base holds them as counts (`Profile.res`, `Res`, v60), not in the stash: they take no stash room, only the bag limits what a raid brings; `store()` counts them in as they come home, `buy()` and `sellRes()` trade them one at a time at the trader's (a full stash stops no such buy), and `build()` / `buildFactory()` take a level's from the counts. The stash (`Profile.stash`, `Gear[]`) and what waits for it (`pending`) hold gear only. The eight kinds there were (fuse, wire, board, drive, gyro, the data core, the reactor) and the lean of one POI's bins a raid to a rare kind (`BOOST`, `State.boost`, `boostFor()`) were **removed** (code deleted 2026-11-29; `valuableNow()` reads a stored old kind as the kind it became; revive from Git history, not a feature flag), as was the room a depot's send needed in the stash (`State.stashRoom` / `stashWant`): a depot sends the whole bag. `scripts/ringfall-shots-resources.mjs` plays the counts' screens. The HUD
 shows no markers or distances but one: the current objective step's destination, as a light
@@ -181,7 +183,7 @@ strength (nor among a node's foes). After each settled raid the browser posts th
 makes the player's each node whose core the raid captured, however the raid ended, or with a
 battle takes every node as the battle ended (`RaidDay.battle`), switches
 the player's depots on and pays nothing: 拠点の収入 is made by the clock at each holding (`meta/income.ts`, `INCOME`, `Profile.stores`, v53: `INCOME.perHour` a holding up to `INCOME.cap` hours, a holding taken since the last look starting from then) and collected into the cash at the session's first camp and as each raid comes home (`Hub.collectIncome()`), and a holding the AI players take carries off what it had made; there are no overnight
-night raids. Each node a raid takes by its core after the first raises its momentum (`MOMENTUM`, `momentum()` in `front.ts`): the factory's squads come sooner, the reinforcements' and raiders' clocks are cut as the node is taken, its counter-attack gains a grunt, and a raid that gets off alive is paid `Settlement.spoils`. A node is lost only to the
+night raids. Each node a raid takes by its core after the first raises its momentum (`MOMENTUM`, `momentum()` in `front.ts`): the factory's squads come sooner, the reinforcements' clock is cut as the node is taken, its counter-attack gains a grunt, and a raid that gets off alive is paid `Settlement.spoils`. A node is lost only to the
 enemy's squads in a battle (which, bound for a node of the player's, go by the name of an AI player next door, `BattleStart.raiders` / `BattleSquad.by`, drawn in another player's colour; a holding they take is that player's attack in 島の知らせ and costs trophies as one while away, `lostToRaiders()` / `battleLosses()`, checked by `npx tsx scripts/ringfall-raiders.ts`; names only, no rule reads them), to another player's sortie, or to the AI players' attacks while away; nothing goes thin and nothing lapses. The titan's pad is never the player's. A
 raid reads the standings through `newRun(seed, kit, region, { island })` (`State.hold`):
 `garrison()` in `sim/island.ts` stands every squad of a foe POI and none of an own one, which
@@ -189,7 +191,7 @@ starts cleared and its depot on. With
 no `island` every POI is foe, which the sim gate plays.
 The enemy's strength (`STRENGTH` in `config.ts`, `State.strength`, `strengthLevel()`) follows the
 share of the nodes the player holds (`STRENGTH.byShare`, `strengthFor()` in `state.ts`, `ownNodes()` in
-`front.ts`): the island wakes as it is taken, quiet on the first days and at its hardest once the player holds half; it sets the reinforcement and raider times, the hunting parties per region, the drone
+`front.ts`): the island wakes as it is taken, quiet on the first days and at its hardest once the player holds half; it sets the reinforcement times, the hunting parties per region, the drone
 packs flying (`activePacks()`, from the seed), the rogue patrols (`ROGUE.patrols`), the capture's
 siege (`FRONT.siege.extra`) and the battle's enemy squads (`CONQUEST.net`, whose `work` the nodes share). A raid whose start names no
 island plays at `STRENGTH.play` (2): the raid the sim gate's tables are played on. A node's garrison (its POI's squads, and those of them out on a beat)
@@ -275,7 +277,8 @@ captured) come round its core (task `rally`, `Battle.rally`). The enemy's robots
 player's set `Battle.threat` (event `nodeThreat`): the core pulses red in the world and on the
 map, and a red arrow at the screen's edge points to it (`threatMarks()` in `hud.ts`). A node that
 turns the player's draws a counter-attack (`COUNTER`, `dueCounter()` in `front.ts`, `Battle.counters`):
-`COUNTER.delay` seconds on a squad lands bound for it (event `counter`, `BattleSquad.counter`), on top
+`COUNTER.delay` seconds on a squad lands bound for it (event `counter`, `BattleSquad.counter`; named for
+an AI player at once, as any squad bound for a holding of the player's, and told so), on top
 of the enemy's limit; `atRisk()` gives the player's nodes an enemy squad is bound for or is taking
 (a slower pulse on the map, the core and the bar's blue end), `countered()` those a landed
 counter-attack walks to (a smaller arrow at the screen's edge). `Battle.left` keeps the nodes as the
@@ -605,8 +608,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   they fire at the player (`fightFoe()` in `enemies.ts`, `damageRobot()`, `fall()` in `combat.ts`);
   POI garrisons take no part. Squads that move about make for where the player is heading
   (`interceptSpot()` in `awareness.ts`, `INTERCEPT`), squads of three or more split at once
-  (`SPLIT`), calm walks wait at choke points for a loaded player near a way off (`AMBUSH`, `GATES`,
-  `RING_GAPS`), and the enemy sends one after a quiet stretch (`SWEEP`). What the player saw or
+  (`SPLIT`). What the player saw or
   heard of them is `State.contacts`, drawn on the map. `checkFactions()`, `checkPatrols()`,
   `checkIntercept()` and `checkSplit()` in the sim gate check them.
 - Some robots wear armour plates (`Enemy.plate`, a rarity tier, drawn in that rarity's colour on the
@@ -626,7 +628,11 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   landing on the compass (`scout`, the HUD's red chevron; the tracking radar opens this too), no boats on the north shore (`shore`,
   `CONQUEST.net.shore`), one more heal issued (`heal`, `issuedHeals()`), the leap's charge at the start (`ult`), a known mod part worn at the start (`mod`), more turrets (`turret`); every node opens something. The world map draws each node's plate as a shield and what it opens as
   small marks beside it (`drawShield()`, `drawUnlocks()` in `view/map.ts`); the trader's shelf
-  shows the rarities lit by the nodes held.
+  opens with a locked row for each rarity not open yet, naming the nodes that open it
+  (`lockedTiers()` in `view/hub.ts`). The shelves and the stall are laid out as an extraction
+  shooter's: the station's own column on the left (持っていく物 as gear slots, a press on a filled one
+  taking it off and on an empty one going to the stash; 買う), the stash on the right under its count
+  (picked from; 売る with each price), the narrow layout's tabs in that order, opening on the left.
 - `ally.ts` is the teammate: it walks the player's footsteps (`State.trail`), shoots only engaged
   robots, revives the player once the self-revive is spent, and is revived with the use key.
   Robots choose between the player and the teammate in `chooseTarget()` (`enemies.ts`), and in a

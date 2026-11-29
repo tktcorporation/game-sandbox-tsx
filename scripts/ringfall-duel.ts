@@ -59,7 +59,6 @@ function emptyRun(seed: number, kit: Kit): State {
   s.cleared = POIS.map(() => true);
   s.visited = POIS.map(() => true);
   s.reinforceT = 1e9;
-  s.raiderT = 1e9;
   s.parties = [];
   s.ally.active = false;
   return s;

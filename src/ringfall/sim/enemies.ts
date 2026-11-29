@@ -1,4 +1,4 @@
-import { ALLY, AWARE, CHARGER, CONQUEST, COVER, DEG, DODGE, DUCK, ELITE, ENEMIES, FALLBACK, FAR_THINK, PACK, PARTY, PATROL, PINCH, SPLIT, SWEEP, PLAYER, PURSUE, SHOT, SIGHT, STAGGER, SUPPORT, TICK, TITAN, TURN, WORLD, type EnemyKind, type Rarity } from "./config";
+import { ALLY, AWARE, CHARGER, CONQUEST, COVER, DEG, DODGE, DUCK, ELITE, ENEMIES, FALLBACK, FAR_THINK, PACK, PARTY, PATROL, PINCH, SPLIT, PLAYER, PURSUE, SHOT, SIGHT, STAGGER, SUPPORT, TICK, TITAN, TURN, WORLD, type EnemyKind, type Rarity } from "./config";
 import { clampToWorld, collide, dist2d, fenceBetween, groundAt, groundLevel, los, lookAngles, onTerrain, solidAt, wrapAngle } from "./geom";
 import { steepAt, terrainHeight } from "./terrain";
 import { engageSquad, fireRange, headOf, knownSpot, located, pursuitSpot, sense, senseUnseen, stepSquads } from "./awareness";
@@ -1114,7 +1114,7 @@ function calm(s: State, e: Enemy) {
   if (e.aware === "alert") {
     e.searchT -= dt;
     // A squad sent after the player (see SWEEP) goes at nearly its fighting speed.
-    if (e.goal && dist2d(e.pos, e.goal) > 2.5) walkTo(e, huntStep(s, e, e.goal), s.squads[e.squad]?.sweep ? k.speed * SWEEP.pace : slow * 1.4);
+    if (e.goal && dist2d(e.pos, e.goal) > 2.5) walkTo(e, huntStep(s, e, e.goal), slow * 1.4);
     else {
       moveBody(e, 0, 0);
       e.yaw += Math.sin(e.lookT * 1.3) * dt * 1.6; // looking around
@@ -1153,18 +1153,6 @@ function calm(s: State, e: Enemy) {
     else {
       moveBody(e, 0, 0);
       e.yaw += Math.sin(e.lookT * 0.7) * dt * 0.9;
-    }
-    return;
-  }
-  if (sq?.ambush) {
-    // Waiting at a choke point for the player (see AMBUSH): there by the ground's way, then still, facing their side.
-    const members = squadMembers(s, e.squad);
-    const slot = members.indexOf(e);
-    const to = { x: sq.ambush.at.x + (slot % 2 ? 2.2 : -2.2) * Math.min(slot, 1), z: sq.ambush.at.z + slot * 1.8 };
-    if (dist2d(e.pos, to) > 1) walkTo(e, dist2d(e.pos, to) > STRAY ? homeStep(s, e, to) : to, slow * 1.6);
-    else {
-      moveBody(e, 0, 0);
-      turnTo(e, sq.ambush.face + Math.sin(e.lookT * 0.5) * 0.4, 2);
     }
     return;
   }

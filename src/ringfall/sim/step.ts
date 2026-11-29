@@ -7,14 +7,14 @@ import { TICK } from "./config";
 import { stepReplay } from "./replay";
 import type { Input, State } from "./state";
 import { stepFront, useZones } from "./front";
-import { stepAmbush, stepContacts, stepFactions, stepMobiles, stepSweep } from "./factions";
+import { stepContacts, stepFactions, stepMobiles } from "./factions";
 
 /** Read afresh: each system may have ended the raid. */
 const ended = (s: State) => s.phase === "done";
 
 /** The systems of a tick, in order, around the player's (first) and the loot's, which read the input. */
 const BEFORE_LOOT: ((s: State) => void)[] = [tickReveal, stepAlly, stepFactions, stepEnemies, stepFriends, stepOrbs, stepWaves];
-const AFTER_LOOT: ((s: State) => void)[] = [stepPoi, stepFront, stepBattle, stepReinforce, stepParties, stepMobiles, stepAmbush, stepSweep, stepExtract, stepDepots, stepHome, stepEntries, stepContacts];
+const AFTER_LOOT: ((s: State) => void)[] = [stepPoi, stepFront, stepBattle, stepReinforce, stepParties, stepMobiles, stepExtract, stepDepots, stepHome, stepEntries, stepContacts];
 /** A sortie's (`State.sortie`): its holding alone, left by its depot or when it ends; none of the island's walkers, timers or ways off. */
 const SORTIE_AFTER: ((s: State) => void)[] = [stepPoi, stepFront, stepSortie, stepDepots, stepContacts];
 

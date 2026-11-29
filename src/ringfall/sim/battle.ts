@@ -848,12 +848,14 @@ function counterAttack(s: State, b: Battle) {
     const q = addSquad(b, 1, [...COUNTER.kinds[s.strength], ...Array<EnemyKind>(momentum(s)).fill("grunt")], plan.from, plan.to, "attack");
     q.via = plan.via;
     q.counter = true;
+    // An attack on a holding of the player's, as any other: it goes by an AI player's name from the start.
+    if (b.raiders.length) q.by = raiderOf(b, q.id);
     const boat = plan.from === SHORE;
     q.ashore = boat ? CONQUEST.land.boat : CONQUEST.land.ship;
     b.landings.push({ boat, x: q.x, z: q.z, down: b.now + q.ashore });
     if (b.landings.length > 6) b.landings.shift();
     tell(s, { t: "landing", boat, x: q.x, z: q.z });
-    tell(s, { t: "counter", node: c.node });
+    tell(s, { t: "counter", node: c.node, by: q.by });
   }
 }
 

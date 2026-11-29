@@ -1798,27 +1798,32 @@ body.touch #hub-close kbd {
   /* Footer stays in its grid row; lists scroll inside. */
   overflow: hidden;
 }
-/* Capacity sits above the stash list on wide; full-width above both columns when tabs show. */
+/* Wide: the station's own column on the left (持っていく物, 買う), the stash on the right under its
+   count (as a character screen beside the stash, a trader's goods beside the player's things). */
 .hub-cap-strip {
-  grid-column: 1;
+  grid-column: 2;
   grid-row: 1;
   min-width: 0;
 }
 .hub-cap-strip[hidden] {
   display: none !important;
 }
-.hub-cols:not(.one) > .hub-tabs[hidden] ~ .hub-cap-strip {
-  grid-column: 1;
-}
-.hub-cols:not(.one) > .hub-tabs[hidden] ~ #hub-stash-col {
-  grid-column: 1;
+.hub-cols:not(.one) > #hub-stash-col {
+  grid-column: 2;
   grid-row: 2;
   min-height: 0;
 }
-.hub-cols:not(.one) > .hub-tabs[hidden] ~ #hub-side-col {
-  grid-column: 2;
+.hub-cols:not(.one) > #hub-side-col {
+  grid-column: 1;
   grid-row: 1 / 3;
   min-height: 0;
+}
+.hub-cols:not(.one) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.hub-stash-title {
+  margin: 0 0 4px;
+  font-size: 16px;
 }
 .hub-cols.one > .hub-cap-strip {
   display: none !important;
@@ -1935,6 +1940,60 @@ body.touch #hub-close kbd {
   color: var(--muted);
 }
 /* Stash rows a hideout module still needs, and the warning before one is sold. */
+/* A gear slot of 持っていく物: filled, the thing on its rarity's edge (a press takes it off); empty, an outline (a press goes to the stash). */
+#hub .slot.gear {
+  width: 100%;
+  font-size: 16px;
+  text-align: left;
+  color: var(--white);
+  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.12);
+  border-left: 3px solid var(--c, var(--r0));
+}
+#hub .slot.gear > small:first-child {
+  font-size: 13px;
+}
+#hub .slot.gear:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 2px var(--white);
+}
+#hub .slot.gear.empty {
+  background: none;
+  border-left: 0;
+  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.28);
+  outline: 1px dashed rgb(var(--white-rgb) / 0.28);
+  outline-offset: -4px;
+}
+/* In the stash, a thing the kit holds: a tick and the word, in the hot colour. */
+#hub .item b.picked {
+  font-family: inherit;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* A rarity the nodes held do not open yet: a lock, its name, the nodes that open it. */
+#hub .item.locked {
+  grid-template-columns: auto auto 1fr;
+  grid-template-rows: auto;
+  column-gap: 8px;
+  color: var(--muted);
+  background: rgb(var(--ink-rgb) / 0.6);
+}
+#hub .item.locked small.by {
+  grid-column: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: flex-end;
+  font-weight: 800;
+}
+#hub .item.locked em {
+  font-style: normal;
+  color: var(--foe-soft);
+}
+#hub .item.locked em.mine {
+  color: var(--own-light);
+}
 #hub .item small.need {
   color: var(--sky);
 }
@@ -3818,53 +3877,6 @@ body.touch #obj-raid .short {
   z-index: 1;
 }
 
-/* The trader's shelf by rarity: a swatch per rarity, lit up to what the nodes held open, with the nodes that open each. */
-.shelf-tiers {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0 0 10px;
-}
-.shelf-tiers .tier {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 4px;
-  border-radius: 6px;
-  background: rgb(var(--ink-rgb) / 0.6);
-}
-.shelf-tiers .tier:not(.on) i {
-  opacity: 0.45;
-}
-.shelf-tiers .tier.on {
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--c) inset;
-}
-.shelf-tiers .tier i {
-  display: block;
-  width: 34px;
-  height: 12px;
-  background: var(--c);
-  clip-path: polygon(0 30%, 22% 30%, 22% 10%, 70% 10%, 70% 30%, 100% 30%, 100% 50%, 70% 50%, 46% 50%, 46% 100%, 34% 100%, 34% 70%, 22% 70%, 0 70%);
-}
-.shelf-tiers .tier span {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 6px;
-  min-height: 1.2em;
-  font-size: 11px;
-  font-weight: 800;
-}
-.shelf-tiers .tier em {
-  font-style: normal;
-  color: var(--foe-soft);
-}
-.shelf-tiers .tier em.mine {
-  color: var(--own-light);
-}
-
 /* A node of the player's the enemy's robots have come to: a red arrow over its core, or at the
    screen's edge pointing the way, pulsing (sim/battle.ts `threat`). */
 .threat-mark {
@@ -5048,6 +5060,13 @@ body.touch #hub .ws-card .src-goal {
   }
   #hub .hub-cols:not(.one) .hub-cap-head {
     margin: 0 0 4px;
+  }
+  #hub .hub-stash-title {
+    display: none;
+  }
+  /* The stash's count belongs to its own tab. */
+  #hub .hub-cols:not(.one)[data-tab="side"] > .hub-cap-strip {
+    display: none !important;
   }
   .hub-inner {
     height: min(720px, 100%);

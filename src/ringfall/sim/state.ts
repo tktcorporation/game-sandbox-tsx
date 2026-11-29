@@ -1,4 +1,4 @@
-import { ALLY, DEPOT, SORTIE, SWEEP, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
+import { ALLY, DEPOT, SORTIE, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
 import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type NodeId } from "./map";
 import { populate } from "./enemies";
 import { placeParties } from "./world";
@@ -319,12 +319,8 @@ export interface SquadState {
   /** Where its leader stood when its walk was last checked for being stuck, and for how long since (see PATROL.stuck). */
   mark?: Point;
   markT?: number;
-  /** Waiting at a choke point for the player (see AMBUSH): where, facing which way, for how much longer. */
-  ambush?: { at: Point; face: number; t: number };
   /** Seconds it has fought the player this time, while it sees them (see SPLIT). */
   fightT?: number;
-  /** Seconds left of being sent after the player (see SWEEP). */
-  sweep?: number;
   /** Seconds left of walking off a node the player took (`FRONT.retreat`): it fights nobody, and is gone at 0. */
   retreat?: number;
   /** The player's own squad (its robots are in `State.friends`). */
@@ -517,7 +513,7 @@ export type GameEvent =
   | { t: "landing"; boat: boolean; x: number; z: number }
   | { t: "nodeThreat"; node: number }
   /** The enemy's counter-attack on a node the player took a while ago set off (`COUNTER`). */
-  | { t: "counter"; node: number }
+  | { t: "counter"; node: number; by?: string }
   /** A sortie's time ran out (`stepSortie()`): it ends alive with the stars as they stand. */
   | { t: "sortieUp" }
   /** The player walked off a sortie's holding (`stepSortie()`): it ends alive. */
@@ -664,8 +660,6 @@ export interface State {
   /** Seconds until the next reinforcement squad beams in, and how many have come. */
   reinforceT: number;
   reinforceN: number;
-  /** Seconds until the raiders beam in (Infinity once they have). */
-  raiderT: number;
   /** The enemy's strength the raid is played at (`STRENGTH.levels`), from the nodes it holds: it sets the hunters' times and numbers. */
   strength: number;
   /** The mod kinds the profile knows: the bins hold only these (`binMod()`). */
@@ -746,12 +740,9 @@ export interface State {
    * was fighting the other faction (see FACTION).
    */
   contacts: Contact[];
-  /** Seconds until the factions next look for each other, the contacts are next updated, and ambushes next thought about. */
+  /** Seconds until the factions next look for each other and the contacts are next updated. */
   factionT: number;
   contactT: number;
-  ambushT: number;
-  /** Seconds since a robot last fought the player (see SWEEP). */
-  quietT: number;
   /** The day's battle (陣取り戦, sim/battle.ts), or null for a raid that has none (the sim gate's tables). */
   battle: Battle | null;
   /** The ways in walked to this raid (`ENTRY`), the start's own first unless it began at a depot: the base learns them if the player gets off alive. */
@@ -950,7 +941,7 @@ export const strengthFor = (held: number) => STRENGTH.byShare.find(([share]) => 
  */
 export function raidClock(strength: number) {
   const l = STRENGTH.levels[strength];
-  return { first: l.reinforce.first, every: l.reinforce.every, raiders: l.raiders };
+  return { first: l.reinforce.first, every: l.reinforce.every };
 }
 
 /**
@@ -1104,7 +1095,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     })(),
     reinforceT: sortie ? Infinity : clock.first,
     reinforceN: 0,
-    raiderT: sortie ? Infinity : clock.raiders,
     strength,
     known: [...(start.known ?? MOD_START)],
     modOdds: start.noMods ? 0 : 1,
@@ -1143,9 +1133,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     contacts: [],
     factionT: 0,
     contactT: 0,
-    ambushT: 0,
-    // The walk in from the edge is quiet by design: no sweep before the first fight, or a minute and more in (see SWEEP).
-    quietT: -SWEEP.start,
     battle: null,
     seen: start.seen ? decodeSeen(start.seen) : emptySeen(),
     cell: -1,

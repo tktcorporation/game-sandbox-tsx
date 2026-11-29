@@ -159,17 +159,20 @@ function itemNote(i: Item, need?: Needs): string {
 }
 
 /**
- * The trader's shelf by rarity: four swatches in the rarities' colours, lit up to the best the
- * nodes held open, each with the nodes that open it (blue held, red the enemy's).
+ * The trader's rarities the nodes held do not open yet, one row each over the wares (as a trader's
+ * locked level in an extraction shooter): a lock, the rarity's name in its colour, and the nodes
+ * that open it (blue held, red the enemy's).
  */
-function shelfTiers(p: Profile): string {
+function lockedTiers(p: Profile): string {
   const best = shopRarity(p);
   const mine = playerNodes(p);
-  const cells = ([0, 1, 2, 3] as Rarity[]).map((r) => {
-    const by = NODES.filter((n) => UNLOCKS[n.id].shop === r).map((n) => `<em${mine.includes(n.id) ? ' class="mine"' : ""}>${esc(n.name)}</em>`);
-    return `<div class="tier${r <= best ? " on" : ""}" style="--c:${RARITY_CSS[r]}"><i></i><span>${by.join("")}</span></div>`;
-  });
-  return `<div class="shelf-tiers">${cells.join("")}</div>`;
+  return ([1, 2, 3] as Rarity[])
+    .filter((r) => r > best)
+    .map((r) => {
+      const by = NODES.filter((n) => UNLOCKS[n.id].shop === r).map((n) => `<em${mine.includes(n.id) ? ' class="mine"' : ""}>${esc(n.name)}</em>`);
+      return `<div class="item locked" style="--c:${RARITY_CSS[r]}">${lockIcon()}<span style="color:${rarityText(RARITY_CSS[r])}">${RARITY.names[r]}</span><small class="by">${by.join("")}</small></div>`;
+    })
+    .join("");
 }
 
 /** An item's colour: its rarity's, gold for a key or a tool, white for a heal. */
@@ -485,7 +488,7 @@ export class Hub {
   }
 
   /** Narrow layout: which column is shown (stash | side). Wide layout ignores this. */
-  private hubTab: "stash" | "side" = "stash";
+  private hubTab: "stash" | "side" = "side";
 
   private setTab(tab: "stash" | "side", sound = true) {
     this.hubTab = tab;
@@ -501,7 +504,8 @@ export class Hub {
     $("hub").hidden = false;
     $("hub-side").scrollTop = 0;
     $("hub-stash").scrollTop = 0;
-    this.setTab("stash", false);
+    // The narrow layout opens on the station's own column (持っていく物, 買う): the stash is the other tab.
+    this.setTab("side", false);
     sfx.tab();
     if (station === "signal") this.newsSeen = true;
     this.render();
@@ -743,6 +747,9 @@ export class Hub {
         this.keepPicks(next);
         sfx.deliver();
       }
+    } else if (act === "to-stash") {
+      this.setTab("stash");
+      return;
     } else if (act === "pick") {
       sfx.click();
       const n = pick[0];
@@ -1172,7 +1179,12 @@ export class Hub {
   private kitPanel(): string {
     const p = this.profile;
     const issued = issuedHeals(p);
-    const slot = (label: string, n: number | null | undefined, extra = "") => `<div class="slot"><small>${label}</small><span${n == null ? ' class="none"' : ` style="color:${itemColor(p.stash[n])}"`}>${n == null ? "なし" : starterMark(p.stash[n]) + esc(itemName(p.stash[n]))}</span>${extra}</div>`;
+    // A gear slot as a character screen has it: filled, it shows the thing and a press takes it off;
+    // empty, an outline, and a press goes to the stash to fill it (the narrow layout's other tab).
+    const slot = (label: string, n: number | null | undefined, extra = "") =>
+      n == null
+        ? `<button type="button" class="slot gear empty" data-act="to-stash"><small>${label}</small><span class="none">${TERM.emptySlot}</span></button>`
+        : `<button type="button" class="slot gear" data-act="pick" data-arg="${n}" style="--c:${itemShade(p.stash[n])}"><small>${label}</small><span style="color:${itemColor(p.stash[n])}">${starterMark(p.stash[n]) + esc(itemName(p.stash[n]))}</span>${extra}</button>`;
     const stat = (n: number | undefined) => {
       const i = n === undefined ? undefined : p.stash[n];
       return i?.t === "weapon" ? `<small class="stat">${weaponStats(i.kind, i.rarity)}</small>` : "";
@@ -1190,8 +1202,8 @@ export class Hub {
         .join("") +
       // The pouch: the slots of valuables a wipe leaves the player.
       `<div class="slot pouch"><small>${pouchIcon()}ポーチ</small><span class="boxes">${Array.from({ length: pouchSlots(p.hideout) }, () => `<i class="seg pouch" style="--n:1"></i>`).join("")}</span><b>${pouchSlots(p.hideout)}</b></div>`;
-    // Full lock-note sits beside the stash count (capMeter), not in this column.
-    return `<h3 class="hub-sub">${TERM.loadout}</h3>${kit}`;
+    // The column's own heading (or the narrow layout's tab) names it.
+    return kit;
   }
 
   /**
@@ -1283,17 +1295,17 @@ export class Hub {
       const list = [...rows(p.stash), ...held];
       $("hub-stash").innerHTML =
         withSectionHeaders(list, ({ item, index }) => {
-          if (item.t === "valuable") return this.item(item, { act: "sell-res", arg: item.kind, right: `<b>売る ${yen(sellPrice(item))}</b>`, count: index.length, need, warn: this.sellConfirm === item.kind });
+          if (item.t === "valuable") return this.item(item, { act: "sell-res", arg: item.kind, right: `<b>${yen(sellPrice(item))}</b>`, count: index.length, need, warn: this.sellConfirm === item.kind });
           const on = kit && used.has(index[0]);
           // A starter weapon is not for sale: on the trader's side it is a plain line, with no price.
           const fixed = isStarter(item);
-          const right = shop ? (fixed ? "" : `<b>売る ${yen(sellPrice(item))}</b>`) : on ? `<b>持っていく</b>` : "";
+          const right = shop ? (fixed ? "" : `<b>${yen(sellPrice(item))}</b>`) : on ? `<b class="picked">${checkIcon()}${TERM.picked}</b>` : "";
           const act = shop ? (fixed ? undefined : "sell") : kit && (item.t === "weapon" || item.t === "armor") ? "pick" : undefined;
           return this.item(item, { act, arg: index.join(","), on, right, count: index.length, need, warn: shop && this.sellConfirm === index.join(",") });
         }) || `<p class="empty">0 / ${stashCap(p.hideout)}</p>`;
     }
     const sideTitle = shop
-      ? TERM.wares
+      ? TERM.buy
       : st === "workshop"
         ? PHRASE.sideWorkshop
         : st === "factory"
@@ -1307,7 +1319,11 @@ export class Hub {
     // Narrow tabs: 倉庫 / 右列の見出し。One-column stations hide the tab bar.
     const twoCol = panel.stash;
     $("hub-tabs").hidden = !twoCol;
-    $("hub-tab-stash").textContent = TERM.warehouse;
+    // The stash's own column is where things are sold at the trader's, and where the kit is picked from on the shelves.
+    const stashTitle = shop ? TERM.sell : TERM.warehouse;
+    $("hub-tab-stash").textContent = stashTitle;
+    $("hub-stash-title").textContent = stashTitle;
+    $("hub-stash-title").hidden = !shop;
     $("hub-tab-side").textContent = sideTitle;
     if (st === "factory") $("hub-side").innerHTML = this.factoryPanel();
     else if (st === "signal") $("hub-side").innerHTML = this.signalPanel();
@@ -1319,12 +1335,13 @@ export class Hub {
       const full = stashUsed(p) >= stashCap(p.hideout);
       // Full lock-note sits beside the stash count (capMeter). Buys stay shut while full.
       const goods = wares(p).map((item, n) => ({ item, index: [n] }));
-      $("hub-side").innerHTML =
-        shelfTiers(p) +
+      const list =
         withSectionHeaders(goods, ({ item, index }) => {
           const n = index[0]!;
           return `<button type="button" class="item" data-act="buy" data-arg="${n}" style="--c:${itemShade(item)}" ${p.cash < buyPrice(item) || (full && item.t !== "valuable") ? "disabled" : ""}><span style="color:${itemColor(item)}">${esc(itemName(item))}</span><small${item.t === "valuable" && want[item.kind] > 0 ? ' class="need"' : ""}>${item.t === "valuable" ? (want[item.kind] > 0 ? `${upIcon()}${want[item.kind]}` : need.hideout[item.kind] + need.factory[item.kind] > 0 ? checkIcon() : "") : itemNote(item)}</small><b>${yen(buyPrice(item))}</b></button>`;
         });
+      // The rarities still shut head the list (as a trader's next level and what it takes), then the wares.
+      $("hub-side").innerHTML = lockedTiers(p) + list;
     } else $("hub-side").innerHTML = this.kitPanel();
     // The shelves' footer: what the next raid takes out, in a line. Grid row keeps it below the lists.
     $("hub-foot").hidden = !kit;

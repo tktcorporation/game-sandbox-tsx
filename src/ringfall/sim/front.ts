@@ -272,7 +272,6 @@ export function takeNode(s: State, i: number) {
   // A second node and on in one raid: the enemy's clocks run down faster (`MOMENTUM`).
   if (momentum(s) > 0) {
     if (Number.isFinite(s.reinforceT)) s.reinforceT *= MOMENTUM.clock;
-    if (Number.isFinite(s.raiderT)) s.raiderT *= MOMENTUM.clock;
     s.events.push({ t: "momentum", level: momentum(s) });
   }
   useZones(s);
