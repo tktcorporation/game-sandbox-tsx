@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ENEMIES, type EnemyKind, type HealKind, type Rarity, type ValuableKind, type WeaponKind } from "../sim/config";
+import { ENEMIES, type EnemyKind, type HealKind, type AmmoKind, type Rarity, type ValuableKind, type WeaponKind } from "../sim/config";
 import type { LootKind } from "../sim/state";
 import { PROP, type Box } from "../sim/map";
 import type { TrimPiece } from "./trim";
@@ -131,6 +131,12 @@ export const PAL = {
   medical: 0xf2f0ea,
   /** The band on health items, apart from the enemy red and the ring orange. */
   healRed: 0xe0475a,
+  /** Cartridge brass: the rounds on an ammo box (light and heavy rounds). */
+  brass: 0xc9a04a,
+  /** A shotgun shell's red hull on the shell box. */
+  shellRed: 0xb8382e,
+  /** An ammo box's olive steel. */
+  ammoBox: 0x4f5a3a,
   /** A node's core in the colour of who holds it: the enemy's red, the player's blue, another player's green (view/map.ts `RIVAL_CSS`). */
   foe: 0xff3b30,
   own: 0x3d8cff,
@@ -1539,7 +1545,7 @@ function lean(t: THREE.Group, g: THREE.Object3D): void {
  * valuables, the armour and the mod part carry a part in their rarity's colour, so the
  * item itself says what the beam says. Parts of one material are merged.
  */
-export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKind, heal?: HealKind, valuable?: ValuableKind): THREE.Group {
+export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKind, heal?: HealKind, valuable?: ValuableKind, ammo?: AmmoKind): THREE.Group {
   const g = new THREE.Group();
   const color = RARITY_COLOR[rarity];
   const { box, cyl, put } = parts(g);
@@ -1658,6 +1664,18 @@ export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKin
     t.position.y = 0.4;
     t.rotation.x = 1.1;
     lean(t, g);
+  } else if (kind === "ammo") {
+    // A pack of rounds: an olive steel box with a carry handle, its lid open on a row of rounds, by
+    // kind: short brass for light rounds, long brass for heavy ones, fat red shells for the shotgun.
+    const can = flat(PAL.ammoBox);
+    box(can, 0.34, 0.16, 0.2, 0, 0.08, 0);
+    box(dark, 0.36, 0.03, 0.22, 0, 0.17, 0);
+    box(dark, 0.12, 0.025, 0.03, 0, 0.2, 0);
+    const n = ammo === "shell" ? 4 : 5;
+    const r = ammo === "shell" ? 0.03 : 0.018;
+    const h = ammo === "heavy" ? 0.16 : ammo === "shell" ? 0.1 : 0.09;
+    const round = flat(ammo === "shell" ? PAL.shellRed : PAL.brass);
+    for (let i = 0; i < n; i++) cyl(round, r, h, -0.12 + (0.24 * i) / (n - 1), 0.17 + h / 2, 0);
   } else {
     put(new THREE.OctahedronGeometry(0.16, 0), glow(RARITY_COLOR[1]), 0, 0, 0);
   }
