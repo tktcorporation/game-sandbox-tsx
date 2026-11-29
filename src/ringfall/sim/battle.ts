@@ -873,12 +873,6 @@ export function atRisk(s: { battle: Battle | null | undefined; nodes: readonly N
   return NODES.map((_, i) => !!b && s.nodes[i] === "own" && (b.threat[i] || foe(b.meter[i]?.side) || b.squads.some((q) => foe(q.side) && q.task === "attack" && boundFor(q) === i)));
 }
 
-/** The node an enemy's counter-attack squad is bound for, for each node of the player's (the view's defend arrow). */
-export function countered(s: { battle: Battle | null | undefined; nodes: readonly NodeHold[] }): boolean[] {
-  const b = s.battle;
-  return NODES.map((_, i) => !!b && s.nodes[i] === "own" && b.squads.some((q) => q.counter && q.ashore <= 0 && boundFor(q) === i));
-}
-
 /* ---------- walking, fighting and taking, in numbers ---------- */
 
 /** Squads in numbers walk their links, unless a hostile squad in numbers stands within `CONQUEST.meet`. */

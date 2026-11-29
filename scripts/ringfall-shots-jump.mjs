@@ -94,6 +94,9 @@ for (const phone of [false, true]) {
   else await pg.keyboard.press("Digit1");
   await pg.waitForTimeout(2000);
   if (!(await pg.evaluate(() => window.ringfallJump.away()))) fail("no sortie was set out on");
+  // Its clock stands large in the island bar's place, and says what it counts.
+  const clock = await pg.evaluate(() => document.querySelector("#island-row .sortie-clock")?.textContent ?? "");
+  if (!/\d:\d\d/.test(clock) || !/攻めの残り/.test(clock)) fail(`the sortie's clock reads "${clock}"`);
   await shot("05-sortie");
   await pg.evaluate(() => window.ringfallJump.walkOff());
   await pg.waitForTimeout(3500);

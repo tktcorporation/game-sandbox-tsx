@@ -11,7 +11,7 @@ import { capturedIds } from "../sim/front";
 import { itemColor, itemName, nextHandFor } from "./hub";
 import { ALLY, AWARE, BAG, HIDEOUT, META, DEPOT, ENEMIES, HEAL_KINDS, HEALS, PLAYER, RARITY, REVEAL, TACTICAL, VALUABLES, WEAPONS, type Flank } from "../sim/config";
 import { eyePos, magSize } from "../sim/combat";
-import { atRisk, countered, heldUnlocks } from "../sim/battle";
+import { atRisk, heldUnlocks } from "../sim/battle";
 import { dist2d, los } from "../sim/geom";
 import { DEPOTS, entryOf, EXTRACTS, nodeIndex, NODES, POIS, poiIndex, regionHere, regionOf, ZIPS, type EntryId } from "../sim/map";
 import { islandHolds } from "../meta/island";
@@ -152,7 +152,6 @@ export class Hud {
   private awareLayer = $("aware-layer");
   private awEls = new Map<number, HTMLElement>();
   /** A red mark per node of the player's the enemy's robots have come to, by its place in `NODES`. */
-  private threatEls = new Map<number, HTMLElement>();
   private spotted = new Map<number, number>(); // robot id -> seconds left to show "!"
   /**
    * Half the compass's width, measured once and again only when its size changes: read in the
@@ -614,9 +613,29 @@ export class Hud {
   private rowOwn = -1;
   private rowFrom = 0;
   private rowAt = -9;
+  /** The minute's warning of the sortie under way has been given. */
+  private sortieWarned = false;
 
   /** The island's tug of war under the compass: blue as the player takes nodes, pulsing where the enemy is about to take one. */
   private islandRow(s: State) {
+    // A sortie leaves the island as it was: in the bar's place, its clock, large, and what happens when it runs out.
+    if (s.sortie) {
+      const left = Math.max(0, s.sortie.end - s.time);
+      const taken = s.nodes[s.sortie.node] === "own";
+      const row = `<span class="sortie-clock${left < 60 ? " late" : ""}">${clockIcon()}<b>${clock(left)}</b><small>${taken ? PHRASE.sortieAfter : PHRASE.sortieLeft}</small></span>`;
+      const el = $("island-row");
+      if (el.dataset.html !== row) {
+        el.dataset.html = row;
+        el.innerHTML = row;
+      }
+      el.classList.remove("calm");
+      if (s.phase === "play" && left < 60 && left > 0 && !this.sortieWarned) {
+        this.sortieWarned = true;
+        this.toast(`${clockIcon()}${PHRASE.sortieMinute}`, 0, 3000);
+      }
+      return;
+    }
+    this.sortieWarned = false;
     const own = s.nodes.filter((h) => h === "own").length;
     const b = s.battle;
     const risk = s.phase === "play" ? atRisk(s).filter(Boolean).length : 0;
@@ -689,11 +708,7 @@ export class Hud {
     // Worth only once something is carried: an empty "回収 0" is noise on a fresh spawn.
     const worth = haulAndSentWorth(s);
     setHtml($("obj-bag"), `バッグ ${bagLoad(p)}/${BAG.slots}${worth ? `<span class="worth">・回収 ${worth}</span>` : ""}`);
-    // A raid of the island has no time limit and shows no clock; a sortie's runs out, and then it ends alive.
-    const left = s.sortie ? Math.max(0, s.sortie.end - s.time) : null;
-    const raid = s.phase === "play" && left !== null ? `<span class="deadline">${clockIcon()}<b>${clock(left)}</b></span>` : "";
-    setHtml($("obj-raid"), raid);
-    $("obj-raid").classList.toggle("late", left !== null && left < 120);
+    // A raid of the island has no time limit and shows no clock; a sortie's stands under the compass (`islandRow()`).
     this.islandRow(s);
 
 
@@ -867,7 +882,6 @@ export class Hud {
       }
 
     this.awareness(s, view, dt, w, h);
-    this.threatMarks(s, view, w, h);
 
     // Damage direction arcs.
     this.dirs = this.dirs.filter((d) => {
@@ -907,62 +921,6 @@ export class Hud {
     if (this.bannerT <= 0) $("banner").className = "";
   }
 
-
-  /**
-   * A pulsing red arrow for each node of the player's the enemy's robots have come to: over its
-   * core when the core is on screen, otherwise at the screen's edge, pointing the way to it.
-   */
-  private threatMarks(s: State, view: World, w: number, h: number) {
-    const b = s.battle;
-    // Kept clear of the compass at the top and the buttons along the bottom.
-    const M = 46;
-    const TOP = 110;
-    const BOTTOM = 140;
-    const mark = (key: number, on: boolean, strong: boolean, at: { x: number; y: number; z: number }) => {
-      let el = this.threatEls.get(key);
-      if (!on) {
-        if (el) el.style.display = "none";
-        return;
-      }
-      if (!el) {
-        el = document.createElement("div");
-        this.awareLayer.appendChild(el);
-        this.threatEls.set(key, el);
-      }
-      el.className = strong ? "threat-mark" : "threat-mark coming";
-      const sp = view.project(at, w, h);
-      let x = sp.x;
-      let y = sp.y;
-      let angle = 180;
-      const cy = (TOP + h - BOTTOM) / 2;
-      if (sp.behind || x < M || x > w - M || y < TOP || y > h - BOTTOM) {
-        // Off screen: on the edge, the way to it from the middle of the screen.
-        let dx = x - w / 2;
-        let dy = y - cy;
-        if (sp.behind) {
-          dx = -dx;
-          dy = Math.abs(dy) + h;
-        }
-        const k = Math.min((w / 2 - M) / (Math.abs(dx) || 1e-6), ((h - BOTTOM - TOP) / 2) / (Math.abs(dy) || 1e-6));
-        x = w / 2 + dx * k;
-        y = cy + dy * k;
-        angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-      }
-      el.style.display = "";
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.style.setProperty("--a", `${angle.toFixed(0)}deg`);
-    };
-    // A counter-attack's squad ashore and walking to a node of the player's: the arrow, fainter, before it gets there.
-    const coming = countered(s);
-    NODES.forEach((n, i) => {
-      const at = !!b && b.threat[i];
-      mark(i, (at || coming[i]) && s.phase === "play", at, { x: n.core.x, y: n.core.y + FRONT.height + 2.5, z: n.core.z });
-    });
-    // A wave of the siege announced: the same arrow, fainter, over the beam its squad will step out of.
-    const wave = s.phase === "play" ? s.capture?.coming : null;
-    mark(-1, !!wave, false, wave ? { x: wave.x, y: terrainHeight(wave.x, wave.z) + 6, z: wave.z } : { x: 0, y: 0, z: 0 });
-  }
 
   /**
    * A mark over each robot that knows something, pinned to the screen edge when it
