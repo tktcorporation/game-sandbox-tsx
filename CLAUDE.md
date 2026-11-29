@@ -52,9 +52,12 @@ bund, two upright tanks, and pipe racks crossing it east to west and north to so
 6 m up and climbed by stairs at their ends, are walked over the yard and on to the loading
 gantry's deck; the flare stack 70 m high, a siding of tank wagons, and round it the transfer line
 to the pad, the tanker park, the vaporizers, a substation, the fire station and a drum store); and the tracking radar on a ridge
-in the plateau's north (`radar`, 追跡レーダー, `radar()`, sized by `RADAR`: three white radomes on
-the roofs of their equipment rooms along a walled ridge 14 m over the plateau, `追跡レーダーの尾根`,
-climbed by one road, `レーダーの坂`, and by rock steps up its west end). Control, assembly and pad
+in the plateau's north (`radar`, 追跡レーダー, `radar()`, sized by `RADAR`: three white radomes along a walled ridge 14 m
+over the plateau, `追跡レーダーの尾根`, the west one low on a plinth, the middle one on the roof of a
+four-storey tower climbed inside, the east one on a room's roof; climbed by one road, `レーダーの坂`,
+by rock steps up its west end and by the stepped face of the phased-array building against its south
+cliff; on the plateau below the cooling plant, the boresight mast, the optical tracker's shelter, a
+spare radome by a mobile crane, the generator hall and the guard post). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
@@ -756,17 +759,18 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   day; the campaign's bot builds the factory, then buys the best rifle and armour the trader's shelf
   holds and carries them; the game's own islands come at it as in a browser with no island server,
   their first scout included, and the `ai islands` lines count the days one came and the nodes they took).
-  Change a number in `config.ts` or `map.ts` only together with a re-run and an update to that file.
-  While tuning, `npm run sim:ringfall -- 10` (10 raids per skill and region, about a third of the
-  time) is enough to see which way a change moves the tables; the record in that file is 30.
+  The 30 raids (`npm run sim:ringfall -- 30`, about an hour on a 2-core machine) are run only when
+  the user asks for them: a change to a number in `config.ts` or `map.ts` is checked with the checks
+  alone (`RINGFALL_SIM_JOBS=1 npx tsx scripts/ringfall-sim.ts 0`) and the bench, and says in its PR
+  and in balance.md that the tables were not retaken. When tables are wanted to see which way a
+  change moves them, `npm run sim:ringfall -- 10` is enough; the record in that file is 30.
 - The sim gate's speed is kept up as a matter of course, without being asked. Every change that
   touches `src/ringfall/sim/` or the sim scripts is weighed with `npm run bench:ringfall`
   (`scripts/ringfall-bench.ts`: ten fixed raids, about a minute and a half wall on one process or
   less across cores; it prints each raid's CPU time and a hash of what the raids came to). For a
   fair CPU compare use `npm run bench:ringfall -- 1` (or `RINGFALL_SIM_JOBS=1`), run before the
   change and after it, back to back on the same machine, and both numbers go in the 測った重さ
-  section of `docs/ringfall/balance.md`. The whole gate (`npm run sim:ringfall -- 30`) is run once,
-  after the change, and its time is recorded there too. When the bench has grown by a fifth or more
+  section of `docs/ringfall/balance.md`. When the bench has grown by a fifth or more
   since the last speed-up recorded there, profile it (`node --cpu-prof` on a few raids) and make the
   hot paths cheaper in the same change or the next one. A speed-up must leave the bench's hash and
   the gate's output identical line for line; one that changes the output (thinking less often for

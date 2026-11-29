@@ -2260,25 +2260,73 @@ function radome(cx: number, cz: number, R: number, y0: number): Box[] {
 
 /**
  * The tracking radar (追跡レーダー) on its ridge in the plateau's north, round (0, 0) in its frame on
- * the ridge top: three white radomes in a row east to west, each on the flat roof of an equipment
- * room (`domes`, `room` square), the middle room's roof climbed by outside stairs. Behind them an
- * operations room, a generator and a mast; the one road comes up the ridge's south side at its east end
- * (`レーダーの坂`), and rock steps climb its west end from the plateau (`LAID`).
+ * the ridge top (`LEVEL.radarRidge`), each of its three white radomes (`domes`, each its x) raised
+ * as its own: the west one low on a concrete plinth by a small equipment room, the middle one high
+ * on the roof of a four-storey tower climbed inside (the place's landmark), the east one on the
+ * flat roof of a one-storey room. Behind them the operations room, a generator, waveguide runs
+ * between the rooms and a mast; the one road comes up the ridge's south side at its east end
+ * (`レーダーの坂`), and rock steps climb its west end from the plateau (`LAID`). Below the ridge on
+ * the plateau: the phased-array building against its south cliff (`array`), its face stepped down
+ * to the plateau so it is climbed as a second way up and its top level with the ridge, and the
+ * cooling plant's rows of fans and its switch house under the north cliff (`cooling`). What stands
+ * on the plateau is laid without pressing the ground, so the ridge's cliffs stay as cut.
  */
-const RADAR = { domes: [-45, 0, 45], z: -2, room: 18, dome: 6.5 } as const;
-function radar(): Box[] {
-  const { domes, z, room, dome } = RADAR;
-  const out: Box[] = [];
-  for (const x of domes) {
-    out.push(...building(x, z, room, room, WORKS.storey, { doors: ["s"], windows: ["e", "w"], scale: WORKS, ...(x === 0 ? { roof: "e" as const } : {}) }));
-    out.push(...radome(x, z, dome, WORKS.storey));
+const RADAR = { domes: [-46, 0, 45], z: -2, room: 18, dome: 6.5, floors: 4, array: { x0: -44, x1: -8, steps: 6 }, cooling: -34 } as const;
+function radar(): Floors {
+  const { domes, z, room, dome, floors, array, cooling } = RADAR;
+  const [west, mid, east] = domes;
+  const top: Box[] = [];
+  // The west dome on its plinth, its small room east of it.
+  top.push(box(west, z, 15, 15, 1.2, "wall", 1), ...radome(west, z, dome, 1.2), ...building(west + 14, z + 4, 8, 7, WORKS.storey, { doors: ["s"], windows: ["e"], scale: WORKS }));
+  // The middle dome on its tower's roof.
+  const windows: Side[][] = [["e", "w"]];
+  for (let k = 1; k < floors; k++) windows.push(["n", "s", "e", "w"]);
+  top.push(...tower(mid, z, room, room, floors, { doors: [["s"]], windows, scale: WORKS }), ...radome(mid, z, dome, floors * WORKS.storey));
+  // The east dome on its room's roof, climbed by outside stairs.
+  top.push(...building(east, z, room, room, WORKS.storey, { doors: ["s"], windows: ["e", "w"], scale: WORKS, roof: "w" }), ...radome(east, z, dome, WORKS.storey));
+  top.push(...building(-22, 14, 14, 8, WORKS.storey, { doors: ["e"], windows: ["s"], scale: WORKS }));
+  // The generator, the mast and its cabinet at the ridge's west end, and the waveguide runs on
+  // their low trestles from the operations room to each dome's room.
+  top.push(box(22, 14, 4, 2.6, 2.4, "steel", 1), box(-70, -10, 0.5, 0.5, 16, "steel", 2), box(-70, -7.5, 1.6, 1.2, 1.8, "steel", 1));
+  top.push(rect(-36, 9.4, -29, 10.4, 0.4, 1.3, "steel", 2), rect(-15, 9.4, -9, 10.4, 0.4, 1.3, "steel", 2), rect(9, 9.4, 30, 10.4, 0.4, 1.3, "steel", 2));
+  for (const x of [-34, -31, -13, -10, 12, 18, 24, 29]) top.push(rect(x, 9.2, x + 0.4, 10.6, 0, 0.4, "wall", 1));
+  // Cover on the ridge top: sandbags by the road's top, crated dome panels and racks of the
+  // trackers' electronics put out of the rooms.
+  top.push(box(52, 12, 5, 0.9, 1.1, "prop", PROP.sandbags), box(-62, 8, 3, 1.6, 1.6, "steel", 9), box(-62, 10.2, 3, 1.6, 0.8, "steel", 9), box(26, -16, 1.2, 3.2, 2, "steel", 3), box(28, -16, 0.6, 3.2, 1.4, "steel", 1));
+  // Under the south cliff, the phased array: a stepped mass of concrete whose risers are its
+  // panels, its top step level with the ridge.
+  const below: Box[] = [];
+  const H = LEVEL.radarRidge - LEVEL.plateau;
+  const depth = 3.4;
+  for (let i = 0; i < array.steps; i++) {
+    const y1 = (H * (array.steps - i)) / array.steps;
+    const zf = 21 + depth * (i + 1);
+    below.push(rect(array.x0, 21, array.x1, zf, 0, y1, "wall", 1), rect(array.x0 + 1, zf, array.x1 - 1, zf + 0.15, y1 - H / array.steps + 0.3, y1 - 0.2, "steel", 3));
   }
-  out.push(...building(-22, 14, 14, 8, WORKS.storey, { doors: ["e"], windows: ["s"], scale: WORKS }));
-  // The generator, and a mast with its cabinet at the ridge's west end.
-  out.push(box(22, 14, 4, 2.6, 2.4, "steel", 1), box(-70, -10, 0.5, 0.5, 16, "steel", 2), box(-70, -7.5, 1.6, 1.2, 1.8, "steel", 1));
-  // Cover on the ridge top: sandbags by the road's top, crates by the rooms.
-  out.push(box(52, 12, 5, 0.9, 1.1, "prop", PROP.sandbags), box(-62, 8, 2, 2, 2, "crate"), box(-60, 8, 2, 2, 1.2, "crate"), box(26, -16, 2, 2, 1.8, "crate"));
-  return out;
+  // Under the north cliff, the cooling plant: two rows of fans of their own lengths, their pipe
+  // down the cliff, and the switch house.
+  for (let x = -22; x < 14; x += 6) below.push(box(x + 3, cooling, 6, 3.4, 3.2, "steel", 2), box(x + 3, cooling, 2.6, 2.6, 3.8, "steel", 1, 3.2));
+  for (let x = -6; x < 24; x += 6) below.push(box(x + 3, cooling - 12, 6, 3.4, 3.2, "steel", 2), box(x + 3, cooling - 12, 2.6, 2.6, 3.8, "steel", 1, 3.2));
+  below.push(rect(-26, cooling - 1, -24, -21, 0, 1.6, "steel", 4), ...building(36, cooling - 4, 10, 7, WORKS.storey, { doors: ["w"], windows: ["n"], scale: WORKS }));
+  // Out north, the boresight mast the trackers were aimed by: an open tower to its target cabin,
+  // a hut at its foot behind a berm.
+  below.push(...lattice(-30, -96, 4, 4, 6, 24), box(-30, -96, 3, 3, 26.5, "steel", 9, 24), ...building(-18, -92, 8, 6, HOME.storey, { doors: ["s"], windows: ["e"], scale: HOME }), ...blastBerm(-6, -104, -82, 3));
+  // South-west, a spare radome waiting on its cradle, the mobile crane sent to lift it stopped
+  // beside it, its boom raised over the dome.
+  below.push(rect(-66, 70, -54, 80, 0, 0.9, "wall", 1), ...radome(-60, 75, 5.5, 0.9));
+  below.push(rect(-47, 66, -43, 84, 0, 2.4, "steel", 0), box(-45, 86, 3, 2.4, 3.6, "steel", 0), box(-45, 74, 3.4, 4, 4.2, "steel", 1, 2.4), ...strand([-45, 4.8, 74], [-58, 21, 75], 0.5, 0), ...strand([-58, 20.5, 75], [-60, 12, 75], 0.06, 2));
+  // South-east, the station's own power: the generator hall, its day tank lying beside it.
+  below.push(...building(34, 62, 16, 10, WORKS.storey, { doors: ["w", "n"], windows: ["s"], scale: WORKS }), ...lyingTank(18, 30, 74, 2.2, 0.8, 4));
+  // North-east, the optical tracker's shelter: a squat drum of a room, its dark slit dome on top.
+  below.push(...building(72, -72, 11, 11, WORKS.storey, { doors: ["s"], windows: ["e", "w"], scale: WORKS }), box(72, -72, 7, 7, WORKS.storey + 2.6, "steel", 2, WORKS.storey), box(72, -72, 4.6, 4.6, WORKS.storey + 4, "steel", 2, WORKS.storey + 2.6));
+  // South of the ridge, the spoil heaped when its road was cut, broken where a track runs through.
+  below.push(...blastBerm(-2, 62, 98, 5, [[79, 84]]));
+  // By the road's foot, the guard post: a hut, a sandbag ring and the barrier across the way in.
+  below.push(...building(42, 100, 5, 5, HOME.storey, { doors: ["e"], windows: ["s", "n"], scale: HOME }), box(46, 108, 0.9, 5, 1.1, "prop", PROP.sandbags), box(42, 110.5, 5, 0.9, 1.1, "prop", PROP.sandbags));
+  return [
+    [LEVEL.radarRidge, top],
+    [LEVEL.plateau, below, "loose"],
+  ];
 }
 
 /**
@@ -2935,23 +2983,23 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
     squads: [
       { name: "坂の上", members: [{ kind: "grunt", x: 58, z: 10, face: S }, { kind: "charger", x: 30, z: 14, face: S }] },
       { name: "西のドーム", members: [{ kind: "grunt", x: -62, z: -4, face: W }, { kind: "drone", x: -45, z: -16 }] },
-      { name: "中のドーム", members: [{ kind: "grunt", x: 7.3, z: RADAR.z - 7.3, y: WORKS.storey, face: S }, { kind: "grunt", x: 20, z: 2, face: S }] },
+      { name: "中のドーム", members: [{ kind: "grunt", x: -6, z: RADAR.z + 6, y: WORKS.storey * 2, face: S }, { kind: "grunt", x: 20, z: 2, face: S }] },
       { name: "東のドーム", members: [{ kind: "grunt", plate: VAULT.guardPlate, x: 41, z: 0, face: S }, { kind: "drone", x: 30, z: -16 }] },
     ],
     bins: [
-      { x: -45, z: -4 },
+      { x: -32, z: 2 },
       { x: 0, z: -4 },
       { x: -22, z: 14 },
       { x: 26, z: 12 },
       { x: 60, z: 6 },
       { x: -76, z: 2 },
-      { x: 4, z: RADAR.z - 7.3, y: WORKS.storey },
+      { x: -5, z: RADAR.z - 4, y: WORKS.storey },
       { x: 45, z: -6, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
     stock: [
-      { bin: 0, at: [-45, 2], heal: "medkit" },
-      { bin: 1, at: [-7.3, RADAR.z + 7.3], weapon: ["lance", 2] },
+      { bin: 0, at: [-37, -12], heal: "medkit" },
+      { bin: 6, at: [-7.3, RADAR.z + 7.3], weapon: ["lance", 2] },
     ],
   },
 };
@@ -6092,7 +6140,7 @@ const AUTHORED: Box[] = [
   ...onLevel(LEVEL.plateau, crawlerBanks(POI_AT.assembly[0] - VAB.w / 2, POI_AT.launchpad[0] + 95, POI_AT.assembly[1] + VAB.door.z, 15)),
   ...onLevel(LEVEL.plateau, crawler(POI_AT.assembly[0] - VAB.w / 2 - 120, POI_AT.assembly[1] + VAB.door.z)),
   ...onLevel(LEVEL.plateau, place(POI_AT.fuel[0], POI_AT.fuel[1], fuelDepot())),
-  ...onLevel(LEVEL.radarRidge, place(POI_AT.radar[0], POI_AT.radar[1], radar())),
+  ...onFloors(POI_AT.radar[0], POI_AT.radar[1], radar()),
 ];
 
 
