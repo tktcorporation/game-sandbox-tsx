@@ -29,7 +29,7 @@ import { nodeRow } from "./row";
 import { compassUrgent, currentStep, huntSpot, objectiveSteps, type Objective, type Step, type Task } from "../sim/objective";
 import type { World } from "./world";
 import { FRONT, MOD, MODS, MOMENTUM, SORTIE } from "../sim/config";
-import { binPicture, modIcon, pouchIcon, zipIcon } from "./icons";
+import { ammoIcon, binPicture, modIcon, pouchIcon, zipIcon } from "./icons";
 import { zipPoint } from "../sim/zips";
 import { bagIcon, callIcon, checkIcon, clockIcon, coreIcon, crossIcon, depotIcon, entryIcon, exitIcon, eyeIcon, factoryIcon, fightIcon, flagIcon, hideoutIcon, lockIcon, noiseIcon, reinforceIcon, reviveIcon, SIDE, stashIcon, upIcon } from "./icons";
 import { capturable, momentum, siegeWaves } from "../sim/front";
@@ -459,6 +459,10 @@ export class Hud {
         this.dirs.push({ el, x: e.fromX, z: e.fromZ, t: 0.9 });
         break;
       }
+      case "dry":
+        // The trigger pulled on an empty magazine with no rounds of its kind left: say so once a pull.
+        if (e.empty) this.toast(`${ammoIcon()}${PHRASE.outOfAmmo}`, 0, 1400);
+        break;
       case "pickup":
         // Bag card (view/bag.ts) carries the detail; a short toast confirms the grab (Round 4 juice).
         if (e.kind === "shard") break;
@@ -784,11 +788,13 @@ export class Hud {
       }
       const size = magSize(wpn);
       const mag = wpn.mag < 0 ? size : wpn.mag;
-      el.className = `slot${i === p.slot ? " active" : ""}${mag <= size * 0.25 ? " low" : ""}`;
+      // The reserve of this gun's rounds (`WEAPONS[].ammo`) stands after the magazine, as an extraction shooter shows it.
+      const reserve = Math.max(0, Math.floor(p.ammo?.[WEAPONS[wpn.kind].ammo] ?? 0));
+      el.className = `slot${i === p.slot ? " active" : ""}${mag <= size * 0.25 ? " low" : ""}${reserve <= 0 ? " dry" : ""}`;
       el.style.setProperty("--rc", RARITY_CSS[wpn.rarity]);
       setText(el.querySelector(".name") as HTMLElement, `${i + 1}  ${WEAPONS[wpn.kind].name}`);
       setText(el.querySelector(".ammo b") as HTMLElement, p.reload > 0 && i === p.slot ? "…" : String(mag));
-      setText(el.querySelector(".ammo small") as HTMLElement, `/${size}`);
+      setText(el.querySelector(".ammo small") as HTMLElement, `/${reserve}`);
     });
 
     // Crosshair spreads with movement and hip fire.

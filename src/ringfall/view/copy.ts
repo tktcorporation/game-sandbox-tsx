@@ -20,6 +20,8 @@ export type TermId =
   | "gate"
   | "relayBox"
   | "warehouse"
+  | "ammo"
+  | "refill"
   | "islandGuard"
   | "core"
   | "front"
@@ -88,6 +90,10 @@ export const TERM = {
   gate: "門",
   relayBox: "中継ボックス",
   warehouse: "倉庫",
+  /** The rounds a gun fires, of three kinds (`AMMO`, glossary 弾). */
+  ammo: "弾",
+  /** Buying the next raid's rounds up to the cap at the shelves (glossary 補充). */
+  refill: "補充",
   islandGuard: "島の守り",
   core: "核",
   front: "前線",
@@ -211,6 +217,8 @@ export const TERM = {
 
 /** Full live phrases built from TERM. */
 export const PHRASE = {
+  /** The magazine is empty and no rounds of its kind are carried. */
+  outOfAmmo: "弾切れ",
   nextWorkshopRaise: `${TERM.nextHand}${TERM.workshop} · ${TERM.raiseLevel}`,
   nextFactoryRaise: `${TERM.nextHand}${TERM.factory} · ${TERM.raiseLevel}`,
   /** Departure opens only at the gate (車両 deleted 2026-11-24). */

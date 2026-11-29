@@ -1,4 +1,4 @@
-import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SORTIE, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
+import { AMMO, ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SORTIE, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
 import { grabZip, zipInReach, zipPoint } from "./zips";
 import { dist2d, groundAt, los, solidAt } from "./geom";
 import { highGround, steepAt, terrainHeight } from "./terrain";
@@ -327,6 +327,12 @@ function openBin(s: State, binIndex: number) {
   }
   if (table.armor.length && nth !== 0 && hashed(s, b, 13) < BIN_GEAR.armor) spill(s, b.x, b.y, b.z, { kind: "armor", rarity: table.armor[nth % table.armor.length] });
   for (let i = 0; i < table.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
+  // A pack of rounds, its kind by the bin's own hash (`AMMO.bin`).
+  {
+    let r = hashed(s, b, 14);
+    const kind = AMMO.bin.find(([, w]) => (r -= w) < 0)?.[0] ?? AMMO.bin[0][0];
+    spill(s, b.x, b.y, b.z, { kind: "ammo", rarity: 0, ammo: { kind, n: AMMO.kinds[kind].pack } });
+  }
   // What the POI's stock puts in this bin for sure (`Poi.stock`): nothing lies loose on the floor.
   if (!b.outside) {
     const own = s.bins.filter((o) => o.poi === b.poi && !o.outside).indexOf(b);
@@ -419,6 +425,14 @@ export function stepLoot(s: State, input: Input) {
     const reach = PLAYER.pickupRange * 1.001;
     const near = lx * lx + lz * lz <= reach * reach && hypot2(lx, lz) < PLAYER.pickupRange && Math.abs(l.pos.y - p.pos.y) < 2;
     if (!near) return true;
+    // Rounds go in up to what may be carried of their kind; what does not fit stays lying.
+    if (l.kind === "ammo" && l.ammo && p.ammo[l.ammo.kind] < AMMO.kinds[l.ammo.kind].cap) {
+      const take = Math.min(l.ammo.n, AMMO.kinds[l.ammo.kind].cap - p.ammo[l.ammo.kind]);
+      p.ammo[l.ammo.kind] += take;
+      l.ammo.n -= take;
+      s.events.push({ t: "pickup", kind: "ammo", rarity: 0, label: `${AMMO.kinds[l.ammo.kind].label} +${take}` });
+      return l.ammo.n > 0;
+    }
     if (l.kind === "heal" && l.heal && p.heals[l.heal] < HEALS[l.heal].max) {
       p.heals[l.heal]++;
       s.events.push({ t: "pickup", kind: "heal", rarity: 1, label: HEALS[l.heal].label });

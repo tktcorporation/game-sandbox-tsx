@@ -1088,6 +1088,10 @@ kbd {
 .slot.low .ammo b {
   color: var(--danger);
 }
+/* No rounds of the gun's kind left beyond the magazine: the reserve in the warning colour. */
+.slot.dry .ammo small {
+  color: var(--danger);
+}
 #toasts {
   display: flex;
   flex-direction: column;
@@ -1923,6 +1927,16 @@ body.touch #hub-close kbd {
   padding: 2px 14px;
   box-shadow: none;
   background: var(--white);
+}
+/* A kind of rounds on the shelves: carried, its cap and issue, and the refill to the cap at the right. */
+#hub .slot.count.ammo .fill {
+  margin-left: auto;
+  font-size: 14px;
+  padding: 4px 12px;
+}
+.hub-list .slot.count.ammo small:nth-of-type(2) {
+  color: var(--muted);
+  font-weight: 500;
 }
 .hub-list .slot.count small:last-child {
   margin-left: auto;

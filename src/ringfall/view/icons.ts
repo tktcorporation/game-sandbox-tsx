@@ -148,4 +148,6 @@ export const rateIcon = (c = "currentColor") => svg(`<path d="M1 4 H6 L8 5.5 L6 
 export const magIcon = (c = "currentColor") => svg(`<path d="M5 1.5 H11 V11 L9.5 14.5 H4.5 L5 11 Z" fill="${c}"/><path d="M5.6 4 H10.4 M5.6 6.5 H10.4 M5.6 9 H10.4" stroke="${alpha(UI.night, 0.7)}" stroke-width="1"/>`, "i-mag", 12);
 
 /** Credits: a coin in the confirm's yellow, before a price or a pay. */
+/** A round: the ammunition's mark (the shelves' and the HUD's counts). */
+export const ammoIcon = (c = "currentColor") => svg(`<path d="M6 6 C6 3 7 1.5 8 1 C9 1.5 10 3 10 6 Z" fill="${c}"/><rect x="5.5" y="6.8" width="5" height="7.7" rx="0.6" fill="${c}"/><path d="M5.5 12.6 H10.5" stroke="${alpha(UI.night, 0.6)}" stroke-width="1"/>`, "i-ammo", 12);
 export const coinIcon = (c: string = UI.hot) => svg(`<circle cx="8" cy="8" r="6.2" fill="${c}"/><circle cx="8" cy="8" r="3.4" fill="none" stroke="${alpha(UI.night, 0.55)}" stroke-width="1.4"/>`, "coin", 12);

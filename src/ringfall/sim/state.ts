@@ -1,4 +1,4 @@
-import { ALLY, DEPOT, SORTIE, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
+import { AMMO, AMMO_KINDS, type AmmoKind, ALLY, DEPOT, SORTIE, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
 import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type NodeId } from "./map";
 import { populate } from "./enemies";
 import { placeParties } from "./world";
@@ -31,6 +31,8 @@ export interface Kit {
   armor: Rarity;
   /** Heals carried: those issued to every raid and those taken from the stash, alike. */
   heals: Record<HealKind, number>;
+  /** Rounds carried of each kind (`AMMO`): those issued to every raid and those taken from the base, alike. */
+  ammo: Record<AmmoKind, number>;
 }
 
 /** The starter weapons with the heals issued to every raid: a new player's kit, and the default for the gates. */
@@ -38,6 +40,7 @@ export const starterKit = (): Kit => ({
   weapons: META.starter.weapons.map((w) => ({ ...w, starter: true })),
   armor: 0,
   heals: { ...META.starter.heals },
+  ammo: { ...AMMO.issued },
 });
 
 export interface Player {
@@ -90,6 +93,8 @@ export interface Player {
   reveal: number; // seconds left of seeing robots through walls
   stepNoise: number; // seconds until the next sprint footstep sound
   heals: Record<HealKind, number>;
+  /** Rounds carried of each kind, past what the magazines hold (`AMMO`): a reload takes from them. */
+  ammo: Record<AmmoKind, number>;
   /** Valuables carried; their worth is the raid's score if the player gets off the island. */
   haul: ValuableKind[];
   /**
@@ -362,7 +367,7 @@ export interface Shockwave {
   allyHit?: boolean;
 }
 
-export type LootKind = "weapon" | "armor" | "heal" | "shard" | "valuable" | "mod";
+export type LootKind = "weapon" | "armor" | "heal" | "shard" | "valuable" | "mod" | "ammo";
 
 export interface Loot {
   id: number;
@@ -371,6 +376,8 @@ export interface Loot {
   heal?: HealKind;
   valuable?: ValuableKind;
   mod?: ModKind;
+  /** Rounds lying there: their kind and how many. */
+  ammo?: { kind: AmmoKind; n: number };
   /** For a part a taken core laid out (`coreReward()`): the node, as a place in `NODES`. One of a node's is taken, by the use key; the rest go with it. */
   choice?: number;
   /** For a valuable: the POI (index) whose bin it came out of, kept through the bag (`Player.haulAt`). */
@@ -434,7 +441,8 @@ export type GameEvent =
   | { t: "wipe" }
   | { t: "reload"; time: number }
   | { t: "reloaded" }
-  | { t: "dry" }
+  /** The trigger on an empty magazine; `empty`: no rounds of its kind are carried either. */
+  | { t: "dry"; empty: boolean }
   /** A slide; `chain` when a landing with the crouch held slid on. */
   | { t: "slide"; chain?: boolean }
   | { t: "jump" }
@@ -1032,6 +1040,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
       reveal: 0,
       stepNoise: 0,
       heals: { ...kit.heals },
+      ammo: Object.fromEntries(AMMO_KINDS.map((k) => [k, Math.max(0, Math.min(AMMO.kinds[k].cap, kit.ammo?.[k] ?? 0))])) as Record<AmmoKind, number>,
       haul: [],
       haulAt: [],
       mods: [],

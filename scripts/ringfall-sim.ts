@@ -42,7 +42,7 @@ import { SHIP_SQUAD, bagLoad, bagUsed, makeRoom, useTarget } from "../src/ringfa
 import { bodyCenter, damageEnemy, eyePos, fireRay, magSize, robotGear, weakPoint } from "../src/ringfall/sim/combat";
 import { lookAngles } from "../src/ringfall/sim/geom";
 import { forward } from "../src/ringfall/sim/state";
-import { build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { ammoShort, buyAmmo, fillAmmo, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { rivalHold } from "../src/ringfall/sim/holds";
 import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashCap } from "../src/ringfall/meta/hideout";
 import { BIN_VALUABLES, CONQUEST, CORE, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT, type ValuableKind } from "../src/ringfall/sim/config";
@@ -50,7 +50,7 @@ import { blankIsland, islandHolds, applyRaid, holds, playerNodes, type RaidDay }
 import { ROUTE_SHORES } from "../src/ringfall/meta/neighbours";
 import { binHolds, garrison, isVaultGuard } from "../src/ringfall/sim/island";
 import { kill } from "../src/ringfall/sim/combat";
-import { META } from "../src/ringfall/sim/config";
+import { AMMO, META } from "../src/ringfall/sim/config";
 import { fireRange } from "../src/ringfall/sim/awareness";
 import { nextSeed } from "../src/ringfall/meta/profile";
 import { raidDay, unfreeable } from "../src/ringfall/meta/island";
@@ -374,6 +374,52 @@ function checkGoldReload(): string | null {
   step(s, inp, false);
   if (s.stats.kills !== 1) return `gold reload scenario: expected a kill, got ${s.stats.kills}`;
   if (w.mag !== magSize(w)) return `gold reload scenario: magazine ${w.mag} of ${magSize(w)} after a kill`;
+  return null;
+}
+/**
+ * Rounds (docs/ringfall/ammo.md): a raid carries the issued ones and the base's up to a kind's cap,
+ * a refill buys the base's up to it, a reload takes from what is carried and cannot start with none,
+ * what is left comes home alive and is lost with a wipe, and a save keeps the count.
+ */
+function checkAmmo(): string | null {
+  const p0 = newProfile();
+  const bare = takeKit(p0, emptyLoadout());
+  if (JSON.stringify(bare.kit.ammo) !== JSON.stringify(AMMO.issued)) return `ammo scenario: a profile with none took ${JSON.stringify(bare.kit.ammo)}`;
+  const rich = { ...p0, cash: 100_000 };
+  const filled = fillAmmo(rich, "light");
+  if (!filled || filled.ammo.light !== AMMO.kinds.light.cap - AMMO.issued.light || ammoShort(filled, "light").n !== 0) return `ammo scenario: a refill left ${filled?.ammo.light}`;
+  if (filled.cash !== rich.cash - (AMMO.kinds.light.cap - AMMO.issued.light) * AMMO.kinds.light.price) return "ammo scenario: a refill cost the wrong price";
+  const packed = buyAmmo(filled, "light")!;
+  const t = takeKit(packed, emptyLoadout());
+  if (t.kit.ammo.light !== AMMO.kinds.light.cap || t.profile.ammo.light !== AMMO.kinds.light.pack) return `ammo scenario: a raid took ${t.kit.ammo.light} and left ${t.profile.ammo.light}`;
+  if (fillAmmo({ ...p0, cash: 0 }, "heavy")) return "ammo scenario: a refill with no cash bought rounds";
+  // Reloads take from what is carried.
+  const s = newRun(5, t.kit);
+  s.phase = "play";
+  s.enemies = [];
+  const pl = s.player;
+  const w = { kind: "pike" as const, rarity: 0 as const, mag: 0 };
+  pl.weapons = [w, null];
+  pl.slot = 0;
+  pl.ammo.light = 5;
+  const inp = idleInput();
+  inp.reload = true;
+  for (let i = 0; i < 300; i++) step(s, i === 0 ? inp : idleInput(), false);
+  if (w.mag !== 5 || pl.ammo.light !== 0) return `ammo scenario: a reload with 5 rounds left a magazine of ${w.mag} and ${pl.ammo.light} carried`;
+  w.mag = 0;
+  step(s, inp, false);
+  if (pl.reload > 0) return "ammo scenario: a reload started with no rounds carried";
+  // Home alive with what is left; nothing with a wipe.
+  pl.ammo.heavy = 7;
+  s.outcome = "extracted";
+  const home = settle(t.profile, s).profile;
+  if (home.ammo.heavy !== 7 || home.ammo.light !== AMMO.kinds.light.pack) return `ammo scenario: home alive with ${JSON.stringify(home.ammo)}`;
+  s.outcome = "dead";
+  const lost = settle(t.profile, s).profile;
+  if (lost.ammo.heavy !== 0) return `ammo scenario: a wipe brought ${lost.ammo.heavy} heavy rounds home`;
+  const again = parseProfile(JSON.parse(JSON.stringify(home)));
+  if (JSON.stringify(again?.ammo) !== JSON.stringify(home.ammo)) return "ammo scenario: a save did not keep the rounds";
+  if (JSON.stringify(parseProfile(JSON.parse(JSON.stringify({ ...home, v: 60 })))?.ammo) !== JSON.stringify({ light: 0, heavy: 0, shell: 0 })) return "ammo scenario: a v60 save loaded with rounds";
   return null;
 }
 /** The arc deals its damage as it is: facing bonuses (ambush, back) belong to weapon hits. */
@@ -3700,7 +3746,7 @@ function checkFront(): string | null {
  * landed and bound for it, which takes it back when nobody holds it. Nodes stay as the battle ended.
  */
 /** The profile's version (`Profile.v`): what a new profile is, and what every older save loads as. Raised here with each migration. */
-const SAVE_V = 60;
+const SAVE_V = 61;
 
 /** A new profile on an island all the enemy's: a new island starts with the four shores (`ROUTE_SHORES`) the player's, which the scenarios about one node's taking leave out. */
 const bareProfile = (seed?: number): Profile => ({ ...newProfile(seed), poiState: blankIsland() });
@@ -3986,7 +4032,7 @@ function checkBattle(): string | null {
 // `RINGFALL_SIM_CHECK=checkFront,checkIsland` runs only the checks named and stops after them: for mending one.
 const onlyChecks = process.env.RINGFALL_SIM_CHECK?.split(",") ?? null;
 const broken: string[] = [];
-for (const check of [checkFront, checkPushPull, checkBattle, checkSupport, checkSortie, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
+for (const check of [checkFront, checkPushPull, checkBattle, checkSupport, checkSortie, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkAmmo, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
   let err: string | null | undefined;
   if (onlyChecks && !onlyChecks.includes(check.name)) continue;
   try {
