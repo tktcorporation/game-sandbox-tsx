@@ -307,7 +307,8 @@ function openBin(s: State, binIndex: number) {
   spillBinMod(s, b);
   // Cores lie only at the deep POIs: in their vaults and top bins.
   const tier = lootTier(b.poi);
-  const deep = !b.outside && tier >= CORE.tier;
+  // (A top bin stands outside its POI's ground, in `EXTRA_BINS`, and is deep by the POI whose table it names.)
+  const deep = tier >= CORE.tier && (b.top || !b.outside);
   if (b.vault) {
     const [kind, rarity] = VAULT.weapon[Math.floor(rand(s) * VAULT.weapon.length)];
     spill(s, b.x, b.y, b.z, { kind: "weapon", rarity, weapon: { kind, rarity, mag: -1 } });

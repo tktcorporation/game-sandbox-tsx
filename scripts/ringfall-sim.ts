@@ -1881,6 +1881,23 @@ function checkHideout(): string | null {
       if (bin.vault ? got.includes("core") !== core : got.length !== 1 || !BIN_VALUABLES[tier].some(([k]) => k === got[0])) return `hideout scenario: ${id}'s ${bin.vault ? "vault" : "bin"} (tier ${tier}) held ${got.join(",")}`;
     }
   }
+  // The top bins: cores among what those of a deep POI hold, none from a shallow one's.
+  for (const deepTop of [true, false]) {
+    const open = padRun();
+    const tops = open.bins.filter((o) => o.top && (TIER[POIS[o.poi].id as NodeId] ?? 0) >= CORE.tier === deepTop);
+    if (!tops.length) return `hideout scenario: no top bin at a ${deepTop ? "deep" : "shallow"} POI`;
+    const got: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const bin = tops[i % tops.length];
+      bin.open = false;
+      open.loot = [];
+      open.player.search = { bin: open.bins.indexOf(bin), t: 99 };
+      open.player.pos = { x: bin.x, y: bin.y, z: bin.z };
+      step(open, idleInput(), false);
+      got.push(...open.loot.flatMap((l) => (l.kind === "valuable" && l.valuable ? [l.valuable] : [])));
+    }
+    if (got.includes("core") !== deepTop || got.length !== 40) return `hideout scenario: 40 top bins at ${deepTop ? "deep" : "shallow"} POIs held ${got.filter((k) => k === "core").length} cores of ${got.length}`;
+  }
   const seeded = bareProfile(4321);
   const after = settle(seeded, newRun(seeded.seed)).profile;
   if (after.seed === seeded.seed) return "hideout scenario: the next raid's seed did not move on";
