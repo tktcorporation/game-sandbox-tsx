@@ -1790,8 +1790,8 @@ async function warShots(pg, phone, tag) {
   if (!th.battle.threat.includes("quarry")) errors.push(`war: robots at the quarry's core set no threat (${JSON.stringify(th.battle.threat)})`);
   await draw(pg);
   await pg.screenshot({ path: tag(3, "war-threat-edge") });
-  const mark = await pg.evaluate(() => [...document.querySelectorAll(".threat-mark")].filter((e) => e.style.display !== "none").map((e) => e.getBoundingClientRect()));
-  if (mark.length !== 1) errors.push(`war: ${mark.length} threat marks on the screen`);
+  // No arrow on the screen's edge points at it (removed 2026-11-29: the player could not tell what it meant); the core and the map pulse.
+  if (await pg.locator(".threat-mark").count()) errors.push("war: a threat arrow is drawn");
   await look(q.x + 26, q.y + 9, q.z + 30, q.x, q.y + 3, q.z);
   await pg.evaluate(() => window.advanceTime(400));
   await pg.screenshot({ path: tag(4, "war-threat-core") });
@@ -1919,9 +1919,9 @@ if (part("battle")) for (const phone of [false, true]) {
   await draw(pg);
   await pg.screenshot({ path: tag(7, "objective-front") });
   const hud = await pg.evaluate(() => ({ own: Number(document.querySelector("#island-row .tug-n.own")?.textContent), all: document.querySelector("#island-row .tug")?.getAttribute("aria-label"), text: document.getElementById("island-row").textContent }));
-  // A raid of the island has no time limit: the card shows no clock.
-  const deadline = await pg.evaluate(() => document.querySelector("#obj-raid .deadline")?.textContent ?? "");
-  if (hud.own !== 2 || hud.all !== "2 / 21" || hud.text.trim() !== "219" || deadline) errors.push(`battle: the HUD's row reads ${JSON.stringify(hud)}, the card's clock "${deadline}"`);
+  // A raid of the island has no time limit: no clock (only a sortie shows one, in the bar's place).
+  const deadline = await pg.locator("#island-row .sortie-clock").count();
+  if (hud.own !== 2 || hud.all !== "2 / 21" || hud.text.trim() !== "219" || deadline) errors.push(`battle: the HUD's row reads ${JSON.stringify(hud)}, ${deadline} clocks`);
   const st = await readOf(pg);
   if (st.battle.squads.filter((q) => q.side === 0).length < 2) errors.push(`battle: ${st.battle.squads.filter((q) => q.side === 0).length} of the player's squads at the start (the turrets at two nodes)`);
   // A fight in front of the player: the player's squad on the left, the enemy's on the right.
@@ -2008,8 +2008,7 @@ if (part("push")) for (const phone of [false, true]) {
   if (!st.battle.risk.includes("waterworks")) errors.push(`push-pull: the waterworks is not at risk with the counter-attack on its way (${JSON.stringify(st.battle.risk)})`);
   await stand(away.x, away.z, -Math.PI / 2);
   await pg.evaluate(() => window.advanceTime(300));
-  const arrow = await pg.evaluate(() => [...document.querySelectorAll(".threat-mark")].filter((e) => e.style.display !== "none").map((e) => e.className));
-  if (!arrow.length) errors.push("push-pull: no arrow points at the waterworks while the counter-attack walks to it");
+  if (await pg.locator(".threat-mark").count()) errors.push("push-pull: an arrow is drawn for the counter-attack");
   await pg.screenshot({ path: tag(1, "counter-arrow") });
   if (!phone) await pg.screenshot({ path: tag(3, "risk-bar"), clip: { x: 1280 / 2 - 260, y: 0, width: 520, height: 120 } });
   const risk = await pg.evaluate(() => document.querySelector("#island-row .tug.at-risk") !== null);

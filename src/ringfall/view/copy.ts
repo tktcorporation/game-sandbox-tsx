@@ -224,6 +224,11 @@ export const PHRASE = {
   /** A sortie's results: the core taken, or the holding held against it. */
   sortieTaken: TERM.captureCore,
   sortieHeld: "攻めきれず",
+  /** A sortie's clock under the compass: the time left before it ends and the player is taken back; once the core is taken, what comes when it runs out. */
+  sortieLeft: "攻めの残り",
+  sortieAfter: `${TERM.captureCore}済み · 時間で戻る`,
+  /** The toast a minute before a sortie ends. */
+  sortieMinute: "あと 1 分で戻る",
   factoryRaiseReady: `${TERM.factory} · ${TERM.raiseLevelReady}`,
   sideWorkshop: TERM.workshop,
   sideFactory: TERM.factory,

@@ -278,13 +278,14 @@ the enemy before any attacks. Walking a link in the world a battle squad goes in
 of the node the player attacks (a front node whose core is within `rally.near`, or the core being
 captured) come round its core (task `rally`, `Battle.rally`). The enemy's robots at a core of the
 player's set `Battle.threat` (event `nodeThreat`): the core pulses red in the world and on the
-map, and a red arrow at the screen's edge points to it (`threatMarks()` in `hud.ts`). A node that
+map (the red arrow at the screen's edge that pointed to it, and to a counter-attack and a siege's
+wave on their way, was **removed**, code deleted 2026-11-29: the player could not tell what it
+meant; the red marks of the direction a hit came from stay). A node that
 turns the player's draws a counter-attack (`COUNTER`, `dueCounter()` in `front.ts`, `Battle.counters`):
 `COUNTER.delay` seconds on a squad lands bound for it (event `counter`, `BattleSquad.counter`; named for
 an AI player at once, as any squad bound for a holding of the player's, and told so), on top
 of the enemy's limit; `atRisk()` gives the player's nodes an enemy squad is bound for or is taking
-(a slower pulse on the map, the core and the bar's blue end), `countered()` those a landed
-counter-attack walks to (a smaller arrow at the screen's edge). `Battle.left` keeps the nodes as the
+(a slower pulse on the map, the core and the bar's blue end). `Battle.left` keeps the nodes as the
 player left, so the results tell the battle after leaving from the raid.
 `view/battle.ts` draws the battle from afar: the landing craft and their beams, the battle's
 robots past `thingsFar` and the squads that are numbers out to the fog as instanced figures
