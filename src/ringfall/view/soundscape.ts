@@ -467,6 +467,9 @@ export class Soundscape {
         break;
       case "land":
         sfx.land(e.speed);
+        // Both boots on what is underfoot, so a landing on gravel crunches and on a deck rings.
+        sfx.footstep(footSurface(p.pos.x, p.pos.z, p.pos.y), Math.min(1, 0.5 + e.speed * 0.05), 0);
+        this.stride = 0;
         break;
       case "pickup":
         if (e.kind === "shard") sfx.shard();

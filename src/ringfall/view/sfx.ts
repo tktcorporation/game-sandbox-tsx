@@ -297,11 +297,11 @@ export const sfx = {
   footstep(surface: FootSurface, pace: number, foot: number) {
     const k = vary(1, 0.06) * (foot ? 0.96 : 1.04);
     me(0.12, () => {
-      tone(110 * k, 0.05, { type: "sine", to: 70, vol: 0.22 * pace });
-      tone(220 * k, 0.03, { type: "triangle", to: 150, vol: 0.05 * pace });
+      tone(110 * k, 0.05, { type: "sine", to: 70, vol: 0.12 * pace });
+      tone(220 * k, 0.03, { type: "triangle", to: 150, vol: 0.06 * pace });
       if (surface === "hard") {
-        hiss(0.018, { freq: 2600 * k, q: 2.5, vol: 0.22 * pace });
-        hiss(0.05, { freq: 1300 * k, q: 1.2, vol: 0.09 * pace, at: 0.012 });
+        hiss(0.018, { freq: 2600 * k, q: 2.5, vol: 0.4 * pace });
+        hiss(0.05, { freq: 1300 * k, q: 1.2, vol: 0.2 * pace, at: 0.012 });
       } else if (surface === "gravel") {
         for (let i = 0; i < 4; i++) hiss(0.012, { freq: vary(3800, 0.25), q: 4, vol: vary(0.16, 0.3) * pace, at: i * 0.017 + Math.random() * 0.01 });
         hiss(0.07, { freq: 1500 * k, q: 1, vol: 0.06 * pace, at: 0.01 });
@@ -313,8 +313,8 @@ export const sfx = {
         tone(340 * k, 0.12, { type: "sine", vol: 0.05 * pace });
         tone(820 * k, 0.07, { type: "sine", vol: 0.025 * pace });
       } else {
-        hiss(0.06, { freq: 800 * k, q: 1.2, vol: 0.13 * pace });
-        hiss(0.03, { freq: 2200 * k, q: 2, vol: 0.05 * pace, at: 0.01 });
+        hiss(0.06, { freq: 800 * k, q: 1.2, vol: 0.26 * pace });
+        hiss(0.03, { freq: 2200 * k, q: 2, vol: 0.1 * pace, at: 0.01 });
       }
     }, 0.06, FOOT_GAIN[surface]);
   },
@@ -797,7 +797,7 @@ export const sfx = {
   },
   /** The harbor: a buoy's bell out on the old sea floor, rocked by the wind. */
   buoy(pos: P3) {
-    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.3 }, () => {
+    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.24 }, () => {
       const f = vary(520, 0.04);
       for (const [k, v, d] of [
         [1, 0.05, 2.2],

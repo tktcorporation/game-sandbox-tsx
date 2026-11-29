@@ -736,7 +736,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   kind stops for them. The HUD measures the compass only when its size changes. None of it changes what robots see (`SIGHT` is far
   inside every tier's fog). `audio.ts` is the sound engine (buses, reverb, voice cap,
   positional voices) and runs on any `BaseAudioContext`; `sfx.ts` holds every cue; `soundscape.ts`
-  puts the listener at the camera, tests walls with a few `los()` rays a frame, plays nearby robots'
+  puts the listener at the camera, tests walls with a few `los()` rays a frame, plays the player's own footfalls by what is underfoot (`footSurface()`) and the rounds striking the world, plays nearby robots'
   steps, the wind, the extraction craft and the ambience, and turns `state.events` into cues.
   `soundcheck.ts` is the `?sfx` panel; `npm run sfx:ringfall` renders every cue offline and fails on
   silent, NaN or clipping ones, and on a cue outside its tier's loudness (`TIERS`, LUFS) or out of
