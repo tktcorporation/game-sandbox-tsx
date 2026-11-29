@@ -111,6 +111,12 @@ function garrisonGround(s: State, reach: number, aim: number): Avoid | undefined
 /** Seconds a fighting robot may stay out of sight before the bot stops waiting for it. */
 const GIVE_UP = 25;
 
+/**
+ * Seconds into a raid past which the bot takes on no more POIs or cores and leaves: a raid has
+ * no time limit, and a player who has been out this long goes home with what they have.
+ */
+const LONG_RAID = 1200;
+
 /** Seconds without headway on a core's meter (or twice that on the way to it) before the bot leaves it. */
 const CORE_GIVE_UP = 60;
 
@@ -712,12 +718,12 @@ export class Bot {
   /**
    * The POI to take next: the nearest one not yet cleared in the region it dropped into, those on
    * the front first, until the bot has cleared as many as its skill dares (`Skill.raid`) or
-   * captured as many cores (`Skill.capture`). The titan's
+   * captured as many cores (`Skill.capture`), or the raid has run past `LONG_RAID`. The titan's
    * landing pad comes only last, and only for a bot that takes on every POI. -1 means it
    * is time to leave.
    */
   private nextPoi(s: State): number {
-    if (s.stats.cleared.length >= this.skill.raid) return -1;
+    if (s.time > LONG_RAID || s.stats.cleared.length >= this.skill.raid) return -1;
     // The cores it meant to take are taken: home with them, as a wipe now would lose them.
     if (s.stats.captured.length >= this.cores(s)) return -1;
     // The raiders are down: cut the raid short, as soon as the POIs it promised itself are halved.
@@ -761,7 +767,7 @@ export class Bot {
     const left = (p.hp + p.shield) / (PLAYER.hp + PLAYER.shieldByTier[p.armor]);
     const spent = (left < 0.6 && !pickHeal(s)) || p.selfRevive <= 0 || this.raidersIn;
     // As many cores a raid as its skill dares (`Skill.capture`), and none once it is spent.
-    if (spent || s.stats.captured.length >= this.cores(s)) return -1;
+    if (spent || s.time > LONG_RAID || s.stats.captured.length >= this.cores(s)) return -1;
     // Only a node whose garrison's plates its best gun pierces: holding the core against more of them takes that.
     const open = NODES.map((n, i) => ({ n, i })).filter(({ n, i }) => front[i] && n.region === s.region && !this.coreLeft.has(i) && s.cleared[poiIndex(n.id)] && TIER[n.id] <= pierce(s));
     open.sort((a, b) => dist2d(a.n.core, p.pos) - dist2d(b.n.core, p.pos));

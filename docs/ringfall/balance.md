@@ -518,25 +518,25 @@ level          beginner       casual         good
 island campaign: a month on one profile per skill, the network carried (scripts/ringfall-campaign.ts)
 30 consecutive days per skill on one profile (scripts/ringfall-campaign.ts). n: nodes of the 21 the player holds at the end of the day; s: the enemy's strength the next raid plays at (0 to 2, from the nodes it holds); f: the factory's level (of 8)
 skill     day 5      day 10     day 20     day 30     alive  n(mean)  n(max)  tier 0-3: first day held days in                                
-beginner  n11 s2 f3  n21 s2 f5  n21 s2 f8  n21 s2 f8  73%    17.7     21      1/1/1/1                  reservoir 23 harbor 2 city 2 launch 3  
-casual    n6 s1 f3   n16 s2 f5  n21 s2 f8  n21 s2 f8  77%    16.8     21      1/1/1/1                  reservoir 18 harbor 2 city 6 launch 4  
-good      n5 s1 f3   n12 s2 f4  n21 s2 f7  n21 s2 f8  63%    15.5     21      1/1/1/1                  reservoir 19 harbor 1 city 4 launch 6  
+beginner  n11 s2 f3  n21 s2 f5  n21 s2 f8  n21 s2 f8  77%    17.7     21      1/1/1/1                  reservoir 23 harbor 2 city 2 launch 3  
+casual    n6 s1 f3   n16 s2 f5  n21 s2 f8  n21 s2 f8  80%    16.9     21      1/1/1/1                  reservoir 19 harbor 2 city 6 launch 3  
+good      n5 s1 f3   n12 s2 f4  n21 s2 f7  n21 s2 f8  67%    15.5     21      1/1/1/1                  reservoir 20 harbor 1 city 3 launch 6  
 front     nodes gained / lost overnight  raid min (med)
 beginner  28 / 2                         4.9
-casual    25 / 0                         5.7
-good      27 / 1                         7.4
+casual    25 / 0                         5.0
+good      27 / 1                         7.0
 push-pull changed hands raid / after leaving         days gained / lost  all held (longest run)
 beginner  12 / 22                                    9 / 1               21
-casual    15 / 14                                    10 / 2              17
-good      13 / 19                                    9 / 1               17
-nodes by day (base 36: a 10, b 11...): beginner 5689b8aghlllllllllllllllllllll / casual 6687679cdgikklllllllllllllllll / good 556555567cegilllllllllllllllll
+casual    15 / 14                                    10 / 2              18
+good      12 / 20                                    9 / 1               17
+nodes by day (base 36: a 10, b 11...): beginner 5689b8aghlllllllllllllllllllll / casual 6687679cdgikllllllllllllllllll / good 556555567cegilllllllllllllllll
 harbor nodes by day: beginner 000000066666666666666666666666 / casual 000000256666666666666666666666 / good 000000000566666666666666666666
 city nodes by day: beginner 122244444555555555555555555555 / casual 122210000355555555555555555555 / good 111000000002455555555555555555
-launch nodes by day: beginner 113332223555555555555555555555 / casual 111112222224455555555555555555 / good 111111123333355555555555555555
+launch nodes by day: beginner 113332223555555555555555555555 / casual 111112222224555555555555555555 / good 111111123333355555555555555555
 deepest tier by day: beginner 333333333333333333333333333333 / casual 333322233333333333333333333333 / good 333222222333333333333333333333
-best gun carried by day (0 common to 3 legendary): beginner 022122123311111111001000000000 / casual 020222333333333000001110000000 / good 020202222233333333001000000000
+best gun carried by day (0 common to 3 legendary): beginner 022122123311111111001000000000 / casual 020222333333333000001110000000 / good 020202222233033333001000000000
 strength by day: beginner 111121122222222222222222222222 / casual 111111122222222222222222222222 / good 111111111222222222222222222222
-factory by day: beginner 122334445566677778888888888888 / casual 122333444556667778888888888888 / good 122333334444556677778888888888
+factory by day: beginner 122334445566677778888888888888 / casual 122333444556667778888888888888 / good 122333334445556677778888888888
 front on day 30 (beginner): -
 front on day 30 (casual): -
 front on day 30 (good): -
@@ -1260,3 +1260,5 @@ AI の島を 30 日に入れた変更（`scripts/ringfall-campaign.ts` と `meta
 帰り方を減らした変更（脱出地点は地域ごとに乗り物 1 つ：発煙筒の台地と、待つだけの廃村・渓谷の底を消し、機械都市の北端は呼ぶ回収機にした。発煙筒、`needsFlare`、`Player.flares`、煙も消した。高い建物の最上階の箱は `Bin.top` として残る）：脱出地点の周りに遮蔽を置かない範囲が減り、貯水池の遮蔽が 3 個増えた（2712 → 2715）。ボットは地域の乗り物で帰り、ダム湖では初心者と、タイタンが残る間と、レイダーが降りた後は野営地へ歩いて帰る（exit 列の home）。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 108.2 秒、変更後が 104.3 秒。ハッシュは 5c61f3e4f47b → 098ce3d32277（世界とボットの帰り方が変わるので 10 本とも変わる）。ダム湖の 6 周の表では、初心者と普通が 6/6、上手いが 4/6 で野営地から生還した。30 周の表は、資源を 3 種類にする変更の後にまとめて取り直す。
 
 回収品を 3 種類の数にした変更（`VALUABLES` は部品・回路・コア、箱の中身は拠点の段、`Profile.res`、セーブは v60。拠点ごとの回収品の表と `BOOST`、中継ボックスの `stashRoom` / `stashWant` を消した）：箱の中身が変わるので 10 本とも結果が変わる。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 82.0 秒、変更後が 79.7 秒。ハッシュは 098ce3d32277 → aab91d401995。ゲート全体（`RINGFALL_SIM_JOBS=1 npm run sim:ringfall -- 30`）は 2 コアの機械で 58 分 40 秒で、表はこの回の記録に差し替えた。
+
+島のレイドの時間の上限を外した変更（`stepBattle()` の時間切れと `timeUp`、HUD の残り時間と次の増援の秒数を消し、ボットは `LONG_RAID` = 1200 秒を過ぎたら次の拠点も核も取らずに帰る）：ベンチの 10 本はどれも 1200 秒の手前で終わるので結果は変わらない。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 93.8 秒、変更後が 87.2 秒（2 コアの機械で他の処理と重なった値）。ハッシュは aab91d401995 のまま。表（ゲートの周は陣取り戦を持たない）は変わらず、変わるのは島の 1 か月だけで、上の記録を取り直した。前は 25 分で時間切れ（全滅）になっていた周が、今はボットが自分で帰るので、生還が少し上がった（beginner 73 → 77%、casual 77 → 80%、good 63 → 67%）。

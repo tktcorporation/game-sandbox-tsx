@@ -598,9 +598,6 @@ export class Hud {
         else this.toast(`${coreIcon(e.side === 0 ? SIDE.own : SIDE.enemy)}${name}`, e.side === 0 ? 1 : 0, 4000);
         break;
       }
-      case "timeUp":
-        this.banner("時間切れ");
-        break;
       case "ultReady":
         this.toast(isTouch() ? "離脱ジャンプ" : "<kbd>Z</kbd> 離脱ジャンプ", 3);
         break;
@@ -686,12 +683,10 @@ export class Hud {
     // Worth only once something is carried: an empty "回収 0" is noise on a fresh spawn.
     const worth = haulAndSentWorth(s);
     setHtml($("obj-bag"), `バッグ ${bagCells}${bagLoad(p)}/${BAG.slots}${worth ? `<span class="worth">・回収 ${worth}</span>` : ""}`);
-    // The raid's deadline is the battle's end (past it the raid ends as a wipe), as a clock; the next
-    // reinforcements as their mark and seconds; a raid above 強度 0 says so first.
-    const left = s.battle ? Math.max(0, s.battle.end - s.time) : s.sortie ? Math.max(0, s.sortie.end - s.time) : null;
+    // A raid of the island has no time limit and shows no clock; a sortie's runs out, and then it ends alive.
+    const left = s.sortie ? Math.max(0, s.sortie.end - s.time) : null;
     const raid = s.phase === "play" && left !== null ? `<span class="deadline">${clockIcon()}<b>${clock(left)}</b></span>` : "";
-    const next = s.phase !== "play" || s.reinforceT >= 60 ? "" : `<span class="reinforce${s.reinforceT > 0 ? "" : " now"}">${reinforceIcon()}${s.reinforceT > 0 ? `<b>${Math.ceil(s.reinforceT)}</b>` : ""}</span>`;
-    setHtml($("obj-raid"), raid + next);
+    setHtml($("obj-raid"), raid);
     $("obj-raid").classList.toggle("late", left !== null && left < 120);
     this.islandRow(s);
 
@@ -1048,8 +1043,7 @@ export class Hud {
     setHtml(st, word ? `${eyeIcon("currentColor", worst === 3 && !tracked && anyLost)}${word}` : "");
     st.className = worst === 3 && !tracked && anyLost ? "lost" : worst === 3 ? "engaged" : worst === 2 ? "alert" : "";
     // Calm fold (ux-design Round 8): primary step stays; exits / stealth already empty when quiet.
-    const late = s.battle ? s.battle.end - s.time < 120 : false;
-    $("objective").classList.toggle("calm", s.phase === "play" && !word && !$("obj-exits").innerHTML && !late);
+    $("objective").classList.toggle("calm", s.phase === "play" && !word && !$("obj-exits").innerHTML);
   }
 
   /**

@@ -3902,17 +3902,6 @@ body.touch #obj-raid .short {
   gap: 12px;
   align-items: baseline;
 }
-#obj-raid .reinforce {
-  color: var(--foe-soft);
-}
-#obj-raid .reinforce.now .ico {
-  animation: reinforce-now 0.8s ease-in-out infinite alternate;
-}
-@keyframes reinforce-now {
-  to {
-    opacity: 0.3;
-  }
-}
 #obj-exits div {
   display: flex;
   align-items: baseline;

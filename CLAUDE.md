@@ -236,8 +236,11 @@ nodes taken back stay as they were, the stars move the trophies and 核 · 制�
 for `SORTIE_META.regrow` days. `npx tsx scripts/ringfall-sortie-settle.ts` checks it (`checkSortieSettle()`).
 A raid of the island is one battle (陣取り戦, `sim/battle.ts`, `CONQUEST` in `config.ts`), given by
 `newRun(..., { battle: { factory } })` (`State.battle`); a raid without it, as the sim gate's tables
-play, has none. It lasts `CONQUEST.time` seconds, the raid's time limit (`timeUp`: still out is a
-wipe); there are no points and no winner: whoever holds each node as it ends holds it the next day.
+play, has none. It goes on for as long as the raid does: a raid has no time limit and the HUD
+shows no clock (the limit, its 時間切れ and the next reinforcements' seconds on the HUD were
+**removed**, code deleted 2026-11-29; revive from Git history, not a feature flag); a raid ended
+sooner has the rest reckoned to `CONQUEST.time` (`finishBattle()`). There are no points and no
+winner: whoever holds each node as it ends holds it the next day.
 Squads (`BattleSquad`) come out of the nodes: the player's from the camp's factory (`FACTORY`,
 `Profile.factory`, built at its station like a hideout module, `buildFactory()`), the enemy's the
 more the more it holds (also from `NET_EDGE`, the nodes whose `POI_DEFS` name a landing ground, and in answer to the player's ground), and the
