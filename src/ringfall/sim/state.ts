@@ -1,4 +1,4 @@
-import { ALLY, BOOST, DEPOT, SORTIE, SWEEP, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, VALUABLES, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
+import { ALLY, DEPOT, SORTIE, SWEEP, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
 import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type NodeId } from "./map";
 import { populate } from "./enemies";
 import { placeParties } from "./world";
@@ -494,7 +494,7 @@ export type GameEvent =
   | { t: "entryFound"; id: EntryId }
   /** The bag was sent home from a depot: how many valuables, worth how much. */
   /** `left` = bag items not sent (no room); `full` = nothing sent because stash room was 0. */
-  | { t: "deposit"; n: number; value: number; left?: number; room?: number; full?: boolean }
+  | { t: "deposit"; n: number; value: number }
   /** The player chose to leave at a depot, and the countdown started or was broken off. */
   | { t: "leaveStart" }
   | { t: "leaveCancel" }
@@ -673,8 +673,6 @@ export interface State {
   known: ModKind[];
   /** A factor on every mod part's chance: 1, or 0 for a raid without parts (the sim gate's check of their independence). */
   modOdds: number;
-  /** This raid's POI whose bins lean to a rare kind (`BOOST`), as a POI index. */
-  boost: { poi: number; kind: ValuableKind };
   outcome: Outcome | null;
   /** Seconds the player has stood ready in an extraction point. */
   extractTime: number;
@@ -691,14 +689,6 @@ export interface State {
   /** Tools sent home the same way. */
   /** Where each of `sent` came from, as `Player.haulAt`. */
   sentAt: number[];
-  /**
-   * Free stash slots left for depot sends this raid (set at start from the profile after takeKit).
-   * Decremented on each deposit; Infinity when the start omitted it (sim gate). 0 means 倉庫が満杯
-   * and the bag may still leave with the player.
-   */
-  stashRoom: number;
-  /** Wanted valuables at raid start (depot send priority); empty when omitted. */
-  stashWant: Partial<Record<ValuableKind, number>>;
   /** Hunt target valuable this raid (目標); null when none. */
   goal: ValuableKind | null;
   /** Goal progress at raid start: have / need (stash + still wanted). */
@@ -843,29 +833,11 @@ export const idleInput = (): Input => ({
 /** Seconds until a called pickup is there: -1 when it has not been called, 0 once it is there. */
 export const callLeft = (s: State, id: ExtractId) => s.calls[id]?.t ?? -1;
 
-/** A small integer hash, so the boost does not draw on the raid's random numbers. */
+/** A small integer hash, for what must not draw on the raid's random numbers. */
 export function mix(n: number): number {
   let h = Math.imul((n >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
   return (h ^ (h >>> 16)) >>> 0;
-}
-
-/**
- * The POI of `region` whose bins lean rare in the raid started from `seed`, and the kind
- * they lean to: one of its table's kinds of rarity 2 or more.
- */
-export function boostFor(seed: number, region: RegionId): { poi: number; kind: ValuableKind } {
-  const h = mix(seed);
-  const ids = regionOf(region).pois;
-  const poi = poiIndex(ids[h % ids.length]);
-  const rare = POIS[poi].loot.valuable.map(([k]) => k).filter((k) => VALUABLES[k].rarity >= 2);
-  return { poi, kind: rare[(h >>> 8) % rare.length] };
-}
-
-/** Bin weights in the boosted POI: its kind as often as `BOOST.share` times all the rest. */
-export function boosted(table: [ValuableKind, number][], kind: ValuableKind): [ValuableKind, number][] {
-  const total = table.reduce((n, [, w]) => n + w, 0);
-  return [...table.filter(([k]) => k !== kind), [kind, total * BOOST.share + (table.find(([k]) => k === kind)?.[1] ?? 0)]];
 }
 
 /** The explored map's size in cells, over the world's bounds. */
@@ -929,16 +901,6 @@ export interface Start {
    * (方向 A: 工場の部隊). Left out, rival contested hubs stay empty (sim gate / no neighbours).
    */
   defence?: readonly { owner: string; factory: number }[];
-  /**
-   * Free stash slots for 中継ボックス sends this raid. Left out, unlimited (sim gate / campaigns:
-   * deposit never runs there, so hashes stay put when omitted).
-   */
-  stashRoom?: number;
-  /**
-   * Valuables the hideout / factory still want at raid start (for depot send order).
-   * Left out, depot sends in bag order.
-   */
-  stashWant?: Partial<Record<ValuableKind, number>>;
   /** Hunt target for this raid (目標 · n / m). Left out, none. */
   goal?: ValuableKind | null;
   goalHave?: number;
@@ -1147,7 +1109,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     strength,
     known: [...(start.known ?? MOD_START)],
     modOdds: start.noMods ? 0 : 1,
-    boost: boostFor(seed, region),
     outcome: null,
     extractTime: 0,
     calls: {},
@@ -1156,8 +1117,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     depots: depotsOn,
     sent: [],
     sentAt: [],
-    stashRoom: start.stashRoom ?? Infinity,
-    stashWant: { ...(start.stashWant ?? {}) },
     goal: start.goal ?? null,
     goalHave: start.goalHave ?? 0,
     goalNeed: start.goalNeed ?? 0,

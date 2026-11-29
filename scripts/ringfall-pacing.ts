@@ -11,7 +11,7 @@ import { BAG, HIDEOUT, VALUABLES, type ModuleId, type ValuableKind } from "../sr
 import { ENTRIES, REGIONS, type RegionId } from "../src/ringfall/sim/map";
 import type { State } from "../src/ringfall/sim/state";
 import { hideoutDone, MODULES, maxLevel, nextLevel, pouchSlots, stashCap } from "../src/ringfall/meta/hideout";
-import { build, buy, canBuild, hideoutWanted as wanted, newProfile, bestFitValuables, sell, settle, shortfall, stashUsed, type Profile } from "../src/ringfall/meta/profile";
+import { build, buy, canBuild, hideoutWanted as wanted, newProfile, bestFitValuables, sell, sellRes, settle, shortfall, stashUsed, type Profile } from "../src/ringfall/meta/profile";
 
 /** What settle() reads of a raid, kept from each bot run. */
 export type RaidRecord = Pick<State, "outcome" | "extractedAt" | "region" | "time" | "stats" | "sent" | "depots" | "seen"> & {
@@ -81,29 +81,10 @@ function spend(p: Profile): Profile {
       }
     }
   }
-  // Sell gear (the starter weapons are not for sale) and every valuable no level still wants, last entries first so indices hold.
+  // Sell gear (the starter weapons are not for sale), last entries first so indices hold, and every valuable no level still wants.
+  for (let n = p.stash.length - 1; n >= 0; n--) p = sell(p, n);
   const want = wanted(p);
-  for (let n = p.stash.length - 1; n >= 0; n--) {
-    const i = p.stash[n];
-    if (i.t !== "valuable") p = sell(p, n);
-    else if (want[i.kind] < 0) {
-      want[i.kind]++;
-      p = sell(p, n);
-    }
-  }
-  // Leave room for a full bag: what the next levels need comes home to a stash full of what
-  // only later levels need, and is sold at the door. Sell the kinds no next level asks for,
-  // the most plentiful first, until a bag fits.
-  const next: Partial<Record<ValuableKind, number>> = {};
-  for (const m of MODULES) for (const [k, c] of nextLevel(p.hideout, m)?.items ?? []) next[k] = Math.max(next[k] ?? 0, c);
-  while (stashUsed(p) > stashCap(p.hideout) - BAG.slots) {
-    const count: Partial<Record<ValuableKind, number>> = {};
-    for (const i of p.stash) if (i.t === "valuable") count[i.kind] = (count[i.kind] ?? 0) + 1;
-    const spare = (Object.keys(count) as ValuableKind[]).map((k) => [k, count[k]! - (next[k] ?? 0)] as const).filter(([, x]) => x > 0);
-    if (!spare.length) break;
-    const [kind] = spare.reduce((a, b) => (b[1] > a[1] ? b : a));
-    p = sell(p, p.stash.findLastIndex((i) => i.t === "valuable" && i.kind === kind));
-  }
+  for (const k of Object.keys(want) as ValuableKind[]) for (let over = -want[k]; over > 0; over--) p = sellRes(p, k);
   return p;
 }
 

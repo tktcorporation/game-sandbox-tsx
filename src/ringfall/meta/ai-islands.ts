@@ -149,7 +149,7 @@ const nodeSalt = (id: string) => {
  */
 export function aiDefenceParcels(a: AiIsland, salt: number, day: number, held: readonly NodeId[], taken: readonly number[] = []): Parcel[] {
   const gone = new Set(taken);
-  const pool: ValuableKind[] = ["parts", "fuse", "board"];
+  const pool: ValuableKind[] = ["parts", "parts", "circuit"];
   const out: Parcel[] = [];
   held.forEach((id, n) => {
     if (!DEPOTS.some((d) => d.poi === id)) return;

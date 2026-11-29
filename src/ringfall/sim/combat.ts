@@ -354,7 +354,7 @@ function spoils(s: State, e: Enemy, c: Vec3) {
   if (e.kind !== "titan" && rand(s) < 0.12) {
     s.loot.push({ id: s.nextId++, kind: "heal", heal: rand(s) < 0.5 ? "cell" : "syringe", rarity: 1, pos: { ...c }, vel: { x: 0, y: 5, z: 0 }, age: 0 });
   }
-  // Valuables: a chance of parts from most robots, a board from a heavy, data cores from the titan.
+  // Valuables: a chance of parts from most robots, a circuit from a heavy, cores from the titan.
   const scrap = (): ValuableKind[] => {
     let r = rand(s);
     for (const [kind, chance] of ROBOT_DROPS.scrap) if ((r -= chance) < 0) return [kind];

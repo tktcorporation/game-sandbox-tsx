@@ -13,7 +13,7 @@ import { capturedIds, frontNodes, garrisonOf, takeNode, useCore } from "./sim/fr
 import { isAiOwner } from "./sim/holds";
 import { atRisk, battleMarks, departNow, landNow, lostToRaiders, marchSquad, nodePoint, placeBattleSquad, warmLinks } from "./sim/battle";
 import { campSpotAt, newCamp, outOfCamp, stepCamp, walkOut } from "./sim/camp";
-import { analyse, goalKind, goalProgress, needsOrganize, settle, settleSortie, stashRoom, wanted, type Profile, type Settlement } from "./meta/profile";
+import { analyse, goalKind, goalProgress, needsOrganize, settle, settleSortie, type Profile, type Settlement } from "./meta/profile";
 import { leagueChanged, rivalTrophiesLookup, TROPHY, trophiesTable } from "./meta/trophies";
 import { Organize } from "./view/organize";
 import { goalTags, poisWith, pouchSlots } from "./meta/hideout";
@@ -1042,9 +1042,6 @@ function start(go: Launch, from?: State) {
         entry: go.entry,
         island: holds(hub.profile),
         known: hub.profile.known,
-        // Free stash slots after takeKit — 中継ボックス sends only what fits.
-        stashRoom: stashRoom(hub.profile),
-        stashWant: wanted(hub.profile),
         ...((): { goal?: ReturnType<typeof goalKind>; goalHave?: number; goalNeed?: number } => {
           const g = goalKind(hub.profile);
           if (!g) return {};
@@ -1400,7 +1397,6 @@ window.render_game_to_text = () => {
     screen: running ? "game" : !$("results").hidden ? "results" : camping ? "camp" : "title",
     camp: camping ? { panel: hub.station, depart: departing && { walk: departing.walk, ...hub.departure(), start: hub.startPoints().find((q) => q.on) ?? null, starts: hub.startPoints().map((q) => ({ kind: q.kind, id: q.id, region: q.region, open: q.open })), refused: hub.rideRefused(), hint: hub.departHint() }, today: hub.today(), near: campSpotAt({ ...p.pos, yaw: p.yaw })?.id ?? null, weapons: hub.pickedWeapons(), ride: { to: hub.rideTo(), refused: hub.rideRefused() }, marks: hub.marks(), fading } : null,
     profile: { cash: hub.profile.cash, stash: hub.profile.stash.length, raids: hub.profile.raids, hideout: hub.profile.hideout, seed: hub.profile.seed, entries: hub.profile.entries, day: islandDay(hub.profile), poiState: hub.profile.poiState, known: hub.profile.known, factory: hub.profile.factory },
-    boost: { ...s.boost, name: POIS[s.boost.poi].name },
     strength: s.strength,
     mods: p.mods,
     modsAround: s.loot.filter((l) => l.kind === "mod").map((l) => ({ mod: l.mod, x: +l.pos.x.toFixed(1), y: +l.pos.y.toFixed(1), z: +l.pos.z.toFixed(1) })),

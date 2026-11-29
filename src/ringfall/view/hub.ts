@@ -7,7 +7,7 @@ import { armorIcon, entryIcon, coinIcon, dmgIcon, magIcon, rateIcon, checkIcon, 
 import { FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, PLATE, RARITY, VALUABLES, WEAPONS, type EnemyKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind } from "../sim/config";
 import { type Kit } from "../sim/state";
 import { CAMP, DEPOTS, ENTRIES, entryOf, HOME_REGION, NODES, POIS, UNLOCKS, poiIndex, poiRegion, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId, type StationId } from "../sim/map";
-import { armed, build, buildBuying, keepParcels, buildFactory, buy, buyPrice, canBuild, canBuildFactory, shortPrice, factoryNeeded, nextFactory, canStartIn, emptyLoadout, FIRST_ENTRY, isStarter, issuedHeals, healCount, healRoom, kitPicks, needsOrganize, stashUsed, price, recallLoadout, sell, sellPrice, startsIn, takeKit, wanted, wares, type Item, type Loadout, type Profile, type Settlement } from "../meta/profile";
+import { armed, build, buildBuying, keepParcels, buildFactory, buy, buyPrice, canBuild, canBuildFactory, shortPrice, factoryNeeded, nextFactory, canStartIn, emptyLoadout, FIRST_ENTRY, isStarter, issuedHeals, healCount, healRoom, kitPicks, needsOrganize, stashUsed, recallLoadout, sell, sellPrice, sellRes, startsIn, takeKit, wanted, wares, type Item, type Loadout, type Profile, type Settlement } from "../meta/profile";
 // buyPrice / canStartIn used by sourceGuide
 import { maxLevel, MODULES, nextLevel, pouchSlots, sources, stashCap, stillNeeded, type Hideout, type Source } from "../meta/hideout";
 import { saveProfile } from "../meta/storage";
@@ -200,7 +200,7 @@ export function rows(stash: Item[]): StashRow[] {
     }
     out.push({ item, index: [n] });
   });
-  const order = { weapon: 0, armor: 1, key: 2, tool: 3, heal: 4, valuable: 5 };
+  const order = { weapon: 0, armor: 1, heal: 2, valuable: 3 };
   // The starter weapons head the weapons.
   return out.sort((a, b) => order[a.item.t] - order[b.item.t] || Number(isStarter(b.item)) - Number(isStarter(a.item)));
 }
@@ -713,7 +713,7 @@ export class Hub {
       }
     }
     const pick = arg.split(",").map(Number);
-    if (act !== "sell") this.sellConfirm = "";
+    if (act !== "sell-res") this.sellConfirm = "";
     if (act === "close") {
       sfx.click();
       return this.close();
@@ -762,14 +762,20 @@ export class Hub {
       const n = pick[pick.length - 1];
       const it = this.profile.stash[n];
       if (isStarter(it)) return this.render();
+      this.sellConfirm = "";
+      this.reindex([n]);
+      this.set(sell(this.profile, n));
+      sfx.sell();
+    } else if (act === "sell-res") {
+      const kind = arg as ValuableKind;
+      if (!(kind in VALUABLES) || this.profile.res[kind] <= 0) return this.render();
       // A valuable the hideout or the factory still needs is sold only on a second press.
-      if (it?.t === "valuable" && wanted(this.profile)[it.kind] >= 0 && this.sellConfirm !== arg) {
+      if (wanted(this.profile)[kind] >= 0 && this.sellConfirm !== arg) {
         this.sellConfirm = arg;
         sfx.click();
       } else {
         this.sellConfirm = "";
-        this.reindex([n]);
-        this.set(sell(this.profile, n));
+        this.set(sellRes(this.profile, kind));
         sfx.sell();
       }
     } else if (act === "buy") {
@@ -1027,10 +1033,10 @@ export class Hub {
     ];
   }
 
-  /** What a level takes from the stash: each valuable (have / need, and where it is found) and the credits, set apart from its effect. */
+  /** What a level takes from the base: each valuable (have / need, and where it is found) and the credits, set apart from its effect. */
   private cost(items: [ValuableKind, number][], cash: number, button: string): string {
     const p = this.profile;
-    const have = (k: ValuableKind) => p.stash.filter((i) => i.t === "valuable" && i.kind === k).length;
+    const have = (k: ValuableKind) => p.res[k];
     const open = this.sourceKind;
     const rows = items
       .map(([k, n]) => {
@@ -1136,7 +1142,7 @@ export class Hub {
     const gain = next ? `<div class="gain-row">${upIcon()}<b>Lv${lv + 1}</b>${deltaHtml(levels[lv], levels[lv + 1])}</div>` : `<div class="gain-row max">${levels[lv].map((g) => gaugeHtml(g)).join("")}<b>MAX</b></div>`;
     // 倉庫 card: current used / cap with the same bar as the shelves.
     const room = m === "storage" ? `<div class="mod-cap">${capMeter(stashUsed(p), stashCap(p.hideout), warehouseFullNote(p))}</div>` : "";
-    const have = (k: ValuableKind) => p.stash.filter((i) => i.t === "valuable" && i.kind === k).length;
+    const have = (k: ValuableKind) => p.res[k];
     const asked = this.sourceAt?.m === m ? this.sourceAt.kind : null;
     const needs = next
       ? `<div class="ws-needs">${next.items
@@ -1283,6 +1289,7 @@ export class Hub {
     const panel = PANELS[st];
     $("hub-title").textContent = panel.title;
     $("hub-cash").textContent = yen(p.cash);
+    $("hub-res").innerHTML = (Object.keys(VALUABLES) as ValuableKind[]).map((k) => `<span style="color:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}<b>${p.res[k]}</b></span>`).join("");
     $("hub-record").textContent = `${TERM.sortie} ${p.raids} ・ 生還 ${p.extracted}`;
     // Count + capacity bar above the lists (always visible in narrow tabs too).
     $("hub-cap-strip").hidden = !panel.stash;
@@ -1298,13 +1305,16 @@ export class Hub {
     this.fixStart();
     if (panel.stash) {
       const used = new Set([...this.load.weapons, ...(this.load.armor === null ? [] : [this.load.armor])]);
-      const list = rows(p.stash);
+      // At the trader's the valuables held are listed after the gear, each sold one at a press.
+      const held = shop ? (Object.keys(VALUABLES) as ValuableKind[]).filter((k) => p.res[k] > 0).map((k): StashRow => ({ item: { t: "valuable", kind: k }, index: Array.from({ length: p.res[k] }, () => -1) })) : [];
+      const list = [...rows(p.stash), ...held];
       $("hub-stash").innerHTML =
         withSectionHeaders(list, ({ item, index }) => {
+          if (item.t === "valuable") return this.item(item, { act: "sell-res", arg: item.kind, right: `<b>売る ${yen(sellPrice(item))}</b>`, count: index.length, need, warn: this.sellConfirm === item.kind });
           const on = kit && used.has(index[0]);
           // A starter weapon is not for sale: on the trader's side it is a plain line, with no price.
           const fixed = isStarter(item);
-          const right = shop ? (fixed ? "" : `<b>売る ${yen(sellPrice(item))}</b>`) : on ? `<b>持っていく</b>` : item.t === "valuable" ? `<b>${yen(price(item))}</b>` : "";
+          const right = shop ? (fixed ? "" : `<b>売る ${yen(sellPrice(item))}</b>`) : on ? `<b>持っていく</b>` : "";
           const act = shop ? (fixed ? undefined : "sell") : kit && (item.t === "weapon" || item.t === "armor") ? "pick" : undefined;
           return this.item(item, { act, arg: index.join(","), on, right, count: index.length, need, warn: shop && this.sellConfirm === index.join(",") });
         }) || `<p class="empty">0 / ${stashCap(p.hideout)}</p>`;
@@ -1340,7 +1350,7 @@ export class Hub {
         shelfTiers(p) +
         withSectionHeaders(goods, ({ item, index }) => {
           const n = index[0]!;
-          return `<button type="button" class="item" data-act="buy" data-arg="${n}" style="--c:${itemShade(item)}" ${p.cash < buyPrice(item) || full ? "disabled" : ""}><span style="color:${itemColor(item)}">${esc(itemName(item))}</span><small${item.t === "valuable" && want[item.kind] > 0 ? ' class="need"' : ""}>${item.t === "valuable" ? (want[item.kind] > 0 ? `${upIcon()}${want[item.kind]}` : need.hideout[item.kind] + need.factory[item.kind] > 0 ? checkIcon() : "") : itemNote(item)}</small><b>${yen(buyPrice(item))}</b></button>`;
+          return `<button type="button" class="item" data-act="buy" data-arg="${n}" style="--c:${itemShade(item)}" ${p.cash < buyPrice(item) || (full && item.t !== "valuable") ? "disabled" : ""}><span style="color:${itemColor(item)}">${esc(itemName(item))}</span><small${item.t === "valuable" && want[item.kind] > 0 ? ' class="need"' : ""}>${item.t === "valuable" ? (want[item.kind] > 0 ? `${upIcon()}${want[item.kind]}` : need.hideout[item.kind] + need.factory[item.kind] > 0 ? checkIcon() : "") : itemNote(item)}</small><b>${yen(buyPrice(item))}</b></button>`;
         });
     } else $("hub-side").innerHTML = this.kitPanel();
     // The shelves' footer: what the next raid takes out, in a line. Grid row keeps it below the lists.

@@ -541,16 +541,10 @@ export class Hud {
         break;
       case "deposit": {
         // Same use as 倉庫へ送る: island defence stock is automatic — show the result on the line.
-        if (e.full && e.n === 0) {
-          this.toast(`${depotIcon()}${PHRASE.relayWarehouseFull}`, 0, 3200);
-          break;
-        }
         const i = depotInReach(s);
         const place = i >= 0 ? POIS[poiIndex(DEPOTS[i].poi)].name : "";
-        const left = e.left ? ` · ${e.left}${PHRASE.bagKept}` : "";
-        const room = e.room != null ? ` · ${TERM.warehouse} あと ${e.room}` : "";
         this.toast(
-          `${depotIcon()}${TERM.relayBox} · ${TERM.sendToWarehouse} ${e.n}点・${e.value}${room}${left}${place ? `<span class="toast-sub">${esc(place)}${PHRASE.islandGuardVia}</span>` : ""}`,
+          `${depotIcon()}${TERM.relayBox} · ${TERM.sendToWarehouse} ${e.n}点・${e.value}${place ? `<span class="toast-sub">${esc(place)}${PHRASE.islandGuardVia}</span>` : ""}`,
           3,
         );
         break;
@@ -1299,12 +1293,7 @@ export class Hud {
       }
       const n = p.haul.length;
       const value = p.haul.reduce((v, k) => v + VALUABLES[k].value, 0);
-      const room = Number.isFinite(s.stashRoom) ? Math.max(0, Math.floor(s.stashRoom)) : null;
-      if (room === 0) {
-        return tip(`${key("E")}${depotIcon()}${PHRASE.relayWarehouseFull} · ${TERM.cutAndExtract} ${clockIcon()}${DEPOT.leave} 秒`);
-      }
-      const roomBit = room != null ? ` · ${TERM.warehouse} あと ${room}` : "";
-      return tip(`${key("E")}${depotIcon()}${TERM.relayBox} · ${TERM.sendToWarehouse} ${n}点・${value}${roomBit}`);
+      return tip(`${key("E")}${depotIcon()}${TERM.relayBox} · ${TERM.sendToWarehouse} ${n}点・${value}`);
     }
     if (t.kind === "armor") return tip(`${key("E")}<span class="r" style="color:${RARITY_CSS[t.loot.rarity]}">アーマー Lv${t.loot.rarity}</span>${struck([`Lv${p.armor}`])}`);
     if (t.kind === "core") {
@@ -1766,17 +1755,10 @@ export class Hud {
     const after = settled.profile;
     const wantB = wanted(before);
     const bits: string[] = [];
-    // Only what actually entered the stash (Codex P2): stash after − before, not Settlement.home (which still lists sold overflow).
-    const countVal = (p: Profile) => {
-      const m = new Map<ValuableKind, number>();
-      for (const i of p.stash) if (i.t === "valuable") m.set(i.kind, (m.get(i.kind) ?? 0) + 1);
-      return m;
-    };
-    const beforeN = countVal(before);
-    const afterN = countVal(after);
+    // What the base's counts gained (`Profile.res`).
     const kinds = new Map<ValuableKind, number>();
-    for (const [k, n] of afterN) {
-      const d = n - (beforeN.get(k) ?? 0);
+    for (const k of Object.keys(VALUABLES) as ValuableKind[]) {
+      const d = after.res[k] - before.res[k];
       if (d > 0) kinds.set(k, d);
     }
     const goal = before.goal && before.goal in VALUABLES ? before.goal : null;
@@ -1801,7 +1783,6 @@ export class Hud {
     for (const m of MODULES) {
       if (canBuild(after, m) && !canBuild(before, m)) ready.push(`${hideoutIcon()}${moduleRaiseReady(HIDEOUT[m].name)}`);
     }
-    // Settlement.seized is already stash-kept only (keptSeized); sold overflow stays under 倉庫に入らなかった.
     const seized = (settled.seized ?? [])
       .map((q) => `<span class="growth-ready">${coreIcon(SIDE.own)}制圧した · ${esc(POIS[poiIndex(q.poi)].name)}から${q.kinds.map((k) => esc(VALUABLES[k].label)).join("・")}</span>`)
       .join("");

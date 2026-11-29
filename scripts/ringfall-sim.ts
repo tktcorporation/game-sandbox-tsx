@@ -42,11 +42,10 @@ import { SHIP_SQUAD, bagLoad, bagUsed, makeRoom, useTarget } from "../src/ringfa
 import { bodyCenter, damageEnemy, eyePos, fireRay, magSize, robotGear, weakPoint } from "../src/ringfall/sim/combat";
 import { lookAngles } from "../src/ringfall/sim/geom";
 import { forward } from "../src/ringfall/sim/state";
-import { build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { rivalHold } from "../src/ringfall/sim/holds";
 import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashCap } from "../src/ringfall/meta/hideout";
-import { boostFor, boosted } from "../src/ringfall/sim/state";
-import { CONQUEST, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT } from "../src/ringfall/sim/config";
+import { BIN_VALUABLES, CONQUEST, CORE, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT, type ValuableKind } from "../src/ringfall/sim/config";
 import { blankIsland, islandHolds, applyRaid, holds, playerNodes, type RaidDay } from "../src/ringfall/meta/island";
 import { ROUTE_SHORES } from "../src/ringfall/meta/neighbours";
 import { garrison, isVaultGuard } from "../src/ringfall/sim/island";
@@ -402,7 +401,7 @@ function checkArcIgnoresFacing(): string | null {
 function checkDeathEndsRaid(): string | null {
   const s = padRun();
   const p = s.player;
-  p.haul = ["core", "board"];
+  p.haul = ["core", "circuit"];
   p.hp = 1;
   p.shield = 0;
   p.selfRevive = 0;
@@ -730,7 +729,7 @@ function checkValuableBin(): string | null {
   ticks(s, SEARCH.time - 0.2);
   if (s.bins[0].open) return "search scenario: the bin opened before the search time";
   ticks(s, 3);
-  if (p.haul.length !== 1 || !POIS[RELAY].loot.valuable.some(([k]) => k === p.haul[0])) return `valuable scenario: haul ${p.haul.join()}, bin open ${s.bins[0].open}`;
+  if (p.haul.length !== 1 || !BIN_VALUABLES.some((t) => t.some(([k]) => k === p.haul[0]))) return `valuable scenario: haul ${p.haul.join()}, bin open ${s.bins[0].open}`;
   return null;
 }
 /** Walking away from a bin breaks the search off; it starts over on the next press. */
@@ -758,13 +757,13 @@ function checkBagSwap(): string | null {
   const press = idleInput();
   press.interact = true;
   step(s, press, false);
-  if (!p.haul.includes("core") || bagUsed(p.haul) > BAG.slots || haulAndSentWorth(s) !== 1000 + (BAG.slots - 3) * 100) return `bag scenario: after the swap ${p.haul.join(",")}`;
+  if (!p.haul.includes("core") || bagUsed(p.haul) > BAG.slots || haulAndSentWorth(s) !== VALUABLES.core.value + (BAG.slots - VALUABLES.core.size) * VALUABLES.parts.value) return `bag scenario: after the swap ${p.haul.join(",")}`;
   return null;
 }
 /** A swap throws out the cheapest set that makes room, not just the cheapest items for their size. */
 function checkBagSwapCheapest(): string | null {
-  const out = makeRoom(["parts", "board", "core", "core"], "core", [], 0);
-  if (out?.join() !== "1") return `bag scenario: to fit a core into parts+board+core+core it drops ${out?.join() ?? "nothing"}, not the board alone`;
+  const out = makeRoom(["circuit", "circuit", "core", "core", "core", "core"], "core");
+  if (out?.join() !== "0,1") return `bag scenario: to fit a core into two circuits and four cores it drops ${out?.join() ?? "nothing"}, not the two circuits`;
   return null;
 }
 /** The raiders beam in once the raid has gone on long enough, as a tougher elite squad. */
@@ -915,7 +914,7 @@ function checkCamp(): string | null {
     ticks(s, 15);
     if (s.squads.some((sq) => sq.engaged) || s.player.hp < PLAYER.hp) return `camp: a raid walked out of the gate (seed ${seed}) was in a fight within 15 s`;
     // Back in with a full bag and no fight: home alive, the bag kept.
-    s.player.haul = ["board", "parts"];
+    s.player.haul = ["circuit", "parts"];
     stand(s);
     ticks(s, 0.5);
     if (s.phase !== "done" || s.outcome !== "extracted" || !s.home || s.player.haul.length !== 2) return `camp: walking back into the yard left phase ${s.phase}, outcome ${s.outcome}, home ${s.home}`;
@@ -1446,7 +1445,7 @@ function checkAllyHoldsFire(): string | null {
  * the starter weapons, and a save before v20 has none while a v20 one keeps it (well-formed parts only).
  */
 function checkLoadout(): string | null {
-  const p: Profile = { ...newProfile(), stash: [{ t: "weapon", kind: "pike", rarity: 2 }, { t: "weapon", kind: "lance", rarity: 1 }, { t: "armor", tier: 2 }, { t: "valuable", kind: "fuse" }, { t: "heal", kind: "cell" }, { t: "heal", kind: "cell" }, { t: "weapon", kind: "pike", rarity: 0 }, { t: "armor", tier: 2 }, ...withStarters([])] };
+  const p: Profile = { ...newProfile(), stash: [{ t: "weapon", kind: "pike", rarity: 2 }, { t: "weapon", kind: "lance", rarity: 1 }, { t: "armor", tier: 2 }, { t: "heal", kind: "cell" }, { t: "heal", kind: "cell" }, { t: "weapon", kind: "pike", rarity: 0 }, { t: "armor", tier: 2 }, ...withStarters([])] };
   const starters = (q: Profile, l: { weapons: number[] }) => l.weapons.length === 2 && l.weapons.every((n) => isStarter(q.stash[n]));
   const taken = takeKit(p, { weapons: [0, 1], armor: 2, heals: { cell: 2, battery: 0, syringe: 0, medkit: 0 } });
   const last = taken.profile.lastKit;
@@ -1487,7 +1486,7 @@ function checkLoadout(): string | null {
   if (!v22 || v22.v !== SAVE_V || v22.stash.filter(isStarter).length !== 2 || !starters(v22, recallLoadout(v22))) return `loadout scenario: a v22 save loaded with ${JSON.stringify(v22?.stash)}`;
   // The factory's materials count among the valuables still wanted, and claim stash room before what nothing needs.
   const fac = factoryNeeded(newProfile());
-  if (fac.fuse !== FACTORY.levels.reduce((n, l) => n + (l.cost?.items.find(([k]) => k === "fuse")?.[1] ?? 0), 0) || !(wanted(newProfile()).board >= fac.board)) return `loadout scenario: the factory wants ${JSON.stringify(fac)}`;
+  if (fac.parts !== FACTORY.levels.reduce((n, l) => n + (l.cost?.items.find(([k]) => k === "parts")?.[1] ?? 0), 0) || !(wanted(newProfile()).circuit >= fac.circuit)) return `loadout scenario: the factory wants ${JSON.stringify(fac)}`;
   return null;
 }
 
@@ -1509,12 +1508,13 @@ function checkSettle(): string | null {
   s.player.heals = { cell: 0, battery: 0, syringe: 1, medkit: 0 };
   s.player.weapons[1] = { kind: "pike", rarity: 1, mag: -1 };
   s.player.armor = 2;
-  s.player.haul = ["core", "board", "parts", "parts"];
+  s.player.haul = ["core", "circuit", "parts", "parts"];
   s.outcome = "extracted";
   const won = settle(taken.profile, s);
   const kinds = won.home.map((i) => i.t).sort().join();
   if (kinds !== "armor,heal,valuable,valuable,valuable,valuable,weapon,weapon") return `settle scenario: getting off brought home ${kinds}`;
-  if (won.profile.stash.length !== taken.profile.stash.length + 8 || won.profile.extracted !== 1 || won.profile.raids !== 1) return "settle scenario: the stash or record did not take what came home";
+  // The gear goes into the stash; the valuables onto the base's counts, taking no room.
+  if (won.profile.stash.length !== taken.profile.stash.length + 4 || JSON.stringify(won.profile.res) !== JSON.stringify({ parts: 2, circuit: 1, core: 1 }) || won.profile.extracted !== 1 || won.profile.raids !== 1) return `settle scenario: the stash (${won.profile.stash.length - taken.profile.stash.length} more) or the counts (${JSON.stringify(won.profile.res)}) did not take what came home`;
   // Manual 目標 (目標にする / 地図で見る) lasts one sortie: settle clears it on return (alive or wipe).
   // The raid's own State.goal is fixed at start, so guidance during that sortie is unchanged.
   const hunting = { ...taken.profile, goal: "core" as const };
@@ -1523,8 +1523,8 @@ function checkSettle(): string | null {
   s.outcome = "dead";
   const lost = settle(taken.profile, s);
   if (settle(hunting, s).profile.goal !== null) return "goal scenario: settling a wipe left the hunt target set";
-  if (lost.home.map((i) => (i.t === "valuable" ? i.kind : i.t)).join() !== "board") return `settle scenario: a wipe kept ${JSON.stringify(lost.home)}, not the board`;
-  if (bestFitValuables(["parts", "parts", "board"]).join() !== "board" || bestFitValuables(["parts", "core", "parts"]).join() !== "parts,parts") return "pouch scenario: the pouch did not keep the most valuable fit";
+  if (lost.home.map((i) => (i.t === "valuable" ? i.kind : i.t)).join() !== "core") return `settle scenario: a wipe kept ${JSON.stringify(lost.home)}, not the core`;
+  if (bestFitValuables(["parts", "parts", "circuit"]).join() !== "parts,circuit" || bestFitValuables(["parts", "core", "parts"]).join() !== "core") return "pouch scenario: the pouch did not keep the most valuable fit";
   // No weapon picked: the starter weapons go and stay in the stash; getting off brings home every heal left, the issued ones too.
   const free = takeKit(p, { weapons: [], armor: null, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 } });
   if (!free.kit.weapons.every((w) => w.starter) || free.kit.weapons.map((w) => w.kind).join() !== "pike,talon" || free.profile.stash.length !== start) return `starter scenario: the starter kit came out as ${JSON.stringify(free.kit)}, leaving ${free.profile.stash.length} things in the stash`;
@@ -1554,7 +1554,7 @@ function checkSettle(): string | null {
   if (!bought || bought.cash !== cash - price(wares(p)[0]) || bought.stash.length !== start + 1) return "trader scenario: buying did not take the price and add the item";
   if (sell(bought, bought.stash.length - 1).cash >= cash) return "trader scenario: selling paid back at least the price";
   // A stash full of other things still holds the starter weapons, which take no room.
-  p = { ...p, stash: [...Array.from({ length: META.stash }, (): Item => ({ t: "heal", kind: "cell" })), ...withStarters([])] };
+  p = { ...p, stash: [...Array.from({ length: META.stash }, (): Gear => ({ t: "heal", kind: "cell" })), ...withStarters([])] };
   if (buy(p, wares(p)[0])) return "trader scenario: bought into a full stash";
   const full = settle(p, f);
   // Overflow waits for 倉庫の整理 (pending); cash does not rise from a silent sale.
@@ -1631,17 +1631,17 @@ function checkDepots(): string | null {
   const s = padRun();
   s.depots[PADD] = true;
   stand(s);
-  s.player.haul = ["core", "board", "parts"];
+  s.player.haul = ["core", "circuit", "parts"];
   const worth = haulAndSentWorth(s);
   step(s, press, false);
   const sentEv = s.events.find((e): e is Extract<GameEvent, { t: "deposit" }> => e.t === "deposit");
-  if (s.player.haul.length || s.sent.join() !== "core,board,parts" || haulAndSentWorth(s) !== worth || sentEv?.n !== 3 || sentEv.value !== worth || s.leaving) return `depot scenario: sending the bag left haul ${s.player.haul.join()}, sent ${s.sent.join()}, worth ${haulAndSentWorth(s)} of ${worth}`;
+  if (s.player.haul.length || s.sent.join() !== "core,circuit,parts" || haulAndSentWorth(s) !== worth || sentEv?.n !== 3 || sentEv.value !== worth || s.leaving) return `depot scenario: sending the bag left haul ${s.player.haul.join()}, sent ${s.sent.join()}, worth ${haulAndSentWorth(s)} of ${worth}`;
   // ...and it comes home after a wipe, with the depot and the explored map kept for later raids.
   s.outcome = "dead";
   const old = { ...bareProfile(), depots: ["supply" as const] };
   const after = settle(old, s);
   const home = after.home.filter((i) => i.t === "valuable").map((i) => (i.t === "valuable" ? i.kind : "")).sort().join();
-  if (home !== "board,core,parts") return `depot scenario: a wipe brought home ${home}, not what was sent`;
+  if (home !== "circuit,core,parts") return `depot scenario: a wipe brought home ${home}, not what was sent`;
   if (after.profile.depots.join() !== "supply,pad" || after.profile.seen !== encodeSeen(s.seen) || !decodeSeen(after.profile.seen).some(Boolean)) return `depot scenario: the profile kept depots ${after.profile.depots.join()} and ${decodeSeen(after.profile.seen).filter(Boolean).length} explored cells`;
 
   // With the bag empty, the use key leaves the raid there, after DEPOT.leave seconds standing still.
@@ -1779,41 +1779,49 @@ function checkDepotBudget(): string | null {
 
 /** The hideout: building takes exactly its items and credits, each module's benefit is real, the top levels are the last. */
 function checkHideout(): string | null {
-  const count = (p: Profile, k: string) => p.stash.filter((i) => i.t === "valuable" && i.kind === k).length;
-  const give = (p: Profile, list: [string, number][]): Profile => ({ ...p, stash: [...p.stash, ...list.flatMap(([k, n]) => Array.from({ length: n }, (): Item => ({ t: "valuable", kind: k as "fuse" }))) ] });
-  // Every level asks only for kinds that bins or vaults hold, and only for modules that exist.
+  const give = (p: Profile, list: [ValuableKind, number][]): Profile => ({ ...p, res: addRes(p.res, list.flatMap(([k, n]) => Array.from({ length: n }, () => k))) });
+  // Every level asks only for kinds some POI holds, and only for modules that exist.
   for (const m of MODULES)
     for (const l of HIDEOUT[m].levels) {
-      for (const [k] of l.items) if (!poisWith(k).length && !VAULT.valuables.some((set) => set.includes(k))) return `hideout scenario: ${m} needs ${k}, which no bin or vault holds`;
+      for (const [k] of l.items) if (!poisWith(k).length) return `hideout scenario: ${m} needs ${k}, which no POI holds`;
     }
+  // Cores lie only at the deep POIs (and with the titan): no POI of a tier under `CORE.tier` is a source of them.
+  const shallow = poisWith("core").filter((id) => id !== "pad" && (TIER[id as NodeId] ?? 0) < CORE.tier);
+  if (shallow.length || !poisWith("core").length || !poisWith("parts").length) return `hideout scenario: cores come from ${poisWith("core").join(",")}, of them shallow ${shallow.join(",")}`;
   // The trader sells every valuable from the start: credits stand in for a part a level still lacks.
   const sold = wares(bareProfile(1)).flatMap((i) => (i.t === "valuable" ? [i.kind] : []));
   if (Object.keys(VALUABLES).some((k) => !sold.includes(k as keyof typeof VALUABLES))) return `hideout scenario: the trader sells only ${sold.join(",")}`;
-  if (sources("reactor")[0]?.share === undefined) return "hideout scenario: the reactor has no source";
-  // The infirmary's first level: one fuse short it cannot be built; with them it takes exactly its items and credits.
+  if (sources("core")[0]?.share === undefined) return "hideout scenario: the core has no source";
+  // The infirmary's first level: a part short it cannot be built; with them it takes exactly its valuables and credits, from the base's counts.
   const first = HIDEOUT.infirmary.levels[0];
+  const lacking = first.items.map(([k, n]): [ValuableKind, number] => [k, k === "parts" ? n - 1 : n]);
   let p = { ...bareProfile(), cash: 5000 };
-  p = give(p, first.items.map(([k, n]) => [k, k === "fuse" ? n - 1 : n]));
-  if (canBuild(p, "infirmary") || build(p, "infirmary")) return "hideout scenario: the infirmary was built a fuse short";
-  p = give(p, [["fuse", 1], ["board", 2]]);
+  p = give(p, lacking);
+  if (canBuild(p, "infirmary") || build(p, "infirmary")) return "hideout scenario: the infirmary was built a part short";
+  p = give(p, [["parts", 1], ["circuit", 2]]);
   const before = p.stash.length;
   const built = build(p, "infirmary");
-  if (!built || built.hideout.infirmary !== 1 || built.cash !== p.cash - first.cash || built.stash.length !== before - first.items.reduce((n, [, c]) => n + c, 0) || count(built, "fuse") !== 0 || count(built, "board") !== 2)
-    return `hideout scenario: building the infirmary took ${p.cash - (built?.cash ?? p.cash)} credits and left ${built?.stash.length} things`;
-  // The level is also built buying what it lacks: one fuse short, the trader's price for a fuse goes with the level's credits and the stash's own parts; with nothing lacking, or the credits short of both, it is not.
-  const fuseShort = give({ ...bareProfile(), cash: 5000 }, first.items.map(([k, n]) => [k, k === "fuse" ? n - 1 : n]));
-  const fuse = buyPrice({ t: "valuable", kind: "fuse" });
-  const bought = buildBuying(fuseShort, "infirmary");
-  if (shortPrice(fuseShort, "infirmary") !== fuse || bought?.hideout.infirmary !== 1 || bought.cash !== 5000 - fuse - first.cash || bought.stash.some((i) => i.t === "valuable"))
-    return `hideout scenario: one fuse short, buying built Lv${bought?.hideout.infirmary} for ${5000 - (bought?.cash ?? 5000)} credits (a fuse is ${fuse})`;
-  if (buildBuying(p, "infirmary") || shortPrice(p, "infirmary") !== 0 || buildBuying({ ...fuseShort, cash: first.cash + fuse - 1 }, "infirmary") || build(fuseShort, "infirmary"))
-    return "hideout scenario: a level was bought with nothing lacking, or a credit short, or built a fuse short";
+  if (!built || built.hideout.infirmary !== 1 || built.cash !== p.cash - first.cash || built.stash.length !== before || built.res.parts !== 0 || built.res.circuit !== 2)
+    return `hideout scenario: building the infirmary took ${p.cash - (built?.cash ?? p.cash)} credits and left ${JSON.stringify(built?.res)}`;
+  // The level is also built buying what it lacks: a part short, the trader's price for a part goes with the level's credits and the base's own parts; with nothing lacking, or the credits short of both, it is not.
+  const partShort = give({ ...bareProfile(), cash: 5000 }, lacking);
+  const part = buyPrice({ t: "valuable", kind: "parts" });
+  const bought = buildBuying(partShort, "infirmary");
+  if (shortPrice(partShort, "infirmary") !== part || bought?.hideout.infirmary !== 1 || bought.cash !== 5000 - part - first.cash || bought.res.parts !== 0)
+    return `hideout scenario: a part short, buying built Lv${bought?.hideout.infirmary} for ${5000 - (bought?.cash ?? 5000)} credits (a part is ${part})`;
+  if (buildBuying(p, "infirmary") || shortPrice(p, "infirmary") !== 0 || buildBuying({ ...partShort, cash: first.cash + part - 1 }, "infirmary") || build(partShort, "infirmary"))
+    return "hideout scenario: a level was bought with nothing lacking, or a credit short, or built a part short";
+  // The valuables are bought and sold as counts: a full stash does not stop a buy, and a sale pays the worth.
+  const packed = { ...bareProfile(), cash: 5000, stash: Array.from({ length: META.stash }, (): Gear => ({ t: "heal", kind: "cell" })) };
+  const more = buy(packed, { t: "valuable", kind: "core" });
+  if (!more || more.res.core !== 1 || more.stash.length !== packed.stash.length || sellRes(more, "core").cash !== more.cash + VALUABLES.core.value || sellRes(more, "core").res.core !== 0 || sellRes(packed, "core") !== packed)
+    return `hideout scenario: buying a core into a full stash gave ${JSON.stringify(more?.res)}, or selling it paid ${more ? sellRes(more, "core").cash - more.cash : 0}`;
   // A module's level waits only for its own level before it: the second level is built on the first alone.
   const second = HIDEOUT.storage.levels[1];
   const up = build(give({ ...bareProfile(), cash: second.cash, hideout: { ...emptyHideout(), storage: 1 } }, second.items), "storage");
   if (up?.hideout.storage !== 2 || MODULES.some((m) => m !== "storage" && up.hideout[m] !== 0)) return `hideout scenario: the storage's second level on the first alone left ${JSON.stringify(up?.hideout)}`;
-  // Every module's top level asks for a data core or a small reactor, so the rarest valuables keep a use.
-  for (const m of MODULES) if (!HIDEOUT[m].levels.at(-1)!.items.some(([k]) => k === "core" || k === "reactor")) return `hideout scenario: ${m}'s top level asks for no core nor reactor`;
+  // Every module's top level asks for cores, so the rarest valuable keeps a use.
+  for (const m of MODULES) if (!HIDEOUT[m].levels.at(-1)!.items.some(([k]) => k === "core")) return `hideout scenario: ${m}'s top level asks for no core`;
   // The starter heals and the infirmary's are issued to every kit, starter weapons or not; what is left comes home.
   const sick = { ...bareProfile(), hideout: { ...emptyHideout(), infirmary: 2 } };
   const startKit = takeKit(sick, { weapons: [], armor: null, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 } }).kit;
@@ -1821,7 +1829,7 @@ function checkHideout(): string | null {
   if (startKit.heals.syringe !== META.starter.heals.syringe + 1 || startKit.heals.cell !== META.starter.heals.cell + 2 || JSON.stringify(ownKit.heals) !== JSON.stringify(startKit.heals) || ownKit.weapons.some((w) => w.starter))
     return `hideout scenario: the infirmary's heals came out as ${JSON.stringify(startKit.heals)} (starters) and ${JSON.stringify(ownKit.heals)} (own)`;
   // The loadout's heal picks stop where the issued heals leave no room: every pick is taken from the stash.
-  const stocked: Profile = { ...sick, stash: [{ t: "weapon", kind: "pike", rarity: 0 }, ...Array.from({ length: HEALS.cell.max }, (): Item => ({ t: "heal", kind: "cell" }))] };
+  const stocked: Profile = { ...sick, stash: [{ t: "weapon", kind: "pike", rarity: 0 }, ...Array.from({ length: HEALS.cell.max }, (): Gear => ({ t: "heal", kind: "cell" }))] };
   for (const weapons of [[], [0]]) {
     const load = { weapons, armor: null, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 } };
     const room = healRoom(stocked, "cell");
@@ -1844,39 +1852,32 @@ function checkHideout(): string | null {
     if (shelf(held) !== want) return `hideout scenario: holding ${held.join(",") || "nothing"} the trader sells gear up to ${shelf(held)}, expected ${want}`;
   if (META.shopRarity !== 0) return "hideout scenario: the trader sells better than common holding no node";
   // The storage holds more, and buying fills it.
-  const roomy = { ...bareProfile(), cash: 9999, hideout: { ...emptyHideout(), storage: 1 }, stash: Array.from({ length: META.stash }, (): Item => ({ t: "heal", kind: "cell" })) };
+  const roomy = { ...bareProfile(), cash: 9999, hideout: { ...emptyHideout(), storage: 1 }, stash: Array.from({ length: META.stash }, (): Gear => ({ t: "heal", kind: "cell" })) };
   if (stashCap(roomy.hideout) !== META.stash + 10 || !buy(roomy, wares(roomy)[0])) return "hideout scenario: the storage did not make room";
   // The pouch keeps more through a wipe.
   const wipe = newRun(14);
   wipe.outcome = "dead";
-  wipe.player.haul = ["drive", "drive", "drive", "drive", "fuse"];
+  wipe.player.haul = ["circuit", "circuit", "circuit", "circuit", "parts"];
   const keptN = (lv: number) => settle({ ...bareProfile(), hideout: { ...emptyHideout(), pouch: lv } }, wipe).home.length;
-  if (keptN(0) !== META.pouch || keptN(1) !== META.pouch + 1 || keptN(2) !== META.pouch + 2) return `hideout scenario: a wipe kept ${keptN(0)}, ${keptN(1)}, ${keptN(2)} drives by pouch level`;
-  // The raid the profile's seed starts leans the POI and kind its seed gives (`boostFor()`), and its bins really lean that way.
-  const seeded = bareProfile(4321);
-  for (const region of REGIONS) {
-    const told = boostFor(seeded.seed, region.id);
-    const raid = newRun(seeded.seed, starterKit(), region.id);
-    if (raid.boost.poi !== told.poi || raid.boost.kind !== told.kind || !region.pois.includes(POIS[told.poi].id)) return `hideout scenario: the seed gives ${JSON.stringify(told)}, the raid has ${JSON.stringify(raid.boost)}`;
-    // Its bins opened on an empty island, with the raid's boost.
+  if (keptN(0) !== META.pouch || keptN(1) !== META.pouch + 1 || keptN(2) !== META.pouch + 2) return `hideout scenario: a wipe kept ${keptN(0)}, ${keptN(1)}, ${keptN(2)} circuits by pouch level`;
+  // A plain bin holds what its POI's tier gives, a vault's cores only at a deep POI.
+  for (const [id, core] of [["supply", false], ["smelter", true]] as [PoiId, boolean][]) {
     const open = padRun();
-    open.boost = raid.boost;
-    const binsThere = open.bins.filter((b) => b.poi === told.poi && !b.vault && !b.outside);
-    let got = 0;
-    for (let i = 0; i < 60; i++) {
-      const b = binsThere[i % binsThere.length];
-      b.open = false;
+    const at = poiIndex(id);
+    const tier = Math.min(TIER[id as NodeId], BIN_VALUABLES.length - 1);
+    const b = open.bins.find((o) => o.poi === at && o.vault);
+    const plain = open.bins.find((o) => o.poi === at && !o.vault && !o.outside);
+    if (!b || !plain) return `hideout scenario: ${id} has no vault or no plain bin`;
+    for (const bin of [b, plain]) {
       open.loot = [];
-      open.player.search = { bin: open.bins.indexOf(b), t: 99 };
-      open.player.pos = { x: b.x, y: b.y, z: b.z };
+      open.player.search = { bin: open.bins.indexOf(bin), t: 99 };
+      open.player.pos = { x: bin.x, y: bin.y, z: bin.z };
       step(open, idleInput(), false);
-      if (open.loot.some((l) => l.kind === "valuable" && l.valuable === told.kind)) got++;
+      const got = open.loot.flatMap((l) => (l.kind === "valuable" && l.valuable ? [l.valuable] : []));
+      if (bin.vault ? got.includes("core") !== core : got.length !== 1 || !BIN_VALUABLES[tier].some(([k]) => k === got[0])) return `hideout scenario: ${id}'s ${bin.vault ? "vault" : "bin"} (tier ${tier}) held ${got.join(",")}`;
     }
-    const plain = POIS[told.poi].loot.valuable;
-    const plainShare = (plain.find(([k]) => k === told.kind)?.[1] ?? 0) / plain.reduce((n, [, w]) => n + w, 0);
-    if (got / 60 < plainShare + 0.2) return `hideout scenario: the boosted ${POIS[told.poi].id} gave ${told.kind} from ${got} of 60 bins (${Math.round(plainShare * 100)}% unboosted)`;
   }
-  if (boosted([["fuse", 3], ["drive", 1]], "drive").find(([k]) => k === "drive")?.[1] !== 5) return "hideout scenario: the boosted weights are off";
+  const seeded = bareProfile(4321);
   const after = settle(seeded, newRun(seeded.seed)).profile;
   if (after.seed === seeded.seed) return "hideout scenario: the next raid's seed did not move on";
   // Every module at its top level is the hideout done; nothing is built past it.
@@ -1887,20 +1888,20 @@ function checkHideout(): string | null {
   const v20 = parseProfile(JSON.parse(JSON.stringify({ ...bareProfile(), v: 20, hideout: { generator: 3, infirmary: 2, workbench: 1, storage: 3, radio: 0, pouch: 1, craft: 4 }, escaped: { raids: 31, extracted: 25, time: 3600 }, quests: { progress: {}, done: ["grunts", "power", "craft", "navigator"] } })));
   if (!v20 || v20.v !== SAVE_V || JSON.stringify(v20.hideout) !== JSON.stringify({ infirmary: 2, storage: 3, pouch: 1 }) || v20.cash !== bareProfile().cash + 1280 || "escaped" in v20 || "quests" in v20 || "board" in v20 || "taken" in v20 || "records" in v20)
     return `storage scenario: a v20 save loaded as ${JSON.stringify(v20 && { v: v20.v, hideout: v20.hideout, quests: (v20 as { quests?: unknown }).quests })}`;
-  // Saves: a v4 profile keeps its stash and starts with an empty hideout; a v5 one keeps its hideout.
+  // Saves: a v4 profile keeps its stash, its valuables as counts of the kinds they became, and starts with an empty hideout; a v5 one keeps its hideout.
   const v4 = { v: 4, cash: 900, stash: [{ t: "valuable", kind: "gyro" }, { t: "weapon", kind: "pike", rarity: 2 }, { t: "key", poi: "yard" }], raids: 9, extracted: 7, quests: { progress: {}, done: ["grunts"] }, region: "harbor" };
   const m4 = parseProfile(JSON.parse(JSON.stringify(v4)));
-  if (!m4 || m4.v !== SAVE_V || stashUsed(m4) !== 2 || m4.cash !== 900 + 320 || m4.raids !== 9 || MODULES.some((m) => m4.hideout[m] !== 0) || m4.region !== "harbor") return `storage scenario: a v4 save loaded as ${JSON.stringify(m4)}`;
+  if (!m4 || m4.v !== SAVE_V || stashUsed(m4) !== 1 || m4.res.circuit !== 1 || m4.cash !== 900 + 320 || m4.raids !== 9 || MODULES.some((m) => m4.hideout[m] !== 0) || m4.region !== "harbor") return `storage scenario: a v4 save loaded as ${JSON.stringify(m4)}`;
   const m5 = parseProfile(JSON.parse(JSON.stringify(top)));
   if (!m5 || !hideoutDone(m5.hideout) || m5.seed !== top.seed) return "storage scenario: a saved hideout did not load";
-  // With one slot left, a valuable the hideout wants takes it ahead of gear; one it does not want is sold first.
-  const tight = { ...bareProfile(), stash: Array.from({ length: META.stash - 1 }, (): Item => ({ t: "heal", kind: "cell" })) };
+  // A full stash: gear that comes home waits for room, the valuables do not.
+  const tight = { ...bareProfile(), stash: Array.from({ length: META.stash }, (): Gear => ({ t: "heal", kind: "cell" })) };
   const back = newRun(16);
   back.outcome = "extracted";
   back.player.weapons = [{ kind: "lance", rarity: 2, mag: -1 }, null];
-  back.player.haul = ["gyro"];
-  const kept = settle(tight, back).profile.stash.at(-1);
-  if (kept?.t !== "valuable" || kept.kind !== "gyro") return `full stash scenario: the last slot went to ${JSON.stringify(kept)}, not the gyro the hideout needs`;
+  back.player.haul = ["core"];
+  const home = settle(tight, back);
+  if (home.profile.res.core !== 1 || !home.pending.some((i) => i.t === "weapon") || stashUsed(home.profile) !== stashUsed(tight)) return `full stash scenario: the core counted ${home.profile.res.core}, ${home.pending.length} waiting, the stash ${home.profile.stash.length}`;
   return null;
 }
 
@@ -2085,16 +2086,17 @@ function checkStrength(): string | null {
  * Profile is v42 (pending + goal; contested coastal hubs / fortify / camp vehicle / map table were never Profile fields).
  */
 function checkSaveCompat(): string | null {
-  // One slot left: a reactor, dearer than a fuse from the same raid and wanted by the hideout as much, takes it.
+  // One slot left: the dearer of two guns from the same raid takes it and the other waits; the valuables are counted whatever the room.
   const tight = { ...newProfile(), stash: Array.from({ length: META.stash - 1 }, () => ({ t: "heal" as const, kind: "cell" as const })) };
-  const tk = takeKit(tight, { weapons: [], armor: null, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 } });
-  const ts = newRun(10, tk.kit, "harbor");
+  const ts = newRun(10, starterKit(), "harbor");
   ts.outcome = "extracted";
-  ts.player.haul = ["fuse", "reactor"];
-  const tr = settle(tk.profile, ts);
+  ts.player.weapons = [{ kind: "pike", rarity: 1, mag: -1 }, { kind: "pike", rarity: 3, mag: -1 }];
+  ts.player.heals = { cell: 0, battery: 0, syringe: 0, medkit: 0 };
+  ts.player.haul = ["parts", "core"];
+  const tr = settle(tight, ts);
   const last = tr.profile.stash.at(-1);
-  if (last?.t !== "valuable" || last.kind !== "reactor" || !tr.pending.some((i) => i.t === "valuable" && i.kind === "fuse") || tr.soldFor !== 0)
-    return `stash scenario: with one slot left the stash kept ${JSON.stringify(last)} and pending ${JSON.stringify(tr.pending)}`;
+  if (last?.t !== "weapon" || last.rarity !== 3 || !tr.pending.some((i) => i.t === "weapon" && i.rarity === 1) || tr.soldFor !== 0 || tr.profile.res.core !== 1 || tr.profile.res.parts !== 1)
+    return `stash scenario: with one slot left the stash kept ${JSON.stringify(last)}, pending ${JSON.stringify(tr.pending)}, counts ${JSON.stringify(tr.profile.res)}`;
   const v1 = parseProfile({ v: 1, cash: 10, stash: [], raids: 2, extracted: 1 });
   if (!v1 || v1.v !== SAVE_V || "quests" in v1 || v1.region !== "reservoir" || v1.pending.length || v1.goal !== null) return "storage scenario: a v1 save does not load";
   // The keys of a v2 or v3 save are gone, each paid back.
@@ -2130,9 +2132,15 @@ function checkSaveCompat(): string | null {
   });
   if (!over || over.v !== SAVE_V || stashUsed(over) !== META.stash || over.pending.length !== 3)
     return `save compat: stash over cap loaded as used=${over && stashUsed(over)} pending=${over?.pending.length}`;
-  const v42 = parseProfile(JSON.parse(JSON.stringify({ ...newProfile(), pending: [{ t: "valuable", kind: "gyro" }], goal: "gyro" })));
-  if (!v42 || v42.pending.length !== 1 || v42.pending[0]?.t !== "valuable" || v42.pending[0].kind !== "gyro" || v42.goal !== "gyro")
+  const v42 = parseProfile(JSON.parse(JSON.stringify({ ...newProfile(), v: 42, pending: [{ t: "armor", tier: 2 }], goal: "core" })));
+  if (!v42 || v42.pending.length !== 1 || v42.pending[0]?.t !== "armor" || v42.goal !== "core")
     return `save compat: v42 pending/goal loaded as pending=${JSON.stringify(v42?.pending)} goal=${v42?.goal}`;
+  // v60: the eight kinds of valuable are three, and counts: those in an older save's stash, or waiting for it, are counted as the kinds they became, its goal too; a current save keeps its counts.
+  const v59 = parseProfile(JSON.parse(JSON.stringify({ ...newProfile(), v: 59, res: undefined, stash: [{ t: "valuable", kind: "fuse" }, { t: "valuable", kind: "wire" }, { t: "valuable", kind: "parts" }, { t: "valuable", kind: "drive" }, { t: "valuable", kind: "reactor" }, { t: "valuable", kind: "nothing" }, { t: "armor", tier: 1 }], pending: [{ t: "valuable", kind: "gyro" }, { t: "valuable", kind: "core" }], goal: "board" })));
+  if (!v59 || v59.v !== SAVE_V || JSON.stringify(v59.res) !== JSON.stringify({ parts: 3, circuit: 2, core: 2 }) || stashUsed(v59) !== 1 || v59.pending.length || v59.goal !== "circuit")
+    return `save compat: a v59 save's valuables loaded as ${JSON.stringify(v59?.res)}, ${v59 && stashUsed(v59)} in the stash, ${v59?.pending.length} waiting, goal ${v59?.goal}`;
+  const v60 = parseProfile(JSON.parse(JSON.stringify({ ...newProfile(), res: { parts: 4, circuit: -1, core: 2.5, fuse: 9 } })));
+  if (!v60 || JSON.stringify(v60.res) !== JSON.stringify({ parts: 4, circuit: 0, core: 0 })) return `save compat: a v60 save's counts loaded as ${JSON.stringify(v60?.res)}`;
   // v45: outerGuard (作り順③). v44 and older start empty.
   if (!newProfile().outerGuard || newProfile().outerGuard.lost !== 0 || newProfile().outerGuard.island)
     return `save compat: new profile outerGuard is ${JSON.stringify(newProfile().outerGuard)}`;
@@ -3641,7 +3649,7 @@ function checkFront(): string | null {
  * landed and bound for it, which takes it back when nobody holds it. Nodes stay as the battle ended.
  */
 /** The profile's version (`Profile.v`): what a new profile is, and what every older save loads as. Raised here with each migration. */
-const SAVE_V = 59;
+const SAVE_V = 60;
 
 /** A new profile on an island all the enemy's: a new island starts with the four shores (`ROUTE_SHORES`) the player's, which the scenarios about one node's taking leave out. */
 const bareProfile = (seed?: number): Profile => ({ ...newProfile(seed), poiState: blankIsland() });
@@ -3900,10 +3908,10 @@ function checkBattle(): string | null {
   const old = parseProfile(JSON.parse(JSON.stringify({ ...settled.profile, v: 18, factory: 3 })));
   if (!old || old.factory !== 0) return "battle: a v18 save took a factory";
   // The factory: built from the stash and the credits, its turrets at the nodes the player holds.
-  const rich = { ...p, cash: 1e6, stash: FACTORY.levels.flatMap((l) => (l.cost?.items ?? []).flatMap(([k, n]) => Array.from({ length: n }, (): Item => ({ t: "valuable", kind: k })))) };
+  const rich = { ...p, cash: 1e6, stash: [], res: addRes(p.res, FACTORY.levels.flatMap((l) => (l.cost?.items ?? []).flatMap(([k, n]) => Array.from({ length: n }, () => k)))) };
   let built: Profile | null = rich;
   for (let k = 0; k < FACTORY_TOP; k++) built = built && buildFactory(built);
-  if (!built || built.factory !== FACTORY_TOP || stashUsed(built) || buildFactory(built)) return `battle: building the factory to its top left ${built?.factory}`;
+  if (!built || built.factory !== FACTORY_TOP || JSON.stringify(built.res) !== JSON.stringify(p.res) || buildFactory(built)) return `battle: building the factory to its top left ${built?.factory}`;
   const top = mk(21, FACTORY_TOP);
   if (top.battle!.squads.filter((x) => x.task === "post" && x.to === SUP).length !== FACTORY.levels[FACTORY_TOP].turrets) return "battle: the factory's top level stood no turret at the supply depot";
   // The same battle twice: the same nodes taken.

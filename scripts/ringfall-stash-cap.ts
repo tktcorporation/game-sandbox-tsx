@@ -1,34 +1,15 @@
 /**
- * Warehouse capacity vs overflow under a "hoarder" settle: keep gear and materials,
- * only auto-sell what does not fit. Prints room and overflow by 倉庫 level for the
- * report (docs/ringfall/warehouse.md). Economy numbers themselves are unchanged by
- * the shelves UI entry; this shows what leveling the warehouse buys.
+ * The warehouse's levels (docs/ringfall/warehouse.md): its room and cost a level, that every
+ * level can be built from the valuables the base holds (`Profile.res`, which take no room), and
+ * where its cost stands among the other modules'.
  *
  *   npx tsx scripts/ringfall-stash-cap.ts
  */
 import { HIDEOUT, HIDEOUT_EFFECT, META, VALUABLES, type ValuableKind } from "../src/ringfall/sim/config";
-import { emptyHideout, stashCap } from "../src/ringfall/meta/hideout";
-import { build, newProfile, sellPrice, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { stashCap } from "../src/ringfall/meta/hideout";
+import { addRes, build, newProfile, type Profile } from "../src/ringfall/meta/profile";
 import { capMeter, nextHandFor, warehouseFullNote } from "../src/ringfall/view/hub";
 import { PHRASE } from "../src/ringfall/view/copy";
-
-const haulBag = (n: number): Item[] => {
-  const kinds = Object.keys(VALUABLES) as ValuableKind[];
-  return Array.from({ length: n }, (_, i): Item => ({ t: "valuable", kind: kinds[i % kinds.length]! }));
-};
-
-/** Same rule as settle's store(): what fits stays, the rest is sold. */
-function storeOverflow(storageLv: number, filled: number, incoming: number): { cap: number; kept: number; sold: number; soldFor: number } {
-  const h = { ...emptyHideout(), storage: storageLv };
-  const cap = stashCap(h);
-  const used = Math.min(filled, cap);
-  const room = Math.max(0, cap - used);
-  const haul = haulBag(incoming);
-  const kept = haul.slice(0, room);
-  const sold = haul.slice(room);
-  const soldFor = sold.reduce((n, i) => n + sellPrice(i), 0);
-  return { cap, kept: kept.length, sold: sold.length, soldFor };
-}
 
 function raiseCost(fromLv: number): { items: string; cash: number } | null {
   const level = HIDEOUT.storage.levels[fromLv];
@@ -37,29 +18,13 @@ function raiseCost(fromLv: number): { items: string; cash: number } | null {
   return { items, cash: level.cash };
 }
 
-const give = (prof: Profile, items: [ValuableKind, number][]): Profile => {
-  const add: Item[] = [];
-  for (const [k, n] of items) for (let i = 0; i < n; i++) add.push({ t: "valuable", kind: k });
-  return { ...prof, stash: [...prof.stash, ...add] };
-};
+const give = (prof: Profile, items: [ValuableKind, number][]): Profile => ({ ...prof, res: addRes(prof.res, items.flatMap(([k, n]) => Array.from({ length: n }, () => k))) });
 
-console.log("倉庫 容量と溢れ（抱え込み想定：枠をほぼ埋めた状態でカバン分を持ち帰る）\n");
-console.log("| 倉庫 Lv | 上限 | 効果 | 次レベルへのコスト | カバン10個持ち帰り時の溢れ |");
-console.log("| --- | --- | --- | --- | --- |");
+console.log("| 倉庫 Lv | 上限 | 効果 | 次レベルへのコスト |");
+console.log("| --- | --- | --- | --- |");
 for (let lv = 0; lv <= HIDEOUT.storage.levels.length; lv++) {
-  const cap = META.stash + HIDEOUT_EFFECT.storage[lv]!;
   const next = raiseCost(lv);
-  const cost = next ? `${next.items} + ${next.cash}` : "（上限）";
-  const o = storeOverflow(lv, cap - 2, 10);
-  console.log(`| ${lv} | ${cap} | +${HIDEOUT_EFFECT.storage[lv]} | ${cost} | ${o.sold} 点（${o.soldFor} クレジット） |`);
-}
-
-console.log("\n同じ抱え込みで、レベルを上げたあと（中身は上げる前のまま、枠だけ増えた）:");
-for (let lv = 0; lv < HIDEOUT.storage.levels.length; lv++) {
-  const filled = stashCap({ ...emptyHideout(), storage: lv }) - 2;
-  const before = storeOverflow(lv, filled, 10);
-  const after = storeOverflow(lv + 1, filled, 10);
-  console.log(`  Lv${lv}→Lv${lv + 1}: 溢れ ${before.sold} → ${after.sold} 点（枠 ${before.cap} → ${after.cap}）`);
+  console.log(`| ${lv} | ${META.stash + HIDEOUT_EFFECT.storage[lv]!} | +${HIDEOUT_EFFECT.storage[lv]} | ${next ? `${next.items} + ${next.cash}` : "（上限）"} |`);
 }
 
 let p = { ...newProfile(), cash: 50_000 };
@@ -96,9 +61,6 @@ const tipBase = {
   ...newProfile(),
   cash: HIDEOUT.storage.levels[0]!.cash,
   poiState: { ...newProfile().poiState, supply: { state: "own" as const } },
-  quests: { progress: {}, done: ["front"] },
-  taken: null as string | null,
-  board: { ...newProfile().board, contracts: [] },
 };
 const funded = give(tipBase, HIDEOUT.storage.levels[0]!.items);
 const hand = nextHandFor(funded);

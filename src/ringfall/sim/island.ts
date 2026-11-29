@@ -110,5 +110,8 @@ export function activePacks(seed: number, level: number): Squad[] {
 /** The tier of POI `poi`'s garrison plates: its node's tier (`TIER`), 0 for the titan's pad. */
 export const poiTier = (poi: number): number => TIER[POIS[poi]?.id as NodeId] ?? 0;
 
+/** The tier a POI's bins are filled by (`BIN_VALUABLES`): its node's, the boss's pad as the deepest. */
+export const lootTier = (poi: number): number => (POIS[poi]?.boss ? 3 : poiTier(poi));
+
 /** Whether a grunt or heavy numbered `id` of a garrison of tier `tier` in a raid from `seed` wears that tier's plate (`PLATE.garrison`). */
 export const tierPlated = (seed: number, id: number, tier: number) => tier > 0 && (seeded(seed, 0x7b, id) % 10_000) / 10_000 < PLATE.garrison[tier];

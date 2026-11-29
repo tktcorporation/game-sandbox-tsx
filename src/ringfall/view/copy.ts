@@ -229,14 +229,6 @@ export const PHRASE = {
   nextOrganize: `${TERM.nextHand}${TERM.stashShelf} · ${TERM.organize}`,
   /** Results / news after organize sold chosen items. */
   organizeSold: `${TERM.organize}で売った`,
-  /**
-   * Depot tip when the stash has no free slots.
-   * 【元】（なし） 【案】中継ボックス · 倉庫が満杯
-   * 【理由】送れないことをその場で。「倉庫が満杯」は商人の屋台で使っている語
-   */
-  relayWarehouseFull: `${TERM.relayBox} · ${TERM.warehouse}が満杯`,
-  /** Partial depot send: rest stayed in the bag. */
-  bagKept: "点はバッグに残った",
 } as const;
 
 /**

@@ -343,26 +343,45 @@ export const TITAN = {
   enrageAt: 0.5,
 };
 
-export type ValuableKind = "fuse" | "parts" | "wire" | "board" | "drive" | "gyro" | "core" | "reactor";
+export type ValuableKind = "parts" | "circuit" | "core";
 
 /**
- * Things worth carrying out. Every bin holds one (which kinds is the POI's `loot.valuable`);
- * robots drop some; the best sit up high, in the vaults or with the titan. Small and dear
- * (the drive) is what a pouch wants; big and dear (the reactor) has to be carried home.
+ * Things worth carrying out, of three kinds (as a builder game's three resources): parts are in
+ * every bin, circuits the deeper a POI lies, and cores only at the deep POIs (`CORE.tier`: their
+ * vaults and top bins) and with the titan. The base's levels are built of them.
  */
 export const VALUABLES: Record<ValuableKind, { label: string; value: number; size: number; rarity: Rarity }> = {
-  fuse: { label: "ヒューズ", value: 60, size: 1, rarity: 1 },
   parts: { label: "部品", value: 100, size: 1, rarity: 1 },
-  wire: { label: "銅線の束", value: 180, size: 2, rarity: 1 },
-  board: { label: "回路基板", value: 300, size: 2, rarity: 2 },
-  drive: { label: "記憶装置", value: 450, size: 1, rarity: 2 },
-  gyro: { label: "ジャイロ", value: 650, size: 2, rarity: 3 },
-  core: { label: "データコア", value: 1000, size: 3, rarity: 3 },
-  reactor: { label: "小型炉心", value: 2200, size: 4, rarity: 3 },
+  circuit: { label: "回路", value: 350, size: 1, rarity: 2 },
+  core: { label: "コア", value: 1200, size: 2, rarity: 3 },
 };
 
-/** What the top-floor bins of the high-rises hold instead of their table's valuable, with weights. */
-export const TOP_BINS: [ValuableKind, number][] = [["core", 2], ["gyro", 1], ["board", 2]];
+/**
+ * The eight kinds there were before the three, each as the kind it became: what a save or an
+ * island stored from before then still names (`valuableNow()`).
+ */
+const VALUABLE_WAS: Record<string, ValuableKind> = { fuse: "parts", wire: "parts", board: "circuit", drive: "circuit", gyro: "circuit", reactor: "core" };
+
+/** A stored valuable's kind as it is now, or null for none there ever was. */
+export const valuableNow = (kind: unknown): ValuableKind | null =>
+  typeof kind !== "string" ? null : Object.hasOwn(VALUABLES, kind) ? (kind as ValuableKind) : (VALUABLE_WAS[kind] ?? null);
+
+/** What a plain bin holds, by its POI's tier (`TIER`; the boss's pad as the deepest), with weights: one valuable a bin. */
+export const BIN_VALUABLES: [ValuableKind, number][][] = [
+  [["parts", 6], ["circuit", 1]],
+  [["parts", 4], ["circuit", 2]],
+  [["parts", 3], ["circuit", 3]],
+  [["parts", 2], ["circuit", 4]],
+];
+
+/** Cores come only from POIs of this tier or deeper: their vaults and their top bins. */
+export const CORE = { tier: 2 };
+
+/** What a top-floor bin holds instead of a plain bin's, with weights: at a deep POI (`CORE.tier`), and elsewhere. */
+export const TOP_BINS: { deep: [ValuableKind, number][]; shallow: [ValuableKind, number][] } = {
+  deep: [["core", 2], ["circuit", 3]],
+  shallow: [["circuit", 1]],
+};
 
 /**
  * Valuables robots drop: the titan and heavies always theirs, the others one of `scrap`
@@ -370,16 +389,9 @@ export const TOP_BINS: [ValuableKind, number][] = [["core", 2], ["gyro", 1], ["b
  */
 export const ROBOT_DROPS = {
   titan: ["core", "core"] as ValuableKind[],
-  heavy: ["board"] as ValuableKind[],
-  scrap: [["fuse", 0.15], ["parts", 0.15]] as [ValuableKind, number][],
+  heavy: ["circuit"] as ValuableKind[],
+  scrap: [["parts", 0.3]] as [ValuableKind, number][],
 };
-
-/**
- * Each raid, one POI of the region dropped into has bins that lean rare: they hold `kind`
- * (one of the rarer kinds of its own table) as often as `share` times everything else
- * together. Which POI and kind follow from the raid's seed (`boostFor()` in state.ts).
- */
-export const BOOST = { share: 1 };
 
 /** The bag the valuables go in: what does not fit stays on the ground unless something cheaper makes way. */
 export const BAG = { slots: 10 };
@@ -590,14 +602,14 @@ export const FACTORY = {
   name: "工場",
   levels: [
     { every: 230, max: 1, kinds: ["grunt", "grunt"], turrets: 0 },
-    { every: 200, max: 1, kinds: ["grunt", "grunt", "grunt"], turrets: 0, cost: { items: [["parts", 3], ["fuse", 2]], cash: 1250 } },
-    { every: 170, max: 2, kinds: ["grunt", "heavy", "grunt"], turrets: 0, cost: { items: [["parts", 4], ["wire", 2]], cash: 3500 } },
-    { every: 140, max: 2, kinds: ["grunt", "heavy", "drone", "grunt"], turrets: 1, cost: { items: [["wire", 3], ["board", 2]], cash: 7000 } },
-    { every: 110, max: 3, kinds: ["grunt", "grunt", "heavy", "drone", "grunt"], turrets: 1, cost: { items: [["board", 3], ["drive", 2]], cash: 12000 } },
-    { every: 100, max: 3, kinds: ["grunt", "grunt", "heavy", "drone", "grunt", "charger"], turrets: 1, cost: { items: [["drive", 3], ["gyro", 2]], cash: 18000 } },
-    { every: 90, max: 4, kinds: ["grunt", "grunt", "heavy", "drone", "grunt", "charger"], turrets: 2, cost: { items: [["gyro", 3], ["core", 1]], cash: 26000 } },
-    { every: 80, max: 4, kinds: ["grunt", "heavy", "heavy", "drone", "grunt", "charger"], turrets: 2, cost: { items: [["board", 4], ["core", 2]], cash: 36000 } },
-    { every: 70, max: 5, kinds: ["grunt", "grunt", "heavy", "heavy", "drone", "charger", "grunt"], turrets: 3, cost: { items: [["gyro", 2], ["core", 2], ["reactor", 1]], cash: 50000 } },
+    { every: 200, max: 1, kinds: ["grunt", "grunt", "grunt"], turrets: 0, cost: { items: [["parts", 5]], cash: 1250 } },
+    { every: 170, max: 2, kinds: ["grunt", "heavy", "grunt"], turrets: 0, cost: { items: [["parts", 6]], cash: 3500 } },
+    { every: 140, max: 2, kinds: ["grunt", "heavy", "drone", "grunt"], turrets: 1, cost: { items: [["parts", 3], ["circuit", 2]], cash: 7000 } },
+    { every: 110, max: 3, kinds: ["grunt", "grunt", "heavy", "drone", "grunt"], turrets: 1, cost: { items: [["circuit", 5]], cash: 12000 } },
+    { every: 100, max: 3, kinds: ["grunt", "grunt", "heavy", "drone", "grunt", "charger"], turrets: 1, cost: { items: [["circuit", 5]], cash: 18000 } },
+    { every: 90, max: 4, kinds: ["grunt", "grunt", "heavy", "drone", "grunt", "charger"], turrets: 2, cost: { items: [["circuit", 3], ["core", 1]], cash: 26000 } },
+    { every: 80, max: 4, kinds: ["grunt", "heavy", "heavy", "drone", "grunt", "charger"], turrets: 2, cost: { items: [["circuit", 4], ["core", 2]], cash: 36000 } },
+    { every: 70, max: 5, kinds: ["grunt", "grunt", "heavy", "heavy", "drone", "charger", "grunt"], turrets: 3, cost: { items: [["circuit", 2], ["core", 3]], cash: 50000 } },
   ] as FactoryLevel[],
 };
 
@@ -703,8 +715,7 @@ export interface ModuleLevel {
 
 /**
  * The hideout at the base: modules built level by level from specific valuables and some
- * credits, all taken from the stash. The top levels ask for the rarest valuables (the data core,
- * the small reactor). Each level's effect is the number at its place in the module's own list
+ * credits, all taken from the stash. The top levels ask for cores. Each level's effect is the number at its place in the module's own list
  * below (index 0 is the module unbuilt).
  */
 export const HIDEOUT: Record<ModuleId, { name: string; note: string; levels: ModuleLevel[] }> = {
@@ -712,30 +723,30 @@ export const HIDEOUT: Record<ModuleId, { name: string; note: string; levels: Mod
     name: "医務室",
     note: "毎回のレイドに回復を支給する",
     levels: [
-      { items: [["parts", 3], ["fuse", 3]], cash: 250, does: "注射器 +1" },
-      { items: [["parts", 3], ["board", 3], ["fuse", 2]], cash: 1000, does: "注射器 +1、シールドセル +2" },
-      { items: [["board", 3], ["drive", 2], ["gyro", 2], ["reactor", 1]], cash: 3000, does: "注射器 +2、シールドセル +2、医療キット +1" },
+      { items: [["parts", 6]], cash: 250, does: "注射器 +1" },
+      { items: [["parts", 5], ["circuit", 3]], cash: 1000, does: "注射器 +1、シールドセル +2" },
+      { items: [["circuit", 7], ["core", 1]], cash: 3000, does: "注射器 +2、シールドセル +2、医療キット +1" },
     ],
   },
   storage: {
     name: "倉庫",
     note: "倉庫に置ける数が増える",
     levels: [
-      { items: [["parts", 3], ["wire", 2]], cash: 300, does: "倉庫 +10" },
-      { items: [["wire", 3], ["board", 3], ["fuse", 2]], cash: 1000, does: "倉庫 +10" },
-      { items: [["board", 3], ["drive", 2], ["gyro", 2], ["core", 1]], cash: 3000, does: "倉庫 +10" },
-      // Late-game room: after the other hideout tops (cores), then reactors (docs/ringfall/warehouse.md).
-      { items: [["drive", 3], ["gyro", 3], ["core", 2]], cash: 6000, does: "倉庫 +10" },
-      { items: [["gyro", 2], ["core", 2], ["reactor", 1]], cash: 10000, does: "倉庫 +10" },
-      { items: [["core", 3], ["reactor", 2]], cash: 16000, does: "倉庫 +10" },
+      { items: [["parts", 5]], cash: 300, does: "倉庫 +10" },
+      { items: [["parts", 5], ["circuit", 3]], cash: 1000, does: "倉庫 +10" },
+      { items: [["circuit", 7], ["core", 1]], cash: 3000, does: "倉庫 +10" },
+      // Late-game room: after the other hideout tops (docs/ringfall/warehouse.md).
+      { items: [["circuit", 6], ["core", 2]], cash: 6000, does: "倉庫 +10" },
+      { items: [["circuit", 2], ["core", 3]], cash: 10000, does: "倉庫 +10" },
+      { items: [["core", 5]], cash: 16000, does: "倉庫 +10" },
     ],
   },
   pouch: {
     name: "ポーチ",
     note: "倒れても残る枠が増える",
     levels: [
-      { items: [["wire", 2], ["board", 2]], cash: 500, does: "ポーチ 3 枠" },
-      { items: [["drive", 3], ["gyro", 2], ["core", 1]], cash: 2500, does: "ポーチ 4 枠" },
+      { items: [["parts", 2], ["circuit", 2]], cash: 500, does: "ポーチ 3 枠" },
+      { items: [["circuit", 5], ["core", 1]], cash: 2500, does: "ポーチ 4 枠" },
     ],
   },
 };
@@ -769,7 +780,11 @@ export const VAULT = {
    * kit's common one still does half.
    */
   guardPlate: 1 as Rarity,
-  valuables: [["reactor"], ["core", "drive"], ["gyro", "drive", "drive"]] as ValuableKind[][],
+  /** The valuables a vault holds, one of these sets: at a deep POI (`CORE.tier`), and elsewhere. */
+  valuables: {
+    deep: [["core", "core"], ["core", "circuit"], ["core", "circuit", "circuit"]] as ValuableKind[][],
+    shallow: [["circuit", "circuit"], ["circuit", "circuit", "parts"], ["circuit", "circuit", "circuit"]] as ValuableKind[][],
+  },
   heals: 2,
 };
 

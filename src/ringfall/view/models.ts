@@ -1534,9 +1534,8 @@ function lean(t: THREE.Group, g: THREE.Object3D): void {
  * model; armour a plate carrier in its rarity's colour, its neck scooped out between the shoulder
  * straps, pouches on its front; the shield cell a caged canister lit blue and the shield battery a
  * square pack with three lit windows; the syringe a long barrel with a plunger and needle; the
- * medkit a white case with a red cross and a handle; each valuable its own object (a cartridge
- * fuse with blades, a gear on its block, a spool of copper, a board leant over, an upright drive,
- * a gimbal round a lit core, a lit column between two plates, a lit drum in a cage); the mod part its own shape. The
+ * medkit a white case with a red cross and a handle; each valuable its own object (a gear
+ * on its block, a circuit board leant over, a lit column between two plates); the mod part its own shape. The
  * valuables, the armour and the mod part carry a part in their rarity's colour, so the
  * item itself says what the beam says. Parts of one material are merged.
  */
@@ -1618,15 +1617,7 @@ export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKin
     }
   } else if (kind === "valuable") {
     const tint = flat(color);
-    if (valuable === "fuse") {
-      // A cartridge fuse lying along x: the ceramic body, a lit window round its middle, steel caps and knife blades.
-      cyl(flat(PAL.medical), 0.06, 0.24, 0, 0.3, 0, 8, 0, 0, X);
-      cyl(lit, 0.064, 0.06, 0, 0.3, 0, 8, 0, 0, X);
-      for (const s of [-1, 1]) {
-        cyl(steel, 0.07, 0.05, s * 0.135, 0.3, 0, 8, 0, 0, X);
-        box(steel, 0.09, 0.06, 0.018, s * 0.2, 0.3, 0);
-      }
-    } else if (valuable === "parts") {
+    if (valuable === "parts") {
       // A gear stood on its axle in a block: a toothed wheel in the rarity's colour, a dark hub and the bracket.
       box(dark, 0.28, 0.1, 0.18, 0, 0.17, 0);
       for (const z of [-0.06, 0.06]) box(mid, 0.06, 0.2, 0.03, 0, 0.3, z);
@@ -1636,15 +1627,7 @@ export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKin
         box(tint, 0.055, 0.05, 0.05, Math.cos(a) * 0.155, 0.42 + Math.sin(a) * 0.155, 0, 0, 0, a);
       }
       cyl(dark, 0.045, 0.16, 0, 0.42, 0, 6, X);
-    } else if (valuable === "wire") {
-      // A spool stood on edge, round from one side: the copper coil wound nearly to the rims of its two
-      // grey flanges, the hub through them, its loose end, a tag in the rarity's colour.
-      for (const z of [-0.12, 0.12]) cyl(mid, 0.19, 0.03, 0, 0.36, z, 10, X);
-      cyl(flat(PAL.copper), 0.165, 0.21, 0, 0.36, 0, 10, X);
-      box(flat(PAL.copper), 0.025, 0.025, 0.2, 0.17, 0.22, 0.02, 0, 0.5, 0.6);
-      cyl(dark, 0.05, 0.3, 0, 0.36, 0, 6, X);
-      box(lit, 0.1, 0.07, 0.012, 0, 0.6, -0.14, 0.3, 0, 0.2);
-    } else if (valuable === "board") {
+    } else if (valuable === "circuit") {
       // A circuit board leant over: chips, a finned heat sink, two capacitors, its edge connector in the rarity's colour.
       const t = new THREE.Group();
       const s = parts(t);
@@ -1656,36 +1639,13 @@ export function buildLootItem(kind: LootKind, rarity: Rarity, weapon?: WeaponKin
       t.position.y = 0.36;
       t.rotation.set(0.5, 0, 0.25);
       lean(t, g);
-    } else if (valuable === "drive") {
-      // A rugged drive stood on end: its grey case, rubber corners, a lit strip, a label and the connector on top.
-      box(mid, 0.2, 0.28, 0.07, 0, 0.34, 0);
-      for (const x of [-0.1, 0.1]) for (const y of [0.2, 0.48]) box(dark, 0.05, 0.05, 0.085, x, y, 0);
-      box(lit, 0.03, 0.18, 0.08, -0.05, 0.34, 0);
-      box(flat(PAL.paint), 0.08, 0.1, 0.075, 0.04, 0.36, 0);
-      box(steel, 0.09, 0.035, 0.045, 0, 0.5, 0);
-    } else if (valuable === "gyro") {
-      // A gimbal on a stand: an outer steel ring, an inner one turned across it, the lit rotor at the middle.
-      cyl(dark, 0.14, 0.04, 0, 0.14, 0, 8);
-      box(dark, 0.05, 0.12, 0.05, 0, 0.22, 0);
-      put(new THREE.TorusGeometry(0.2, 0.026, 4, 12), steel, 0, 0.48, 0);
-      put(new THREE.TorusGeometry(0.14, 0.024, 4, 10), mid, 0, 0.48, 0, 0, X, 0);
-      put(new THREE.IcosahedronGeometry(0.085, 0), lit, 0, 0.48, 0);
     } else if (valuable === "core") {
-      // A data core: a lit column between a dark base and top, four posts at the corners, the socket on top.
+      // A core: a lit column between a dark base and top, four posts at the corners, the socket on top.
       box(dark, 0.3, 0.05, 0.3, 0, 0.17, 0);
       box(dark, 0.3, 0.05, 0.3, 0, 0.53, 0);
       for (const x of [-0.12, 0.12]) for (const z of [-0.12, 0.12]) box(mid, 0.05, 0.31, 0.05, x, 0.35, z);
       cyl(lit, 0.09, 0.31, 0, 0.35, 0, 6);
       box(steel, 0.12, 0.05, 0.12, 0, 0.58, 0);
-    } else if (valuable === "reactor") {
-      // A small reactor: a lit drum in a cage of six bars between dark rings, a hazard band, a cap and two handles.
-      cyl(dark, 0.27, 0.07, 0, 0.16, 0, 10);
-      cyl(dark, 0.27, 0.07, 0, 0.6, 0, 10);
-      cyl(flat(PAL.hazard), 0.275, 0.03, 0, 0.53, 0, 10);
-      cyl(lit, 0.16, 0.38, 0, 0.38, 0, 10);
-      for (let i = 0; i < 6; i++) box(steel, 0.04, 0.37, 0.04, Math.cos((i * Math.PI) / 3) * 0.23, 0.38, Math.sin((i * Math.PI) / 3) * 0.23);
-      cyl(dark, 0.12, 0.07, 0, 0.67, 0, 8);
-      for (const x of [-0.2, 0.2]) box(steel, 0.04, 0.09, 0.14, x, 0.68, 0);
     }
   } else if (kind === "mod") {
     // A mod part: a hexagonal chip in a dark frame, its core lit in the rarity's colour, three steel clips,
