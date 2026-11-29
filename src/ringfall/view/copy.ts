@@ -227,6 +227,8 @@ export const PHRASE = {
   /** A sortie's clock under the compass: the time left before it ends and the player is taken back; once the core is taken, what comes when it runs out. */
   sortieLeft: "攻めの残り",
   sortieAfter: `${TERM.captureCore}済み · 時間で戻る`,
+  /** Out of the sortie's ground: the seconds before it ends there, and the way to call it off. */
+  sortieOutside: "範囲の外 · 核の方へ戻る",
   /** The toast a minute before a sortie ends. */
   sortieMinute: "あと 1 分で戻る",
   factoryRaiseReady: `${TERM.factory} · ${TERM.raiseLevelReady}`,

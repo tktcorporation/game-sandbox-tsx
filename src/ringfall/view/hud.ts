@@ -28,7 +28,7 @@ import { sfx } from "./sfx";
 import { nodeRow } from "./row";
 import { compassUrgent, currentStep, huntSpot, objectiveSteps, type Objective, type Step, type Task } from "../sim/objective";
 import type { World } from "./world";
-import { FRONT, MOD, MODS, MOMENTUM } from "../sim/config";
+import { FRONT, MOD, MODS, MOMENTUM, SORTIE } from "../sim/config";
 import { binPicture, modIcon, pouchIcon, zipIcon } from "./icons";
 import { zipPoint } from "../sim/zips";
 import { bagIcon, callIcon, checkIcon, clockIcon, coreIcon, crossIcon, depotIcon, entryIcon, exitIcon, eyeIcon, factoryIcon, fightIcon, flagIcon, hideoutIcon, lockIcon, noiseIcon, reinforceIcon, reviveIcon, SIDE, stashIcon, upIcon } from "./icons";
@@ -622,7 +622,12 @@ export class Hud {
     if (s.sortie) {
       const left = Math.max(0, s.sortie.end - s.time);
       const taken = s.nodes[s.sortie.node] === "own";
-      const row = `<span class="sortie-clock${left < 60 ? " late" : ""}">${clockIcon()}<b>${clock(left)}</b><small>${taken ? PHRASE.sortieAfter : PHRASE.sortieLeft}</small></span>`;
+      // Out of its ground: the seconds before it ends there, large and red, instead of the clock.
+      const out = s.sortie.out > 0 ? Math.max(0, SORTIE.grace - s.sortie.out) : null;
+      const row =
+        out !== null
+          ? `<span class="sortie-clock late">${clockIcon()}<b>${Math.ceil(out)}</b><small>${PHRASE.sortieOutside}</small></span>`
+          : `<span class="sortie-clock${left < 60 ? " late" : ""}">${clockIcon()}<b>${clock(left)}</b><small>${taken ? PHRASE.sortieAfter : PHRASE.sortieLeft}</small></span>`;
       const el = $("island-row");
       if (el.dataset.html !== row) {
         el.dataset.html = row;

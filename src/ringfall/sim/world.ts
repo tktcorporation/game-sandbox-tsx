@@ -1,4 +1,4 @@
-import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
+import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SORTIE, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
 import { grabZip, zipInReach, zipPoint } from "./zips";
 import { dist2d, groundAt, los, solidAt } from "./geom";
 import { highGround, steepAt, terrainHeight } from "./terrain";
@@ -791,7 +791,10 @@ export function stepSortie(s: State) {
   const q = s.sortie;
   if (!q || s.phase !== "play") return;
   const core = NODES[q.node].core;
-  const away = dist2d(s.player.pos, core) > q.leave && s.player.downed <= 0;
+  // Out of its ground, a moment's grace: back in before it runs out, the sortie goes on.
+  const out = dist2d(s.player.pos, core) > q.leave && s.player.downed <= 0;
+  q.out = out ? q.out + TICK : 0;
+  const away = q.out >= SORTIE.grace;
   if (s.time < q.end && !away) return;
   s.orbs = [];
   s.waves = [];
