@@ -118,10 +118,10 @@ function parts(): { name: string; err: string | null; line: string }[] {
   }
   // home: the player's own 島の守り at the same POI stays home when the neighbour's holding is taken.
   {
-    const home = { ...p0, parcels: [{ id: 901, poi: t.id, kind: "board" as const, from: { code: "", name: "" }, at: 0 }] };
+    const home = { ...p0, parcels: [{ id: 901, poi: t.id, kind: "circuit" as const, from: { code: "", name: "" }, at: 0 }] };
     const s = play(t, true);
     // Something left at the neighbour's depot in the sortie.
-    s.leftParcels = [{ poi: t.id, kind: "gyro" }];
+    s.leftParcels = [{ poi: t.id, kind: "circuit" }];
     const r = settle(home, s);
     const kept = r.profile.parcels.some((q) => q.id === 901);
     const added = r.profile.parcels.filter((q) => q.id !== 901).length;

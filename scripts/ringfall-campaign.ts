@@ -21,7 +21,7 @@ import { SKILLS } from "../src/ringfall/sim/bot";
 import { newRun, strengthFor } from "../src/ringfall/sim/state";
 import { holds, islandHolds, unfreeable } from "../src/ringfall/meta/island";
 import { frontNodes, ownNodes } from "../src/ringfall/sim/front";
-import { buildFactory, buy, buyPrice, emptyLoadout, factoryShortfall, newProfile, nextFactory, sell, settle, takeKit, wares, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { buildFactory, buy, buyPrice, emptyLoadout, factoryShortfall, newProfile, nextFactory, sell, sellRes, settle, takeKit, wares, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { shopRarity } from "../src/ringfall/meta/island";
 import { FACTORY, FACTORY_TOP, VALUABLES, type Rarity, type ValuableKind, type WeaponKind } from "../src/ringfall/sim/config";
 import { playState } from "./ringfall-table";
@@ -105,13 +105,8 @@ function spend(p: Profile): Profile {
   for (const l of FACTORY.levels.slice(p.factory + 1)) for (const [k, n] of l.cost?.items ?? []) want.set(k, (want.get(k) ?? 0) + n);
   const kit = bestGear(p);
   const keep = new Set([...kit.weapons, kit.armor].filter((n) => n >= 0).map((n) => p.stash[n]));
-  for (let i = p.stash.length - 1; i >= 0; i--) {
-    const it = p.stash[i];
-    if (keep.has(it)) continue;
-    const left = it.t === "valuable" ? (want.get(it.kind) ?? 0) : 0;
-    const kept = it.t === "valuable" ? p.stash.filter((o, k) => k < i && o.t === "valuable" && o.kind === it.kind).length : 0;
-    if (kept >= left) p = sell(p, i);
-  }
+  for (let i = p.stash.length - 1; i >= 0; i--) if (!keep.has(p.stash[i])) p = sell(p, i);
+  for (const k of Object.keys(VALUABLES) as ValuableKind[]) while (p.res[k] > (want.get(k) ?? 0)) p = sellRes(p, k);
   // The trader's materials make up what the stash lacks, while the credits cover them and the level.
   for (;;) {
     const l = nextFactory(p);
@@ -159,7 +154,8 @@ export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
     const s = newRun(p.seed, taken.kit, region, { depots: p.depots, seen: p.seen, island: holds(p), entry: ways[d % ways.length], battle: { factory: p.factory } });
     const res = playState(s, skill, 500 + d);
     if (res.error) out.errors.push(`campaign ${skill} day ${d}: ${res.error}`);
-    const before = p.cash + p.stash.reduce((n, i) => n + (i.t === "valuable" ? VALUABLES[i.kind].value : 0), 0);
+    const worth = (q: Profile) => (Object.keys(VALUABLES) as ValuableKind[]).reduce((n, k) => n + q.res[k] * VALUABLES[k].value, 0);
+    const before = p.cash + worth(p);
     const settled = settle(p, s);
     // As a browser collects coming home: the holdings the raid took start making from now.
     const home = collect(settled.profile.stores, settled.profile.poiState, T0 + d * 86_400_000);
@@ -169,7 +165,7 @@ export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
     out.days.push({
       gun: Math.max(-1, ...taken.kit.weapons.map((w) => w.rarity)),
       cash: p.cash,
-      haul: settled.profile.stash.reduce((n, i) => n + (i.t === "valuable" ? VALUABLES[i.kind].value : 0), 0) + settled.profile.cash - before,
+      haul: worth(settled.profile) + settled.profile.cash - before,
       cleared: s.stats.cleared.map((i) => POIS[i].id),
       captured: [...s.stats.captured],
       nodes: mine.length,

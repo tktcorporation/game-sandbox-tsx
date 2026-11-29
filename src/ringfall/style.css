@@ -1751,6 +1751,18 @@ body.touch #hub-close kbd {
   font-size: 30px;
   color: var(--hot);
 }
+/* The valuables held, a count a kind: beside the credits on every station's panel. */
+.hub-res {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+}
+.hub-res b {
+  margin-left: 4px;
+  font-size: 18px;
+  color: var(--white);
+}
 .hub-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -17,7 +17,7 @@ const KEY = "ringfall.profile.v1";
 const BASE = {
   v: 13, cash: 6400, raids: 14, extracted: 11, time: 9000, region: "reservoir", seed: 777, day: 15, depots: ["quarry"], seen: "",
   hideout: { infirmary: 1, workbench: 1, storage: 1, radio: 0, pouch: 1 },
-  stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "valuable", kind: "fuse" }],
+  stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "valuable", kind: "parts" }],
 };
 
 export async function bagShots({ browser, port, out, errors }) {
@@ -48,11 +48,11 @@ export async function bagShots({ browser, port, out, errors }) {
     if ((await read(pg)).screen !== "game") errors.push("bag: no raid started");
     await pg.evaluate(() => window.ringfallStep(1500));
   };
-  /** The mixed bag: valuables of each rarity, a tool, a key, a mod part. */
+  /** The mixed bag: valuables of each kind, mod parts. */
   const fill = async (pg, swap = false) => {
-    const kind = "drive";
-    // `swap`: a gyro picked up with a full bag, a parts and the fuse left behind for it.
-    const haul = swap ? [kind, kind, "board", "parts", "gyro"] : [kind, kind, "board", "parts", "parts", "fuse"];
+    const kind = "circuit";
+    // `swap`: a core picked up in place of two parts left behind for it.
+    const haul = swap ? [kind, kind, kind, "parts", "core"] : [kind, kind, kind, "parts", "parts", "parts"];
     const at = ["relay", null];
     await pg.evaluate(([h, a]) => window.ringfallBag(h, { at: a }), [haul, at]);
     await pg.evaluate(() => window.ringfallMods.wear(["grip", "probe"]));
@@ -112,7 +112,7 @@ export async function bagShots({ browser, port, out, errors }) {
     await pg.keyboard.up("Tab");
     await pg.evaluate(() => window.advanceTime(50));
     if (!(await pg.evaluate(() => document.getElementById("bag-peek").hidden))) errors.push("bag: the peek stayed open after Tab was let go");
-    // A pickup: a gyro enters the bag, what it took the place of struck through on its card.
+    // A pickup: a core enters the bag, what it took the place of struck through on its card.
     await fill(pg, true);
     // Past the card's slide-in (0.18 s of the game's time).
     await pg.evaluate(() => window.advanceTime(300));

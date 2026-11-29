@@ -1,5 +1,5 @@
 import { CONTESTED_OUTER_IDS } from "../meta/contested-outer-table";
-import { ENEMIES, FACTORY, FACTORY_TOP, PLATE, STRENGTH, type EnemyKind } from "./config";
+import { BIN_VALUABLES, CORE, ENEMIES, FACTORY, FACTORY_TOP, PLATE, STRENGTH, TOP_BINS, VAULT, type EnemyKind, type ValuableKind } from "./config";
 import { rivalOf, type PoiHold } from "./holds";
 import { NODES, PACKS, POIS, REGIONS, regionHere, TIER, nodeIndex, type Member, type NodeId, type Squad } from "./map";
 import { mix } from "./state";
@@ -109,6 +109,28 @@ export function activePacks(seed: number, level: number): Squad[] {
 
 /** The tier of POI `poi`'s garrison plates: its node's tier (`TIER`), 0 for the titan's pad. */
 export const poiTier = (poi: number): number => TIER[POIS[poi]?.id as NodeId] ?? 0;
+
+/** The tier a POI's bins are filled by (`BIN_VALUABLES`): its node's, the boss's pad as the deepest. */
+export const lootTier = (poi: number): number => (POIS[poi]?.boss ? 3 : poiTier(poi));
+
+/**
+ * The valuables a bin may hold, as lists of weighted kinds or sets: a vault's sets, a top bin's
+ * kinds, a plain bin's by its POI's tier. Cores lie only at the deep POIs (`CORE.tier`), in their
+ * vaults and top bins (a top bin stands outside its POI's ground, in `EXTRA_BINS`, and is deep by
+ * the POI whose table it names).
+ */
+export function binLoot(b: { poi: number; top: boolean; vault: boolean; outside: boolean }): { sets: ValuableKind[][] } | { kinds: [ValuableKind, number][] } {
+  const tier = lootTier(b.poi);
+  const deep = tier >= CORE.tier && (b.top || !b.outside);
+  if (b.vault) return { sets: deep ? VAULT.valuables.deep : VAULT.valuables.shallow };
+  return { kinds: b.top ? (deep ? TOP_BINS.deep : TOP_BINS.shallow) : BIN_VALUABLES[Math.min(tier, BIN_VALUABLES.length - 1)] };
+}
+
+/** Whether a bin may hold `kind` (`binLoot()`). */
+export function binHolds(b: { poi: number; top: boolean; vault: boolean; outside: boolean }, kind: ValuableKind): boolean {
+  const l = binLoot(b);
+  return "sets" in l ? l.sets.some((set) => set.includes(kind)) : l.kinds.some(([k]) => k === kind);
+}
 
 /** Whether a grunt or heavy numbered `id` of a garrison of tier `tier` in a raid from `seed` wears that tier's plate (`PLATE.garrison`). */
 export const tierPlated = (seed: number, id: number, tier: number) => tier > 0 && (seeded(seed, 0x7b, id) % 10_000) / 10_000 < PLATE.garrison[tier];

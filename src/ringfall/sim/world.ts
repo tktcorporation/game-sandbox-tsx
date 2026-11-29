@@ -1,4 +1,4 @@
-import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, TICK, TOP_BINS, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
+import { ALLY, AWARE, BAG, BIN_GEAR, DEPOT, ENEMIES, ENTRY, FRONT, HEALS, HOME, MOD, PARTY, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, TICK, USE, VALUABLES, VAULT, WORLD, type EnemyKind, type HealKind, type ValuableKind } from "./config";
 import { grabZip, zipInReach, zipPoint } from "./zips";
 import { dist2d, groundAt, los, solidAt } from "./geom";
 import { highGround, steepAt, terrainHeight } from "./terrain";
@@ -6,7 +6,8 @@ import { DEPOTS, ENTRIES, EXTRACTS, inCamp, NODES, PARTY_STOPS, POIS, REGIONS, r
 import { spawnEnemy, spawnSpot } from "./enemies";
 import { cellsAround, fieldTo, nextStep, onMainGround } from "./hunt";
 import { raiseAlly, startHelp } from "./ally";
-import { boosted, callLeft, strengthLevel, raidClock, cellOf, exploreSize, mix, rand, roamRand, type Bin, type Input, type Loot, type PartySlot, type PartyTrip, type Player, type Point, type State, type Weapon } from "./state";
+import { binLoot } from "./island";
+import { callLeft, strengthLevel, raidClock, cellOf, exploreSize, mix, rand, roamRand, type Bin, type Input, type Loot, type PartySlot, type PartyTrip, type Player, type Point, type State, type Weapon } from "./state";
 import { interceptSpot, located, makeNoise } from "./awareness";
 import { hasMod, modScale, spillBinMod, wearMod } from "./mods";
 import { inZone, useCore } from "./front";
@@ -304,12 +305,14 @@ function openBin(s: State, binIndex: number) {
   s.events.push({ t: "binOpen", id: b.id });
   // A mod part comes out first, by its own hash and id: the rest of the bin is drawn as without it.
   spillBinMod(s, b);
+  // What it holds of the valuables (`binLoot()`): cores only at the deep POIs, in their vaults and top bins.
+  const holds = binLoot(b);
   if (b.vault) {
     const [kind, rarity] = VAULT.weapon[Math.floor(rand(s) * VAULT.weapon.length)];
     spill(s, b.x, b.y, b.z, { kind: "weapon", rarity, weapon: { kind, rarity, mag: -1 } });
     spill(s, b.x, b.y, b.z, { kind: "armor", rarity: VAULT.armor });
     for (let i = 0; i < VAULT.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
-    for (const v of VAULT.valuables[Math.floor(rand(s) * VAULT.valuables.length)]) spillValuable(s, b, v, b.poi);
+    if ("sets" in holds) for (const v of holds.sets[Math.floor(rand(s) * holds.sets.length)]) spillValuable(s, b, v, b.poi);
     if (!s.stats.vaults.includes(b.poi)) s.stats.vaults.push(b.poi);
     return;
   }
@@ -322,10 +325,8 @@ function openBin(s: State, binIndex: number) {
   }
   if (table.armor.length && nth !== 0 && hashed(s, b, 13) < BIN_GEAR.armor) spill(s, b.x, b.y, b.z, { kind: "armor", rarity: table.armor[nth % table.armor.length] });
   for (let i = 0; i < table.heals; i++) spill(s, b.x, b.y, b.z, { kind: "heal", heal: rollHeal(s), rarity: 1 });
-  // One valuable per bin; the high-rises' top floors are worth the climb.
-  // In the raid's boosted POI, its own bins lean to one rare kind (`BOOST`).
-  const kinds = !b.outside && b.poi === s.boost.poi ? boosted(table.valuable, s.boost.kind) : table.valuable;
-  const rolled = b.top ? weighted(s, TOP_BINS) : weighted(s, kinds);
+  // One valuable per bin, by the POI's tier; the tall buildings' top floors are worth the climb.
+  const rolled = "kinds" in holds ? weighted(s, holds.kinds) : "parts";
   spillValuable(s, b, rolled, b.outside ? -1 : b.poi);
 }
 
@@ -709,71 +710,28 @@ export function depotInReach(s: State): number {
 }
 
 /**
- * The bag's valuables in the order a depot sends them (as the stash keeps them): those still
- * wanted first, then the rest by price.
- */
-function depotSendOrder(s: State): number[] {
-  const p = s.player;
-  const left = { ...s.stashWant };
-  const rank = (k: ValuableKind) => ((left[k] ?? 0) > 0 ? ((left[k] = (left[k] ?? 0) - 1), 0) : 1);
-  return p.haul
-    .map((k, i) => ({ i, r: rank(k), price: VALUABLES[k].value }))
-    .sort((a, b) => a.r - b.r || b.price - a.price)
-    .map((o) => o.i);
-}
-
-/**
- * The use key at a depot (primary: 納める): a bag with anything in it sends what fits the raid's
- * stash room (rest stays in the bag); room 0 with a bag starts leaving with the haul; an empty
- * bag leaves the raid there. When valuables are sent home, one kind is also stocked silently
- * for this island's next offline defence (ux-design C2) — no separate verb or prompt.
+ * The use key at a depot (primary: 納める): a bag with anything in it is sent home whole (the
+ * valuables take no room there); an empty bag leaves the raid there. When valuables are sent
+ * home, one kind is also stocked silently for this island's next offline defence (ux-design C2):
+ * no separate verb or prompt.
  */
 function useDepot(s: State, index: number) {
   const p = s.player;
-  const bag = p.haul.length;
-  if (bag && s.stashRoom <= 0) {
-    // 倉庫が満杯: do not send; allow 切り上げて生還 with the bag.
-    if (s.leaving) return;
-    s.events.push({ t: "deposit", n: 0, value: 0, left: bag, room: 0, full: true });
-    s.leaving = { depot: index, t: DEPOT.leave };
-    s.events.push({ t: "leaveStart" });
-    return;
-  }
-  if (bag) {
+  if (p.haul.length) {
     // Something picked up while leaving breaks the leaving off, even when it is sent at once.
     if (s.leaving) {
       s.leaving = null;
       s.events.push({ t: "leaveCancel" });
     }
-    const room = Number.isFinite(s.stashRoom) ? Math.max(0, Math.floor(s.stashRoom)) : bag;
-    const order = depotSendOrder(s);
-    const takeV = new Set(order.slice(0, Math.min(room, order.length)));
-    const sentHaul = p.haul.filter((_, i) => takeV.has(i));
-    const keepHaul = p.haul.filter((_, i) => !takeV.has(i));
-    const keepAt = haulOrigins(p).filter((_, i) => !takeV.has(i));
-    const value = sentHaul.reduce((n, k) => n + VALUABLES[k].value, 0);
-    const stock = sentHaul[0];
-    const left = keepHaul.length;
-    s.events.push({
-      t: "deposit",
-      n: sentHaul.length,
-      value,
-      ...(left ? { left } : {}),
-      room: Number.isFinite(s.stashRoom) ? Math.max(0, s.stashRoom - sentHaul.length) : undefined,
-      ...(sentHaul.length === 0 ? { full: true } : {}),
-    });
-    if (sentHaul.length) {
-      s.sentAt.push(...haulOrigins(p).filter((_, i) => takeV.has(i)));
-      s.sent.push(...sentHaul);
-      if (Number.isFinite(s.stashRoom)) s.stashRoom = Math.max(0, s.stashRoom - sentHaul.length);
-      // Silent defence stock: the island DO spends these while the owner is away. Not a world pickup.
-      if (stock) {
-        const d = DEPOTS[index];
-        if (!s.leftParcels.some((l) => l.poi === d.poi)) s.leftParcels.push({ poi: d.poi, kind: stock });
-      }
-    }
-    p.haul = keepHaul;
-    p.haulAt = keepAt;
+    const stock = [...p.haul].sort((a, b) => VALUABLES[b].value - VALUABLES[a].value)[0];
+    s.events.push({ t: "deposit", n: p.haul.length, value: p.haul.reduce((n, k) => n + VALUABLES[k].value, 0) });
+    s.sentAt.push(...haulOrigins(p));
+    s.sent.push(...p.haul);
+    // Silent defence stock: the island DO spends these while the owner is away. Not a world pickup.
+    const d = DEPOTS[index];
+    if (!s.leftParcels.some((l) => l.poi === d.poi)) s.leftParcels.push({ poi: d.poi, kind: stock });
+    p.haul = [];
+    p.haulAt = [];
   } else if (!s.leaving) {
     s.leaving = { depot: index, t: DEPOT.leave };
     s.events.push({ t: "leaveStart" });

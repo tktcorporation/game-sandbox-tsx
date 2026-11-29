@@ -1,5 +1,6 @@
-import { HEALS, HIDEOUT, HIDEOUT_EFFECT, META, ROBOT_DROPS, TOP_BINS, VALUABLES, VAULT, type HealKind, type ModuleId, type ModuleLevel, type ValuableKind } from "../sim/config";
+import { BIN_VALUABLES, CORE, HEALS, HIDEOUT, HIDEOUT_EFFECT, META, ROBOT_DROPS, TOP_BINS, VALUABLES, VAULT, type HealKind, type ModuleId, type ModuleLevel, type ValuableKind } from "../sim/config";
 import { POIS, poiIndex, poiRegion, type PoiId } from "../sim/map";
+import { lootTier } from "../sim/island";
 
 /** Each module's built level (0 is unbuilt). */
 export type Hideout = Record<ModuleId, number>;
@@ -47,19 +48,24 @@ export interface Source {
 }
 
 /**
- * The places a valuable comes from, likeliest first, read from the loot data: the POIs'
- * bin tables, the top floors of the high-rises, the vaults and the robots that drop it.
+ * The places a valuable comes from, likeliest first, read from the loot data: the POIs' bins by
+ * their tier, the top floors of the tall buildings, the vaults and the robots that drop it.
  */
 export function sources(kind: ValuableKind): Source[] {
   const share = (list: [ValuableKind, number][]) => (list.find(([k]) => k === kind)?.[1] ?? 0) / list.reduce((n, [, w]) => n + w, 0);
+  const inSets = (sets: ValuableKind[][]) => sets.filter((set) => set.includes(kind)).length / sets.length;
   const out: Source[] = [];
-  for (const p of POIS) {
-    const s = share(p.loot.valuable);
+  POIS.forEach((p, i) => {
+    const tier = lootTier(i);
+    const deep = tier >= CORE.tier;
+    // A deep POI's vault and top bins are where its cores lie: they count for the POI, so the map marks it.
+    const s = Math.max(share(BIN_VALUABLES[Math.min(tier, BIN_VALUABLES.length - 1)]), deep && kind === "core" ? inSets(VAULT.valuables.deep) : 0);
+    // A source at a POI is a "bin" whichever of its bins holds it: the hunt (`huntSpot()`) and the workshop's list read it so.
     if (s > 0) out.push({ from: "bin", where: p.name, region: poiRegion(p.id).name, share: s, poi: p.id });
-  }
-  if (share(TOP_BINS) > 0) out.push({ from: "top", where: "高い建物の最上階", region: "", share: share(TOP_BINS) });
-  const vault = VAULT.valuables.filter((set) => set.includes(kind)).length / VAULT.valuables.length;
-  if (vault > 0) out.push({ from: "vault", where: "保管庫", region: "各地", share: vault });
+  });
+  const top = Math.max(share(TOP_BINS.deep), share(TOP_BINS.shallow));
+  if (top > 0) out.push({ from: "top", where: "高い建物の最上階", region: "", share: top });
+  if (kind !== "core" && inSets(VAULT.valuables.shallow) > 0) out.push({ from: "vault", where: "保管庫", region: "各地", share: inSets(VAULT.valuables.shallow) });
   if (ROBOT_DROPS.titan.includes(kind)) out.push({ from: "robot", where: "タイタン", region: poiRegion("pad").name, share: 1, poi: "pad" });
   if (ROBOT_DROPS.heavy.includes(kind)) out.push({ from: "robot", where: "ヘビー", region: "", share: 1 });
   const scrap = ROBOT_DROPS.scrap.find(([k]) => k === kind);

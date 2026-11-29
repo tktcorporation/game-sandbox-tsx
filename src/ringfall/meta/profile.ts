@@ -1,4 +1,4 @@
-import { FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, META, MOD_KINDS, MOMENTUM, MOD_START, VALUABLES, type ModKind, type HealKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type FactoryCost } from "../sim/config";
+import { FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, META, MOD_KINDS, MOMENTUM, MOD_START, VALUABLES, valuableNow, type ModKind, type HealKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type FactoryCost } from "../sim/config";
 import { parseAttacks, type Attack } from "./attacks";
 import { DEPOTS, ENTRIES, HOME_REGION, NODES, nodeIndex, POIS, poiIndex, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
 import { encodeSeen, type Kit, type State } from "../sim/state";
@@ -25,22 +25,38 @@ import { emptyOuterGuard, parseOuterGuard, recordOuterLoss, type OuterGuard } fr
 import { parseRaided, recordRaid, type Raided } from "./sortie";
 import { isContestedShore } from "./neighbours";
 
+/** The valuables the base holds, a count a kind (`Profile.res`): they take no room in the stash. */
+export type Res = Record<ValuableKind, number>;
+
+export const emptyRes = (): Res => Object.fromEntries(Object.keys(VALUABLES).map((k) => [k, 0])) as Res;
+
+/** `res` with `kinds` added (or, with `sign` -1, taken out). */
+export const addRes = (res: Res, kinds: readonly ValuableKind[], sign = 1): Res => {
+  const out = { ...res };
+  for (const k of kinds) out[k] += sign;
+  return out;
+};
+
 /**
- * One thing in the stash. Heals are one entry per unit, so the stash cap counts them. A weapon
+ * One thing the base keeps or trades. The stash holds gear only; a valuable is an item on its way
+ * home or on the trader's shelf, and is kept as a count (`Profile.res`), never in the stash.
+ * Heals are one entry per unit, so the stash cap counts them. A weapon
  * marked `starter` is one of the starter weapons (`META.starter`), which the stash always holds
  * (`withStarters()`): it cannot be sold, no raid loses it, and it takes no room.
  */
-export type Item =
+export type Gear =
   | { t: "weapon"; kind: WeaponKind; rarity: Rarity; starter?: true }
   | { t: "armor"; tier: Rarity }
-  | { t: "heal"; kind: HealKind }
-  | { t: "valuable"; kind: ValuableKind };
+  | { t: "heal"; kind: HealKind };
+export type Item = Gear | { t: "valuable"; kind: ValuableKind };
 
 /** What persists between raids. */
 export interface Profile {
-  v: 59;
+  v: 60;
   cash: number;
-  stash: Item[];
+  stash: Gear[];
+  /** The valuables held, a count a kind: they take no stash room and the base's levels are built of them. */
+  res: Res;
   raids: number;
   extracted: number;
   /** Seconds spent in raids, all told. */
@@ -100,7 +116,7 @@ export interface Profile {
    * Items that did not fit the stash after settle / load (倉庫の整理待ち).
    * v41 and older saves hold none; excess on load goes here instead of being dropped.
    */
-  pending: Item[];
+  pending: Gear[];
   /**
    * Manual hunt target (a valuable kind). Null means auto: chase what the next hand's module needs.
    * Lasts one sortie: `settle()` clears it when the raid ends and the player returns to camp
@@ -161,14 +177,14 @@ export const canStartIn = (p: Pick<Profile, "entries" | "depots" | "poiState">, 
 export const isStarter = (i: Item | undefined): boolean => i?.t === "weapon" && i.starter === true;
 
 /** The starter weapons as stash entries, in `META.starter` order. */
-const starterItems = (): Item[] => META.starter.weapons.map((w) => ({ t: "weapon", kind: w.kind, rarity: w.rarity, starter: true }));
+const starterItems = (): Gear[] => META.starter.weapons.map((w) => ({ t: "weapon", kind: w.kind, rarity: w.rarity, starter: true }));
 
 /**
  * The stash with the starter weapons in it: each one kept where it stands, one missing put at the
  * head, and a second copy of one dropped. Every profile goes through it (`newProfile()`,
  * `parseProfile()`, `settle()`), so the stash never lacks them.
  */
-export function withStarters(stash: Item[]): Item[] {
+export function withStarters(stash: Gear[]): Gear[] {
   const want = starterItems();
   const out = stash.filter((i) => {
     if (!isStarter(i)) return true;
@@ -184,15 +200,16 @@ export function withStarters(stash: Item[]): Item[] {
 export const stashUsed = (p: Pick<Profile, "stash">) => p.stash.filter((i) => !isStarter(i)).length;
 
 export function newProfile(seed = 1): Profile {
-  const stash: Item[] = [...starterItems(), ...META.start.weapons.map((w): Item => ({ t: "weapon", ...w }))];
+  const stash: Gear[] = [...starterItems(), ...META.start.weapons.map((w): Gear => ({ t: "weapon", ...w }))];
   for (const k of HEAL_KINDS) for (let i = 0; i < META.start.heals[k]; i++) stash.push({ t: "heal", kind: k });
   const s = seed & 0xffff;
   // Day-1 multiplayer surface: sea-route shores + AI footholds so 「攻める」 is not empty.
   const poiState = newIsland();
   return {
-    v: 59,
+    v: 60,
     cash: META.start.cash,
     stash,
+    res: emptyRes(),
     raids: 0,
     extracted: 0,
     time: 0,
@@ -264,8 +281,9 @@ export function wares(p: Profile): Item[] {
 
 export const sameItem = (a: Item, b: Item) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Buys one item into the stash; null when it cannot be afforded or the stash is full. */
+/** Buys one item: gear into the stash, a valuable onto its count. Null when it cannot be afforded or (gear) the stash is full. */
 export function buy(p: Profile, i: Item): Profile | null {
+  if (i.t === "valuable") return p.cash < buyPrice(i) ? null : { ...p, cash: p.cash - buyPrice(i), res: addRes(p.res, [i.kind]) };
   if (p.cash < buyPrice(i) || stashUsed(p) >= stashCap(p.hideout)) return null;
   return { ...p, cash: p.cash - buyPrice(i), stash: [...p.stash, { ...i }] };
 }
@@ -275,6 +293,11 @@ export function sell(p: Profile, index: number): Profile {
   const i = p.stash[index];
   if (!i || isStarter(i)) return p;
   return { ...p, cash: p.cash + sellPrice(i), stash: p.stash.filter((_, n) => n !== index) };
+}
+
+/** Sells one valuable of `kind` at its worth; the profile stays as it is with none held. */
+export function sellRes(p: Profile, kind: ValuableKind): Profile {
+  return p.res[kind] > 0 ? { ...p, cash: p.cash + sellPrice({ t: "valuable", kind }), res: addRes(p.res, [kind], -1) } : p;
 }
 
 /** A raid's loadout, as stash indices. */
@@ -463,7 +486,7 @@ export interface Settlement {
   sold: Item[];
   soldFor: number;
   /** Same items as `sold` after settle: the haul that waits for 倉庫の整理. */
-  pending: Item[];
+  pending: Gear[];
   /** Nodes that became the player's overnight (`DayChange.gained`). */
   gained: NodeId[];
   /** The nodes that turned the player's overnight, and those the enemy took, all told and in turn (`DayChange`). */
@@ -576,47 +599,38 @@ export function factoryNeeded(p: Pick<Profile, "factory">): Record<ValuableKind,
   return out;
 }
 
-/** Valuables the hideout still asks for beyond what the stash holds, by kind. */
+/** Valuables the hideout still asks for beyond what the base holds, by kind. */
 export function hideoutWanted(p: Profile): Record<ValuableKind, number> {
   const out = stillNeeded(p.hideout);
-  for (const i of p.stash) if (i.t === "valuable") out[i.kind]--;
+  for (const k of Object.keys(out) as ValuableKind[]) out[k] -= p.res[k];
   return out;
 }
 
-/** Valuables the hideout and the factory still ask for beyond what the stash holds, by kind. */
+/** Valuables the hideout and the factory still ask for beyond what the base holds, by kind. */
 export function wanted(p: Profile): Record<ValuableKind, number> {
   const out = stillNeeded(p.hideout);
   const fac = factoryNeeded(p);
-  for (const k of Object.keys(out) as ValuableKind[]) out[k] += fac[k];
-  for (const i of p.stash) if (i.t === "valuable") out[i.kind]--;
+  for (const k of Object.keys(out) as ValuableKind[]) out[k] += fac[k] - p.res[k];
   return out;
 }
 
-/**
- * The order in which things claim stash room: valuables the hideout still
- * wants, then gear (the dearest first, since the better of it is found only on the
- * island), then the other valuables, which are worth the same sold now
- * or later (a tool that opens a route is spent before anything is stored).
- */
-export function keepOrder(items: Item[], want: Record<ValuableKind, number>): Item[] {
-  const left = { ...want };
-  const rankOf = (i: Item) => (i.t !== "valuable" ? 2 : left[i.kind]-- > 0 ? 1 : 3);
-  // Dearer valuables claim what the hideout wants first.
-  const ranked = [...items].sort((a, b) => price(b) - price(a)).map((i) => ({ i, r: rankOf(i) }));
-  return ranked.sort((a, b) => a.r - b.r || price(b.i) - price(a.i)).map((x) => x.i);
-}
+/** The order in which gear claims stash room: the dearest first, since the better of it is found only on the island. */
+export const keepOrder = (items: Gear[]): Gear[] => [...items].sort((a, b) => price(b) - price(a));
 
 /**
- * Puts items into the stash in `keepOrder()`; what does not fit joins `pending` (倉庫の整理待ち).
- * Nothing is sold here — the player chooses in 倉庫の整理.
+ * Brings items home: valuables onto their counts (`Profile.res`, no room needed), gear into the
+ * stash in `keepOrder()`; gear that does not fit joins `pending` (倉庫の整理待ち). Nothing is sold
+ * here: the player chooses in 倉庫の整理.
  */
-function store(p: Profile, items: Item[]): { profile: Profile; pending: Item[] } {
+function store(p: Profile, items: Item[]): { profile: Profile; pending: Gear[] } {
+  const res = addRes(p.res, items.flatMap((i) => (i.t === "valuable" ? [i.kind] : [])));
   const room = stashRoom(p);
-  const keep = keepOrder(items, wanted(p));
+  const keep = keepOrder(items.filter((i): i is Gear => i.t !== "valuable"));
   const pending = keep.slice(room);
   return {
     profile: {
       ...p,
+      res,
       stash: [...p.stash, ...keep.slice(0, room)],
       pending: [...(p.pending ?? []), ...pending],
     },
@@ -625,8 +639,8 @@ function store(p: Profile, items: Item[]): { profile: Profile; pending: Item[] }
 }
 
 /**
- * The holdings `before` held that `after` no longer does: the 島の守り waiting at them go back into
- * the stash (what does not fit waits for 倉庫の整理) and leave the island. A holding taken costs its
+ * The holdings `before` held that `after` no longer does: the 島の守り waiting at them go back onto
+ * the base's counts and leave the island. A holding taken costs its
  * owner what it had made, never their things (glossary.md 決定 B). The profile, and what came back.
  */
 export function keepParcels(before: Pick<Profile, "poiState" | "parcels">, after: Profile): { profile: Profile; back: Parcel[] } {
@@ -689,7 +703,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
   const change = raidChange(p, day);
   const { profile, pending } = store(p, home);
   // 倉庫へ届いた must list only what store kept — overflow stays in pending / 「倉庫に入らなかった」 alone.
-  const seizedKept = keptSeized(seized.at, p, profile);
+  const seizedKept = seized.at;
   // Field raids enable synthetic depots for every "own" field node — never copy those into the home profile.
   const depots = awayRaid
     ? [...p.depots]
@@ -822,42 +836,6 @@ export function settleSortie(p: Profile, s: State, rivalTrop?: (owner: string) =
 }
 
 /**
- * Of the valuables seized this raid, those that actually entered the stash after `store()`
- * (stash after − before budget). Pending overflow is dropped so the results' 「倉庫へ届いた」 and
- * 「倉庫に入らなかった」 never claim the same item.
- */
-export function keptSeized(
-  seized: readonly { poi: PoiId; kinds: ValuableKind[] }[],
-  before: Pick<Profile, "stash">,
-  afterStore: Pick<Profile, "stash">,
-): { poi: PoiId; kinds: ValuableKind[] }[] {
-  const count = (stash: readonly Item[]) => {
-    const m = new Map<ValuableKind, number>();
-    for (const i of stash) if (i.t === "valuable") m.set(i.kind, (m.get(i.kind) ?? 0) + 1);
-    return m;
-  };
-  const beforeN = count(before.stash);
-  const afterN = count(afterStore.stash);
-  const budget = new Map<ValuableKind, number>();
-  for (const [k, n] of afterN) {
-    const d = n - (beforeN.get(k) ?? 0);
-    if (d > 0) budget.set(k, d);
-  }
-  const out: { poi: PoiId; kinds: ValuableKind[] }[] = [];
-  for (const q of seized) {
-    const kinds: ValuableKind[] = [];
-    for (const k of q.kinds) {
-      const left = budget.get(k) ?? 0;
-      if (left <= 0) continue;
-      budget.set(k, left - 1);
-      kinds.push(k);
-    }
-    if (kinds.length) out.push({ poi: q.poi, kinds });
-  }
-  return out;
-}
-
-/**
  * Raid loot from 核 · 制圧 of rival-held nodes (CoC resource loot, including AI):
  * 島の守り stock at that 中継ボックス → warehouse; empty stock still pays `SEIZE.emptyReserve`
  * commons; every 制圧 also adds `SEIZE.bonus` on top so the core capture feels like materials
@@ -908,7 +886,7 @@ export function seizeRivalLoot(
 
 /** A common material for rival 制圧 loot, hashed from the raid seed, the POI and a slot. */
 function raidReserveKind(seed: number, poi: PoiId, slot = 0): ValuableKind {
-  const pool: ValuableKind[] = ["parts", "fuse", "board"];
+  const pool: ValuableKind[] = ["parts", "parts", "circuit"];
   const h = (Math.imul(seed ^ 0x9e3779b9 ^ Math.imul(slot + 1, 0x85ebca6b), poiIndex(poi) + 1) >>> 0) % pool.length;
   return pool[h]!;
 }
@@ -917,7 +895,7 @@ function raidReserveKind(seed: number, poi: PoiId, slot = 0): ValuableKind {
 export function shortfall(p: Profile, m: ModuleId): { items: [ValuableKind, number, number][]; cash: number } | null {
   const l = nextLevel(p.hideout, m);
   if (!l) return null;
-  const have = (k: ValuableKind) => p.stash.filter((i) => i.t === "valuable" && i.kind === k).length;
+  const have = (k: ValuableKind) => p.res[k];
   return {
     items: l.items.filter(([k, n]) => have(k) < n).map(([k, n]) => [k, have(k), n]),
     cash: Math.max(0, l.cash - p.cash),
@@ -931,7 +909,7 @@ export const canBuild = (p: Profile, m: ModuleId) => {
 
 /**
  * What the valuables a module's next level still lacks cost at the trader's (`buyPrice()`): 0 when
- * the stash holds them all, null when the module is complete.
+ * the base holds them all, null when the module is complete.
  */
 export function shortPrice(p: Profile, m: ModuleId): number | null {
   const s = shortfall(p, m);
@@ -939,8 +917,8 @@ export function shortPrice(p: Profile, m: ModuleId): number | null {
 }
 
 /**
- * Builds a module's next level, buying at the trader's the valuables the stash lacks for it: what
- * is bought goes straight into the level, so it needs no room in the stash. Null when nothing is
+ * Builds a module's next level, buying at the trader's the valuables the base lacks for it: what
+ * is bought goes straight into the level. Null when nothing is
  * lacking (that is `build()`) or the credits do not reach both the trader's price and the level's.
  */
 export function buildBuying(p: Profile, m: ModuleId): Profile | null {
@@ -948,29 +926,20 @@ export function buildBuying(p: Profile, m: ModuleId): Profile | null {
   const l = nextLevel(p.hideout, m);
   const price = shortPrice(p, m);
   if (!s || !l || !price || p.cash < price + l.cash) return null;
-  const bought = s.items.flatMap(([k, have, need]) => Array.from({ length: need - have }, (): Item => ({ t: "valuable", kind: k })));
-  return build({ ...p, cash: p.cash - price, stash: [...p.stash, ...bought] }, m);
+  const bought = s.items.flatMap(([k, have, need]) => Array.from({ length: need - have }, () => k));
+  return build({ ...p, cash: p.cash - price, res: addRes(p.res, bought) }, m);
 }
 
 /**
- * Builds a module's next level, taking its items and credits from the stash; null when it
+ * Builds a module's next level, taking its valuables and credits from the base; null when it
  * cannot be built.
  */
 export function build(p: Profile, m: ModuleId): Profile | null {
   const l = nextLevel(p.hideout, m);
   if (!l || !canBuild(p, m)) return null;
-  const take = new Set<number>();
-  for (const [k, n] of l.items) {
-    let left = n;
-    p.stash.forEach((i, at) => {
-      if (left > 0 && i.t === "valuable" && i.kind === k && !take.has(at)) {
-        take.add(at);
-        left--;
-      }
-    });
-  }
+  const res = addRes(p.res, l.items.flatMap(([k, n]) => Array.from({ length: n }, () => k)), -1);
   const hideout = { ...p.hideout, [m]: p.hideout[m] + 1 };
-  return { ...p, cash: p.cash - l.cash, stash: p.stash.filter((_, at) => !take.has(at)), hideout };
+  return { ...p, cash: p.cash - l.cash, res, hideout };
 }
 
 /**
@@ -1007,6 +976,7 @@ const V2_POIS: PoiId[] = ["supply", "quarry", "relay", "pad"];
  * v56 and older may hold a 強度 and the best each POI was freed at (`threat` / `freedAt`, removed): v57 drops them.
  * v57 and older may hold routes opened and tools in the stash (removed), and vault keys (removed): v58 drops the routes and pays each tool and key back (`REMOVED_ITEMS`).
  * v58 and older may hold what was sent through each depot (`depotSent`, the depots' allowance, removed): v59 drops it.
+ * v59 and older hold valuables of the eight kinds there were: v60 keeps each as the kind it became of the three (`valuableNow()`) and counts them (`res`): the valuables leave the stash and what waited for it, and take no room.
  * Before v33 no "own" | "foe": legacy "freed" | "held" are normalized via parseIsland.
  */
 /**
@@ -1020,9 +990,14 @@ const REMOVED_ITEMS: Record<string, (i: Record<string, unknown>) => number> = { 
 export function parseProfile(raw: unknown, seed = 1): Profile | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
   const old = o.v === 1 || o.v === 2;
   const migrate = (i: unknown): unknown => {
+    // v60: a valuable of a kind that is gone is the kind it became.
+    if (i && typeof i === "object" && (i as Record<string, unknown>).t === "valuable") {
+      const kind = valuableNow((i as Record<string, unknown>).kind);
+      return kind ? { t: "valuable", kind } : null;
+    }
     if (!old || !i || typeof i !== "object" || (i as Record<string, unknown>).t !== "key") return i;
     const n = (i as Record<string, unknown>).poi;
     return Number.isInteger(n) && V2_POIS[n as number] ? { t: "key", poi: V2_POIS[n as number] } : null;
@@ -1055,25 +1030,30 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   const v19 = typeof o.v === "number" && o.v >= 19;
   const v20 = typeof o.v === "number" && o.v >= 20;
   // A weapon keeps its starter mark only as one of the starter weapons; the others' marks are dropped.
-  const asItem = (i: Item): Item => (i.t === "weapon" ? { t: "weapon", kind: i.kind, rarity: i.rarity, ...(i.starter === true ? { starter: true as const } : {}) } : i);
-  const items = o.stash.map(migrate).filter(ok).map(asItem);
+  const asItem = (i: Gear): Gear => (i.t === "weapon" ? { t: "weapon", kind: i.kind, rarity: i.rarity, ...(i.starter === true ? { starter: true as const } : {}) } : i);
+  const gear = (i: Item): i is Gear => i.t !== "valuable";
+  const stored = o.stash.map(migrate).filter(ok);
+  const waiting = typeof o.v === "number" && o.v >= 42 && Array.isArray(o.pending) ? o.pending.map(migrate).filter(ok) : [];
+  // v60: the valuables are counts (`res`); those an older save kept in its stash, or waiting for it, are counted in.
+  const saved = (o.res ?? {}) as Record<string, unknown>;
+  const res = emptyRes();
+  for (const k of Object.keys(res) as ValuableKind[]) if (Number.isInteger(saved[k]) && (saved[k] as number) > 0) res[k] = saved[k] as number;
+  for (const i of [...stored, ...waiting]) if (i.t === "valuable") res[i.kind]++;
+  const items = stored.filter(gear).map(asItem);
   const cap = stashCap(hideout);
   // Cap excess goes to pending (倉庫の整理待ち) instead of being dropped silently.
   let room = cap;
-  const kept: Item[] = [];
-  const overflow: Item[] = [];
+  const kept: Gear[] = [];
+  const overflow: Gear[] = [];
   for (const i of items) {
     if (isStarter(i) || room-- > 0) kept.push(i);
     else overflow.push(i);
   }
   const stash = withStarters(kept);
-  const savedPending =
-    typeof o.v === "number" && o.v >= 42 && Array.isArray(o.pending)
-      ? o.pending.map(migrate).filter(ok).map(asItem).filter((i) => !isStarter(i))
-      : [];
+  const savedPending = waiting.filter(gear).map(asItem).filter((i) => !isStarter(i));
   const pending = [...overflow, ...savedPending];
   const goal =
-    typeof o.v === "number" && o.v >= 42 && typeof o.goal === "string" && o.goal in VALUABLES ? (o.goal as ValuableKind) : null;
+    typeof o.v === "number" && o.v >= 42 ? valuableNow(o.goal) : null;
   const v27 = typeof o.v === "number" && o.v >= 27;
   const v32 = typeof o.v === "number" && o.v >= 32;
   const trophies = v32 && Number.isFinite(o.trophies) ? Math.max(TROPHY.min, Math.min(TROPHY.max, Math.floor(o.trophies as number))) : TROPHY.start;
@@ -1101,9 +1081,10 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   const raided = typeof o.v === "number" && o.v >= 49 ? parseRaided(o.raided) : [];
   const seedN = Number.isInteger(o.seed) ? (o.seed as number) & 0xffff : seed & 0xffff;
   return {
-    v: 59,
+    v: 60,
     cash: Math.max(0, Math.floor(o.cash)) + refund,
     stash,
+    res,
     raids,
     extracted: num(o.extracted),
     time: num(o.time),
@@ -1157,7 +1138,7 @@ export const nextFactory = (p: Pick<Profile, "factory">): FactoryCost | null => 
 export function factoryShortfall(p: Profile): { items: [ValuableKind, number, number][]; cash: number } | null {
   const l = nextFactory(p);
   if (!l) return null;
-  const have = (k: ValuableKind) => p.stash.filter((i) => i.t === "valuable" && i.kind === k).length;
+  const have = (k: ValuableKind) => p.res[k];
   return { items: l.items.filter(([k, n]) => have(k) < n).map(([k, n]) => [k, have(k), n]), cash: Math.max(0, l.cash - p.cash) };
 }
 
@@ -1166,21 +1147,12 @@ export const canBuildFactory = (p: Profile) => {
   return !!s && !s.items.length && !s.cash;
 };
 
-/** Raises the factory a level, taking its items and credits from the stash; null when it cannot. */
+/** Raises the factory a level, taking its valuables and credits from the base; null when it cannot. */
 export function buildFactory(p: Profile): Profile | null {
   const l = nextFactory(p);
   if (!l || !canBuildFactory(p)) return null;
-  const take = new Set<number>();
-  for (const [k, n] of l.items) {
-    let left = n;
-    p.stash.forEach((i, at) => {
-      if (left > 0 && i.t === "valuable" && i.kind === k && !take.has(at)) {
-        take.add(at);
-        left--;
-      }
-    });
-  }
-  return { ...p, cash: p.cash - l.cash, stash: p.stash.filter((_, at) => !take.has(at)), factory: p.factory + 1 };
+  const res = addRes(p.res, l.items.flatMap(([k, n]) => Array.from({ length: n }, () => k)), -1);
+  return { ...p, cash: p.cash - l.cash, res, factory: p.factory + 1 };
 }
 
 /**
@@ -1209,9 +1181,9 @@ export function goalKind(p: Profile): ValuableKind | null {
   return null;
 }
 
-/** Stash count of `kind` and how many the hideout/factory still want in total (have + shortfall). */
+/** The base's count of `kind` and how many the hideout/factory still want in total (have + shortfall). */
 export function goalProgress(p: Profile, kind: ValuableKind): { have: number; need: number } {
-  const have = p.stash.filter((i) => i.t === "valuable" && i.kind === kind).length;
+  const have = p.res[kind];
   const short = Math.max(0, wanted(p)[kind]);
   return { have, need: have + short };
 }

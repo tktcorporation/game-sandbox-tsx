@@ -83,23 +83,23 @@ function parts(): { name: string; err: string | null; line: string }[] {
   {
     const s = atCore([HOME]);
     s.player.hp = 61;
-    s.player.haul = ["board", "fuse"];
+    s.player.haul = ["circuit", "parts"];
     s.player.haulAt = [3, -1];
     s.player.heals.cell = 5;
     const time = s.time;
     const robots = s.enemies.length;
-    const o = jumpOut(s, target, []);
+    const o = jumpOut(s, target);
     const lying = atCore([HOME]);
     lying.ally.hp = 0;
     lying.ally.down = 30;
-    const withDown = jumpOut(lying, target, []);
+    const withDown = jumpOut(lying, target);
     const depot = DEPOTS[depotIndex(HOME)];
     for (let i = 0; i < 2 / TICK && o.phase === "play"; i++) step(o, idleInput(), false);
     const err = !o.sortie || o.sortie.node !== nodeIndex(HOME) || o.sortie.owner !== OWNER
       ? "the run is no sortie at the same node"
       : dist2d(o.player.pos, depot) > 12
         ? `starts ${dist2d(o.player.pos, depot).toFixed(1)} m from the holding's depot`
-        : o.player.haul.join() !== "board,fuse" || o.player.heals.cell !== 5
+        : o.player.haul.join() !== "circuit,parts" || o.player.heals.cell !== 5
           ? `carried ${o.player.haul.join()} and ${o.player.heals.cell} cells`
           : o.player.hp > 61.5
             ? `health ${o.player.hp}, not the 61 carried`
@@ -116,11 +116,11 @@ function parts(): { name: string; err: string | null; line: string }[] {
   // back
   {
     const s = atCore([HOME]);
-    s.player.haul = ["board"];
+    s.player.haul = ["circuit"];
     s.player.haulAt = [3];
     const at = { ...s.player.pos };
-    const o = jumpOut(s, target, []);
-    o.player.haul.push("gyro");
+    const o = jumpOut(s, target);
+    o.player.haul.push("core");
     o.player.haulAt.push(0);
     o.player.hp = 40;
     o.phase = "done";
@@ -128,26 +128,26 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const on = jumpBack(s, o);
     // Down as the sortie's time ran out: back at the core still down, the revive owed.
     const d = atCore([HOME]);
-    const fell = jumpOut(d, target, []);
+    const fell = jumpOut(d, target);
     fell.player.hp = 0;
     fell.player.downed = 7;
     fell.phase = "done";
     fell.outcome = "extracted";
     jumpBack(d, fell);
     const w = atCore([HOME]);
-    const dead = jumpOut(w, target, []);
+    const dead = jumpOut(w, target);
     dead.phase = "done";
     dead.outcome = "dead";
     const gone = jumpBack(w, dead);
     // A raid with a battle: the wipe reckons the rest of it, as any raid's end does.
     const b = newRun(53, starterKit(), "reservoir", { island: { [HOME]: "own" }, jumps: [HOME], battle: { factory: 1 } });
-    const lost = jumpOut(b, target, []);
+    const lost = jumpOut(b, target);
     lost.phase = "done";
     lost.outcome = "dead";
     jumpBack(b, lost);
     const err = !on || s.phase !== "play"
       ? "the raid did not go on after a sortie ended alive"
-      : s.player.haul.join() !== "board,gyro" || s.player.haulAt.join() !== "3,-1"
+      : s.player.haul.join() !== "circuit,core" || s.player.haulAt.join() !== "3,-1"
         ? `bag ${s.player.haul.join()} from ${s.player.haulAt.join()}`
         : s.player.hp !== 40
           ? `health ${s.player.hp}, not the 40 brought back`
@@ -167,7 +167,7 @@ function parts(): { name: string; err: string | null; line: string }[] {
   {
     const p = newProfile(9);
     const s = atCore([HOME]);
-    const o = jumpOut(s, target, []);
+    const o = jumpOut(s, target);
     o.enemies = [];
     const node = nodeIndex(HOME);
     const c = NODES[node].core;
@@ -177,11 +177,11 @@ function parts(): { name: string; err: string | null; line: string }[] {
       step(o, idleInput(), false);
       o.player.hp = 1e7;
     }
-    o.player.haul = ["reactor"];
+    o.player.haul = ["core"];
     o.phase = "done";
     o.outcome = "extracted";
     const r = settleSortie(p, o);
-    const reactors = (q: typeof p) => q.stash.filter((i) => i.t === "valuable" && i.kind === "reactor").length;
+    const reactors = (q: typeof p) => q.res.core;
     const err = !o.stats.captured.includes(HOME)
       ? "the core was not taken"
       : r.profile.raids !== p.raids || r.profile.seed !== p.seed

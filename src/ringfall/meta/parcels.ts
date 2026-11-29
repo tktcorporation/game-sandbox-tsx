@@ -3,7 +3,7 @@
  * defence or sortie while the owner is offline. Pure data the profile and the island server share.
  * The sim only carries what `Start.parcels` names; the gate never starts with any.
  */
-import { VALUABLES, type ValuableKind } from "../sim/config";
+import { valuableNow, type ValuableKind } from "../sim/config";
 import { DEPOTS, type PoiId } from "../sim/map";
 import { isIslandCode } from "./island-code";
 
@@ -23,7 +23,6 @@ export interface Parcel {
 export const LOCAL_AID = "local";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const KINDS = Object.keys(VALUABLES) as ValuableKind[];
 const POI_OK = new Set(DEPOTS.map((d) => d.poi));
 
 /** Whether `code` may name who left a parcel (an island code, or the local sentinel / empty). */
@@ -37,13 +36,15 @@ export function parseParcels(raw: unknown): Parcel[] {
   for (const r of raw) {
     if (!isObj(r) || !Number.isInteger(r.id) || (r.id as number) <= 0) continue;
     if (typeof r.poi !== "string" || !POI_OK.has(r.poi as PoiId)) continue;
-    if (typeof r.kind !== "string" || !KINDS.includes(r.kind as ValuableKind)) continue;
+    // A parcel left as a kind that is gone is the kind it became.
+    const kind = valuableNow(r.kind);
+    if (!kind) continue;
     const from =
       isObj(r.from) && isParcelFromCode(r.from.code) && typeof r.from.name === "string"
         ? { code: (r.from.code as string) || LOCAL_AID, name: r.from.name }
         : null;
     if (!from) continue;
-    out.push({ id: r.id as number, poi: r.poi as PoiId, kind: r.kind as ValuableKind, from, at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : 0 });
+    out.push({ id: r.id as number, poi: r.poi as PoiId, kind, from, at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : 0 });
   }
   return out;
 }

@@ -28,7 +28,7 @@ const op = (s: IslandState | null, o: IslandOp, t: number) => islandOp(s, o, t);
 
 // The island: A holds supply and quarry, with a parcel at supply.
 let s = op(null, { t: "claim", player: { id: A.id, name: A.name }, code: A.code }, OLD).state!;
-s = op(s, { t: "report", player: { id: A.id, name: A.name }, retaken: [], holds: holdsWith(["supply", "quarry"]), factory: 1, day: 1, parcels: [{ poi: "supply", kind: "board", from: { code: A.code, name: A.name } }] }, T0).state!;
+s = op(s, { t: "report", player: { id: A.id, name: A.name }, retaken: [], holds: holdsWith(["supply", "quarry"]), factory: 1, day: 1, parcels: [{ poi: "supply", kind: "circuit", from: { code: A.code, name: A.name } }] }, T0).state!;
 
 // Not captured: 守りきった, nothing changes hands.
 let r = op(s, { t: "raid", from: B, target: "quarry", captured: false }, T0 + 1000);
@@ -152,7 +152,7 @@ assert.equal(real[0]!.owner, B.code);
 // The island's report drops 島の守り at a node its owner reports lost (an AI player's attack).
 {
   let w = op(null, { t: "claim", player: { id: A.id, name: A.name }, code: A.code }, OLD).state!;
-  w = op(w, { t: "report", player: { id: A.id, name: A.name }, retaken: [], holds: holdsWith(["supply"]), factory: 1, day: 1, parcels: [{ poi: "supply", kind: "board", from: { code: A.code, name: A.name } }] }, T0).state!;
+  w = op(w, { t: "report", player: { id: A.id, name: A.name }, retaken: [], holds: holdsWith(["supply"]), factory: 1, day: 1, parcels: [{ poi: "supply", kind: "circuit", from: { code: A.code, name: A.name } }] }, T0).state!;
   w = op(w, { t: "report", player: { id: A.id, name: A.name }, retaken: [], holds: holdsWith([]), factory: 1, day: 1 }, T0 + 1000).state!;
   assert.equal((w.parcels ?? []).length, 0, "島の守り stood at a node its owner lost");
 }
@@ -160,13 +160,13 @@ assert.equal(real[0]!.owner, B.code);
 {
   const base = newProfile(5);
   const before = { ...base, poiState: { ...base.poiState, supply: { state: "own" as const }, quarry: { state: "own" as const } }, parcels: [
-    { id: 1, poi: "supply" as const, kind: "board" as const, from: B, at: T0 },
-    { id: 2, poi: "quarry" as const, kind: "fuse" as const, from: B, at: T0 },
+    { id: 1, poi: "supply" as const, kind: "circuit" as const, from: B, at: T0 },
+    { id: 2, poi: "quarry" as const, kind: "parts" as const, from: B, at: T0 },
   ] };
   const after = { ...before, poiState: { ...before.poiState, supply: { state: "foe" as const } }, parcels: before.parcels.filter((q) => q.poi !== "supply") };
   const r = keepParcels(before, after);
   assert.deepEqual(r.back.map((q) => q.id), [1]);
-  assert.equal(r.profile.stash.filter((i) => i.t === "valuable" && i.kind === "board").length - before.stash.filter((i) => i.t === "valuable" && i.kind === "board").length + (r.profile.pending.length - before.pending.length), 1, "the 島の守り of the holding lost did not come home");
+  assert.equal(r.profile.res.circuit - before.res.circuit, 1, "the 島の守り of the holding lost did not come home");
   assert.deepEqual(r.profile.parcels.map((q) => q.id), [2]);
   assert.equal(keepParcels(r.profile, r.profile).back.length, 0, "came home twice");
 }

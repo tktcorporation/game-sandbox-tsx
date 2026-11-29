@@ -42,15 +42,13 @@ function carry(from: Player, to: Player) {
 
 /**
  * The sortie's run, set out from the raid `island` as it stands: played at `sortie`'s holding from
- * its depot, with what the player carries and the stash room the raid has left.
+ * its depot, with what the player carries.
  */
 export function jumpOut(island: State, sortie: NonNullable<Start["sortie"]>): State {
   const p = island.player;
   const out = newRun(jumpSeed(island.seed, nodeIndex(sortie.id), island.time), kitOf(p), island.region, {
     sortie,
     known: island.known,
-    stashRoom: island.stashRoom,
-    stashWant: island.stashWant,
   });
   carry(p, out.player);
   if (island.ally.active && out.ally.active) {
@@ -79,7 +77,6 @@ export function jumpBack(island: State, out: State): boolean {
     const j = left.findIndex((o) => o.k === k);
     return j < 0 ? -1 : left.splice(j, 1)[0].at;
   });
-  island.stashRoom = out.stashRoom;
   if (island.ally.active && out.ally.active) {
     island.ally.hp = out.ally.hp;
     island.ally.shield = out.ally.shield;
