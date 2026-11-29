@@ -887,7 +887,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
  * here and no raid is counted: that is `settle()`'s, when the island's raid ends.
  */
 export function settleSortie(p: Profile, s: State, rivalTrop?: (owner: string) => number): Settlement {
-  const bare: State = { ...s, player: { ...s.player, weapons: [], armor: 0, heals: Object.fromEntries(HEAL_KINDS.map((k) => [k, 0])) as State["player"]["heals"], haul: [], haulAt: [], mods: [] } };
+  const bare: State = { ...s, player: { ...s.player, weapons: [], armor: 0, heals: Object.fromEntries(HEAL_KINDS.map((k) => [k, 0])) as State["player"]["heals"], haul: [], haulAt: [], mods: [], ammo: emptyAmmo() } };
   const r = settle(p, bare, rivalTrop);
   return { ...r, profile: { ...r.profile, raids: p.raids, extracted: p.extracted, time: p.time, seed: p.seed, goal: p.goal ?? null, lastKit: p.lastKit } };
 }

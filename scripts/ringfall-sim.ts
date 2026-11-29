@@ -42,7 +42,7 @@ import { SHIP_SQUAD, bagLoad, bagUsed, makeRoom, useTarget } from "../src/ringfa
 import { bodyCenter, damageEnemy, eyePos, fireRay, magSize, robotGear, weakPoint } from "../src/ringfall/sim/combat";
 import { lookAngles } from "../src/ringfall/sim/geom";
 import { forward } from "../src/ringfall/sim/state";
-import { ammoShort, buyAmmo, fillAmmo, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { ammoShort, buyAmmo, fillAmmo, settleSortie, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { rivalHold } from "../src/ringfall/sim/holds";
 import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashCap } from "../src/ringfall/meta/hideout";
 import { BIN_VALUABLES, CONQUEST, CORE, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT, type ValuableKind } from "../src/ringfall/sim/config";
@@ -417,6 +417,10 @@ function checkAmmo(): string | null {
   s.outcome = "dead";
   const lost = settle(t.profile, s).profile;
   if (lost.ammo.heavy !== 0) return `ammo scenario: a wipe brought ${lost.ammo.heavy} heavy rounds home`;
+  // A sortie set out on from a core settles only what it won: the rounds carried go back with the player to the raid.
+  s.outcome = "extracted";
+  const sortieHome = settleSortie(t.profile, s).profile;
+  if (sortieHome.ammo.heavy !== 0 || sortieHome.ammo.light !== AMMO.kinds.light.pack) return `ammo scenario: a sortie banked ${JSON.stringify(sortieHome.ammo)}`;
   const again = parseProfile(JSON.parse(JSON.stringify(home)));
   if (JSON.stringify(again?.ammo) !== JSON.stringify(home.ammo)) return "ammo scenario: a save did not keep the rounds";
   if (JSON.stringify(parseProfile(JSON.parse(JSON.stringify({ ...home, v: 60 })))?.ammo) !== JSON.stringify({ light: 0, heavy: 0, shell: 0 })) return "ammo scenario: a v60 save loaded with rounds";
