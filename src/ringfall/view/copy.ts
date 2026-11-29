@@ -318,6 +318,18 @@ export function attackSeized(whoHub: string): string {
  * 【案】…（取った +a · 守りきった +d · 取られた −b）
  * 【理由】攻め／守りの内訳（design-direction トロフィーと物資）
  */
+/**
+ * A line of 島の知らせ or the trophies as markup: each part between ' · ' (and a （…） after the
+ * count) its own span, so the line reads as names and numbers beside each other, not a sentence.
+ */
+export function lineHtml(line: string): string {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const why = line.indexOf("（");
+  const head = why < 0 ? line : line.slice(0, why);
+  const parts = head.split(" · ").map((p) => `<span>${esc(p)}</span>`).join('<i class="dot"> · </i>');
+  return why < 0 ? parts : `${parts}<span class="trop-why">${esc(line.slice(why))}</span>`;
+}
+
 export function trophyLine(before: number, after: number, gained = 0, lost = 0, defended = 0, failed = 0): string {
   const parts: string[] = [];
   if (gained > 0) parts.push(`取った +${gained}`);
@@ -392,18 +404,22 @@ export function newsWipedEnemy(at: string, who: string): string {
   return `${who}が${at}を${TERM.attack} · 守りきった`;
 }
 
+/**
+ * The next hand to the front's node. Every raid sets out from the gate, so the line names only
+ * where to go (【元】次：門から出撃 · 前線：{拠点} 【理由】18 字を超える文。門は言わずとも分かる).
+ */
 export function nextFront(name: string): string {
-  return `${TERM.nextHand}${TERM.gate}から${TERM.sortie} · ${TERM.front}：${name}`;
+  return `${TERM.nextHand}${TERM.front} · ${name}`;
 }
 
-/** First sessions: same as nextFront, with 核 · 制圧 so the line's middle is named. */
+/** First sessions: the front's node with 核 · 制圧, so the line's middle is named. */
 export function nextFrontCapture(name: string): string {
-  return `${TERM.nextHand}${TERM.gate}から${TERM.sortie} · ${TERM.front}：${name} · ${TERM.captureCore}`;
+  return `${TERM.nextHand}${name} · ${TERM.captureCore}`;
 }
 
-/** Next-hand line for a rival hold on the front (E4: 攻める). */
-export function nextAttack(name: string): string {
-  return `${TERM.nextHand}${TERM.gate}から${TERM.sortie} · ${name}を${TERM.attack}`;
+/** Next-hand line for another player's holding (E4: 攻める); the owner is on the departure. */
+export function nextAttack(hub: string): string {
+  return `${TERM.nextHand}${hub}を${TERM.attack}`;
 }
 
 /** The core's sortie sheet's title (view/jump.ts): 「浄水場の核から攻める」. */
