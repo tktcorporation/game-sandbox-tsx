@@ -1,7 +1,7 @@
 /**
  * The bag's screenshots for the shots gate (scripts/ringfall-shots.mjs runs them;
  * `node scripts/ringfall-shots-bag.mjs` runs them alone against the build (`npm run build`)): the bag peek held
- * open over a mixed bag (valuables of several rarities, a key, a tool, a mod part worn, what the
+ * open over a mixed bag (valuables of two kinds, a line each, mod parts worn, what the
  * pouch keeps), the game running on under it, and the card a pickup slides in; on a desktop by Tab
  * and on phones (844×390 and 740×360) by the bag button under real touch events.
  */
@@ -16,8 +16,8 @@ const KEY = "ringfall.profile.v1";
 /** A mid-game base: the hideout half built, the factory at its first level. */
 const BASE = {
   v: 13, cash: 6400, raids: 14, extracted: 11, time: 9000, region: "reservoir", seed: 777, day: 15, depots: ["quarry"], seen: "",
-  hideout: { infirmary: 1, workbench: 1, storage: 1, radio: 0, pouch: 1 },
-  stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "valuable", kind: "parts" }],
+  hideout: { infirmary: 1, storage: 1, pouch: 1 },
+  stash: [{ t: "weapon", kind: "pike", rarity: 1 }],
 };
 
 export async function bagShots({ browser, port, out, errors }) {
@@ -82,10 +82,10 @@ export async function bagShots({ browser, port, out, errors }) {
       if (r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1) bad.push(`the peek spills past the screen (${JSON.stringify(r)} of ${innerWidth}×${innerHeight})`);
       if (el.scrollHeight > el.clientHeight + 1) bad.push(`the peek's lines are cut off (${el.scrollHeight} > ${el.clientHeight})`);
       const rows = el.querySelectorAll(".bp-row").length;
-      if (rows < 5) bad.push(`the peek shows ${rows} lines`);
+      // A line a kind carried (回路 and 部品 here).
+      if (rows !== 2) bad.push(`the peek shows ${rows} lines`);
       if (!el.querySelector(".bp-row.kept .bp-pouch")) bad.push("no line carries the pouch's mark");
-      if (!el.querySelector(".bp-extra .ico.key") || !el.querySelector(".bp-extra .ico.mod")) bad.push("the key or the mod parts are missing");
-      if (!el.querySelector(".bp-use .ico.route")) bad.push("the tool shows no route");
+      if (!el.querySelector(".bp-extra .ico.mod")) bad.push("the mod parts are missing");
       if (!el.querySelector(".bp-use .ico.hideout")) bad.push("no valuable shows a hideout module");
       return bad;
     });

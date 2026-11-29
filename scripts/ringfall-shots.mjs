@@ -114,6 +114,19 @@ const browser = audited(
   }),
   only ? only.join("+") : "all",
 );
+// The first camp's multiplayer how-to (view/mp-howto.ts) is its own shots' (ringfall-shots-mp-howto.mjs):
+// every page here has seen it, so no card covers the camp.
+{
+  const seen = (ctx) => (ctx.addInitScript(() => localStorage.setItem("ringfall.mpHowto.v1", "1")), ctx);
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => seen(await newContext(...a));
+  const newPage = browser.newPage.bind(browser);
+  browser.newPage = async (...a) => {
+    const pg = await newPage(...a);
+    await pg.addInitScript(() => localStorage.setItem("ringfall.mpHowto.v1", "1"));
+    return pg;
+  };
+}
 const errors = [];
 
 /*
@@ -457,8 +470,8 @@ if (part("phone")) {
   await step(600);
   await page.screenshot({ path: `${out}/m1-stick.png` });
   await pauseShot(page, "m1-pause", 0, "mobile");
-  // The objective card shows the fetch taken as its steps: the title, the step and what finishes it.
-  if (!(await page.evaluate(() => /回収/.test(document.getElementById("obj-title").textContent) && document.getElementById("obj-text").textContent.length > 0))) errors.push("mobile: the objective card does not show the fetch taken");
+  // The objective card shows the objective's current step (the front's node to go to).
+  if (!(await page.evaluate(() => document.getElementById("obj-title").textContent.length > 0))) errors.push("mobile: the objective card does not show its step");
   await page.screenshot({ path: `${out}/m1-objective.png`, clip: { x: 0, y: 0, width: 844, height: 110 } });
   if (!(await page.evaluate(() => !document.getElementById("compass-mark").hidden && /\d+m/.test(document.getElementById("compass-mark").textContent)))) errors.push("mobile: no compass marker for the objective's step");
   await touch("touchEnd", []);
@@ -519,6 +532,14 @@ if (part("phone")) {
   await step(200);
   if (!(await mapOpen())) errors.push("mobile: the map button did not open the map");
   await page.screenshot({ path: `${out}/m4-map.png` });
+  // It opens round the player (IslandMap.focus()); its own button shows the whole world, with more of
+  // the enemy's padlocks on show, and back.
+  const nearLocks = (await mapLocks(page, "#map-canvas"))?.locks.length ?? -1;
+  await tap("#map-zoom", 12);
+  await step(200);
+  const worldLocks = (await mapLocks(page, "#map-canvas"))?.locks.length ?? -1;
+  if (!(worldLocks > nearLocks)) errors.push(`mobile: the map's zoom button did not show the whole world (padlocks on show ${nearLocks} -> ${worldLocks})`);
+  await page.screenshot({ path: `${out}/m4-map-world.png` });
   // A tap on a padlock shows how to open that node, the game's controls under the map left as they are.
   await clickLock(page, "#map-canvas", "mobile map", async (x, y) => {
     await touch("touchStart", [{ x, y, id: 14 }]);
@@ -526,17 +547,9 @@ if (part("phone")) {
     await step(100);
   });
   await page.screenshot({ path: `${out}/m4-map-lock.png` });
-  // It opens on the region the player is in; its own button shows the whole world, whose shape differs from the region's, and back.
-  const mapAspect = () => page.evaluate(() => +getComputedStyle(document.getElementById("map-canvas")).getPropertyValue("--map-aspect"));
-  const regionAspect = await mapAspect();
-  await tap("#map-zoom", 12);
-  await step(200);
-  const worldAspect = await mapAspect();
-  if (!(Math.abs(worldAspect / regionAspect - 1) > 0.05)) errors.push(`mobile: the map's zoom button did not show the whole world (shape ${regionAspect.toFixed(2)} -> ${worldAspect.toFixed(2)})`);
-  await page.screenshot({ path: `${out}/m4-map-world.png` });
   await tap("#map-zoom", 13);
   await step(200);
-  if ((await mapAspect()) !== regionAspect) errors.push("mobile: the map's zoom button did not go back to the region");
+  if (((await mapLocks(page, "#map-canvas"))?.locks.length ?? -1) !== nearLocks) errors.push("mobile: the map's zoom button did not go back round the player");
   await tap("#map-close", 9);
   await step(200);
   if (await mapOpen()) errors.push("mobile: the map's close button did not close it");
@@ -863,10 +876,10 @@ if (!(after.player.z < before.player.z - 3)) errors.push(`keyboard: W did not mo
   if (!(held > 0.9 && let_go < 0.1 && switchedOn > 0.9 && afterRight > 0.9 && switchedOff < 0.1)) errors.push(`F aim: held ${held}, let go ${let_go}, switched on ${switchedOn}, after the right button ${afterRight}, off ${switchedOff}`);
 }
 await page.screenshot({ path: `${out}/01-start.png` });
-await pauseShot(page, "01-pause", 16, "raid");
-// The start's banner names the way in, and only that.
+await pauseShot(page, "01-pause", 18, "raid");
+// The start's banner names the region arrived in, and under it at most where the objective's goal lies.
 const startBanner = await page.evaluate(() => ({ head: document.getElementById("banner-head").textContent, sub: document.getElementById("banner-sub").textContent }));
-if (!/南の浜/.test(startBanner.head) || startBanner.sub) errors.push(`start banner does not name only the way in: ${JSON.stringify(startBanner)}`);
+if (!/ダム湖/.test(startBanner.head) || /(.+)は\1/.test(startBanner.sub)) errors.push(`start banner reads ${JSON.stringify(startBanner)}`);
 
 // A tour of the island's buildings and high ground, from fixed cameras.
 await page.evaluate(() => {
@@ -1090,23 +1103,25 @@ for (let i = 0; i < 25 * 60 * 10; i++) {
     await page.screenshot({ path: `${out}/front-1-compass.png`, clip: { x: 1280 / 2 - 260, y: 0, width: 520, height: 120 } });
     if (!(await beaconShot(page, "front-2-beacon-far"))) errors.push(`objective: the first step has no place (${JSON.stringify(s.objective)})`);
     const lines = await page.evaluate(() => document.getElementById("obj-exits").children.length);
-    if (lines !== 3) errors.push(`start: the objective card lists ${lines} ways out, not 3`);
+    // The ways off are listed only once a craft is called (docs/ringfall/ui.md): none at the start.
+    if (lines !== 0) errors.push(`start: the objective card lists ${lines} ways out before any is called`);
     // The map (M) is the only place that shows where the POIs and the ways out are.
     await page.keyboard.press("KeyM");
     await page.evaluate(() => window.advanceTime(100));
     const open = await page.evaluate(() => !document.getElementById("map").hidden);
     await shot("23-map");
-    checkLocks(await mapLocks(page, "#map-canvas"), "map");
-    // N shows the whole world, and back to the region the player is in.
-    const shape = () => page.evaluate(() => +getComputedStyle(document.getElementById("map-canvas")).getPropertyValue("--map-aspect"));
-    const regionShape = await shape();
+    // The map opens round the player (IslandMap.focus()); N shows the whole world, its padlocks on the
+    // enemy's nodes off the front, and back round the player.
+    const near = await mapLocks(page, "#map-canvas");
     await page.keyboard.press("KeyN");
     await page.evaluate(() => window.advanceTime(100));
-    const worldShape = await shape();
+    const world = await mapLocks(page, "#map-canvas");
+    checkLocks(world, "map");
     await shot("23-map-world");
     await page.keyboard.press("KeyN");
     await page.evaluate(() => window.advanceTime(100));
-    if (!(Math.abs(worldShape / regionShape - 1) > 0.05) || (await shape()) !== regionShape) errors.push(`map: N did not switch to the whole world and back (shape ${regionShape} -> ${worldShape})`);
+    const back = await mapLocks(page, "#map-canvas");
+    if (!(world && near && back && world.locks.length > near.locks.length && back.locks.length === near.locks.length)) errors.push(`map: N did not switch to the whole world and back (padlocks on show ${near?.locks.length} -> ${world?.locks.length} -> ${back?.locks.length})`);
     await page.keyboard.press("KeyM");
     await page.evaluate(() => window.advanceTime(100));
     const closed = await page.evaluate(() => document.getElementById("map").hidden);
@@ -1154,7 +1169,7 @@ for (let i = 0; i < 25 * 60 * 10; i++) {
     await page.evaluate(([cx, cy, cz, yaw]) => window.ringfallCamera(cx, cy, cz, yaw, 0.05), [x, c.y + 2.2, z, Math.atan2(c.x - x, -(c.z - z))]);
     await shot("front-4-taken");
     await page.evaluate(() => window.ringfallCamera());
-    if (s.front.nodes[s.front.cores.indexOf(c)] !== "freed") errors.push(`front: the node captured is ${s.front.nodes[s.front.cores.indexOf(c)]}`);
+    if (s.front.nodes[s.front.cores.indexOf(c)] !== "own") errors.push(`front: the node captured is ${s.front.nodes[s.front.cores.indexOf(c)]}`);
   }
   // A robot reeling from a burst, close enough to see its pose.
   if (live.some((e) => e.mode === "staggered" && near(e) < 30)) await shot("32-stagger");
@@ -1253,7 +1268,7 @@ console.log(JSON.stringify((await read()).stats));
     text: document.getElementById("day-result").textContent,
   }));
   const settledDay = await read();
-  const heldNow = settledDay.profile && Object.entries(settledDay.profile.poiState).filter(([id, o]) => id !== "pad" && o.state === "freed").length;
+  const heldNow = settledDay.profile && Object.entries(settledDay.profile.poiState).filter(([id, o]) => id !== "pad" && o.state === "own").length;
   if (!day.map || day.bar !== `${heldNow} / ${settledDay.front.nodes.length}` || /陣取り戦|勝ち|負け|網/.test(day.text) || (await page.locator("#rank, #total").count())) errors.push(`results: the day reads ${JSON.stringify(day)} for ${JSON.stringify(settledDay.settled?.front)}`);
   if (fit.length) errors.push(`results on a phone: ${fit.join(", ")} past the 740x360 screen`);
   await page.screenshot({ path: `${out}/m9-results.png` });
@@ -1289,7 +1304,7 @@ console.log(JSON.stringify((await read()).stats));
   const h = await read();
   if (h.region !== "harbor" || !(h.player.z < -400) || h.phase !== "play") errors.push(`harbor raid: started in ${h.region} at ${h.player.x},${h.player.z} (${h.phase})`);
   const lines = await page.evaluate(() => document.getElementById("obj-exits").children.length);
-  if (lines !== 1) errors.push(`harbor raid: the objective card lists ${lines} ways out, not the boat alone`);
+  if (lines !== 0) errors.push(`harbor raid: the objective card lists ${lines} ways out before any is called`);
   console.log(`desktop harbor frame: ${JSON.stringify(await page.evaluate(() => window.ringfallFrameCost(20)))}`);
   await page.keyboard.press("KeyM");
   await page.evaluate(() => window.advanceTime(100));
@@ -1315,21 +1330,20 @@ console.log(`screens: ${[...taken].join(", ")}`);
 }
 
 /*
- * The hideout, from saved profiles: a mid-game base (the tab, a module's needs with where
- * they are found, building, the radio's report, the warning before selling a needed part)
- * on the desktop and a phone on its side.
+ * The hideout, from saved profiles: a mid-game base (the workshop's cards, a module built from the
+ * base's counts, the second press a sale of a needed valuable asks, the starter weapons) on the
+ * desktop and a phone on its side.
  */
-const bag = (list) => list.flatMap(([kind, n]) => Array.from({ length: n }, () => ({ t: "valuable", kind })));
 const midGame = {
-  v: 6, cash: 6400, raids: 14, extracted: 11, time: 9000, region: "reservoir", seed: 777, depots: ["quarry", "wreck"], seen: "",
-  quests: { progress: {}, done: ["front", "grunts", "village", "medbay", "parts"] },
-  hideout: { infirmary: 1, workbench: 1, storage: 1, radio: 1, pouch: 1 },
-  stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "heal", kind: "cell" }, ...bag([["fuse", 5], ["parts", 4], ["wire", 5], ["board", 4], ["drive", 1], ["gyro", 1]])],
+  v: 60, cash: 6400, raids: 14, extracted: 11, time: 9000, region: "reservoir", seed: 777, depots: ["quarry", "wreck"], seen: "",
+  hideout: { infirmary: 1, storage: 1, pouch: 1 },
+  res: { parts: 9, circuit: 4, core: 0 },
+  stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "heal", kind: "cell" }],
 };
 /** The mid-game base holding the supply depot and the yard, whose depots open starts (`UNLOCKS`). */
 const depotGame = {
-  ...midGame, v: 13, day: 15, depots: ["supply", "yard"],
-  poiState: { supply: { state: "freed" }, quarry: { state: "held" }, relay: { state: "held" }, pad: { state: "held" }, wreck: { state: "held" }, yard: { state: "freed" }, smelter: { state: "held" } },
+  ...midGame, depots: ["supply", "yard"],
+  poiState: { supply: { state: "own" }, quarry: { state: "foe" }, relay: { state: "foe" }, pad: { state: "foe" }, wreck: { state: "foe" }, yard: { state: "own" }, smelter: { state: "foe" } },
 };
 const withProfile = async (ctx, profile) => {
   const pg = await ctx.newPage();
@@ -1346,51 +1360,44 @@ if (part("meta")) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const pg = await withProfile(ctx, midGame);
   await toCamp(pg);
-  // The stations with something to act on carry a mark over them: the workshop has a module to build, the shelves the radio's report.
+  // The stations with something to act on carry a mark over them: the workshop has a module to build.
   const c0 = await readOf(pg);
-  if (!c0.camp.marks.workshop || !c0.camp.marks.stash) errors.push(`camp: the marks read ${JSON.stringify(c0.camp.marks)}`);
-  await pg.evaluate(() => window.ringfallCamp.walkTo("stash"));
+  if (!c0.camp.marks.workshop) errors.push(`camp: the marks read ${JSON.stringify(c0.camp.marks)}`);
+  await pg.evaluate(() => window.ringfallCamp.walkTo("workshop"));
   await pg.evaluate(() => window.advanceTime(100));
   await pg.screenshot({ path: `${out}/40-camp-marks.png` });
-  // The radio (Lv1) names the POI whose bins lean rare in the next raid (on the shelves).
-  await useStation(pg, "stash");
-  const intel = await pg.evaluate(() => document.querySelector("#hub-side .intel")?.textContent ?? "");
-  await closePanel(pg);
   await useStation(pg, "workshop");
-  const mods = await pg.locator("#hub-side .mod").count();
-  if (mods !== 5) errors.push(`hideout: the tab lists ${mods} modules, not 5`);
+  const mods = await pg.locator("#hub-side .ws-card").count();
+  if (mods !== 3) errors.push(`hideout: the workshop shows ${mods} modules, not 3`);
   await pg.screenshot({ path: `${out}/40-hideout.png` });
-  // The radio's top level lacks parts: each shows how many are short and where they are found.
-  await pg.click('#hub-side [data-act=mod][data-arg=radio]');
-  const hints = await pg.locator("#hub-side .mod.open .req small").allTextContents();
-  if (hints.length < 2 || !hints.every((h) => /%/.test(h))) errors.push(`hideout: the radio's needs show no places to find them (${hints.join(" / ")})`);
-  if (!(await pg.locator("#hub-side .mod.open .req:not(.ok)").count()) || !(await pg.locator("#hub-side .mod.open [data-act=build]").isDisabled())) errors.push("hideout: the radio's missing parts are not marked, or it can be built");
-  await pg.screenshot({ path: `${out}/41-hideout-needs.png` });
-  // Building the storage's next level takes its parts and makes room.
+  // A part the next level lacks: pressed, it shows where it is found on that card.
+  const short = pg.locator("#hub-side .ws-card .need.short").first();
+  if (await short.count()) {
+    await short.click();
+    if (!(await pg.locator("#hub-side .ws-card .need.short.on").count())) errors.push("hideout: a missing part pressed shows no place");
+    await pg.screenshot({ path: `${out}/41-hideout-needs.png` });
+  }
+  // Building the storage's next level takes its parts from the base's counts and makes room.
   const h0 = await readOf(pg);
-  await pg.click('#hub-side [data-act=mod][data-arg=storage]');
   await pg.click('#hub-side [data-act=build][data-arg=storage]');
   const h1 = await readOf(pg);
-  if (h1.profile.hideout.storage !== 2 || h1.profile.stash >= h0.profile.stash || !/\/ 60/.test(await pg.textContent("#hub-stash-count"))) errors.push(`hideout: building the storage left ${JSON.stringify(h1.profile)}`);
+  if (h1.profile.hideout.storage !== 2 || h1.profile.cash >= h0.profile.cash) errors.push(`hideout: building the storage left ${JSON.stringify(h1.profile)}`);
   await pg.screenshot({ path: `${out}/42-hideout-built.png` });
-  // Selling a part the hideout still needs asks a second press.
+  // Selling a valuable the hideout still needs asks a second press.
   await closePanel(pg);
   await useStation(pg, "shop");
-  const board = pg.locator("#hub-stash [data-act=sell]", { hasText: "回路基板" });
-  await board.click();
-  const warned = await pg.locator("#hub-stash .warn").count();
+  const circuit = pg.locator("#hub-stash [data-act=sell-res][data-arg=circuit]");
+  await circuit.click();
+  const warned = await pg.locator("#hub-stash [data-act=sell-res][data-arg=circuit].armed").count();
   const h2 = await readOf(pg);
-  if (!warned || h2.profile.stash !== h1.profile.stash) errors.push("hideout: a needed board was sold without a warning");
+  if (!warned || JSON.stringify(h2.profile.res) !== JSON.stringify(h1.profile.res)) errors.push("hideout: a needed circuit was sold without a warning");
   await pg.screenshot({ path: `${out}/43-hub-sell-warn.png` });
-  await board.click();
-  if ((await readOf(pg)).profile.stash !== h1.profile.stash - 1) errors.push("hideout: the second press did not sell the board");
+  await circuit.click();
+  if ((await readOf(pg)).profile.res?.circuit !== (h1.profile.res?.circuit ?? 0) - 1) errors.push("hideout: the second press did not sell the circuit");
   // The starter weapons stand at the head of the stash with their pins, and the trader buys neither: no button, no price.
   const pinned = await pg.evaluate(() => [...document.querySelectorAll("#hub-stash .item")].filter((e) => e.querySelector(".starter")).map((e) => ({ button: e.tagName === "BUTTON", price: /売る/.test(e.textContent ?? "") })));
   if (pinned.length !== 2 || pinned.some((x) => x.button || x.price)) errors.push(`hideout: the trader's side shows the starter weapons as ${JSON.stringify(pinned)}`);
-  await pg.locator("#hub-stash .item", { has: pg.locator(".starter") }).first().click({ force: true });
-  if ((await readOf(pg)).profile.stash !== h1.profile.stash - 1) errors.push("hideout: clicking a starter weapon at the trader sold it");
   await pg.screenshot({ path: `${out}/43-hub-shop-starters.png` });
-  // The raid walked out to next is the one the radio told of.
   await closePanel(pg);
   await useStation(pg, "stash");
   // With no last raid's loadout the shelves pick the starter weapons, each marked with its pin.
@@ -1398,23 +1405,19 @@ if (part("meta")) {
   if (picked.length !== 2 || !picked.every((w) => w.starter) || (await pg.locator("#hub-side .slot .starter").count()) !== 2) errors.push(`camp: the shelves picked ${JSON.stringify(picked)}, not the two starter weapons with their pins`);
   await pg.screenshot({ path: `${out}/44-shelves-starters.png` });
   await closePanel(pg);
-  const raid = await walkOutOfGate(pg);
-  if (!intel.includes(raid.boost.name)) errors.push(`hideout: the radio said "${intel}", the raid boosts ${raid.boost.name}`);
   await ctx.close();
   lap("hideout");
 }
 {
   const ctx = await browser.newContext({ viewport: { width: 740, height: 360 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  // An epic armour in the stash, for the departure past a depot's allowance below.
-  const pg = await withProfile(ctx, { ...depotGame, stash: [...midGame.stash, { t: "armor", tier: 2 }] });
+  const pg = await withProfile(ctx, depotGame);
   await toCamp(pg, true);
   const cdp = await ctx.newCDPSession(pg);
   await useStation(pg, "workshop", cdp);
   await pg.waitForTimeout(100);
   let fit = await spills(pg);
   await pg.screenshot({ path: `${out}/m10-hideout.png` });
-  await pg.tap('#hub-side [data-act=mod][data-arg=pouch]');
-  await pg.locator("#hub-side .mod.open").scrollIntoViewIfNeeded();
+  await pg.locator('#hub-side .ws-card[data-mod=pouch]').scrollIntoViewIfNeeded();
   fit = fit.concat(await spills(pg));
   await pg.screenshot({ path: `${out}/m11-hideout-module.png` });
   await closePanel(pg, true);
@@ -1428,20 +1431,6 @@ if (part("meta")) {
   await pickStart(pg, "depot", "yard", true);
   fit = fit.concat(await departFits(pg));
   await pg.screenshot({ path: `${out}/m14-depart-depot.png` });
-  await pg.tap("#depart-cancel");
-  // The rare PIKE and an epic armour are past a level 0 depot's allowance: the yard's boxes turn red and the confirm is shut.
-  await useStation(pg, "stash", cdp);
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "PIKE レア" }).tap();
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "アーマー" }).tap();
-  await closePanel(pg, true);
-  await openDepart(pg);
-  await departUp(pg);
-  const overM = (await readOf(pg)).camp.depart;
-  if (overM?.start?.id !== "yard" || !overM.refused || !(await pg.locator("#depart-go:disabled").count()) || !(await pg.locator("#depart-points button.pick.on.over .mini i.over").count())) errors.push(`mobile depot: over the allowance the departure reads ${JSON.stringify(overM?.start)} refused "${overM?.refused}"`);
-  fit = fit.concat(await departFits(pg));
-  await pg.screenshot({ path: `${out}/m14-depart-over.png` });
-  await pg.tap("#depart-go", { force: true });
-  if ((await readOf(pg)).screen !== "camp") errors.push("mobile depot: the shut confirm still departed");
   await pg.tap("#depart-cancel");
   await useStation(pg, "shop", cdp);
   fit = fit.concat(await spills(pg));
@@ -1457,8 +1446,7 @@ if (part("meta")) {
  */
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  // An epic armour in the stash: with the rare PIKE (2) it is over a level 0 depot's allowance (2).
-  const pg = await withProfile(ctx, { ...depotGame, stash: [...midGame.stash, { t: "armor", tier: 2 }] });
+  const pg = await withProfile(ctx, depotGame);
   await toCamp(pg);
   // The departure from the gate offers the two depots that open a start; the supply depot is chosen and the departure cancelled.
   await openDepart(pg);
@@ -1468,48 +1456,12 @@ if (part("meta")) {
   await pickStart(pg, "depot", "supply");
   await pg.screenshot({ path: `${out}/46-depart-depot.png` });
   await pg.keyboard.press("Escape");
-  // The depot's allowance: the PIKE fits it, the armour on top does not (the departure refuses), and a start at a way in lifts the limit.
-  const allowance = () => pg.evaluate(() => document.querySelector("#hub-side .slot.depot")?.textContent ?? "");
-  const refused = async () => (await readOf(pg)).camp.ride.refused;
-  await useStation(pg, "stash");
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "PIKE レア" }).click();
-  const fits = await allowance();
-  if (!/Lv0/.test(fits) || !/2 \/ 2/.test(fits) || !/1,500/.test(fits) || (await refused())) errors.push(`depot: with the PIKE the allowance reads "${fits}", the departure ${(await refused()) || "goes"}`);
-  await pg.screenshot({ path: `${out}/46-stash-depot-budget.png` });
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "アーマー" }).click();
-  const over = await allowance();
-  if (!/4 \/ 2/.test(over) || !/持ち込み枠/.test(await refused())) errors.push(`depot: over the allowance it reads "${over}" and the departure ${(await refused()) || "goes"}`);
-  await pg.screenshot({ path: `${out}/46-stash-depot-over.png` });
-  await closePanel(pg);
-  // Over the allowance the departure opens on the depot in red, its confirm shut: Enter stays in the camp.
-  await openDepart(pg);
-  await departUp(pg);
-  const overD = (await readOf(pg)).camp.depart;
-  const red = await pg.locator("#depart-points button.pick.on.over .mini i.over").count();
-  if (!/stash/.test(overD?.hint?.how?.join("") ?? "") || !(await pg.locator("#depart-hint .ico.depot").count())) errors.push(`depot: over the allowance the hint reads ${JSON.stringify(overD?.hint)}`);
-  if (overD?.start?.id !== "supply" || !overD.refused || red !== 2 || !(await pg.locator("#depart-go:disabled").count()) || !(await pg.locator("#depart-carry .depart-carry.over").count())) errors.push(`depot: over the allowance the departure reads ${JSON.stringify(overD?.start)} refused "${overD?.refused}", ${red} red boxes`);
-  await pg.screenshot({ path: `${out}/46-depart-over.png` });
-  await pg.keyboard.press("Enter");
-  await pg.evaluate(() => window.advanceTime(100));
-  await pg.waitForTimeout(500);
-  if ((await readOf(pg)).screen !== "camp" || !(await readOf(pg)).camp.depart) errors.push(`depot: over the allowance Enter left ${(await readOf(pg)).screen}`);
-  // A way in lifts the limit: no boxes, the confirm open.
-  const toWay = await pickStart(pg, "entry", "beach");
-  if (toWay?.refused || (await pg.locator("#depart-carry .depart-carry").count()) || (await pg.locator("#depart-go:disabled").count())) errors.push("depot: choosing a way in did not lift the allowance");
-  await pg.screenshot({ path: `${out}/46-depart-entry.png` });
-  await pickStart(pg, "depot", "supply");
-  await pg.keyboard.press("Escape");
-  await useStation(pg, "stash");
-  // The rare PIKE and the armour put back: the starter TALON alone costs nothing.
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "PIKE レア" }).click();
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "アーマー" }).click();
-  await closePanel(pg);
   await rideOut(pg);
   await pg.evaluate(() => window.advanceTime(500));
   const d0 = await readOf(pg);
   if (d0.screen !== "game" || d0.phase !== "play" || d0.region !== "reservoir" || !d0.ally.active) errors.push(`depot: starting at the supply depot left ${d0.screen} ${d0.phase} in ${d0.region}, ally ${d0.ally.active}`);
   const prompt = await pg.textContent("#prompt");
-  if (!/切り上げる/.test(prompt)) errors.push(`depot: standing at it with an empty bag prompts "${prompt}"`);
+  if (!/切り上げて生還/.test(prompt)) errors.push(`depot: standing at it with an empty bag prompts "${prompt}"`);
   await pg.screenshot({ path: `${out}/47-depot.png` });
   await pg.keyboard.press("KeyE");
   await pg.evaluate(() => window.advanceTime(1000));
@@ -1532,55 +1484,17 @@ if (part("meta")) {
   await ctx.close();
   lap("depot");
 }
-/*
- * The routes a tool opens: listed under the hideout, closed (the obstacle, its prompt naming the
- * tool, the map's dashed line) and then open in a profile that has them all (the tunnel walked
- * through on the keyboard, the dam's gallery and the gangway seen from inside, the map's lines).
- */
+/* A core off the front, stood beside: shielded, and the neighbours to take first. */
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const pg = await withProfile(ctx, { ...midGame, v: 9, routes: [] });
+  const pg = await withProfile(ctx, midGame);
   await toCamp(pg);
-  await useStation(pg, "workshop");
-  // A shut route: the map's dashed line, a padlock, the tool that opens it and the POI whose bins hold it.
-  const shut = await pg.evaluate(() => [...document.querySelectorAll("#hub-side .quest.route:not(.open)")].map((r) => (r.querySelector(".ico.route.shut") && r.querySelector(".ico.lock") ? "🔒" : "") + r.textContent));
-  if (shut.length !== 3 || !shut.every((t) => /^🔒.*(キット|カッター).*(採掘場|コンテナヤード)/.test(t))) errors.push(`routes: the hideout lists ${JSON.stringify(shut)}`);
-  await pg.locator("#hub-side .route").first().scrollIntoViewIfNeeded();
-  await pg.screenshot({ path: `${out}/51-workshop-routes.png` });
-  await closePanel(pg);
   await walkOutOfGate(pg);
   await pg.evaluate(() => window.advanceTime(3000));
-  // Before the dam's gallery door, facing it.
-  await pg.evaluate(() => {
-    const h = window.ringfallFrames()["area:heart"];
-    window.ringfallPlace(20 + h.x, -102.6 + h.z, 0);
-  });
-  await pg.evaluate(() => window.advanceTime(300));
-  const prompt = await pg.textContent("#prompt");
-  const padlock = await pg.locator("#prompt .ico.lock").count();
-  if (!/ダムの点検通路/.test(prompt) || !/ボルトカッター/.test(prompt) || !/コンテナヤードの補給箱/.test(prompt) || !padlock) errors.push(`routes: before the dam's door the prompt reads "${prompt}" (${padlock} padlocks)`);
-  await pg.screenshot({ path: `${out}/52-route-closed.png` });
-  await pg.keyboard.press("KeyM");
-  await pg.evaluate(() => window.advanceTime(200));
-  await pg.screenshot({ path: `${out}/53-map-routes.png` });
-  await pg.keyboard.press("KeyM");
-  await pg.evaluate(() => window.advanceTime(200));
-  // Beside a shut vault: its padlock, whose key opens it, and the POI whose bins hold that key.
-  const here = JSON.parse(await pg.evaluate(() => window.render_game_to_text()));
-  let vaultPrompt = "";
-  for (const v of here.vaults.filter((b) => !b.open)) {
-    await pg.evaluate(([x, z]) => window.ringfallPlace(x + 1, z, -Math.PI / 2), [v.x, v.z]);
-    await pg.evaluate(() => window.advanceTime(100));
-    vaultPrompt = await pg.textContent("#prompt");
-    if (/保管庫/.test(vaultPrompt)) break;
-  }
-  if (!/保管庫.*▸ .+の補給箱/.test(vaultPrompt) || !(await pg.locator("#prompt .ico.lock").count())) errors.push(`vault: beside a shut vault the prompt reads "${vaultPrompt}"`);
-  await pg.screenshot({ path: `${out}/52-vault-locked.png` });
-  // Beside a core off the front: shielded, and the neighbours to take first.
-  const fr = here.front;
+  const fr = (await readOf(pg)).front;
   let corePrompt = "";
   for (const [i, c] of fr.cores.entries()) {
-    if (fr.onFront[i] || fr.nodes[i] === "freed") continue;
+    if (fr.onFront[i] || fr.nodes[i] === "own") continue;
     await pg.evaluate(([x, z]) => window.ringfallPlace(x + 1.5, z, -Math.PI / 2), [c.x, c.z]);
     await pg.evaluate(() => window.advanceTime(100));
     corePrompt = await pg.textContent("#prompt");
@@ -1600,44 +1514,6 @@ if (part("meta")) {
   await peekLocked(pg, "#depart-points button.pick.depot[data-id=lodge]", { tag: "shut depot", name: "峠の宿舎の中継ボックス", why: "未制圧", how: /峠の宿舎/ });
   await pg.screenshot({ path: `${out}/46-depart-depot-shut.png` });
   await pg.keyboard.press("Escape");
-  await ctx.close();
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const pg = await withProfile(ctx, { ...midGame, v: 9, routes: ["tunnel", "dam", "gangway"] });
-  await toCamp(pg);
-  await useStation(pg, "workshop");
-  const open = await pg.evaluate(() => [...document.querySelectorAll("#hub-side .quest.route")].map((r) => (r.classList.contains("open") && r.querySelector(".ico.route.open") && !r.querySelector(".ico.lock") ? "" : "shut:") + r.textContent));
-  if (open.length !== 3 || open.some((t) => t.startsWith("shut:"))) errors.push(`routes: with every route open the hideout lists ${JSON.stringify(open)}`);
-  await closePanel(pg);
-  await walkOutOfGate(pg);
-  await pg.evaluate(() => window.advanceTime(3000));
-  const r = await readOf(pg);
-  if (r.routes.join() !== "tunnel,dam,gangway") errors.push(`routes: the raid's world has ${r.routes.join() || "none"} open`);
-  // Inside, from fixed cameras: the tunnel under the mountains, the gallery climbing through the dam, the gangway.
-  const fr = await pg.evaluate(() => window.ringfallFrames());
-  const views = [
-    ["54-tunnel-open", 40, 1.6, -306, 0, 0.05],
-    ["55-dam-gallery-open", 20 + fr["area:heart"].x, 1.6, -101 + fr["area:heart"].z, 0, 0.32],
-    ["56-gangway-open", -40 + fr.wreck.x, 1.7, -31 + fr.wreck.z, Math.PI - 0.6, 0.35],
-  ];
-  for (const [name, x, dy, z, yaw, pitch] of views) {
-    const y = (await pg.evaluate(([x, z]) => window.ringfallTerrain(x, z), [x, z])) + dy;
-    await pg.evaluate(([x, y, z, yaw, pitch]) => window.ringfallCamera(x, y, z, yaw, pitch), [x, y, z, yaw, pitch]);
-    await pg.screenshot({ path: `${out}/${name}.png` });
-  }
-  await pg.evaluate(() => window.ringfallCamera());
-  // Walked on the keyboard from the tunnel's south mouth to its north one.
-  await pg.evaluate(() => window.ringfallPlace(40, -268, 0));
-  await pg.keyboard.down("KeyW");
-  for (let i = 0; i < 40 && (await readOf(pg)).player.z > -430; i++) await pg.evaluate(() => window.advanceTime(1000));
-  await pg.keyboard.up("KeyW");
-  const through = await readOf(pg);
-  if (through.player.z > -430 || Math.abs(through.player.x - 40) > 3) errors.push(`routes: walking the open tunnel ended at ${through.player.x},${through.player.z}`);
-  await pg.screenshot({ path: `${out}/57-tunnel-walked.png` });
-  await pg.keyboard.press("KeyM");
-  await pg.evaluate(() => window.advanceTime(200));
-  await pg.screenshot({ path: `${out}/58-map-routes-open.png` });
   await ctx.close();
 }
 /*
@@ -1661,8 +1537,8 @@ const islandDay = {
   // The player's count at the tug of war's blue end.
   const own = async (sel) => Number((await pg.locator(`${sel} .tug-n.own`).first().textContent().catch(() => "-1")) ?? -1);
   // The nodes a profile holds: the day's battle, reckoned to its end, may have taken some back.
-  const mine = (p) => Object.entries(p.poiState).filter(([id, o]) => id !== "pad" && o.state === "freed").length;
-  if (c.profile.poiState.quarry.state !== "freed" || (await own("#camp-row")) !== 3) errors.push(`island: the camp reads day ${c.profile.day}, the quarry ${c.profile.poiState.quarry.state}, ${await own("#camp-row")} of the row filled`);
+  const mine = (p) => Object.entries(p.poiState).filter(([id, o]) => id !== "pad" && o.state === "own").length;
+  if (c.profile.poiState.quarry.state !== "own" || (await own("#camp-row")) !== 3) errors.push(`island: the camp reads day ${c.profile.day}, the quarry ${c.profile.poiState.quarry.state}, ${await own("#camp-row")} of the row filled`);
   await pg.evaluate(() => window.ringfallCamp.toGate());
   await pg.evaluate(() => window.advanceTime(100));
   await pg.screenshot({ path: `${out}/70-island-camp-row.png` });
@@ -1678,7 +1554,7 @@ const islandDay = {
   await pg.evaluate(() => window.advanceTime(200));
   const run = await walkOutOfGate(pg);
   const at = (id) => run.enemies.filter((e) => run.squads[e.squad].poi === id).length;
-  if (run.hold.slice(0, 5).join() !== "freed,freed,held,held,freed" || run.hold.slice(5).some((h) => h !== "held") || at(0) !== 0 || at(1) !== 0 || at(4) !== 0 || !(at(2) > 0)) errors.push(`island raid: holds ${run.hold.join()}, robots at the supply depot ${at(0)}, the quarry ${at(1)}, the wreck ${at(4)}, the relay ${at(2)}`);
+  if (run.hold.slice(0, 5).join() !== "own,own,foe,foe,own" || run.hold.slice(5).some((h) => h !== "foe") || at(0) !== 0 || at(1) !== 0 || at(4) !== 0 || !(at(2) > 0)) errors.push(`island raid: holds ${run.hold.join()}, robots at the supply depot ${at(0)}, the quarry ${at(1)}, the wreck ${at(4)}, the relay ${at(2)}`);
   // The way in's banner has gone by the time the map is opened; the HUD is drawn for the screenshot.
   await pg.evaluate(() => window.ringfallStep(4000));
   await pg.screenshot({ path: `${out}/72-island-hud-row.png`, clip: { x: 1280 / 2 - 260, y: 0, width: 520, height: 120 } });
@@ -1707,11 +1583,10 @@ const islandDay = {
   await pg.setViewportSize({ width: 740, height: 360 });
   await pg.waitForTimeout(300);
   await pg.screenshot({ path: `${out}/m20-island-results.png` });
-  // Back in the camp after the results: the day's line and 今日の作戦, on the phone-sized screen.
+  // Back in the camp after the results: the island's row (no 今日の作戦 card), on the phone-sized screen.
   await pg.click("#restart");
   await faded(pg);
-  const plan = await pg.textContent("#camp-plan");
-  if (!/今日の作戦/.test(plan) || !/目的/.test(plan) || !/7 日目/.test(await pg.textContent("#camp-hint")) || (await own("#camp-row")) !== mine(r.profile)) errors.push(`island: the camp after the results reads "${plan}" / "${await pg.textContent("#camp-hint")}"`);
+  if ((await pg.locator("#camp-plan").count()) || (await own("#camp-row")) !== mine(r.profile)) errors.push(`island: the camp after the results reads "${await pg.textContent("#camp-head")}"`);
   await pg.screenshot({ path: `${out}/m20-camp-today.png` });
   await ctx.close();
 }
@@ -1802,7 +1677,12 @@ lap("island");
       if (r1.mods.join() !== "scrambler,capacitor,deflector" || !r1.modsAround.some((m) => m.mod === "leech")) errors.push(`mods: the use key left ${r1.mods.join()} worn and ${JSON.stringify(r1.modsAround)} on the ground`);
     }
     // Home through the camp's yard, alive with the parts: the results offer them for analysis.
-    await pg.evaluate(() => window.ringfallStep(9000));
+    // (Past `HOME.away`, 10 s, outside the yard: stood out past its north gate first.)
+    await pg.evaluate(() => {
+      const w = window.ringfallCamp.wake();
+      window.ringfallPlace(w.x, w.z - 60, w.yaw);
+    });
+    await pg.evaluate(() => window.ringfallStep(12000));
     await pg.evaluate(() => {
       const w = window.ringfallCamp.wake();
       window.ringfallPlace(w.x, w.z, w.yaw);
@@ -1810,6 +1690,11 @@ lap("island");
     await pg.evaluate(() => window.advanceTime(200));
     await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 10000 }).catch(() => undefined);
     const r2 = await readOf(pg);
+    if (r2.screen !== "results") {
+      errors.push(`mods${phone ? " on a phone" : ""}: back in the yard the raid did not end (${JSON.stringify({ screen: r2.screen, phase: r2.phase, at: [r2.player.x, r2.player.z], downed: r2.player.downed, hp: r2.player.hp, fighting: r2.squads.filter((q) => q.engaged).length })})`);
+      await ctx.close();
+      continue;
+    }
     const cards = await pg.locator("#home .analyse [data-analyse]").count();
     if (r2.screen !== "results" || r2.settled?.analysable?.length !== 3 || cards !== 3) errors.push(`mods: the results offer ${JSON.stringify(r2.settled && { threat: r2.settled.threat, analysable: r2.settled.analysable })} (${cards} cards)`);
     await pg.locator("#home .analyse").scrollIntoViewIfNeeded().catch(() => undefined);
@@ -1993,15 +1878,15 @@ if (part("battle")) for (const phone of [false, true]) {
   // The factory's panel is the factory's alone: the other islands are the signal station's.
   if (await pg.evaluate(() => !!document.querySelector("#hub-exped"))) errors.push("battle: the factory's panel holds the signal station's section");
   await closePanel(pg, phone);
-  // The signal station: with no island server (the gate sends no request) it says so in one line and offers no code to type;
-  // the game's own islands still fill the neighbours' slots.
+  // The signal station: with no island server (the gate sends no request) it says so in one line; it lists no other
+  // players' islands and offers no code to type (those to attack are found from the departure and the cores).
   await useStation(pg, "signal", cdp);
   await pg.waitForTimeout(200);
   const exped = await pg.evaluate(() => {
     const el = document.querySelector("#hub-exped");
     return { text: el?.textContent ?? "", form: !!document.querySelector("#exp-code"), near: document.querySelectorAll("#hub-exped .exp-near button").length, ai: document.querySelectorAll("#hub-exped .exp-near .ai-tag").length };
   });
-  if (!exped.text.includes("島のサーバーにつながっていません") || exped.form || exped.near !== 4 || exped.ai !== 4) errors.push(`battle: the signal station reads "${exped.text.slice(0, 120)}" (${JSON.stringify({ form: exped.form, near: exped.near, ai: exped.ai })})`);
+  if (!exped.text.includes("島のサーバーにつながっていません") || exped.form || exped.near || exped.ai) errors.push(`battle: the signal station reads "${exped.text.slice(0, 120)}" (${JSON.stringify({ form: exped.form, near: exped.near, ai: exped.ai })})`);
   const fitSignal = await spills(pg);
   if (fitSignal.length) errors.push(`battle signal panel (${phone ? "phone" : "1280x720"}): ${fitSignal.join(", ")}`);
   await pg.waitForTimeout(100);
@@ -2018,10 +1903,10 @@ if (part("battle")) for (const phone of [false, true]) {
   if (fitShop.length) errors.push(`battle shop panel (${phone ? "phone" : "1280x720"}): ${fitShop.join(", ")}`);
   await pg.screenshot({ path: tag(8, "panel-shop-nodes") });
   await closePanel(pg, phone);
-  // The camp's line of the day, its row, and 今日の作戦 (地図の机 deleted: tug row lives here).
+  // The camp's line of the day and its row (地図の机 deleted: tug row lives here); no 今日の作戦 card.
   const tugOwn = async (sel) => Number((await pg.locator(`${sel} .tug-n.own`).first().textContent().catch(() => "-1")) ?? -1);
   const today = await pg.textContent("#camp");
-  if (!/9 日目/.test(today) || !/目的/.test(today) || (await tugOwn("#camp-row")) !== 2) errors.push(`battle: the camp's day reads "${today.slice(0, 300)}"`);
+  if ((await pg.locator("#camp-plan").count()) || (await tugOwn("#camp-row")) !== 2) errors.push(`battle: the camp's day reads "${today.slice(0, 300)}"`);
   await pg.screenshot({ path: tag(2, "camp-row") });
   await pg.screenshot({ path: tag(6, "camp-today") });
   const run = await walkOutOfGate(pg);
@@ -2034,8 +1919,9 @@ if (part("battle")) for (const phone of [false, true]) {
   await draw(pg);
   await pg.screenshot({ path: tag(7, "objective-front") });
   const hud = await pg.evaluate(() => ({ own: Number(document.querySelector("#island-row .tug-n.own")?.textContent), all: document.querySelector("#island-row .tug")?.getAttribute("aria-label"), text: document.getElementById("island-row").textContent }));
-  const deadline = await pg.evaluate(() => document.querySelector("#obj-raid .deadline .ico.clock") ? document.querySelector("#obj-raid .deadline").textContent : "");
-  if (hud.own !== 2 || hud.all !== "2 / 21" || hud.text.trim() !== "219" || !/^\d+:\d\d$/.test(deadline)) errors.push(`battle: the HUD's row reads ${JSON.stringify(hud)}, the card "${deadline}"`);
+  // A raid of the island has no time limit: the card shows no clock.
+  const deadline = await pg.evaluate(() => document.querySelector("#obj-raid .deadline")?.textContent ?? "");
+  if (hud.own !== 2 || hud.all !== "2 / 21" || hud.text.trim() !== "219" || deadline) errors.push(`battle: the HUD's row reads ${JSON.stringify(hud)}, the card's clock "${deadline}"`);
   const st = await readOf(pg);
   if (st.battle.squads.filter((q) => q.side === 0).length < 2) errors.push(`battle: ${st.battle.squads.filter((q) => q.side === 0).length} of the player's squads at the start (the turrets at two nodes)`);
   // A fight in front of the player: the player's squad on the left, the enemy's on the right.
@@ -2112,7 +1998,7 @@ if (part("push")) for (const phone of [false, true]) {
   await pg.evaluate(([i]) => window.ringfallWar.clear(i), [W]);
   await pg.evaluate(([i]) => window.ringfallWar.take(i, true), [W]);
   let st = await quietStep(pg, 1500);
-  if (st.front.nodes[W] !== "freed" || !st.battle.counterSquads.some((q) => q.to === "waterworks")) errors.push(`push-pull: taking the waterworks set off no counter-attack (${JSON.stringify(st.battle.counterSquads)})`);
+  if (st.front.nodes[W] !== "own" || !st.battle.counterSquads.some((q) => q.to === "waterworks")) errors.push(`push-pull: taking the waterworks set off no counter-attack (${JSON.stringify(st.battle.counterSquads)})`);
   // Off towards the camp, facing west with the waterworks off to the right: the counter-attack ashore and walking, the arrow at the screen's edge.
   const away = { x: core.x - 120, z: core.z + 110 };
   for (let k = 0; k < 12 && !st.battle.counterSquads.some((q) => q.to === "waterworks" && q.ashore <= 0); k++) {
@@ -2181,79 +2067,46 @@ if (part("push")) for (const phone of [false, true]) {
   await pg.waitForTimeout(1200);
   await pg.screenshot({ path: tag(6, "results-after-leaving") });
   const bar = await pg.evaluate(() => document.querySelector("#day-result .tug")?.getAttribute("aria-label"));
-  const held = Object.entries(r.profile.poiState).filter(([id, o]) => id !== "pad" && o.state === "freed").length;
+  const held = Object.entries(r.profile.poiState).filter(([id, o]) => id !== "pad" && o.state === "own").length;
   if (bar !== `${held} / 21`) errors.push(`push-pull: the results' bar reads ${bar} for ${held} nodes held`);
   await ctx.close();
   lap(`push-pull, ${phone ? "phone" : "desktop"}`);
 }
 
 /*
- * Six rules the screens show by layout, colour and motion instead of a sentence
- * (docs/ringfall/island-v2.md, 見せ方), on the desktop and a phone on its side: the carry-in
- * allowance as boxes (the starter weapons and heals outside them), the pouch's slots in its colour (the
- * shelves, the HUD's bag, a wipe's results), the flare's smoke over a tall building's top floor and its mark
- * by the plateau's pickup on the map, the ways in a raid learned turning from dashed to solid,
- * and an analysed mod part dropping into a supply bin.
+ * Rules the screens show by layout, colour and motion instead of a sentence
+ * (docs/ringfall/island-v2.md, 見せ方), on the desktop and a phone on its side: the pouch's slots in
+ * its colour (the shelves, the bag peek, a wipe's results), the ways in a raid learned turning from
+ * dashed to solid, and an analysed mod part dropping into a supply bin.
  */
 if (part("rules")) for (const phone of [false, true]) {
   const ctx = await browser.newContext(phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } });
-  const pg = await withProfile(ctx, { ...depotGame, stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "armor", tier: 1 }, { t: "heal", kind: "cell" }, ...bag([["fuse", 2], ["board", 2]])] });
+  const pg = await withProfile(ctx, { ...depotGame, stash: [{ t: "weapon", kind: "pike", rarity: 1 }, { t: "armor", tier: 1 }, { t: "heal", kind: "cell" }] });
   const name = (n) => `${out}/${phone ? "m-" : ""}rules-${n}.png`;
   const snap = (n) => pg.screenshot({ path: name(n) });
   const why = phone ? "rules on a phone" : "rules";
   await toCamp(pg);
-  // Carry-in boxes: the PIKE fills its two boxes, armour on top spills past them in red; the heals sit outside.
-  await openDepart(pg);
-  await departUp(pg);
-  await pickStart(pg, "depot", "supply", phone);
-  await pg.keyboard.press("Escape");
+  // The pouch on the shelves: its slots in its colour.
   await useStation(pg, "stash");
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "PIKE レア" }).click();
-  const boxes = await pg.evaluate(() => ({ full: document.querySelectorAll("#hub-side .slot.depot .seg:not(.empty)").length, free: document.querySelectorAll("#hub-side .slot.depot .free span").length, pouch: document.querySelectorAll("#hub-side .slot.pouch .seg.pouch").length }));
-  if (boxes.full !== 1 || boxes.free < 1 || boxes.pouch !== 3) errors.push(`${why}: the carry-in boxes read ${JSON.stringify(boxes)}`);
-  await snap("1-carry");
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "アーマー" }).click();
-  if (!(await pg.locator("#hub-side .slot.depot .seg.over").count())) errors.push(`${why}: armour past the allowance is not marked over`);
-  await snap("1-carry-over");
-  await pg.locator("#hub-side .slot.pouch").scrollIntoViewIfNeeded();
+  const pouch = await pg.evaluate(() => document.querySelectorAll("#hub-side .slot.pouch .seg, #hub-side .slot.pouch i").length);
+  if (!pouch) errors.push(`${why}: the shelves show no pouch slots`);
+  await pg.locator("#hub-side .slot.pouch").scrollIntoViewIfNeeded().catch(() => undefined);
   await snap("2-pouch-shelf");
-  await pg.locator("#hub-stash [data-act=pick]", { hasText: "アーマー" }).click();
   await closePanel(pg);
-  await openDepart(pg);
-  await pg.waitForFunction(() => !document.getElementById("depart").hidden, null, { timeout: 4000 }).catch(() => undefined);
-  if (!(await pg.locator("#depart-carry .seg").count())) errors.push(`${why}: the departure's check shows no carry-in boxes`);
-  await snap("1-carry-depart");
-  await pg.keyboard.press("Escape");
-  await pg.waitForTimeout(200);
   await rideOut(pg);
   await pg.evaluate(() => window.advanceTime(2500));
   // The bag's slots: the pouch's, outlined in its colour, hold what it would keep.
-  await pg.evaluate(() => window.ringfallBag(["drive", "board", "parts", "parts", "gyro"]));
+  await pg.evaluate(() => window.ringfallBag(["core", "circuit", "parts", "parts", "circuit"]));
+  // The slots are drawn in the bag peek (Tab held), not on the objective card.
+  await pg.keyboard.down("Tab");
   await pg.evaluate(() => window.advanceTime(100));
-  const cells = await pg.evaluate(() => ({ pouch: document.querySelectorAll("#obj-bag .bag-cells i.p").length, kept: document.querySelectorAll("#obj-bag .bag-cells i.k").length }));
+  const cells = await pg.evaluate(() => ({ pouch: document.querySelectorAll(".bp-head .bag-cells i.p").length, kept: document.querySelectorAll(".bp-head .bag-cells i.k").length }));
+  await snap("2-pouch-bag");
+  await pg.keyboard.up("Tab");
+  await pg.evaluate(() => window.advanceTime(100));
   if (cells.pouch !== 3 || cells.kept < 1) errors.push(`${why}: the bag's slots read ${JSON.stringify(cells)}`);
-  await pg.locator("#objective").screenshot({ path: name("2-pouch-bag") });
-  // The flare: its mark by the plateau's pickup and on the tall buildings, then its smoke from 140 m off.
-  await pg.keyboard.press("KeyM");
-  await pg.evaluate(() => window.advanceTime(200));
-  await snap("3-flare-map");
-  await pg.keyboard.press("KeyM");
-  {
-    const st = await readOf(pg);
-    const f = [...st.flares].sort((a, b) => Math.hypot(a.x - st.player.x, a.z - st.player.z) - Math.hypot(b.x - st.player.x, b.z - st.player.z))[0];
-    if (!f || f.open) errors.push(`${why}: no unsearched flare bin in the raid (${JSON.stringify(st.flares)})`);
-    else {
-      const d = Math.hypot(st.player.x - f.x, st.player.z - f.z) || 1;
-      const x = f.x + ((st.player.x - f.x) / d) * 140;
-      const z = f.z + ((st.player.z - f.z) / d) * 140;
-      const y = (await pg.evaluate(([qx, qz]) => window.ringfallTerrain(qx, qz), [x, z])) + 3;
-      await pg.evaluate(([cx, cy, cz, yaw, pitch]) => window.ringfallCamera(cx, cy, cz, yaw, pitch), [x, y, z, Math.atan2(f.x - x, -(f.z - z)), 0.12]);
-      await snap("3-flare-smoke");
-      await pg.evaluate(() => window.ringfallCamera());
-    }
-  }
   // A wipe: what the pouch kept in its colour, the rest struck through.
-  await pg.evaluate(() => window.ringfallEnd("dead", ["drive", "board", "parts", "parts", "gyro"]));
+  await pg.evaluate(() => window.ringfallEnd("dead", ["core", "circuit", "parts", "parts", "circuit"]));
   await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 10000 }).catch(() => undefined);
   await pg.waitForTimeout(1500);
   const wipe = await pg.evaluate(() => ({ kept: document.querySelectorAll("#haul-line .pouch-kept").length, lost: document.querySelectorAll("#haul-line .lost").length }));
@@ -2265,7 +2118,7 @@ if (part("rules")) for (const phone of [false, true]) {
   await rideOut(pg);
   await pg.evaluate(() => window.ringfallMods.wear(["jolt", "stock", "probe"]));
   await pg.evaluate(() => window.advanceTime(500));
-  await pg.evaluate(() => window.ringfallEnd("extracted", ["board"], ["quay", "shore"]));
+  await pg.evaluate(() => window.ringfallEnd("extracted", ["circuit"], ["quay", "shore"]));
   await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 10000 }).catch(() => undefined);
   await pg.waitForTimeout(300);
   await snap("6-learn-dashed");

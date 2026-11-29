@@ -40,7 +40,7 @@ export function frontPickFor(p: Profile, from: { x: number; z: number } = CAMP.w
 }
 
 /**
- * First sessions name 核 · 制圧 on the next hand / 今日の作戦,
+ * First sessions name 核 · 制圧 on the next hand,
  * until the player holds a node.
  */
 export function teachFrontCapture(p: Profile): boolean {
@@ -458,7 +458,6 @@ export class Hub {
       () => this.profile,
       (p) => this.set(p),
       (n) => this.takeNews(n),
-      () => this.sortieTargets(),
     );
     $("hub").addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-hub-tab]");
@@ -676,7 +675,7 @@ export class Hub {
     }
     if (act.startsWith("exp-")) {
       sfx.click();
-      return this.exped.act(act, arg);
+      return this.exped.act(act);
     }
     if (act === "src-open" && kind) {
       // A workshop chip: its card and the kind (the factory's rows give the kind alone, below).
@@ -1079,7 +1078,7 @@ export class Hub {
   }
 
   /**
-   * The signal station's panel (信号所): トロフィーと別プレイヤーの島、攻められた記録、島の知らせの控え.
+   * The signal station's panel (信号所): トロフィーとその日の守り、攻められた記録、島の知らせの控え.
    * The top section draws itself (`#hub-exped`); under it the records and one 島の知らせ list.
    */
   private signalPanel(): string {
@@ -1148,7 +1147,7 @@ export class Hub {
       ? `<div class="ws-needs">${next.items
           .map(([k, n]) => {
             const ok = have(k) >= n;
-            const body = `<em style="color:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}</em><b>${Math.min(have(k), n)} / ${n}</b>`;
+            const body = `<em style="--c:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}</em><b>${Math.min(have(k), n)} / ${n}</b>`;
             return ok ? `<span class="need ok">${body}${checkIcon()}</span>` : `<button type="button" class="need short${asked === k ? " on" : ""}" data-act="src-open" data-arg="${m}" data-kind="${k}">${body}</button>`;
           })
           .join("")}<span class="need cash${p.cash >= next.cash ? " ok" : " short"}">${coinIcon()}<b>${yen(next.cash)}</b>${p.cash >= next.cash ? checkIcon() : ""}</span></div>`
@@ -1246,40 +1245,14 @@ export class Hub {
     return nextHandFor(this.profile);
   }
 
-  /**
-   * The camp's 今日の作戦 card and its line of the day: the day and the row of the six nodes;
-   * then the node to go for and the kit.
-   */
-  today(): { head: string; row: string; plan: [string, string][] } {
+    /** The camp's day: the island shield's timer or today's loss (no count of days: a day is the calendar's), and the island's row. */
+  today(): { head: string; row: string } {
     const p = this.profile;
     const now = Date.now();
     const remain = shieldRemainingMs(p.outerGuard, now);
     const guard = guardOn(p.outerGuard, now);
-    // The island shield's timer and/or today's loss (no count of days: a day is the calendar's).
-    const headParts: string[] = [];
-    if (remain > 0) headParts.push(shieldLine(remain));
-    else if (guard.lost > 0) headParts.push(lostTodayLine(guard.lost, OUTER_GUARD.lossCap));
-    const head = headParts.join(" · ");
-    const pick = this.frontPick();
-    // Each value is HTML: marks, and names escaped here.
-    const rival = sortieTopFor(p);
-    const plan: [string, string][] = [
-      // The front node to raid (first sessions name 核 · 制圧 on it), then the holding a core of the player's reaches.
-      [
-        TERM.front,
-        pick
-          ? teachFrontCapture(p)
-            ? `${esc(pick.name)} · ${TERM.captureCore}`
-            : esc(pick.name)
-          : "—",
-      ],
-      ...(rival ? [[TERM.attack, `${flagIcon(SIDE.rival)}${esc(rival.title)}`] as [string, string]] : []),
-      ["装備", this.kitMarks()],
-    ];
-    if (remain > 0 || guard.lost > 0) {
-      plan.push([TERM.shielding, remain > 0 ? esc(shieldLine(remain)) : esc(lostTodayLine(guard.lost, OUTER_GUARD.lossCap))]);
-    }
-    return { head, row: nodeRow(islandHolds(p)), plan };
+    const head = remain > 0 ? shieldLine(remain) : guard.lost > 0 ? lostTodayLine(guard.lost, OUTER_GUARD.lossCap) : "";
+    return { head, row: nodeRow(islandHolds(p)) };
   }
 
   render() {
@@ -1289,7 +1262,7 @@ export class Hub {
     const panel = PANELS[st];
     $("hub-title").textContent = panel.title;
     $("hub-cash").textContent = yen(p.cash);
-    $("hub-res").innerHTML = (Object.keys(VALUABLES) as ValuableKind[]).map((k) => `<span style="color:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}<b>${p.res[k]}</b></span>`).join("");
+    $("hub-res").innerHTML = (Object.keys(VALUABLES) as ValuableKind[]).map((k) => `<span style="--c:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}<b>${p.res[k]}</b></span>`).join("");
     $("hub-record").textContent = `${TERM.sortie} ${p.raids} ・ 生還 ${p.extracted}`;
     // Count + capacity bar above the lists (always visible in narrow tabs too).
     $("hub-cap-strip").hidden = !panel.stash;

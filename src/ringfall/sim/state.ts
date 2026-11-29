@@ -518,7 +518,6 @@ export type GameEvent =
   | { t: "nodeThreat"; node: number }
   /** The enemy's counter-attack on a node the player took a while ago set off (`COUNTER`). */
   | { t: "counter"; node: number }
-  | { t: "timeUp" }
   /** A sortie's time ran out (`stepSortie()`): it ends alive with the stars as they stand. */
   | { t: "sortieUp" }
   /** The player walked off a sortie's holding (`stepSortie()`): it ends alive. */

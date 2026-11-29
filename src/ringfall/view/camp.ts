@@ -53,10 +53,10 @@ export class CampView {
    * names the use button, not the key.
    */
   /**
-   * `today`: the day's line and the 今日の作戦 card (`Hub.today()`); `panel`: a panel or the
-   * departure's check is up, so the card steps aside.
+   * `today`: the day's line and the island's row (`Hub.today()`); `panel`: a panel or the
+   * departure's check is up, so the day's line steps aside.
    */
-  frame(s: State, world: World, w: number, h: number, o: { near: CampSpot | null; marks: Record<StationId, string>; cash: string; trophies: number; touch: boolean; today: { head: string; row: string; plan: [string, string][] }; panel: boolean; tip?: string }) {
+  frame(s: State, world: World, w: number, h: number, o: { near: CampSpot | null; marks: Record<StationId, string>; cash: string; trophies: number; touch: boolean; today: { head: string; row: string }; panel: boolean; tip?: string }) {
     const eye = { x: s.player.pos.x, z: s.player.pos.z };
     const shown: { el: HTMLElement; x: number; y: number; d: number }[] = [];
     for (const c of CAMP.spots) {
@@ -79,10 +79,9 @@ export class CampView {
     }
     // Names that would cover one another: the nearer station keeps its place, a farther one is lifted clear above it.
     shown.sort((a, b) => a.d - b.d);
-    $("camp-plan").hidden = o.panel;
     // A panel or the departure covers the yard: its head would show through the panel's plate.
     $("camp").classList.toggle("covered", o.panel);
-    const covers = [$("camp-head"), $("camp-plan")].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect());
+    const covers = [$("camp-head").getBoundingClientRect()];
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
     for (const q of shown) {
       const lw = q.el.offsetWidth;
@@ -99,7 +98,7 @@ export class CampView {
       placed.push({ x0: q.x - lw / 2, x1: q.x + lw / 2, y0: y - lh, y1: y });
       q.el.style.left = `${q.x.toFixed(0)}px`;
       q.el.style.top = `${y.toFixed(0)}px`;
-      // A name that would sit under the day's line or the card is not shown: it would show through them.
+      // A name that would sit under the day's line is not shown: it would show through them.
       const under = covers.some((r) => q.x - lw / 2 < r.right && q.x + lw / 2 > r.left && y - lh < r.bottom && y > r.top);
       if (under) q.el.style.display = "none";
     }
@@ -112,12 +111,6 @@ export class CampView {
     if (row.dataset.html !== o.today.row) {
       row.dataset.html = o.today.row;
       row.innerHTML = o.today.row;
-    }
-    const plan = o.today.plan.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
-    const list = $("camp-plan-list");
-    if (list.dataset.html !== plan) {
-      list.dataset.html = plan;
-      list.innerHTML = plan;
     }
     const key = o.touch ? "" : "<kbd>E</kbd>";
     let prompt = "";

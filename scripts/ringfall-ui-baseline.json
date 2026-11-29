@@ -1,8 +1,74 @@
 {
- "46-stash-depot-over": [
-  "contrast #hub-foot-note span.kit span b"
+ "125-results-raid": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "126-results-after-leaving": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "129-camp-bar": [
+  "wordy #camp-prompt span.tip.tip-beat"
+ ],
+ "13-results": [
+  "wordy #next-hand"
+ ],
+ "14-camp-after": [
+  "wordy #camp-prompt span.tip.tip-beat"
+ ],
+ "150-signal-news": [
+  "wordy #hub-signal-news ul.island-news.signal-news li"
+ ],
+ "27-depart-gate": [
+  "wordy #next-hand"
+ ],
+ "50-results-depot": [
+  "wordy #home p.trop-line",
+  "wordy #island-news p.island-news span.news-line",
+  "wordy #next-hand"
+ ],
+ "70-island-camp-row": [
+  "wordy #camp-prompt span.tip.tip-beat"
+ ],
+ "74-island-results": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
  ],
  "82-mod-floor": [
   "contrast #bag-cards div.bag-card div.bp-row span.bp-name"
+ ],
+ "83-results-analysis": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "84-results-analysed": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m20-camp-today": [
+  "wordy #camp-prompt span.tip.tip-beat"
+ ],
+ "m20-island-results": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m33-results-analysis": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m34-results-analysed": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m85-results-raid": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m86-results-after-leaving": [
+  "wordy #home p.trop-line",
+  "wordy #next-hand"
+ ],
+ "m9-results": [
+  "wordy #next-hand"
  ]
 }

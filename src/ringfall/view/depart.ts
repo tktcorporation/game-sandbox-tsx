@@ -220,12 +220,16 @@ export class DepartPicker {
 
   /**
    * Where a shut region's padlock stands: its label's point, or the nearest point in the region
-   * clear of every POI's mark and the name over it, so the padlock covers no name.
+   * clear of every POI's mark and the name over it and of every start's button, so the padlock
+   * covers no name and takes no start's tap.
    */
   private lockSpot(id: RegionId): { x: number; y: number } {
     const r = regionOf(id);
     const marks = POIS.flatMap((o) => this.map.screenAt(o.x, o.z) ?? []);
-    const clear = (p: { x: number; y: number }) => Math.min(...marks.map((m) => Math.hypot((p.x - m.x) * 0.6, p.y - (m.y - 8))));
+    // The starts' buttons too: a padlock under a way in's ring takes the other's tap.
+    const starts = this.hub.startPoints().flatMap((q) => this.map.screenAt(q.x, q.z) ?? []);
+    const clear = (p: { x: number; y: number }) =>
+      Math.min(...marks.map((m) => Math.hypot((p.x - m.x) * 0.6, p.y - (m.y - 8))), ...starts.map((m) => Math.hypot(p.x - m.x, p.y - m.y)));
     const home = this.map.screenAt(r.label.x, r.label.z) ?? { x: 0, y: 0 };
     if (clear(home) >= LOCK_CLEAR) return home;
     let best = home;

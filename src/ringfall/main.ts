@@ -211,6 +211,19 @@ addEventListener("keydown", (e) => {
     hub.close();
     return;
   }
+  // Esc pauses whether or not the browser freed the pointer for it (a sandboxed frame never locks it,
+  // and some do not free it on Esc): the open map closes first, and paused, Esc goes back into the
+  // game. The Esc that freed the pointer has paused already (pointerlockchange) and goes no further.
+  if (e.code === "Escape" && performance.now() - unlockedAt > 400 && (running || camping)) {
+    if ($("hud").classList.contains("map-open")) hud.toggleMap(false);
+    else if (paused) $("resume").click();
+    else {
+      setPaused(true);
+      if (paused && document.pointerLockElement) document.exitPointerLock();
+    }
+    e.preventDefault();
+    return;
+  }
   // F aims on its own key, for trackpads that cannot hold the right button while clicking to fire.
   if (bound("aim", e.code) && adsMode === "toggle" && running && !paused) adsLatch = !adsLatch;
   // The map opens over the game straight from the key, whoever is at the controls.
@@ -886,6 +899,8 @@ function deliverAwayNews(before: Profile, awayLines: readonly string[] = []) {
 
 /** Opens a station's panel: the camp stands still and the pointer is let go. */
 function openPanel(id: StationId) {
+  // Only a station the camp has (a removed one's id, from an old script, opens nothing).
+  if (!CAMP.spots.some((c) => c.id === id)) return false;
   keys.clear();
   stick.x = stick.z = 0;
   fire = ads = adsLatch = false;
@@ -1148,8 +1163,11 @@ function setPaused(on: boolean) {
   if (on) fire = ads = adsLatch = false;
 }
 
+/** When the pointer was last freed: the Esc that freed it is the browser's, which already paused. */
+let unlockedAt = -Infinity;
 document.addEventListener("pointerlockerror", () => (noLock = true));
 document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement !== stage) unlockedAt = performance.now();
   // The raid map unlocks the pointer so wheel/drag work; do not treat that as a pause.
   if ($("hud").classList.contains("map-open")) return;
   // 起動時の一枚: ポインタを外しても pause にしない（campFrozen にも awaySheetOpen を含めている）。
@@ -1382,6 +1400,7 @@ declare global {
       walkTo: (id: CampSpot["id"]) => boolean;
       toGate: () => void;
       openDepart: () => boolean;
+      reach: (n?: number) => boolean;
       resetMpHowto: () => void;
       use: () => void;
       open: (id: StationId) => boolean;
@@ -1396,7 +1415,7 @@ window.render_game_to_text = () => {
   return JSON.stringify({
     screen: running ? "game" : !$("results").hidden ? "results" : camping ? "camp" : "title",
     camp: camping ? { panel: hub.station, depart: departing && { walk: departing.walk, ...hub.departure(), start: hub.startPoints().find((q) => q.on) ?? null, starts: hub.startPoints().map((q) => ({ kind: q.kind, id: q.id, region: q.region, open: q.open })), refused: hub.rideRefused(), hint: hub.departHint() }, today: hub.today(), near: campSpotAt({ ...p.pos, yaw: p.yaw })?.id ?? null, weapons: hub.pickedWeapons(), ride: { to: hub.rideTo(), refused: hub.rideRefused() }, marks: hub.marks(), fading } : null,
-    profile: { cash: hub.profile.cash, stash: hub.profile.stash.length, raids: hub.profile.raids, hideout: hub.profile.hideout, seed: hub.profile.seed, entries: hub.profile.entries, day: islandDay(hub.profile), poiState: hub.profile.poiState, known: hub.profile.known, factory: hub.profile.factory },
+    profile: { cash: hub.profile.cash, stash: hub.profile.stash.length, raids: hub.profile.raids, hideout: hub.profile.hideout, res: hub.profile.res, seed: hub.profile.seed, entries: hub.profile.entries, day: islandDay(hub.profile), poiState: hub.profile.poiState, known: hub.profile.known, factory: hub.profile.factory },
     strength: s.strength,
     mods: p.mods,
     modsAround: s.loot.filter((l) => l.kind === "mod").map((l) => ({ mod: l.mod, x: +l.pos.x.toFixed(1), y: +l.pos.y.toFixed(1), z: +l.pos.z.toFixed(1) })),
@@ -1431,7 +1450,6 @@ window.render_game_to_text = () => {
     enemies: s.enemies.map((e) => ({ kind: e.kind, x: Math.round(e.pos.x), z: Math.round(e.pos.z), y: +e.pos.y.toFixed(1), hp: Math.round(e.hp + e.shield), mode: e.mode, aware: e.aware, detect: +e.detect.toFixed(2), squad: e.squad, target: e.target, ...(e.plate ? { plate: e.plate } : {}), ...(e.rogue ? { rogue: true } : {}) })),
     squads: s.squads.map((q) => ({ name: q.name, poi: q.poi, engaged: q.engaged, lost: q.engaged && q.sinceSeen >= AWARE.trackTime, ...(q.rogue ? { rogue: true } : {}), ...(q.mobile ? { mobile: true } : {}), ...(q.foe !== undefined ? { foe: q.foe } : {}), ...(q.ambush ? { ambush: true } : {}) })),
     battle: s.battle && {
-      left: Math.max(0, Math.round(s.battle.end - s.battle.now)),
       factory: s.battle.factory,
       done: s.battle.done,
       taken: s.battle.taken,
@@ -1951,6 +1969,11 @@ window.ringfallCamp = {
     inside = { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw };
     askDepart(true);
     return true;
+  },
+  /** Points the next departure at the `n`th holding a sortie may attack, as やり返す does (shots / automation). */
+  reach: (n = 0) => {
+    const t = hub.sortieTargets()[n];
+    return !!t && hub.revenge(`${t.owner}|${t.id}`);
   },
   /** Shots: clear the first-time multiplayer guide so the next 出撃 shows it again. */
   resetMpHowto: () => resetMpHowtoSeen(),

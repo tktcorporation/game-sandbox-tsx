@@ -295,9 +295,11 @@ kbd {
 #island-row:empty {
   display: none;
 }
-/* Calm raid: readable but quiet so the objective leads (ux-design I4). */
-#island-row.calm {
+/* Calm raid: the bar quiet so the objective leads (ux-design I4); its counts stay readable. */
+#island-row.calm .tug-bar,
+#island-row.calm .momentum {
   opacity: 0.42;
+  transition: opacity 0.35s ease;
 }
 /* The tug of war: the player's blue from the left, the enemy's red from the right, a segment a node. */
 .tug {
@@ -1390,6 +1392,19 @@ body.touch .mate-bars {
 .keys kbd {
   margin-right: 0;
 }
+/* What a key does, after its name, where the name alone does not say. */
+.keys li small {
+  margin-left: 0.4em;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The pause screen's list under its own head, apart from the button back into the game. */
+.keys-head {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
 /* The camp's pause lists only what works in the camp: walking, looking, jumping, crouching, the use key. */
 body.camp #pause .keys .raid {
   display: none;
@@ -1757,6 +1772,18 @@ body.touch #hub-close kbd {
   align-items: baseline;
   gap: 12px;
   font-size: 13px;
+}
+.hub-res span {
+  color: var(--white);
+}
+/* Its rarity as a swatch before the name: the name itself stays light enough to read on the plate. */
+.hub-res span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  background: var(--c);
 }
 .hub-res b {
   margin-left: 4px;
@@ -3209,36 +3236,6 @@ body.touch #camp-prompt {
   font-size: 16px;
 }
 
-/* The camp's 今日の作戦: the node to go for, the contract or record taken, and the kit, under the head. */
-#camp-plan {
-  position: absolute;
-  top: calc(max(14px, env(safe-area-inset-top)) + 40px);
-  left: max(18px, env(safe-area-inset-left));
-  width: min(360px, 42vw);
-  padding: 8px 12px;
-  background: var(--plate);
-  border-left: 4px solid var(--hot);
-}
-#camp-plan h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 800;
-}
-#camp-plan dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-#camp-plan dt {
-  color: var(--muted);
-}
-#camp-plan dd {
-  margin: 0;
-}
 @media (max-height: 500px) {
   #camp-head {
     gap: 10px;
@@ -3251,19 +3248,6 @@ body.touch #camp-prompt {
   }
   #camp-hint {
     font-size: 11px;
-  }
-  #camp-plan {
-    top: calc(max(10px, env(safe-area-inset-top)) + 28px);
-    width: min(300px, 40vw);
-    padding: 5px 9px;
-  }
-  #camp-plan h3 {
-    font-size: 12px;
-    margin-bottom: 2px;
-  }
-  #camp-plan dl {
-    font-size: 11px;
-    line-height: 1.3;
   }
 }
 
@@ -3814,9 +3798,6 @@ body.touch #results #restart {
 .hub-list > * {
   flex-shrink: 0;
 }
-#camp-plan[hidden] {
-  display: none;
-}
 .hub-list .slot.count {
   flex-wrap: nowrap;
 }
@@ -3832,14 +3813,8 @@ body.touch #obj-raid .short {
   display: inline;
 }
 
-@media (max-height: 500px) {
-  #camp-plan .wide {
-    display: none;
-  }
-}
-/* The day's line and the card stay over the stations' names, which follow the view. */
-#camp-head,
-#camp-plan {
+/* The day's line stays over the stations' names, which follow the view. */
+#camp-head {
   z-index: 1;
 }
 
@@ -3954,17 +3929,6 @@ body.touch #obj-raid .short {
   gap: 12px;
   align-items: baseline;
 }
-#obj-raid .reinforce {
-  color: var(--foe-soft);
-}
-#obj-raid .reinforce.now .ico {
-  animation: reinforce-now 0.8s ease-in-out infinite alternate;
-}
-@keyframes reinforce-now {
-  to {
-    opacity: 0.3;
-  }
-}
 #obj-exits div {
   display: flex;
   align-items: baseline;
@@ -4026,28 +3990,6 @@ body.touch #obj-raid .short {
 }
 
 /* --- rules shown by shape and colour (docs/ringfall/island-v2.md, 見せ方) */
-
-/* The HUD's bag as its slots: the pouch's slots outlined in its colour, what it would keep filled in it. */
-#obj-bag .bag-cells {
-  display: inline-flex;
-  gap: 2px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
-#obj-bag .bag-cells i {
-  width: 8px;
-  height: 12px;
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.4);
-}
-#obj-bag .bag-cells i.p {
-  box-shadow: inset 0 0 0 1.5px var(--pouch);
-}
-#obj-bag .bag-cells i[style] {
-  background: var(--c);
-}
-#obj-bag .bag-cells i.k {
-  background: var(--pouch);
-}
 
 /* Slot boxes: a box a slot (the pouch). */
 .boxes {
@@ -4820,32 +4762,10 @@ body.touch .bag-card:nth-last-child(n + 3) {
   margin: 0;
   color: var(--muted);
 }
-.exp-code {
-  font-family: var(--num);
-  letter-spacing: 0.12em;
-}
 .exp-foot {
   margin-top: 12px;
   padding-top: 8px;
   border-top: 1px solid rgb(var(--white-rgb) / 0.12);
-}
-/* Island codes folded away from daily entry (Option A); お隣 cards are primary. */
-.exp-codes {
-  margin: 0;
-}
-.exp-codes > summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  list-style: none;
-}
-.exp-codes > summary::-webkit-details-marker {
-  display: none;
-}
-.exp-codes[open] > summary {
-  margin-bottom: 6px;
-  color: var(--mist);
 }
 /* 攻められた記録 on the signal station (view/attacks.ts): who, where, stars, cost, when; its track on a small map. */
 #hub ul.attack-records {
@@ -4893,7 +4813,7 @@ body.touch .bag-card:nth-last-child(n + 3) {
   border: 0;
   border-radius: 0;
   background: var(--own);
-  color: var(--white);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 800;
   box-shadow: none;
@@ -4925,35 +4845,6 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-size: 13px;
   font-weight: 800;
 }
-.exp-near .overnight {
-  gap: 4px;
-}
-.exp-near .overnight .took {
-  color: var(--rival-light);
-}
-.exp-near .overnight .lost {
-  color: var(--muted);
-}
-.exp-own {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 2px 0 6px;
-}
-.exp-own small {
-  font-size: 12px;
-  color: var(--muted);
-}
-.exp-own > b.exp-code {
-  font-size: 24px;
-  color: var(--hot);
-}
-#hub .exp-own button {
-  margin: 0;
-  padding: 3px 12px;
-  font-size: 13px;
-}
 .exp-cost {
   display: flex;
   gap: 16px;
@@ -4970,151 +4861,8 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-family: var(--num);
   font-size: 16px;
 }
-/* The neighbours: a card each, whose island and a bar of the nodes its owner holds. */
-.exp-near {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
-  margin-top: 6px;
-}
-#hub .exp-near button {
-  min-width: 0;
-  overflow: hidden;
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 0;
-  border-left: 3px solid var(--rival);
-  background: rgb(var(--rival-rgb) / 0.14);
-  color: var(--white);
-  text-align: left;
-}
-#hub .exp-near button.on {
-  background: rgb(var(--rival-rgb) / 0.32);
-  box-shadow: inset 0 0 0 2px var(--rival-light);
-}
-.exp-near b {
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.exp-near small {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--num);
-  font-size: 12px;
-  color: var(--rival-light);
-}
-#hub .exp-near small.exp-n-trop {
-  color: var(--muted);
-  font-weight: 800;
-}
-.exp-held {
-  height: 4px;
-  background: linear-gradient(90deg, var(--rival) var(--w), rgb(var(--white-rgb) / 0.15) var(--w));
-}
-.exp-send {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-}
-.exp-send input {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 220px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 0;
-  background: rgb(var(--shade-rgb) / 0.35);
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.25);
-  color: var(--white);
-  font-family: var(--num);
-  font-size: 20px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.exp-send input::placeholder {
-  font-family: var(--jp);
-  font-size: 14px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
-.exp-send input:focus {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--hot);
-}
-#hub .exp-send button {
-  margin: 0;
-}
-.exp-target {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-}
-.exp-target > small {
-  font-size: 13px;
-  color: var(--muted);
-}
-.exp-target > small b {
-  color: var(--white);
-}
-.exp-nodes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#hub .exp-nodes .exp-node b {
-  margin-left: 6px;
-  color: var(--rival);
-}
-#hub .exp-nodes .exp-node {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  padding: 6px 10px;
-  font-size: 14px;
-  background: rgb(var(--shade-rgb) / 0.3);
-  color: var(--white);
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.2);
-}
-.exp-note {
-  margin: 4px 0 0;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ring);
-}
-.exp-note.good {
-  color: var(--hot);
-}
 .island-news .who {
   color: var(--rival-light);
-}
-/* A neighbour listed on the signal station: whose, how much they hold, and what they did last. */
-.island-news .held,
-.island-news .last,
-.exp-near .last {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: var(--num);
-  font-size: 12px;
-  color: var(--muted);
-}
-.island-news .last .cores,
-.exp-near .last .cores {
-  display: inline-flex;
-  align-items: center;
-  color: var(--rival-light);
-}
-.exp-near .last {
-  margin-left: 6px;
 }
 /* An island the game runs itself (AI の島): said so beside its name, wherever it is listed. */
 .ai-tag {
@@ -5126,19 +4874,6 @@ body.touch .bag-card:nth-last-child(n + 3) {
   font-weight: 800;
   color: var(--rival-light);
   vertical-align: middle;
-}
-/* What changed overnight on its island: the nodes it took, and those it lost. */
-.island-news .overnight {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 12px;
-}
-.island-news .overnight .took {
-  color: var(--rival-light);
-}
-.island-news .overnight .lost {
-  color: var(--muted);
 }
 .island-news em {
   font-style: normal;
@@ -5152,6 +4887,13 @@ body.touch .bag-card:nth-last-child(n + 3) {
 .island-news em.own {
   color: var(--white);
   background: rgb(var(--own-rgb) / 0.7);
+}
+/* On a phone the small buttons in a line of text take a finger. */
+body.touch .island-news .revenge,
+body.touch #hub .attack-line .watch,
+body.touch #hub .ws-card .src-map,
+body.touch #hub .ws-card .src-goal {
+  min-height: 40px;
 }
 /* やり返す (TKT-204 案 F): 島の知らせ / 起動時の一枚 */
 .island-news .revenge,
@@ -5565,7 +5307,12 @@ body:has(#depart:not([hidden])) #touch {
   font-weight: 800;
 }
 .ws-needs .need em {
+  padding-left: 6px;
+  border-left: 3px solid var(--c);
   font-style: normal;
+}
+body.touch #hub .ws-needs .need {
+  min-height: 40px;
 }
 .ws-needs .need b {
   font-family: var(--num);

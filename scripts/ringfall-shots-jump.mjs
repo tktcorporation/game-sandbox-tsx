@@ -1,6 +1,6 @@
 /**
- * Screenshots of the core's sortie (docs/ringfall/holdings-raid.md, sim/jump.ts): the signal
- * station's holding → the departure naming the node to take first → a raid of the island → the
+ * Screenshots of the core's sortie (docs/ringfall/holdings-raid.md, sim/jump.ts): a holding
+ * pointed at as やり返す does → the departure naming the node to take first → a raid of the island → the
  * player's core other players hold too → the sheet of those players → the sortie at one's same
  * node → back at the core, the raid going on. Run against the build (`npm run build`):
  *
@@ -57,14 +57,9 @@ for (const phone of [false, true]) {
   await press("#start");
   await pg.waitForTimeout(1500);
 
-  // The signal station: a player's card opens their holdings; one opens the departure on the core that reaches it.
-  await pg.evaluate(() => window.ringfallCamp.open("signal"));
-  await pg.waitForTimeout(400);
-  await pg.locator("#hub [data-act=exp-island]:not([disabled])").first().click();
-  await pg.waitForTimeout(300);
-  if (!(await pg.locator("#hub .exp-nodes [data-act=revenge]").count())) fail("a player's card shows no holding");
-  await shot("01-signal-holding");
-  await pg.locator("#hub .exp-nodes [data-act=revenge]").first().click();
+  // A holding of another player's, as やり返す points at it: the departure opens on the core that reaches it.
+  if (!(await pg.evaluate(() => window.ringfallCamp.reach(0)))) fail("no holding of another player's to attack");
+  await pg.evaluate(() => window.ringfallCamp.openDepart());
   await pg.waitForFunction(() => !document.getElementById("depart")?.hidden, null, { timeout: 6000 }).catch(() => fail("the departure did not open from the holding"));
   await pg.waitForTimeout(400);
   const reach = await pg.evaluate(() => (document.getElementById("depart-reach").hidden ? "" : document.getElementById("depart-reach").innerText));

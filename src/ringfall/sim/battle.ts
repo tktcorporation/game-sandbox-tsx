@@ -60,7 +60,7 @@ export interface BattleSquad {
 
 /** The day's battle (`State.battle`). */
 export interface Battle {
-  /** The raid time at which the battle ends. */
+  /** The raid time up to which the battle is reckoned in numbers when the raid ends sooner (`finishBattle()`); a longer raid's battle ends with it. */
   end: number;
   /** The battle's own clock, reckoned to here. */
   now: number;
@@ -345,21 +345,12 @@ const arrived = (q: BattleSquad) => (q.task === "rally" ? dist2d(q, NODES[q.to].
 const walking = (b: Battle, side: Side) => b.squads.filter((q) => q.side === side && (q.task === "attack" || q.task === "defend")).length;
 
 /**
- * Every tick: the battle's clock runs to its end (the raid's time limit, which ends a raid still
- * on the island as a wipe), and every `CONQUEST.tick` seconds it is reckoned.
+ * Every tick: every `CONQUEST.tick` seconds the battle is reckoned. It goes on for as long as the
+ * raid does: a raid has no time limit, and ends only as the player leaves or is wiped.
  */
 export function stepBattle(s: State) {
   const b = s.battle;
   if (!b || b.done || s.phase !== "play") return;
-  if (s.time >= b.end) {
-    // Time is up with the player still out: the enemy has what they carried.
-    s.orbs = [];
-    s.waves = [];
-    s.phase = "done";
-    s.outcome = "dead";
-    s.events.push({ t: "timeUp" }, { t: "done" });
-    return;
-  }
   b.t -= TICK;
   if (b.t > 0) return;
   b.t += CONQUEST.tick;

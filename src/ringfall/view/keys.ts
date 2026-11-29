@@ -3,6 +3,7 @@
  * `main.ts` reads its keys from `BIND`, and `KEYS` names every action of `BIND`, so a binding
  * added or moved shows in the list without anyone editing it.
  */
+import { TERM } from "./copy";
 
 /** Each action's keys as `KeyboardEvent.code`; `Mouse0`/`Mouse2` are mouse buttons, `Wheel` the wheel. */
 export const BIND = {
@@ -48,6 +49,8 @@ interface Row {
   joined?: boolean;
   /** Works only in a raid: hidden on the camp's pause screen. */
   raid?: boolean;
+  /** What it does, in a few words after its name, where the name alone does not say. */
+  does?: string;
 }
 
 export const KEYS: Row[] = [
@@ -59,12 +62,12 @@ export const KEYS: Row[] = [
   { name: "しゃがむ", of: ["crouch"] },
   { name: "リロード", of: ["reload"], raid: true },
   { name: "持ち替え", of: ["slot1", "slot2", "swap"], raid: true },
-  { name: "アーク", of: ["tactical"], raid: true },
-  { name: "離脱ジャンプ", of: ["ult"], raid: true },
+  { name: TERM.tactical, of: ["tactical"], raid: true, does: "前のロボットを止める" },
+  { name: TERM.leap, of: ["ult"], raid: true, does: "真上へ跳んで滑空" },
   { name: "回復", of: ["heal"], raid: true },
   { name: "使う", of: ["use"] },
   { name: "対象を切り替える", of: ["cycleUse"], raid: true },
-  { name: "バッグ", of: ["bag"], raid: true },
+  { name: "バッグ", of: ["bag"], raid: true, does: "押している間" },
   { name: "地図", of: ["map"], raid: true },
   { name: "全体地図", of: ["mapView"], raid: true },
   /** Local look-ping on the map and compass (view only; no sim). */
@@ -83,6 +86,6 @@ export function keysHtml(): string {
   return KEYS.map((r) => {
     const caps = r.caps ?? (r.of ?? []).flatMap((a) => BIND[a].map(capOf));
     const kbd = (r.joined ? [caps.join("")] : caps).map((c) => `<kbd>${c}</kbd>`).join("");
-    return `<li${r.raid ? ' class="raid"' : ""}><span class="caps">${kbd}</span>${r.name}</li>`;
+    return `<li${r.raid ? ' class="raid"' : ""}><span class="caps">${kbd}</span>${r.name}${r.does ? `<small>${r.does}</small>` : ""}</li>`;
   }).join("");
 }
