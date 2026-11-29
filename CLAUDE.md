@@ -52,9 +52,12 @@ bund, two upright tanks, and pipe racks crossing it east to west and north to so
 6 m up and climbed by stairs at their ends, are walked over the yard and on to the loading
 gantry's deck; the flare stack 70 m high, a siding of tank wagons, and round it the transfer line
 to the pad, the tanker park, the vaporizers, a substation, the fire station and a drum store); and the tracking radar on a ridge
-in the plateau's north (`radar`, 追跡レーダー, `radar()`, sized by `RADAR`: three white radomes on
-the roofs of their equipment rooms along a walled ridge 14 m over the plateau, `追跡レーダーの尾根`,
-climbed by one road, `レーダーの坂`, and by rock steps up its west end). Control, assembly and pad
+in the plateau's north (`radar`, 追跡レーダー, `radar()`, sized by `RADAR`: three white radomes along a walled ridge 14 m
+over the plateau, `追跡レーダーの尾根`, the west one low on a plinth, the middle one on the roof of a
+four-storey tower climbed inside, the east one on a room's roof; climbed by one road, `レーダーの坂`,
+by rock steps up its west end and by the stepped face of the phased-array building against its south
+cliff; on the plateau below the cooling plant, the boresight mast, the optical tracker's shelter, a
+spare radome by a mobile crane, the generator hall and the guard post). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
