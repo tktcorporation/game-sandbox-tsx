@@ -59,7 +59,7 @@ function scene(seed: number, at: { x: number; z: number }) {
   s.phase = "play";
   s.cleared = POIS.map(() => true);
   s.visited = POIS.map(() => true);
-  s.reinforceT = s.raiderT = 1e9;
+  s.reinforceT = 1e9;
   s.parties = [];
   s.ally.active = false;
   const p = s.player;

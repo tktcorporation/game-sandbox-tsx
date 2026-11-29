@@ -620,8 +620,6 @@ export const FACTORY_TOP = FACTORY.levels.length - 1;
 export interface StrengthLevel {
   /** Seconds to the first reinforcement squad and between the next (`REINFORCE.first`, `REINFORCE.every`). */
   reinforce: { first: number; every: number };
-  /** Seconds to the raiders (`RAIDERS.at`). */
-  raiders: number;
   /** Hunting parties in each region (`PARTY.count`). */
   parties: Record<RegionId, number>;
   /** Drone packs flying in each region, of the region's `PACKS`. */
@@ -630,21 +628,21 @@ export interface StrengthLevel {
 
 /**
  * The enemy's strength in a raid: the more of the nodes the player holds, the sooner and the
- * more its reinforcements, raiders and hunters come. The island wakes as it is taken: the first
+ * more its reinforcements (the raiders among them) and hunters come. The island wakes as it is taken: the first
  * days are the quiet ones to learn on, a player who holds most of it meets the enemy at its
  * hardest, and one pushed back gets room to recover. `byShare` gives a level for each share of
  * the nodes the player holds, the first whose share it reaches (0 under all of them).
  *
  * `levels[play]` is the island the bots' balance tables are played on (a raid whose start names
- * no island): its numbers are the reinforcement times, raider time, parties and packs of
- * `REINFORCE`, `RAIDERS`, `PARTY` and `PACKS`. Lower levels give more time and fewer hunters.
+ * no island): its numbers are the reinforcement times, parties and packs of `REINFORCE`, `PARTY`
+ * and `PACKS`. Lower levels give more time and fewer hunters.
  */
 export const STRENGTH = {
   byShare: [[0.5, 2], [0.2, 1]] as [number, number][],
   levels: [
-    { reinforce: { first: 480, every: 360 }, raiders: 1020, parties: { reservoir: 1, harbor: 1, city: 1, launch: 1 }, packs: { reservoir: 1, harbor: 1, city: 1, launch: 1 } },
-    { reinforce: { first: 435, every: 300 }, raiders: 900, parties: { reservoir: 1, harbor: 1, city: 1, launch: 1 }, packs: { reservoir: 2, harbor: 1, city: 1, launch: 1 } },
-    { reinforce: { first: 390, every: 270 }, raiders: 780, parties: { reservoir: 2, harbor: 2, city: 1, launch: 1 }, packs: { reservoir: 3, harbor: 2, city: 1, launch: 1 } },
+    { reinforce: { first: 480, every: 360 }, parties: { reservoir: 1, harbor: 1, city: 1, launch: 1 }, packs: { reservoir: 1, harbor: 1, city: 1, launch: 1 } },
+    { reinforce: { first: 435, every: 300 }, parties: { reservoir: 1, harbor: 1, city: 1, launch: 1 }, packs: { reservoir: 2, harbor: 1, city: 1, launch: 1 } },
+    { reinforce: { first: 390, every: 270 }, parties: { reservoir: 2, harbor: 2, city: 1, launch: 1 }, packs: { reservoir: 3, harbor: 2, city: 1, launch: 1 } },
   ] satisfies StrengthLevel[],
   /** The level the sim gate's raids are played at, and a raid's when the start names no island: every node the enemy's. */
   play: 2,
@@ -938,12 +936,13 @@ export const PARTY = {
 };
 
 /**
- * The raiders: one elite squad that beams in once the raid has gone on a while and hunts
- * the player down, closer on their heels than reinforcements. In a fight one member holds
- * the player's attention while the others go wide to the sides.
+ * The raiders: the reinforcements' wave `wave` (counted from 0) is one elite squad that hunts the
+ * player down, closer on their heels than the others, and waits for a fight to end before it
+ * beams in. In a fight one member holds the player's attention while the others go wide to the
+ * sides. The waves after it are the plain ones again.
  */
 export const RAIDERS = {
-  at: 780,
+  wave: 2,
   name: "レイダー",
   kinds: ["grunt", "grunt", "grunt"] as EnemyKind[],
   huntEvery: 4,
@@ -1341,24 +1340,6 @@ export const INTERCEPT = { minSpeed: 1.2, lead: [4, 16] as const, pace: 3.5, max
  * to the player's side and back, `dist` metres out, `back` of that past the player from the front.
  */
 export const SPLIT = { min: 3, after: 2, dist: 12, back: 0.6 };
-
-/**
- * When the player comes within `near` metres of a way off of their region with their bag at least
- * `bag` full, up to `squads` calm squads out between the POIs (`MOBILES`) leave their walk for the choke points within `reach`
- * of it (gates in the fences, gaps in the ring's wreckage, the approaches to the way off) and wait
- * there facing the player's side, for `hold` seconds or until the player is twice `near` off.
- */
-export const AMBUSH = { near: 150, reach: 230, squads: 1, hold: 120, every: 2, bag: 0.3 };
-
-/**
- * The network keeps the player found: once no robot has fought them for `quiet` seconds, it sends
- * the nearest calm squad of its own out between the POIs (on a walk, or a hunting party) within
- * `reach` metres after them at `pace` of its fighting speed, told every `every` seconds where they
- * are heading (see INTERCEPT), for `time` seconds or until it fights them. One is sent at a time.
- * The walk in counts `start` seconds more before the first, so the first is sent no sooner than
- * `start` + `quiet` seconds into a raid with no fight.
- */
-export const SWEEP = { start: 60, quiet: 15, reach: 220, pace: 1.2, every: 6, time: 60 };
 
 /**
  * A grunt behind its cover squats: its body and its head drop by these many metres, `rate` of

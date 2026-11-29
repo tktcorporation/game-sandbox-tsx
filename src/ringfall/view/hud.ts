@@ -591,8 +591,9 @@ export class Hud {
         break;
       }
       case "counter":
-        // The enemy sets off to take back a node: its landing's mark and the node's blue core.
-        this.toast(`${reinforceIcon()}${coreIcon(SIDE.own)}${NODES[e.node].name}`, 0, 4000);
+        // An attack on a node the player has just taken sets off: as any attack on a holding, it goes by an AI player's name (決定 B).
+        if (e.by !== undefined) this.toast(`${coreIcon(SIDE.own)}${NODES[e.node].name}<span class="toast-sub">${esc(this.rivalNames.get(e.by) ?? "他のプレイヤー")}が来る</span>`, 0, 4000);
+        else this.toast(`${reinforceIcon()}${coreIcon(SIDE.own)}${NODES[e.node].name}`, 0, 4000);
         break;
       case "nodeTaken": {
         const name = NODES[e.node].name;

@@ -17,7 +17,7 @@ import { analyse, goalKind, goalProgress, needsOrganize, settle, settleSortie, t
 import { leagueChanged, rivalTrophiesLookup, TROPHY, trophiesTable } from "./meta/trophies";
 import { Organize } from "./view/organize";
 import { goalTags, poisWith, pouchSlots } from "./meta/hideout";
-import { MOD, MODS, type ModKind } from "./sim/config";
+import { MOD, MODS, RAIDERS, type ModKind } from "./sim/config";
 import { departDepots, holds, islandHolds } from "./meta/island";
 import { nodeRow } from "./view/row";
 import { bodyCenter, eyePos, fireRay } from "./sim/combat";
@@ -1441,14 +1441,14 @@ window.render_game_to_text = () => {
     // A count only: the whole explored map is too long for a line of state.
     seenCells: s.seen.reduce((n, c) => n + c, 0),
     search: s.player.search && { bin: s.player.search.bin, t: +s.player.search.t.toFixed(1) },
-    raiders: { next: Number.isFinite(s.raiderT) ? +s.raiderT.toFixed(1) : null },
+    raiders: { next: s.reinforceN === RAIDERS.wave && Number.isFinite(s.reinforceT) ? +s.reinforceT.toFixed(1) : null },
     player: { x: +p.pos.x.toFixed(1), y: +p.pos.y.toFixed(1), z: +p.pos.z.toFixed(1), hp: Math.round(p.hp), shield: Math.round(p.shield), armor: p.armor, downed: p.downed > 0, weapons: p.weapons.map((w) => w && `${w.kind}${w.rarity}:${w.mag}`), ult: +p.ult.toFixed(2), leap: !!p.leap, reveal: +p.reveal.toFixed(1), crouch: p.crouch, ads: +p.ads.toFixed(2) },
     ally: { active: s.ally.active, x: +s.ally.pos.x.toFixed(1), y: +s.ally.pos.y.toFixed(1), z: +s.ally.pos.z.toFixed(1), hp: Math.round(s.ally.hp), shield: Math.round(s.ally.shield), down: +s.ally.down.toFixed(1), helped: +s.ally.helped.toFixed(1), rescue: +s.ally.rescue.toFixed(1), target: s.ally.target },
     awaitAlly: p.awaitAlly,
     region: s.region,
     extract: { ship: +callLeft(s, "ship").toFixed(1), boat: +callLeft(s, "boat").toFixed(1), hold: +s.extractTime.toFixed(1), at: s.extractedAt },
     enemies: s.enemies.map((e) => ({ kind: e.kind, x: Math.round(e.pos.x), z: Math.round(e.pos.z), y: +e.pos.y.toFixed(1), hp: Math.round(e.hp + e.shield), mode: e.mode, aware: e.aware, detect: +e.detect.toFixed(2), squad: e.squad, target: e.target, ...(e.plate ? { plate: e.plate } : {}), ...(e.rogue ? { rogue: true } : {}) })),
-    squads: s.squads.map((q) => ({ name: q.name, poi: q.poi, engaged: q.engaged, lost: q.engaged && q.sinceSeen >= AWARE.trackTime, ...(q.rogue ? { rogue: true } : {}), ...(q.mobile ? { mobile: true } : {}), ...(q.foe !== undefined ? { foe: q.foe } : {}), ...(q.ambush ? { ambush: true } : {}) })),
+    squads: s.squads.map((q) => ({ name: q.name, poi: q.poi, engaged: q.engaged, lost: q.engaged && q.sinceSeen >= AWARE.trackTime, ...(q.rogue ? { rogue: true } : {}), ...(q.mobile ? { mobile: true } : {}), ...(q.foe !== undefined ? { foe: q.foe } : {}) })),
     battle: s.battle && {
       factory: s.battle.factory,
       done: s.battle.done,
@@ -1718,7 +1718,7 @@ window.ringfallMove = {
   quiet: () => {
     state.enemies = [];
     state.parties = [];
-    state.reinforceT = state.raiderT = 1e9;
+    state.reinforceT = 1e9;
   },
   look: (pitch) => {
     state.player.pitch = pitch;

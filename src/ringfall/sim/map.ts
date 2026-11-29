@@ -7056,8 +7056,6 @@ const FENCES: { name: string; line: [number, number][] }[] = [
   { name: "製錬所の外周", line: [[104, -696], [224, -696], [224, -780], [104, -780], [104, -696]] },
   { name: "補給所の境界", line: [[-115, 300], [128, 300], [128, 480]] },
 ];
-/** Where a street or a kept road passes through a fence (`FENCES`): the middle of the gate's first missing panel. */
-export const GATES: { name: string; x: number; z: number }[] = [];
 const FENCE_RUNS: Box[] = (() => {
   const out: Box[] = [];
   const standing = [...AUTHORED, ...BRIDGE, ...RAILWAY, ...SPAN_BRIDGES, ...QUAY, ...LAID, ...WORKS_LINES].filter((b) => b.y0 < terrainHeight((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) + 3);
@@ -7098,7 +7096,6 @@ const FENCE_RUNS: Box[] = (() => {
       if (blocked) {
         // A gate where a street or road passes: a white post at either side of it.
         if (open && street) gatePost(a[0], a[1]);
-        if (street && !gate) GATES.push({ name: f.name, x: mx, z: mz });
         gate = street;
         open = false;
         continue;
@@ -7194,23 +7191,6 @@ const RING_WRECKS: RingWreck[] = [
   { name: "製錬所の北の残骸（東）", along: "x", at: -1024, a: 216, b: 285, broken: { a: true }, lean: { side: 1, u: 250, length: 46 } },
   { name: "中継塔の北の残骸（東）", along: "x", at: -105, a: 340, b: 388, broken: { a: true }, rubble: [{ side: 1, u: 362 }] },
 ];
-/**
- * The ways through the ring's wreckage on foot: the gap between two lengths lying end to end on
- * one line, at its middle, and a hollow length's tunnel, at each of its torn openings.
- */
-export const RING_GAPS: { name: string; x: number; z: number }[] = (() => {
-  const out: { name: string; x: number; z: number }[] = [];
-  const at = (w: RingWreck, u: number, v: number) => (w.along === "x" ? { x: u, z: w.at + v } : { x: w.at + v, z: u });
-  for (const w of RING_WRECKS) {
-    for (const o of RING_WRECKS) {
-      if (o === w || o.along !== w.along || Math.abs(o.at - w.at) > 25 || !w.broken.b || !o.broken.a) continue;
-      const gap = o.a - w.b;
-      if (gap > 0 && gap < 40) out.push({ name: w.name, ...at(w, (w.b + o.a) / 2, (w.at + o.at) / 2 - w.at) });
-    }
-    for (const t of w.tunnel ?? []) out.push({ name: w.name, ...at(w, (t.a + t.b) / 2, t.side * (RING.half + 4)) });
-  }
-  return out;
-})();
 const RING_RUNS: Box[] = (() => {
   const out: Box[] = [];
   const SCORCH = 1.6;

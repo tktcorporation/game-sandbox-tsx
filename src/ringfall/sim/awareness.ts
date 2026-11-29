@@ -1,4 +1,4 @@
-import { AWARE, BAG, DEG, ENEMIES, FLANK, INTERCEPT, NOISE, PATROL, PINCH, PURSUE, RETURN, SIGHT, TICK, VALUABLES } from "./config";
+import { AWARE, BAG, DEG, ENEMIES, FLANK, INTERCEPT, NOISE, PATROL, PINCH, PURSUE, RAIDERS, RETURN, SIGHT, TICK, VALUABLES } from "./config";
 import { EXTRACTS, POIS, regionHere } from "./map";
 import { dist2d, los, solidAt, wrapAngle } from "./geom";
 import { steepAt, terrainHeight } from "./terrain";
@@ -85,7 +85,6 @@ export function engageSquad(s: State, squad: number, by: Enemy, from?: { x: numb
   sq.fightT = 0;
   // Fighting the player, it leaves the other faction be (see FACTION).
   sq.foe = sq.foeAt = undefined;
-  sq.ambush = undefined;
   // Each member gets a moment to react, the nearest to the player first (AWARE.react), and opens fire from where it stands.
   const byNear = chasers(s, squad).sort((a, b) => dist2d(a.pos, s.player.pos) - dist2d(b.pos, s.player.pos));
   byNear.forEach((e, n) => {
@@ -201,7 +200,7 @@ function headedFor(s: State): Point | null {
   const region = regionHere(p.pos);
   const near = <T extends Point>(list: T[]) => list.sort((a, b) => dist2d(a, p.pos) - dist2d(b, p.pos))[0] ?? null;
   const load = p.haul.reduce((n, k) => n + VALUABLES[k].size, 0);
-  if (load * 2 >= BAG.slots || s.raiderT < 60) return near(EXTRACTS.filter((q) => region.exits.includes(q.id)));
+  if (load * 2 >= BAG.slots || (s.reinforceN === RAIDERS.wave && s.reinforceT < 60)) return near(EXTRACTS.filter((q) => region.exits.includes(q.id)));
   return null;
 }
 
@@ -236,7 +235,7 @@ export function sense(s: State, e: Enemy): boolean {
     const dz = p.pos.z - e.pos.z;
     const sight = SIGHT[e.kind];
     const engaged = e.aware === "engaged";
-    let range = (sq?.sight ?? sight.range) * (engaged ? AWARE.engagedRange : low ? AWARE.crouchRange * modScale(p, "hush") : 1) * (sq?.mobile && !engaged && sq.sweep === undefined ? PATROL.sight : 1);
+    let range = (sq?.sight ?? sight.range) * (engaged ? AWARE.engagedRange : low ? AWARE.crouchRange * modScale(p, "hush") : 1) * (sq?.mobile && !engaged ? PATROL.sight : 1);
     if (engaged && answering(s, e)) range = Math.max(range, returnRange(s, e));
     // Clearly past both the close sense and the range by the square of the distance (with room for
     // its rounding), the distance decides nothing below; the exact one is found only nearer.

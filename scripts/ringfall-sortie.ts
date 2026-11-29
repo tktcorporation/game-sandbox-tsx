@@ -75,7 +75,7 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const core = NODES[node].core;
     const far = s.enemies.filter((e) => dist2d(e.pos, core) > 12);
     const notRival = s.enemies.filter((e) => e.rival !== OWNER);
-    const timers = [s.reinforceT, s.raiderT].filter((t) => Number.isFinite(t));
+    const timers = [s.reinforceT].filter((t) => Number.isFinite(t));
     const err =
       s.enemies.length !== want
         ? `${s.enemies.length} robots stand, not the owner's ${want}`

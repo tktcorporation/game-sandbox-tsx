@@ -506,7 +506,7 @@ function checkParties(): string | null {
     for (const r of REGIONS) {
       const s = newRun(seed, starterKit(), REGIONS.find((q) => q.id !== r.id)!.id);
       s.player.iframes = 1e9;
-      s.reinforceT = s.raiderT = 1e9;
+      s.reinforceT = 1e9;
       s.parties = s.parties.filter((q) => q.region === r.id);
       s.enemies = s.enemies.filter((e) => s.parties.some((q) => q.squad === e.squad));
       const arrivals = new Map<number, number>();
@@ -532,7 +532,7 @@ function checkParties(): string | null {
     }
   // Wiped out, a party comes back after a while, out of sight and away from the player.
   const s = newRun(5);
-  s.reinforceT = s.raiderT = 1e9;
+  s.reinforceT = 1e9;
   s.player.iframes = 1e9;
   const slot = s.parties[0];
   const gone = slot.squad;
@@ -608,7 +608,7 @@ function checkCliffsStop(): string | null {
     s.phase = "play";
     s.enemies = [];
     s.parties = [];
-    s.reinforceT = s.raiderT = 1e9;
+    s.reinforceT = 1e9;
     const p = s.player;
     p.pos = { x, y: groundAt(x, z, 0.4, 0), z };
     p.onGround = true;
@@ -674,7 +674,6 @@ function checkReinforceEverywhere(): string | null {
     for (let seed = 1; seed <= 3; seed++) {
       const s = newRun(seed);
       s.phase = "play";
-      s.raiderT = 1e9;
       // Only the reinforcements: the island's own robots would fight and shove the player off the spot.
       s.enemies = [];
       s.parties = [];
@@ -766,15 +765,22 @@ function checkBagSwapCheapest(): string | null {
   if (out?.join() !== "0,1") return `bag scenario: to fit a core into two circuits and four cores it drops ${out?.join() ?? "nothing"}, not the two circuits`;
   return null;
 }
-/** The raiders beam in once the raid has gone on long enough, as a tougher elite squad. */
+/** The reinforcements' wave `RAIDERS.wave` is the raiders, a tougher elite squad; the wave after it is plain again. */
 function checkRaiders(): string | null {
   const s = padRun();
-  s.raiderT = TICK;
-  const before = s.enemies.length;
-  step(s, idleInput(), false);
-  const fresh = s.enemies.slice(before);
+  const wave = () => {
+    s.reinforceT = TICK;
+    const before = s.enemies.length;
+    s.events = [];
+    step(s, idleInput(), false);
+    return s.enemies.slice(before);
+  };
+  s.reinforceN = RAIDERS.wave;
+  const fresh = wave();
   if (!s.events.some((e) => e.t === "raiders") || fresh.length !== RAIDERS.kinds.length || fresh.some((e) => !e.elite || e.hp + e.shield <= enemyMaxPlain(e.kind))) return `raider scenario: ${fresh.length} robots, elite ${fresh.map((e) => e.elite).join(",")}`;
-  if (Number.isFinite(s.raiderT)) return "raider scenario: they would come again";
+  if (s.reinforceN !== RAIDERS.wave + 1) return "raider scenario: the raiders' wave did not count as a reinforcement";
+  const next = wave();
+  if (!s.events.some((e) => e.t === "reinforce") || next.some((e) => e.elite)) return `raider scenario: the wave after the raiders is ${next.map((e) => (e.elite ? "elite " : "") + e.kind).join(",")}`;
   return null;
 }
 const enemyMaxPlain = (k: keyof typeof ENEMIES) => ENEMIES[k].hp + ENEMIES[k].shield;
@@ -1077,7 +1083,6 @@ function padRun(): State {
   s.cleared = POIS.map(() => true);
   s.visited = POIS.map(() => true);
   s.reinforceT = 1e9;
-  s.raiderT = 1e9;
   s.parties = [];
     const p = s.player;
   p.pos = { x: POIS[PAD].x, y: 0, z: POIS[PAD].z };
@@ -1165,7 +1170,6 @@ function checkRoamersHearOnlyGunfire(): string | null {
 function checkReinforceWaitsForTitan(): string | null {
   const s = newRun(5);
   s.phase = "play";
-  s.raiderT = 1e9;
   s.reinforceT = 0.5;
   const titan = s.enemies.find((e) => e.kind === "titan")!;
   titan.aware = "engaged";
@@ -2036,7 +2040,7 @@ function checkIsland(): string | null {
   if (count(m, PADD) !== full(PADD) || m.hold[PADD] !== "foe") return "island scenario: the titan's pad was freed";
   for (const i of POIS.map((_, k) => k).filter((k) => k !== QUARRY && k !== PADD)) if (count(m, i) !== full(i)) return `island scenario: a held ${POIS[i].id} stands ${count(m, i)} robots, not ${full(i)}`;
   // A freed POI is not cleared again in the raid.
-  m.reinforceT = m.raiderT = 1e9;
+  m.reinforceT = 1e9;
   ticks(m, 1);
   if (m.stats.cleared.includes(QUARRY)) return "island scenario: a freed POI counted as cleared in the raid";
   // Saves: a v12 one has every POI the enemy's; one before v22 moves its
@@ -2080,12 +2084,12 @@ function checkIsland(): string | null {
 function checkStrength(): string | null {
   const play = STRENGTH.levels[STRENGTH.play];
   const regionPacks = (r: RegionId) => PACKS.filter((q) => regionHere(q.patrol![0]).id === r).length;
-  if (play.reinforce.first !== REINFORCE.first || play.reinforce.every !== REINFORCE.every || play.raiders !== RAIDERS.at || REGIONS.some((r) => play.parties[r.id] !== PARTY.count[r.id] || play.packs[r.id] !== regionPacks(r.id)))
+  if (play.reinforce.first !== REINFORCE.first || play.reinforce.every !== REINFORCE.every || REGIONS.some((r) => play.parties[r.id] !== PARTY.count[r.id] || play.packs[r.id] !== regionPacks(r.id)))
     return `strength scenario: level ${STRENGTH.play}, which the gate plays, is not the island's own numbers`;
   for (let n = 1; n < STRENGTH.levels.length; n++) {
     const l = STRENGTH.levels[n];
     const was = STRENGTH.levels[n - 1];
-    if (l.reinforce.first > was.reinforce.first || l.reinforce.every > was.reinforce.every || l.raiders > was.raiders || REGIONS.some((r) => l.parties[r.id] < was.parties[r.id] || l.packs[r.id] < was.packs[r.id])) return `strength scenario: level ${n} is easier than level ${n - 1}`;
+    if (l.reinforce.first > was.reinforce.first || l.reinforce.every > was.reinforce.every || REGIONS.some((r) => l.parties[r.id] < was.parties[r.id] || l.packs[r.id] < was.packs[r.id])) return `strength scenario: level ${n} is easier than level ${n - 1}`;
   }
   // The island with the player holding the first `k` nodes of the row out from the camp.
   const ROW_OUT: NodeId[] = ["supply", "quarry", "relay", "station", "waterworks", "lodge", "yard", "smelter", "cannery", "coldstore", "wreck", "carpark", "highrise", "terminal", "powerplant", "robotworks", "control", "assembly", "launchpad", "fuel", "radar"];
@@ -2098,7 +2102,7 @@ function checkStrength(): string | null {
     for (const seed of [5, 91]) {
       const s = newRun(seed, starterKit(), "reservoir", { island: island(k) });
       if (s.strength !== n || enemyNodes(s.nodes) !== NODES.length - k) return `strength scenario: with ${k} nodes the player's, a raid plays at ${s.strength}, not ${n}`;
-      if (s.reinforceT !== l.reinforce.first || s.raiderT !== l.raiders) return `strength scenario: a raid at level ${n} waits ${s.reinforceT} s and ${s.raiderT} s, not ${l.reinforce.first} and ${l.raiders}`;
+      if (s.reinforceT !== l.reinforce.first) return `strength scenario: a raid at level ${n} waits ${s.reinforceT} s, not ${l.reinforce.first}`;
       for (const r of REGIONS) if (s.parties.filter((q) => q.region === r.id).length !== l.parties[r.id]) return `strength scenario: a raid at level ${n} has ${s.parties.filter((q) => q.region === r.id).length} parties in ${r.id}, not ${l.parties[r.id]}`;
       const packs = s.squads.filter((q) => q.pack);
       for (const r of REGIONS) {
@@ -3092,7 +3096,8 @@ function checkPlates(): string | null {
 
   // Who wears plates: the raiders, and the grunt nearest each POI's vault bin (the pad's is the titan's).
   const raid = padRun();
-  raid.raiderT = TICK;
+  raid.reinforceN = RAIDERS.wave;
+  raid.reinforceT = TICK;
   const was = raid.enemies.length;
   step(raid, idleInput(), false);
   const raiders = raid.enemies.slice(was);
@@ -3517,7 +3522,7 @@ function checkFront(): string | null {
   // A capture in a raid, step by step.
   const SUP = nodeIndex("supply");
   const s = newRun(31);
-  s.reinforceT = s.raiderT = 1e9;
+  s.reinforceT = 1e9;
   s.parties = [];
     const ob = () => {
     const o = objectiveSteps(s);
@@ -3602,7 +3607,7 @@ function checkFront(): string | null {
     }
   };
   const ps = newRun(44);
-  ps.reinforceT = ps.raiderT = 1e9;
+  ps.reinforceT = 1e9;
   ps.player.pos = { x: core.x + 1.4, y: core.y, z: core.z };
   ps.enemies = ps.enemies.filter((e) => dist2d(e.pos, core) > 150);
   useCore(ps, SUP);
@@ -3627,7 +3632,7 @@ function checkFront(): string | null {
   const island = { ...fresh, poiState: { ...fresh.poiState, supply: { state: "own" as const }, [NODES[gate].id]: { state: "own" as const } } };
   const dp = newRun(45, starterKit(), "reservoir", { island: holds(island) });
   if (!frontNodes(dp.nodes)[deep]) return `front: ${NODES[deep].id} is not on the front past ${NODES[gate].id}`;
-  dp.reinforceT = dp.raiderT = 1e9;
+  dp.reinforceT = 1e9;
   dp.parties = [];
   const dc = NODES[deep].core;
   dp.enemies = [];
@@ -3663,7 +3668,7 @@ function checkFront(): string | null {
   if (dp.nodes[deep] !== "own" || dp.squads.length !== squadsBefore) return `front: a capture that filled under an announced wave left ${dp.nodes[deep]} and ${dp.squads.length - squadsBefore} more squads`;
   // The guard wave wears the node's plate: called again in a fresh raid and let down.
   const gp = newRun(46, starterKit(), "reservoir", { island: holds(island) });
-  gp.reinforceT = gp.raiderT = 1e9;
+  gp.reinforceT = 1e9;
   gp.parties = [];
   gp.enemies = [];
   gp.player.pos = { x: dc.x + 1.4, y: dc.y, z: dc.z };
@@ -3710,7 +3715,7 @@ function checkPushPull(): string | null {
   const p = bareProfile(8);
   const SUP = nodeIndex("supply");
   const r = newRun(21, starterKit(), "reservoir", { island: holds(p), battle: { factory: 0 } });
-  r.reinforceT = r.raiderT = 1e9;
+  r.reinforceT = 1e9;
   r.parties = [];
     r.enemies = r.enemies.filter((e) => dist2d(e.pos, NODES[SUP].core) > 150);
   r.player.pos = { x: NODES[SUP].core.x + 1.4, y: NODES[SUP].core.y, z: NODES[SUP].core.z };
@@ -3746,7 +3751,7 @@ function checkPushPull(): string | null {
   // Own cores are not use targets: the use key at a node of the player's does nothing (fortify removed).
   const fprof = { ...p, poiState: { ...p.poiState, supply: { state: "own" as const } } };
   const fr = newRun(31, starterKit(), "reservoir", { island: holds(fprof), battle: { factory: 0 } });
-  fr.reinforceT = fr.raiderT = 1e9;
+  fr.reinforceT = 1e9;
   fr.parties = [];
   fr.enemies = [];
   const fc = NODES[SUP].core;
@@ -3759,11 +3764,10 @@ function checkPushPull(): string | null {
   // Momentum: the first node of a raid is as ever; each after it cuts the enemy's clocks and pays when the raid gets off.
   const mr = newRun(33, starterKit(), "reservoir", { island: holds(p), battle: { factory: 0 } });
   mr.reinforceT = 100;
-  mr.raiderT = 200;
   takeNode(mr, SUP);
   if (momentum(mr) !== 0 || mr.reinforceT !== 100 || mr.events.some((e) => e.t === "momentum")) return `push-pull: a raid's first node left momentum ${momentum(mr)} and the reinforcements ${mr.reinforceT} s off`;
   takeNode(mr, nodeIndex("quarry"));
-  if (momentum(mr) !== 1 || Math.abs(mr.reinforceT - 100 * MOMENTUM.clock) > 1e-6 || Math.abs(mr.raiderT - 200 * MOMENTUM.clock) > 1e-6 || !mr.events.some((e) => e.t === "momentum" && e.level === 1)) return `push-pull: a second node left momentum ${momentum(mr)}, the reinforcements ${mr.reinforceT} s off`;
+  if (momentum(mr) !== 1 || Math.abs(mr.reinforceT - 100 * MOMENTUM.clock) > 1e-6 || !mr.events.some((e) => e.t === "momentum" && e.level === 1)) return `push-pull: a second node left momentum ${momentum(mr)}, the reinforcements ${mr.reinforceT} s off`;
   mr.phase = "done";
   mr.outcome = "extracted";
   const paid = settle(p, mr);
@@ -3817,7 +3821,7 @@ function checkBattle(): string | null {
   const isl = { ...holds(p), supply: "own" as const };
   const mk = (seed = 21, factory = 0) => {
     const r = newRun(seed, starterKit(), "reservoir", { island: isl, battle: { factory } });
-    r.reinforceT = r.raiderT = 1e9;
+    r.reinforceT = 1e9;
     r.parties = [];
         return r;
   };

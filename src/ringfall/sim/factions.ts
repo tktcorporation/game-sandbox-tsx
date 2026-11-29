@@ -1,20 +1,18 @@
-import { AMBUSH, AWARE, BAG, DEG, FACTION, NOISE, PATROL, PLATE, ROGUE, SHOT, SIGHT, SUPPORT, SWEEP, TICK, VALUABLES, type EnemyKind } from "./config";
+import { AWARE, DEG, FACTION, NOISE, PATROL, PLATE, ROGUE, SHOT, SIGHT, SUPPORT, TICK, type EnemyKind } from "./config";
 import { dist2d, los, lookAngles, wrapAngle } from "./geom";
-import { EXTRACTS, GATES, MOBILES, RING_GAPS, regionHere, type Mobile, type RegionId } from "./map";
-import { onMainGround, walkLine } from "./hunt";
+import { MOBILES, type Mobile } from "./map";
+import { walkLine } from "./hunt";
 import { mix, type Enemy, type Point, type SquadState, type State } from "./state";
-import { alertSquad, headOf, standable } from "./awareness";
+import { alertSquad, headOf } from "./awareness";
 import { bodyCenter, fall } from "./combat";
 import { robotSide } from "./battle";
-import { terrainHeight } from "./terrain";
 import { allyUp } from "./ally";
 import { hypot2 } from "./hypot";
 import { squadMembers } from "./members";
 
 /*
  * The robots between the POIs: the squads that walk out (`MOBILES`), the two factions that fight
- * each other there (see FACTION), the choke points they wait at for a player on the way out (see
- * AMBUSH), and what the player has seen and heard of them (`State.contacts`).
+ * each other there (see FACTION), and what the player has seen and heard of them (`State.contacts`).
  */
 
 /**
@@ -98,8 +96,7 @@ export function placeMobile(s: State, m: Mobile, kinds: readonly EnemyKind[], sp
 
 /**
  * The squads on their walks, every tick: one held up on its way (see PATROL.stuck) makes for its
- * next point, and one waiting at a choke point (see AMBUSH) goes back to its walk once its wait is
- * up or the player has gone.
+ * next point.
  */
 export function stepMobiles(s: State) {
   const p = s.player.pos;
@@ -121,15 +118,8 @@ export function stepMobiles(s: State) {
   s.squads.forEach((sq, i) => {
     if (!sq.mobile) return;
     const lead = mobileLead[i] >= 0 ? s.enemies[mobileLead[i]] : undefined;
-    if (!lead) {
-      sq.ambush = undefined;
-      return;
-    }
-    if (sq.ambush) {
-      sq.ambush.t -= TICK;
-      if (sq.ambush.t <= 0 || dist2d(p, sq.ambush.at) > AMBUSH.near * 2 || sq.engaged) sq.ambush = undefined;
-    }
-    const calm = !sq.engaged && sq.foe === undefined && !sq.ambush && !mobileBusy[i];
+    if (!lead) return;
+    const calm = !sq.engaged && sq.foe === undefined && !mobileBusy[i];
     if (!calm || !sq.mark) {
       sq.mark = { x: lead.pos.x, z: lead.pos.z };
       sq.markT = 0;
@@ -388,112 +378,3 @@ export function stepContacts(s: State) {
   }
 }
 
-/** The points close round a way off that a walker comes in by: 30 m out each way, on the main ground. */
-const approaches = new Map<string, Point[]>();
-function approachesOf(x: { id: string; x: number; z: number }): Point[] {
-  const kept = approaches.get(x.id);
-  if (kept) return kept;
-  const out: Point[] = [];
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    const q = { x: x.x + Math.sin(a) * 30, z: x.z - Math.cos(a) * 30 };
-    if (standable(q.x, q.z) && onMainGround(q.x, q.z) && Math.abs(terrainHeight(q.x, q.z) - terrainHeight(x.x, x.z)) < 6) out.push(q);
-  }
-  approaches.set(x.id, out);
-  return out;
-}
-
-/** The choke points of `region` within `AMBUSH.reach` of the way off `x`: fence gates, gaps in the ring's wreckage, and its approaches. */
-export function chokesNear(region: RegionId, x: { id: string; x: number; z: number }): Point[] {
-  const far = (q: Point) => dist2d(q, x) < AMBUSH.reach && regionHere(q).id === region && standable(q.x, q.z) && onMainGround(q.x, q.z);
-  return [...GATES.filter(far), ...RING_GAPS.filter(far), ...approachesOf(x)].map((q) => ({ x: q.x, z: q.z }));
-}
-
-/**
- * Sweeps (see SWEEP): the seconds since a robot last fought the player run on; at `SWEEP.quiet`,
- * with no squad sent already, the nearest calm network squad on a walk or a hunting party within
- * `SWEEP.reach` is sent after the player, and told every `SWEEP.every` seconds where they are heading.
- */
-export function stepSweep(s: State) {
-  if (s.phase !== "play") return;
-  const fighting = s.enemies.some((e) => e.aware === "engaged" && e.mode !== "spawning");
-  s.quietT = fighting ? 0 : s.quietT + TICK;
-  const p = s.player.pos;
-  const tick = Math.round(s.time / TICK);
-  let sent = false;
-  s.squads.forEach((sq, i) => {
-    if (sq.sweep === undefined) return;
-    sq.sweep -= TICK;
-    const members = squadMembers(s, i);
-    if (!members.length || sq.engaged || sq.sweep <= 0) {
-      // Back to its walk (or into its fight) on its own feet.
-      sq.sweep = undefined;
-      sq.routed = undefined;
-      return;
-    }
-    sent = true;
-    if (tick % Math.round(SWEEP.every / TICK) === 0) alertSquad(s, i, p.x, p.z, members[0], true);
-  });
-  if (sent || s.quietT < SWEEP.quiet) return;
-  let best = -1;
-  let bestD = SWEEP.reach;
-  s.squads.forEach((sq, i) => {
-    if (sq.rogue || sq.engaged || sq.foe !== undefined || !(sq.mobile || sq.party)) return;
-    const members = squadMembers(s, i).filter((e) => e.mode !== "spawning");
-    if (!members.length || members.some((e) => e.aware !== "idle")) return;
-    const d = dist2d(members[0].pos, p);
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  if (best < 0) return;
-  const sq = s.squads[best];
-  sq.sweep = SWEEP.time;
-  // It finds its way across the island by the ground's field while sent (see `huntStep()`).
-  sq.routed = true;
-  sq.ambush = undefined;
-  s.quietT = 0;
-  alertSquad(s, best, p.x, p.z, squadMembers(s, best)[0], true);
-}
-
-/**
- * Ambushes (see AMBUSH), every `AMBUSH.every` seconds: with the player within `AMBUSH.near` of a
- * way off of their region and their bag `AMBUSH.bag` full, calm squads on their walks in that region are sent, up to
- * `AMBUSH.squads` at a time, to the choke points on the player's way to it (the least out of their
- * way), each the squad nearest its point that is not in the player's face (60 m off at least).
- */
-export function stepAmbush(s: State) {
-  s.ambushT -= TICK;
-  if (s.ambushT > 0 || s.phase !== "play") return;
-  s.ambushT = AMBUSH.every;
-  const p = s.player.pos;
-  const region = regionHere(p);
-  const exit = EXTRACTS.filter((x) => region.exits.includes(x.id)).sort((a, b) => dist2d(a, p) - dist2d(b, p))[0];
-  if (!exit || dist2d(exit, p) > AMBUSH.near) return;
-  // The network waits for the one carrying something out.
-  if (s.player.haul.reduce((n, k) => n + VALUABLES[k].size, 0) < BAG.slots * AMBUSH.bag) return;
-  const waiting = s.squads.filter((sq) => sq.ambush);
-  if (waiting.length >= AMBUSH.squads) return;
-  const taken = waiting.map((sq) => sq.ambush!.at);
-  const chokes = chokesNear(region.id, exit)
-    .filter((q) => !taken.some((t) => dist2d(t, q) < 15))
-    .sort((a, b) => dist2d(p, a) + dist2d(a, exit) - (dist2d(p, b) + dist2d(b, exit)));
-  for (const at of chokes) {
-    let best = -1;
-    let bestD = Infinity;
-    s.squads.forEach((sq, i) => {
-      if (!sq.mobile || sq.engaged || sq.foe !== undefined || sq.ambush) return;
-      const members = squadMembers(s, i);
-      if (!members.length || regionHere(members[0].pos).id !== region.id || members.some((e) => e.aware !== "idle" || dist2d(e.pos, p) < 60)) return;
-      const d = dist2d(members[0].pos, at);
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    });
-    if (best < 0) return;
-    s.squads[best].ambush = { at, face: Math.atan2(p.x - at.x, -(p.z - at.z)), t: AMBUSH.hold };
-    return;
-  }
-}

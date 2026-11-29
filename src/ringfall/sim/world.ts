@@ -51,8 +51,9 @@ export function stepPoi(s: State) {
 }
 
 /**
- * Reinforcement squads beam in out of the player's sight on a timer and come looking for them;
- * once in the raid, so do the raiders, who keep after the player more closely and fight better.
+ * Reinforcement squads beam in out of the player's sight on a timer and come looking for them.
+ * One wave of them (`RAIDERS.wave`) is the raiders, an elite squad that keeps after the player more
+ * closely and fights better: the one clock tells how long the raid has gone on.
  */
 export function stepReinforce(s: State) {
   if (s.phase !== "play") return;
@@ -78,16 +79,17 @@ export function stepReinforce(s: State) {
         e.searchT = Math.max(e.searchT, every + 2);
       }
   });
-  // Nobody beams in on top of the titan fight; the raiders wait for any fight to end, then come.
+  // Nobody beams in on top of the titan fight; the raiders' wave waits for any fight to end, then comes.
   const titanFight = s.enemies.some((e) => e.kind === "titan" && e.aware === "engaged");
-  const fighting = s.enemies.some((e) => e.aware === "engaged" && e.mode !== "spawning");
-  s.raiderT -= TICK;
-  if (s.raiderT <= 0 && !fighting) s.raiderT = beamIn(s, RAIDERS.kinds, RAIDERS.name, true) ? Infinity : 5;
-  // A wave held back by the titan fight waits at 0 and comes the moment it ends.
+  const elite = s.reinforceN === RAIDERS.wave;
+  const fighting = elite && s.enemies.some((e) => e.aware === "engaged" && e.mode !== "spawning");
+  // A wave held back waits at 0 and comes the moment the fight ends.
   s.reinforceT = Math.max(0, s.reinforceT - TICK);
-  if (s.reinforceT > 0 || titanFight) return;
-  const kinds = REINFORCE.waves[Math.min(s.reinforceN, REINFORCE.waves.length - 1)];
-  if (!beamIn(s, kinds, "増援", false)) {
+  if (s.reinforceT > 0 || titanFight || fighting) return;
+  // The plain waves grow in turn, the raiders' standing among them.
+  const plain = s.reinforceN < RAIDERS.wave ? s.reinforceN : s.reinforceN - 1;
+  const kinds = elite ? RAIDERS.kinds : REINFORCE.waves[Math.min(plain, REINFORCE.waves.length - 1)];
+  if (!beamIn(s, kinds, elite ? RAIDERS.name : "増援", elite)) {
     s.reinforceT = 5; // try again shortly
     return;
   }

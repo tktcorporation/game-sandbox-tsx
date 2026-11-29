@@ -24,7 +24,7 @@ export function newCamp(seed: number, kit: Kit = starterKit()): State {
   s.orbs = [];
   s.waves = [];
   s.care = null;
-  s.reinforceT = s.raiderT = Infinity;
+  s.reinforceT = Infinity;
   const p = s.player;
   const w = CAMP.wake;
   p.pos = { x: w.x, y: groundAt(w.x, w.z, PLAYER.radius, CAMP.y + 1), z: w.z };

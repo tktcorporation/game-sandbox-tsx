@@ -23,7 +23,6 @@ function emptyRun(x: number, z: number, yaw: number): State {
   s.cleared = POIS.map(() => true);
   s.visited = POIS.map(() => true);
   s.reinforceT = 1e9;
-  s.raiderT = 1e9;
   s.parties = [];
   const p = s.player;
   p.pos = { x, y: groundAt(x, z, PLAYER.radius, terrainHeight(x, z) + 1), z };
