@@ -159,7 +159,7 @@ function itemNote(i: Item, need?: Needs): string {
 }
 
 /**
- * The trader's rarities the nodes held do not open yet, one row each under the wares (as a trader's
+ * The trader's rarities the nodes held do not open yet, one row each over the wares (as a trader's
  * locked level in an extraction shooter): a lock, the rarity's name in its colour, and the nodes
  * that open it (blue held, red the enemy's).
  */
@@ -1340,9 +1340,8 @@ export class Hub {
           const n = index[0]!;
           return `<button type="button" class="item" data-act="buy" data-arg="${n}" style="--c:${itemShade(item)}" ${p.cash < buyPrice(item) || (full && item.t !== "valuable") ? "disabled" : ""}><span style="color:${itemColor(item)}">${esc(itemName(item))}</span><small${item.t === "valuable" && want[item.kind] > 0 ? ' class="need"' : ""}>${item.t === "valuable" ? (want[item.kind] > 0 ? `${upIcon()}${want[item.kind]}` : need.hideout[item.kind] + need.factory[item.kind] > 0 ? checkIcon() : "") : itemNote(item)}</small><b>${yen(buyPrice(item))}</b></button>`;
         });
-      // The rarities still shut stand at the foot of the gear, before the heals.
-      const heals = list.indexOf(`<h4 class="item-section">${ITEM_SECTION.heal}</h4>`);
-      $("hub-side").innerHTML = heals < 0 ? list + lockedTiers(p) : list.slice(0, heals) + lockedTiers(p) + list.slice(heals);
+      // The rarities still shut head the list (as a trader's next level and what it takes), then the wares.
+      $("hub-side").innerHTML = lockedTiers(p) + list;
     } else $("hub-side").innerHTML = this.kitPanel();
     // The shelves' footer: what the next raid takes out, in a line. Grid row keeps it below the lists.
     $("hub-foot").hidden = !kit;

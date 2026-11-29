@@ -97,8 +97,9 @@ export async function resourceShots({ browser, port, out, errors }) {
     // The trader's stall: the counts are listed after the gear and sold one at a press.
     await station(pg, "shop", cdp);
     if (phone) await pg.tap("#hub-tab-stash").catch(() => {});
-    const rows = await pg.evaluate(() => [...document.querySelectorAll('#hub-stash [data-act="sell-res"]')].map((b) => `${b.dataset.arg}:${b.textContent.replace(/\s+/g, " ").trim()}`));
-    if (rows.length !== 3 || !rows.every((r) => /売る/.test(r))) errors.push(`resources ${where}: the stall lists ${JSON.stringify(rows)} to sell`);
+    // Each row under 売る carries its price.
+    const rows = await pg.evaluate(() => [...document.querySelectorAll('#hub-stash [data-act="sell-res"]')].map((b) => `${b.dataset.arg}:${b.querySelector(":scope > b")?.textContent ?? ""}`));
+    if (rows.length !== 3 || !rows.every((r) => /:\d[\d,]*$/.test(r))) errors.push(`resources ${where}: the stall lists ${JSON.stringify(rows)} to sell`);
     await pg.locator('#hub-stash [data-act="sell-res"][data-arg="core"]').scrollIntoViewIfNeeded();
     await shot("2-stall");
     const cash0 = (await read(pg)).profile.cash;

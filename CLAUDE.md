@@ -626,7 +626,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   landing on the compass (`scout`, the HUD's red chevron; the tracking radar opens this too), no boats on the north shore (`shore`,
   `CONQUEST.net.shore`), one more heal issued (`heal`, `issuedHeals()`), the leap's charge at the start (`ult`), a known mod part worn at the start (`mod`), more turrets (`turret`); every node opens something. The world map draws each node's plate as a shield and what it opens as
   small marks beside it (`drawShield()`, `drawUnlocks()` in `view/map.ts`); the trader's shelf
-  ends its gear with a locked row for each rarity not open yet, naming the nodes that open it
+  opens with a locked row for each rarity not open yet, naming the nodes that open it
   (`lockedTiers()` in `view/hub.ts`). The shelves and the stall are laid out as an extraction
   shooter's: the station's own column on the left (持っていく物 as gear slots, a press on a filled one
   taking it off and on an empty one going to the stash; 買う), the stash on the right under its count

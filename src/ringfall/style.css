@@ -1943,10 +1943,14 @@ body.touch #hub-close kbd {
 /* A gear slot of 持っていく物: filled, the thing on its rarity's edge (a press takes it off); empty, an outline (a press goes to the stash). */
 #hub .slot.gear {
   width: 100%;
+  font-size: 16px;
   text-align: left;
   color: var(--white);
   box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.12);
   border-left: 3px solid var(--c, var(--r0));
+}
+#hub .slot.gear > small:first-child {
+  font-size: 13px;
 }
 #hub .slot.gear:hover {
   transform: none;
@@ -5059,6 +5063,10 @@ body.touch #hub .ws-card .src-goal {
   }
   #hub .hub-stash-title {
     display: none;
+  }
+  /* The stash's count belongs to its own tab. */
+  #hub .hub-cols:not(.one)[data-tab="side"] > .hub-cap-strip {
+    display: none !important;
   }
   .hub-inner {
     height: min(720px, 100%);
