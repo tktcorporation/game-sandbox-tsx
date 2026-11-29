@@ -75,7 +75,7 @@ import { enemyNodes, frontNodes, garrisonOf, momentum, NEIGHBOURS, siegeWaves, t
 import { factoryMax, factoryRarity, finishBattle, heldUnlocks, nodePoint } from "../src/ringfall/sim/battle";
 import { departDepots, shopRarity } from "../src/ringfall/meta/island";
 import { BIN_GEAR } from "../src/ringfall/sim/config";
-import { currentStep, objectiveSteps } from "../src/ringfall/sim/objective";
+import { currentStep, huntSpot, objectiveSteps } from "../src/ringfall/sim/objective";
 import { beatOf, mobileWalk, placeMobile } from "../src/ringfall/sim/factions";
 import { interceptSpot } from "../src/ringfall/sim/awareness";
 import { campaignLines, campaigns, DAYS } from "./ringfall-campaign";
@@ -1792,6 +1792,10 @@ function checkHideout(): string | null {
   const sold = wares(bareProfile(1)).flatMap((i) => (i.t === "valuable" ? [i.kind] : []));
   if (Object.keys(VALUABLES).some((k) => !sold.includes(k as keyof typeof VALUABLES))) return `hideout scenario: the trader sells only ${sold.join(",")}`;
   if (sources("core")[0]?.share === undefined) return "hideout scenario: the core has no source";
+  // A raid hunting cores is pointed at a deep POI whose bins are still shut, not only at the titan.
+  const hunt = newRun(21, starterKit(), "harbor", { goal: "core", goalHave: 0, goalNeed: 1 });
+  const spot = huntSpot(hunt);
+  if (!spot || !POIS.some((o) => o.name === spot.place && (TIER[o.id as NodeId] ?? 0) >= CORE.tier)) return `hideout scenario: a hunt for cores in the harbor points at ${spot?.place ?? "nothing"}`;
   // The infirmary's first level: a part short it cannot be built; with them it takes exactly its valuables and credits, from the base's counts.
   const first = HIDEOUT.infirmary.levels[0];
   const lacking = first.items.map(([k, n]): [ValuableKind, number] => [k, k === "parts" ? n - 1 : n]);

@@ -31,9 +31,9 @@ c/min（1 分あたりに戦いに入った部隊の数）には目標を置か�
 
 脱出地点は地域ごとに 1 つの乗り物で、レイドの始めから呼べる（呼んで 20〜25 秒、増援と戦う。`checkCrafts`）。exit 列は、各地点から脱出した周の数で、ダム湖は野営地へ歩いて帰った周（home）も数える。ボットは地域の乗り物で帰る。ダム湖では、初心者と、タイタンが残っているときと、レイダーが降りた後は、野営地へ歩いて帰る（発煙筒の台地と、待つだけの廃村・北端・渓谷の底は 2026-11-29 に削除）。
 
-haul 列は、生還したレイドの回収の価値（8 種類、ヒューズ 60〜小型炉心 2200、`config.ts` の `VALUABLES`）の中央値。cleared 列は守備隊を全滅させた（掃討した）拠点の数で、解放（核の制圧）とは別に数える。レイドに評価とスコアはない。
+haul 列は、生還したレイドの回収の価値（3 種類：部品 100・回路 350・コア 1200、`config.ts` の `VALUABLES`）の中央値。cleared 列は守備隊を全滅させた（掃討した）拠点の数で、解放（核の制圧）とは別に数える。レイドに評価とスコアはない。
 
-カバン（`BAG.slots`）は 10 枠で、回収品は 1〜4 枠を取る。haul の中央値は枠で頭打ちになる。補給箱から出る回収品の種類は拠点ごとの重み（`map.ts` の `POIS[].loot.valuable`）で決まる。補給箱は調べるのに 2.2 秒（最上階 3.5 秒）かかり、9 m 先まで音が届く（`SEARCH`）。
+カバン（`BAG.slots`）は 10 枠で、部品と回路は 1 枠、コアは 2 枠を取る。haul の中央値は枠で頭打ちになる。補給箱 1 つに回収品 1 個で、種類は拠点の段で決まる（`BIN_VALUABLES`：段 0 は部品 6 に回路 1 … 段 3 は 2 に 4）。コアは段 2 以上の拠点の保管庫と最上階の箱、タイタンからしか出ない（`CORE`、`VAULT.valuables`、`TOP_BINS`）。
 
 増援（`REINFORCE`）はレイドの始めから 6 分半後に最初の部隊が、以後 4 分半ごとに次が降りる。レイダー（`RAIDERS`）はレイドの始めから 13 分後、戦闘が途切れたところで 1 度だけ降りる。タイタン戦の最中はどちらも降りない。waves 列はレイド中に降りた増援の数。ボットは迷わず探索もしないので、ダム湖は入口から 6〜11 分、港湾は 4〜5 分で地域を出て、増援に会うのは 1〜2 回になる。人は寄り道と箱漁りでダム湖に 15〜22 分かかり、3〜5 回の増援に追われる想定で、長居するほど危なくなる。
 
@@ -107,6 +107,8 @@ ziplines: 29 of 29 links carry a cable
 
 ボットは道具を拾わず、道はすべて閉じたまま遊ぶ。閉じた道の障害物のうち 2 つ（山の坑道の南口、ダムの点検通路の扉）は発着場のそばの崖に据えてあり、タイタン戦で崖際やダムの下まで下がったボットの視線や弾がそこで止まるレイドがある。ダム湖の表はその分も含む。
 
+**2026-11-29 に取り直した記録**（強度・鍵・道具で開く道・中継ボックスの持ち込み枠・発煙筒と待つ回収地点を消し、回収品を 3 種類の数にした後。`RINGFALL_SIM_JOBS=1 npm run sim:ringfall -- 30`、2 コアの機械で 58 分 40 秒）。前の記録は作業台・無線機があった頃のもので、間に仕組みをいくつも消しているので、差をこの変更だけのものとは読めない。目に付く点：港湾地帯はボットが 1〜2 分でボートを呼んで帰り、拠点を掃討していない。機械都市と発射場は生還が 3〜6 割で、帰り道が「呼んで守る乗り物」だけになった影響を受けている（機械都市の北端は待つだけの回収地点だった）。隠れ家は倉庫 Lv6（コア 5 個）が最後に残り、初心者 105 周・普通 47 周・上手い 37 周。数字の調整はこの記録を起点に別に行う。
+
 ```
 30 runs per skill and region. alive: share of raids that got off (the rest were wiped out)
 time: minutes from the start to leaving; cleared: median POIs whose garrison was wiped out; haul: median over raids that got off
@@ -120,27 +122,27 @@ crowd: median over runs of the most squads / robots fighting the player at once 
 
 region: reservoir (ダム湖)
 skill     alive time(med) cleared haul(med) downs acc crit leap crowd flank waves meet               c/min ally               exit
-beginner  60%   7.2m      1       1080      1.1   50% 4%   1.3 2/4   5%    1     47s 49s 11.9/9.5   1.94  46% 1.0d 0.0r 0.1h ship 0 flare 0 village 18
-casual    50%   9.7m      2       1350      1.4   70% 5%   1.3 2/4   11%   1     47s 58s 15.4/10.4  1.74  43% 1.4d 0.0r 0.2h ship 0 flare 0 village 15
-good      77%   9.4m      3       1450      0.8   77% 26%  1.4 2/4   18%   1     47s 64s 17.2/12.1  1.79  38% 1.5d 0.1r 0.2h ship 0 flare 0 village 23
+beginner  90%   4.3m      1       600       0.5   48% 4%   0.6 2/3   9%    0     48s 49s 7.2/4.7    1.77  41% 0.4d 0.0r 0.1h ship 0 home 27
+casual    93%   5.7m      2       1050      0.4   70% 4%   0.6 2/4   14%   0     48s 60s 9.9/5.9    1.68  37% 0.7d 0.0r 0.0h ship 0 home 28
+good      80%   6.3m      2       1250      0.6   78% 27%  0.5 2/4   22%   0     47s 52s 9.9/5.6    1.72  32% 0.9d 0.0r 0.1h ship 0 home 24
 
 region: harbor (港湾地帯)
 skill     alive time(med) cleared haul(med) downs acc crit leap crowd flank waves meet               c/min ally               exit
-beginner  67%   1.9m      0       420       0.8   55% 5%   0.4 2/3   3%    0     21s 30s 3.9/3.5    1.80  50% 0.6d 0.0r 0.0h boat 20
-casual    67%   1.9m      0       180       1.2   65% 7%   0.6 2/4   3%    0     20s 31s 5.2/4.5    1.81  52% 0.9d 0.2r 0.0h boat 20
-good      67%   1.6m      0       100       0.8   79% 27%  0.5 2/5   8%    0     20s 32s 5.0/4.0    1.88  44% 0.9d 0.1r 0.0h boat 20
+beginner  67%   1.9m      0       100       0.8   50% 4%   0.3 2/4   3%    0     18s 30s 3.9/3.3    1.85  56% 0.8d 0.0r 0.0h boat 20
+casual    67%   2.0m      0       200       0.9   70% 6%   0.4 2/4   3%    0     20s 31s 4.9/4.1    1.95  50% 0.8d 0.0r 0.0h boat 20
+good      63%   1.0m      0       100       0.8   78% 27%  0.5 2/4   8%    0     20s 30s 4.5/3.7    1.87  47% 0.8d 0.0r 0.1h boat 19
 
 region: city (機械都市)
 skill     alive time(med) cleared haul(med) downs acc crit leap crowd flank waves meet               c/min ally               exit
-beginner  37%   12.4m     1       620       1.6   45% 2%   1.2 2/4   4%    1     39s 118s 6.7/4.1   0.82  51% 1.5d 0.0r 0.1h plaza 11
-casual    50%   6.4m      1       260       1.3   60% 5%   1.0 2/3   10%   0     39s 90s 5.5/2.7    0.89  49% 1.2d 0.0r 0.0h plaza 15
-good      57%   8.0m      1       220       1.1   74% 22%  0.9 2/3   15%   1     39s 125s 6.3/3.7   0.83  44% 1.4d 0.0r 0.0h plaza 17
+beginner  27%   8.7m      1       400       1.8   46% 3%   1.5 2/4   4%    1     40s 150s 7.4/4.8   0.84  50% 1.6d 0.0r 0.0h plaza 8
+casual    50%   7.7m      1       850       1.3   65% 5%   0.7 2/3   9%    1     39s 123s 6.7/4.1   0.88  49% 1.5d 0.0r 0.0h plaza 15
+good      57%   7.1m      1       300       1.4   77% 19%  0.6 2/3   13%   1     39s 109s 6.4/3.9   0.90  46% 1.5d 0.0r 0.1h plaza 17
 
 region: launch (発射場)
 skill     alive time(med) cleared haul(med) downs acc crit leap crowd flank waves meet               c/min ally               exit
-beginner  17%   6.6m      0       700       2.1   45% 5%   1.3 2/4   5%    0     38s 40s 5.9/1.6    1.42  48% 1.4d 0.2r 0.1h runway 5 canyon 0
-casual    47%   8.6m      1       1850      1.7   69% 7%   1.5 2/4   8%    0     38s 56s 8.0/2.2    1.41  46% 1.3d 0.1r 0.1h runway 14 canyon 0
-good      47%   6.1m      1       1680      1.6   79% 25%  1.3 3/4   13%   0     38s 53s 8.9/2.5    1.52  36% 1.5d 0.1r 0.2h runway 14 canyon 0
+beginner  33%   6.1m      0       850       2.0   43% 4%   1.3 3/4   7%    0     37s 41s 6.3/1.8    1.39  48% 1.6d 0.2r 0.0h runway 10
+casual    27%   8.1m      0       1200      2.0   59% 7%   1.5 2/4   11%   0     38s 47s 6.3/1.4    1.41  42% 1.8d 0.1r 0.1h runway 8
+good      47%   9.7m      1       2500      1.7   73% 25%  1.3 2/4   14%   0     37s 52s 9.7/3.0    1.41  37% 2.0d 0.1r 0.1h runway 14
 ```
 
 目標から外れている値:
@@ -474,19 +476,18 @@ good      47%   6.1m      1       1680      1.6   79% 25%  1.3 3/4   13%   0    
 hideout pacing: the meta played with these raids, greedy spending (scripts/ringfall-pacing.ts)
 25 playthroughs per skill. Median raid (and 10th-90th percentile) at which each level was built; 201 means never within 200
 level          beginner       casual         good          
-医務室 Lv1     1 (1-1)        1 (1-1)        1 (1-1)       
-医務室 Lv2     6 (4-10)       6 (4-9)        3 (2-7)       
-医務室 Lv3     40 (35-43)     24 (19-27)     21 (18-24)    
-作業台 Lv1     2 (2-3)        3 (2-7)        1 (1-2)       
-作業台 Lv2     16 (13-19)     13 (9-21)      12 (10-16)    
-倉庫 Lv1       1 (1-2)        2 (1-4)        1 (1-2)       
-倉庫 Lv2       10 (8-13)      8 (5-11)       6 (3-10)      
-倉庫 Lv3       27 (24-31)     18 (14-23)     16 (10-19)    
-無線機 Lv1     5 (3-7)        4 (3-8)        2 (2-4)       
-無線機 Lv2     34 (29-37)     21 (15-26)     18 (16-21)    
-ポーチ Lv1     3 (2-4)        3 (1-6)        2 (2-3)       
-ポーチ Lv2     22 (20-28)     14 (10-21)     12 (7-17)     
-全設備 最上段  40 (35-43)     24 (19-27)     21 (18-24)    
+医務室 Lv1     1 (1-2)        2 (1-2)        2 (1-6)       
+医務室 Lv2     8 (6-10)       4 (2-7)        5 (2-9)       
+医務室 Lv3     28 (23-33)     13 (11-18)     13 (9-18)     
+倉庫 Lv1       1 (1-1)        1 (1-1)        1 (1-1)       
+倉庫 Lv2       11 (9-13)      5 (3-7)        6 (3-11)      
+倉庫 Lv3       37 (31-42)     18 (13-27)     16 (11-24)    
+倉庫 Lv4       53 (48-58)     25 (20-33)     22 (15-29)    
+倉庫 Lv5       73 (65-80)     34 (28-45)     29 (23-39)    
+倉庫 Lv6       105 (94-113)   47 (41-60)     37 (32-52)    
+ポーチ Lv1     3 (2-7)        2 (2-6)        2 (1-6)       
+ポーチ Lv2     19 (16-21)     8 (6-11)       11 (5-16)     
+全設備 最上段  105 (94-113)   47 (41-60)     37 (32-52)    
 ```
 
 - 普通（casual）は中央値 26 レイド（10〜90 パーセンタイル 21〜28）で全設備を最上段にする。普通は補給所を制圧した後も拠点を回る。
@@ -517,32 +518,30 @@ level          beginner       casual         good
 island campaign: a month on one profile per skill, the network carried (scripts/ringfall-campaign.ts)
 30 consecutive days per skill on one profile (scripts/ringfall-campaign.ts). n: nodes of the 21 the player holds at the end of the day; s: the enemy's strength the next raid plays at (0 to 2, from the nodes it holds); f: the factory's level (of 8)
 skill     day 5      day 10     day 20     day 30     alive  n(mean)  n(max)  tier 0-3: first day held days in                                
-beginner  n7 s1 f3   n11 s2 f4  n21 s2 f5  n21 s2 f5  90%    16.0     21      1/1/1/1                  reservoir 20 harbor 1 city 5 launch 4  
-casual    n5 s1 f2   n12 s2 f4  n21 s2 f7  n21 s2 f7  80%    16.0     21      1/1/1/1                  reservoir 18 harbor 3 city 5 launch 4  
-good      n14 s2 f4  n21 s2 f6  n21 s2 f6  n21 s2 f6  97%    18.8     21      1/1/1/1                  reservoir 25 harbor 1 city 2 launch 2  
+beginner  n11 s2 f3  n21 s2 f5  n21 s2 f8  n21 s2 f8  73%    17.7     21      1/1/1/1                  reservoir 23 harbor 2 city 2 launch 3  
+casual    n6 s1 f3   n16 s2 f5  n21 s2 f8  n21 s2 f8  77%    16.8     21      1/1/1/1                  reservoir 18 harbor 2 city 6 launch 4  
+good      n5 s1 f3   n12 s2 f4  n21 s2 f7  n21 s2 f8  63%    15.5     21      1/1/1/1                  reservoir 19 harbor 1 city 4 launch 6  
 front     nodes gained / lost overnight  raid min (med)
-beginner  37 / 2                         5.4
-casual    30 / 0                         3.5
-good      32 / 0                         3.1
+beginner  28 / 2                         4.9
+casual    25 / 0                         5.7
+good      27 / 1                         7.4
 push-pull changed hands raid / after leaving         days gained / lost  all held (longest run)
-beginner  19 / 28                                    10 / 2              16
-casual    14 / 16                                    9 / 1               17
-good      18 / 14                                    6 / 0               23
-nodes by day (base 36: a 10, b 11...): beginner 678877667bfhjkllllllllllllllll / casual 66665688acegjlllllllllllllllll / good 7779ehjlllllllllllllllllllllll
-harbor nodes by day: beginner 000000000356666666666666666666 / casual 000000000244666666666666666666 / good 000056666666666666666666666666
-city nodes by day: beginner 134443333334445555555555555555 / casual 122213333335555555555555555555 / good 111443555555555555555555555555
-launch nodes by day: beginner 111111111133555555555555555555 / casual 111111113333355555555555555555 / good 111003355555555555555555555555
-deepest tier by day: beginner 333333333333333333333333333333 / casual 333222222233333333333333333333 / good 333333333333333333333333333333
-best gun carried by day (0 common to 3 legendary): beginner 022221112233333333333333333333 / casual 022222222233330000000011111111 / good 000223333333333333333333333333
-strength by day: beginner 111111111222222222222222222222 / casual 111111111222222222222222222222 / good 111122222222222222222222222222
-factory by day: beginner 122333444444555555555555555555 / casual 122223333455566777777777777777 / good 233444556666666666666666666666
+beginner  12 / 22                                    9 / 1               21
+casual    15 / 14                                    10 / 2              17
+good      13 / 19                                    9 / 1               17
+nodes by day (base 36: a 10, b 11...): beginner 5689b8aghlllllllllllllllllllll / casual 6687679cdgikklllllllllllllllll / good 556555567cegilllllllllllllllll
+harbor nodes by day: beginner 000000066666666666666666666666 / casual 000000256666666666666666666666 / good 000000000566666666666666666666
+city nodes by day: beginner 122244444555555555555555555555 / casual 122210000355555555555555555555 / good 111000000002455555555555555555
+launch nodes by day: beginner 113332223555555555555555555555 / casual 111112222224455555555555555555 / good 111111123333355555555555555555
+deepest tier by day: beginner 333333333333333333333333333333 / casual 333322233333333333333333333333 / good 333222222333333333333333333333
+best gun carried by day (0 common to 3 legendary): beginner 022122123311111111001000000000 / casual 020222333333333000001110000000 / good 020202222233333333001000000000
+strength by day: beginner 111121122222222222222222222222 / casual 111111122222222222222222222222 / good 111111111222222222222222222222
+factory by day: beginner 122334445566677778888888888888 / casual 122333444556667778888888888888 / good 122333334444556677778888888888
 front on day 30 (beginner): -
 front on day 30 (casual): -
 front on day 30 (good): -
-ai islands (came days, first day / nodes taken / most held): beginner 23, 1 / 18 / 0 / casual 23, 1 / 13 / 0 / good 23, 1 / 15 / 0
-ai islands by day (. none, o came, X took): beginner oXoXXXo.oo.X.XXX.X.XXXXXX..XXX / casual oXoXXXo.oo.o.XXX.X.XoXXoo..XoX / good oXoXXXX.Xo.X.oXX.X.XoXXoo..XoX
-rounds: beginner fought the titan on 1 days, freed the island on day 22 (22 days) / casual fought the titan on 1 days, freed the island on day 23 (23 days) / good fought the titan on 2 days, freed the island on day 21 (21 days), on day 30 (9 days)
-（島の出来事・回収部隊の列は削除済み。下のキャンペーン表に残る events／crews 表記は削除前の記録。）
+ai islands (came days, first day / nodes taken / most held): beginner 23, 1 / 9 / 0 / casual 23, 1 / 8 / 0 / good 23, 1 / 9 / 0
+ai islands by day (. none, o came, X took): beginner oXoXXXo.Xo.X.oXo.X.oooXoo..ooo / casual oXoXXXo.oo.X.oXo.X.oooXoo..ooo / good oXoXoXo.oo.X.oXX.X.XooXoo..ooo
 ```
 
 AI の島（`meta/ai-islands.ts`）を 30 日に入れた後の表。ブラウザに島のサーバーがないときと同じく、海の 4 つの席はすべて AI の島で、最初の偵察隊も一度来る。`ai islands` の行は、腕前ごとに AI の島の遠征隊が来た日数と最初の日、取られた拠点の数、一度に持たれた最も多い拠点の数。by day の行は日ごとに、来なかった日が `.`、来た日が `o`、取られた日が `X`。初めに入れたときは、向かい合う島ごとに毎日くじを引いていたので、海岸の拠点を 2 つ 3 つ持つと 3 日に 1 度ほど来た（来た日 11 / 12 / 8、取られた拠点 4 / 3 / 5）。くじを 1 日 1 回にしたこの表では、来た日は 7 / 8 / 8、取られた拠点は 3 / 1 / 6 で、設計の「およそ 5 日に 1 度」に、最初の偵察隊を足した数になる。島を解放した日は 22 / 23 / 21 日目で、入れる前（20 / 22 / 18 日目）と大きくは変わらない。地域ごとの表と隠れ家の進み方の表は 1 行も変わらない。
@@ -1259,3 +1258,5 @@ AI の島を 30 日に入れた変更（`scripts/ringfall-campaign.ts` と `meta
 中継ボックスの出撃枠を消した変更（`DEPOT.levels` / `budget` / `weaponCost` / `armorCost`、`Profile.depotSent`、`State.sentVia`。セーブは v59）：出撃の中身は変わらない。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 104.2 秒、変更後が 112.7 秒（2 コアの機械、揺れの範囲）。ハッシュは 7a921e1ce872 → 5c61f3e4f47b だが、これはハッシュに入れている出撃の記録から `sentVia` がなくなっただけで、変更前のコードで記録から `sentVia` を外して測ると同じ 5c61f3e4f47b になる。
 
 帰り方を減らした変更（脱出地点は地域ごとに乗り物 1 つ：発煙筒の台地と、待つだけの廃村・渓谷の底を消し、機械都市の北端は呼ぶ回収機にした。発煙筒、`needsFlare`、`Player.flares`、煙も消した。高い建物の最上階の箱は `Bin.top` として残る）：脱出地点の周りに遮蔽を置かない範囲が減り、貯水池の遮蔽が 3 個増えた（2712 → 2715）。ボットは地域の乗り物で帰り、ダム湖では初心者と、タイタンが残る間と、レイダーが降りた後は野営地へ歩いて帰る（exit 列の home）。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 108.2 秒、変更後が 104.3 秒。ハッシュは 5c61f3e4f47b → 098ce3d32277（世界とボットの帰り方が変わるので 10 本とも変わる）。ダム湖の 6 周の表では、初心者と普通が 6/6、上手いが 4/6 で野営地から生還した。30 周の表は、資源を 3 種類にする変更の後にまとめて取り直す。
+
+回収品を 3 種類の数にした変更（`VALUABLES` は部品・回路・コア、箱の中身は拠点の段、`Profile.res`、セーブは v60。拠点ごとの回収品の表と `BOOST`、中継ボックスの `stashRoom` / `stashWant` を消した）：箱の中身が変わるので 10 本とも結果が変わる。続けて測った `npm run bench:ringfall -- 1` は変更前が CPU 82.0 秒、変更後が 79.7 秒。ハッシュは 098ce3d32277 → aab91d401995。ゲート全体（`RINGFALL_SIM_JOBS=1 npm run sim:ringfall -- 30`）は 2 コアの機械で 58 分 40 秒で、表はこの回の記録に差し替えた。

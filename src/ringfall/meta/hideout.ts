@@ -60,7 +60,8 @@ export function sources(kind: ValuableKind): Source[] {
     const deep = tier >= CORE.tier;
     // A deep POI's vault and top bins are where its cores lie: they count for the POI, so the map marks it.
     const s = Math.max(share(BIN_VALUABLES[Math.min(tier, BIN_VALUABLES.length - 1)]), deep && kind === "core" ? inSets(VAULT.valuables.deep) : 0);
-    if (s > 0) out.push({ from: deep && kind === "core" ? "vault" : "bin", where: p.name, region: poiRegion(p.id).name, share: s, poi: p.id });
+    // A source at a POI is a "bin" whichever of its bins holds it: the hunt (`huntSpot()`) and the workshop's list read it so.
+    if (s > 0) out.push({ from: "bin", where: p.name, region: poiRegion(p.id).name, share: s, poi: p.id });
   });
   const top = Math.max(share(TOP_BINS.deep), share(TOP_BINS.shallow));
   if (top > 0) out.push({ from: "top", where: "高い建物の最上階", region: "", share: top });
