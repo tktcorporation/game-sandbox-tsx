@@ -427,8 +427,9 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   and a south block climbed from the main lane, a low island of boxes down that lane, an apron in
   the south-east where the street and the roads from the viaduct come in, the three-storey
   terminal office and the gate house; north of its fence two quay cranes (`QUAY_CRANES`,
-  `quayCrane()`) straddle the freight line, their booms 40 m up over the old sea floor, the east
-  one climbed by an open stair tower to its deck 34 m up. The wreck (`SHIP`, `wreck()`) is a
+  `quayCrane()`) straddle the freight line, the east one's boom 40 m up over the old sea floor and
+  climbed by an open stair tower to its deck 34 m up, the west one's boom raised to 96 m, the yard's
+  landmark; the ring's fall slid the top box of each stack a little along its bay. The wreck (`SHIP`, `wreck()`) is a
   container feeder 140 m long and 26 m in the beam lying on the old bay floor: three `WORKS`
   storeys of hull holed on both sides, bulkheads cutting the holds, stairs at both ends to the
   main deck, deck cargo stacked in bays (`DECK_BAYS`) with gaps between them, the accommodation
