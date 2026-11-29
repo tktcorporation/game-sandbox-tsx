@@ -4,11 +4,10 @@ import { zipUp } from "../sim/zips";
 import { frontNodes, NEIGHBOURS, nodeHolds, type NodeHold } from "../sim/front";
 import { atRisk, battleMarks, meterOf, type Battle, type Side } from "../sim/battle";
 import { offshore } from "../sim/terrain";
-import { BOXES, CAMP, NODES, nodeIndex, poiIndex, poiRegion, TIER, UNLOCKS, DEPOTS, ENTRIES, EXTRA_BINS, EXTRACTS, HOME_REGION, LANDMARKS, OUTPOST_SITES, POIS, REGIONS, regionOf, ROUTES, regionHere, type EntryId, type NodeId, type PoiId, type RegionId, type RouteId } from "../sim/map";
+import { BOXES, CAMP, NODES, nodeIndex, poiIndex, poiRegion, TIER, UNLOCKS, DEPOTS, ENTRIES, EXTRACTS, HOME_REGION, LANDMARKS, OUTPOST_SITES, POIS, REGIONS, regionOf, regionHere, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
 import type { PoiHold } from "../sim/island";
 import { isAiOwner, rivalOf } from "../sim/holds";
 import { STREETS } from "../sim/streets";
-import { worldKey } from "../sim/routes";
 import { DAM_FACE, floorLevel, groundOf, highGround, LEVEL, steepAt, surfaceAt, terrainHeight, type Ground } from "../sim/terrain";
 import { cellOf, decodeSeen, exploreSize, type Ally, type Contact, type Enemy, type Player, type State } from "../sim/state";
 import { PAL, RARITY_CSS } from "./models";
@@ -59,45 +58,6 @@ export const RIVAL_CSS = UI.rival;
 
 /** The colour of a node held `h`: the enemy's, the player's, or another player's. */
 export const holdCss = (h: PoiHold) => (h === "foe" || h === "own" ? HOLD_CSS[h] : RIVAL_CSS);
-
-/**
- * A flare as the HUD's icon draws it, centred on (x, y) and `r` tall from its middle: a red stick
- * under a yellow flame, lit; a grey outline when the flare is gone (its bin searched).
- */
-export function drawFlare(g: CanvasRenderingContext2D, x: number, y: number, r: number, lit: boolean) {
-  g.save();
-  // A dark disc behind it, so it reads on the red and blue ground alike.
-  g.fillStyle = alpha(UI.night, 0.75);
-  g.beginPath();
-  g.arc(x, y, r * 1.15, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = Math.max(1, r * 0.18);
-  g.strokeStyle = lit ? alpha(UI.night, 0.9) : UI.slate;
-  const stick = () => {
-    g.beginPath();
-    g.rect(x - r * 0.22, y - r * 0.05, r * 0.44, r * 1.05);
-  };
-  const flame = () => {
-    g.beginPath();
-    g.moveTo(x, y - r);
-    g.quadraticCurveTo(x + r * 0.62, y - r * 0.35, x, y - r * 0.05);
-    g.quadraticCurveTo(x - r * 0.62, y - r * 0.35, x, y - r);
-    g.closePath();
-  };
-  stick();
-  if (lit) {
-    g.fillStyle = UI.ring;
-    g.fill();
-  }
-  g.stroke();
-  flame();
-  if (lit) {
-    g.fillStyle = UI.hotLight;
-    g.fill();
-  }
-  g.stroke();
-  g.restore();
-}
 
 /**
  * What to take before node `node` can be captured, by name: a core is shielded until a node next
@@ -308,13 +268,11 @@ export const ROGUE_CSS = UI.rogue;
 
 /**
  * What the map draws: a raid's state, or the camp's picture of the island between raids (the
- * explored map, the depots on, the routes open, each POI's standing) with no one on it.
+ * explored map, the depots on, each POI's standing) with no one on it.
  */
-export type MapScene = Pick<State, "seen" | "cleared" | "hold" | "depots" | "routes" | "found"> & {
+export type MapScene = Pick<State, "seen" | "cleared" | "hold" | "depots" | "found"> & {
   player?: Pick<Player, "pos" | "yaw">;
   ally?: Pick<Ally, "active" | "pos" | "down">;
-  /** The highest threat each POI was freed at (by POI index), shown by its mark when above 0. */
-  best?: readonly number[];
   /** The squads the player has seen or heard out between the POIs, and the raid's clock they are timed by. */
   contacts?: readonly Contact[];
   time?: number;
@@ -326,8 +284,6 @@ export type MapScene = Pick<State, "seen" | "cleared" | "hold" | "depots" | "rou
   battle?: Battle | null;
   friends?: readonly Enemy[];
   enemies?: readonly Enemy[];
-  /** The raid's bins, for the flares still lying on the tall buildings' top floors; without them every flare bin is drawn as not yet searched. */
-  bins?: readonly { x: number; z: number; flare: boolean; open: boolean }[];
   /** Ways in learned by the raid just ended (the results), ringed as they turn solid. */
   learned?: readonly EntryId[];
   /** The nodes that changed hands overnight (the results): a ring in the colour they turned. */
@@ -342,16 +298,14 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** The sides' colours on the battle map: the player's blue, the enemy's red, the rogues' violet, another player's green. */
 export const SIDE_CSS: Record<Side, string> = { 0: UI.ownBright, 1: UI.alert, 2: ROGUE_CSS, 3: RIVAL_CSS };
 
-/** The camp's picture of the island between raids, from the profile's explored map, depots, routes and POI standings. */
-export function islandScene(p: { seen: string; depots: readonly PoiId[]; routes: readonly RouteId[]; poiState: Record<PoiId, { state: PoiHold }>; freedAt?: Partial<Record<PoiId, number>>; day?: number; seed?: number }): MapScene {
+/** The camp's picture of the island between raids, from the profile's explored map, depots and POI standings. */
+export function islandScene(p: { seen: string; depots: readonly PoiId[]; poiState: Record<PoiId, { state: PoiHold }>; day?: number; seed?: number }): MapScene {
   return {
     seen: decodeSeen(p.seen),
     cleared: POIS.map(() => false),
     hold: POIS.map((o) => p.poiState[o.id].state),
     depots: DEPOTS.map((d) => p.depots.includes(d.poi)),
-    routes: [...p.routes],
     found: [],
-    best: POIS.map((o) => p.freedAt?.[o.id] ?? 0),
     nodes: nodeHolds((id) => p.poiState[id].state),
   };
 }
@@ -437,8 +391,8 @@ function paintLand(nodes: readonly NodeHold[]) {
   return (landPaint = { key, image: c, line });
 }
 
-/** The ground image, shared by every map on the page: drawing it takes a while, and it changes only with the world (`worldKey()`). */
-let shared: { key: string; image: HTMLCanvasElement } | null = null;
+/** The ground image, shared by every map on the page: drawing it takes a while, and the world never changes. */
+let shared: HTMLCanvasElement | null = null;
 
 export class IslandMap {
   /** One pixel per explored-map cell, redrawn each open frame and scaled over the ground. */
@@ -888,8 +842,7 @@ export class IslandMap {
     this.last = s;
     // The minimap draws as plainly as the results' map, but keeps the ways off (as marks) and the player.
     const plain = this.plain || this.mini > 0;
-    if (shared?.key !== worldKey()) shared = { key: worldKey(), image: this.build() };
-    const base = shared.image;
+    const base = (shared ??= this.build());
     const g = this.canvas.getContext("2d")!;
     const v = this.view(s);
     const aspect = (v.x1 - v.x0) / (v.z1 - v.z0);
@@ -1159,55 +1112,7 @@ export class IslandMap {
       g.fill();
       g.stroke();
       if (!this.mini) label(x.short, exitAt[i].x, exitAt[i].y, css(PAL.hot), 10);
-      // The plateau's pickup wants a flare: the flare's mark rides on its diamond's shoulder.
-      if (x.needsFlare) drawFlare(g, p.x + r * 1.6, p.y - r * 1.2, 7 * dpr, true);
     });
-    // Where the flares lie: the same mark on the tall buildings' top floors, grey once searched.
-    const flares = s.bins ? s.bins.filter((b) => b.flare) : EXTRA_BINS.filter((b) => b.flare).map((b) => ({ ...b, open: false }));
-    for (const b of plain ? [] : flares) {
-      const p = at(b.x, b.z);
-      drawFlare(g, p.x, p.y, 6.5 * dpr, !b.open);
-    }
-    // The routes a tool opens: open ones a solid line, closed ones dashed with a cross at each obstacle.
-    for (const r of plain ? [] : ROUTES) {
-      const open = s.routes.includes(r.id);
-      g.save();
-      g.lineWidth = 3 * dpr;
-      g.strokeStyle = open ? UI.mateLight : UI.shut;
-      if (!open) g.setLineDash([4 * dpr, 4 * dpr]);
-      g.beginPath();
-      r.path.forEach((q, n) => {
-        const p = at(q.x, q.z);
-        if (n) g.lineTo(p.x, p.y);
-        else g.moveTo(p.x, p.y);
-      });
-      g.stroke();
-      g.setLineDash([]);
-      if (!open)
-        for (const a of r.at) {
-          const p = at(a.x, a.z);
-          const d = 4 * dpr;
-          g.lineWidth = 2.5 * dpr;
-          g.beginPath();
-          g.moveTo(p.x - d, p.y - d);
-          g.lineTo(p.x + d, p.y + d);
-          g.moveTo(p.x + d, p.y - d);
-          g.lineTo(p.x - d, p.y + d);
-          g.stroke();
-        }
-      g.restore();
-      // Its name beside its middle, where nothing else is.
-      const mid = r.path[Math.floor(r.path.length / 2)];
-      const m = at((r.path[0].x + mid.x) / 2, (r.path[0].z + mid.z) / 2);
-      const text = r.name;
-      g.textAlign = "left";
-      const spot = box(text, m.x + 7 * dpr, m.y, 9, true);
-      if (free(spot)) {
-        taken.push(spot);
-        label(text, m.x + 7 * dpr, m.y, open ? UI.mateLight : UI.peach, 9);
-      }
-      g.textAlign = "center";
-    }
     // Depots that are on: a teal square each, a place a later raid can start from.
     (plain ? [] : DEPOTS).forEach((d, i) => {
       if (!s.depots[i]) return;
@@ -1337,19 +1242,6 @@ export class IslandMap {
         g.beginPath();
         g.arc(p.x, p.y, r * 0.38, 0, Math.PI * 2);
         g.fill();
-      }
-      // The highest threat it was freed at, as a gold number on a dark tab at the mark's lower right.
-      const best = s.best?.[i] ?? 0;
-      if (best > 0 && !plain) {
-        g.font = `900 ${10 * dpr}px system-ui, sans-serif`;
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        const bx = p.x + r * 1.15;
-        const by = p.y + r * 0.9;
-        g.fillStyle = alpha(UI.night, 0.92);
-        g.fillRect(bx - 6 * dpr, by - 6 * dpr, 12 * dpr, 12 * dpr);
-        g.fillStyle = UI.r3;
-        g.fillText(String(best), bx, by + 0.5 * dpr);
       }
       g.restore();
     });

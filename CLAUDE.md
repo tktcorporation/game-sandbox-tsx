@@ -16,9 +16,9 @@ procedure and `npm run variety:ringfall` measures it. A new page needs an entry 
 ## RINGFALL
 
 An extraction raid against robots only: walk in from the edge of one of four regions of one world,
-explore it for valuables, and get off alive by one of its extraction points, all open from the start. No ring
+explore it for valuables, and get off alive: by the region's craft, by a depot, or by walking back into the camp. No ring
 and no set order: the player chooses which POIs to take and when to leave. First person on three.js.
-The reservoir (south, +z) has six POIs and three ways off; the harbor (north, beyond a mountain
+The reservoir (south, +z) has six POIs and a dropship; the harbor (north, beyond a mountain
 belt) has six POIs and a boat. A pass road from the landing pad and a railway (an embankment from
 the east mesa, a bridge over a gorge, a viaduct into the harbor) join them, so a raid may walk from
 one to the other. The machine city (east, beyond a dried strait) has five POIs, the car park on its west street
@@ -27,8 +27,8 @@ the high-rise district south-east of the station (`highrise`: three glass towers
 joined by sky bridges, one unfinished under a tower crane, over a plaza with a ramp down to an
 underground car park) and the power plant on the open ground between its paved basin and the east
 coast (`powerplant`: two hollow cooling towers entered through a torn gap, the chimney, the boiler
-house, the turbine hall and the switchyard, whose line runs on pylons into the city), and a waited
-pickup beside the works; a road bridge from the relay's side and a rail
+house, the turbine hall and the switchyard, whose line runs on pylons into the city), and a craft called down
+at its north end; a road bridge from the relay's side and a rail
 bridge from the harbor's cross the strait (`STRAIT_SPANS`). The launch site (`launch`, 発射場; west,
 beyond a dry canyon 25 m deep, `docs/ringfall/brief.md`) stands on a pale caliche plateau at +8
 (`西の台地` in `LANDS`, about 800 by 1120 m round x -930, z 20) with five POIs: the control
@@ -58,8 +58,7 @@ climbed by one road, `レーダーの坂`, and by rock steps up its west end). C
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
-and out (`切り通し` in `ROADS`) cross it, a craft called down onto the plateau's runway and a wait
-on the canyon's floor are its ways off. The world is about 2460 by 1880 m
+and out (`切り通し` in `ROADS`) cross it, a craft called down onto the plateau's runway is its way off. The world is about 2460 by 1880 m
 (`WORLD` in `config.ts`): the reservoir's island (about 1120 by 820 m) with the dune coast bulging
 south of it, a mountain belt at z about -350, the harbor's land (radius about 425 m), the city's
 paved ground east of the strait and the launch site's plateau west of the canyon. A point's region
@@ -118,11 +117,11 @@ Its stations (shelves, stall, workshop, factory, and the signal station, 信号�
 the use key. The quest board (依頼板: intro / day contracts / story) was **removed** (code deleted 2026-11-24; revive from Git history, not a feature flag). Walking out of the gate opens the departure
 (`view/depart.ts`, `#depart`): the island drawn whole with every start on it (`Hub.startPoints()`:
 known ways in as solid rings, ways in not known yet dashed and shut, depots switched on as teal
-squares with their allowance as small boxes, red past it, a padlock on a region no raid may start
+squares, a padlock on a region no raid may start
 in yet), the last start chosen, and beside it the kit, the objective (`Hub.departure()`) and the
 confirm. A click or tap chooses a start (`Hub.choose()`); the confirm, Enter, the use key or a
 second click on the chosen start goes, the arrows step the choice, Tab switches the tab, Esc turns back into the yard.
-A depot the loadout does not fit (`fitsStart()`) cannot be confirmed. From the gate, a start at
+From the gate, a start at
 `FIRST_ENTRY` walks out where the player stands (`walkOut()`); any other start comes after a fade.
 The chosen depot is kept by the hub between departures, not in the profile. The departure goes one way, a raid of the island: another player's holding is attacked from the same node's core on the player's own island (the core's sortie below, `sim/jump.ts`), walked to in the raid. Its map rings the player's nodes whose core reaches one (`IslandMap.jumps`, the other players' colour, dashed; the raid's map too, `Hud.setJumps()`), and when the signal station pointed at a holding (`Hub.reach`, set by `Hub.revenge()`) its side names the core to set out from, or the node to take first (`#depart-reach`). The
 camp shows the day's line and a 今日の作戦 card (`Hub.today()`: 前線 with the front node to raid, 攻める with the first holding a core of the player's reaches, `sortieTopFor()`, the kit). No robot
@@ -141,17 +140,16 @@ raid, the pouch that survives a wipe), `meta/storage.ts` saves it in localStorag
 weapons (`META.starter.weapons`, PIKE and TALON common, stash items marked `starter`): `withStarters()`
 keeps them there in `newProfile()`, `parseProfile()` and `settle()`, `takeKit()` sends them along
 without taking them out, so no raid loses them, `sell()` refuses them, and they take no stash room
-(`stashUsed()`) nor depot allowance (`itemCost()`). A loadout that picks no weapon picks them
+(`stashUsed()`). A loadout that picks no weapon picks them
 (`armed()`). `META.starter.heals` and the infirmary's are issued to every raid on top of what it
 takes (`issuedHeals()`), and what is left of them comes home like any other heal. `takeKit()`
 records what it took (`Profile.lastKit`) and the shelves pick it again while the stash holds things
 like it, a weapon slot left empty taking a starter weapon (`recallLoadout()`). The valuables still wanted (`wanted()`, for the stash's notes and the order in
 which `settle()` keeps what fits) count the factory's levels as well as the hideout's.
-The quest board (入門／今日の依頼／物語の依頼, `meta/quests.ts` / `contracts.ts` / `story.ts`, `RECORD_SPOTS`, board payouts) was **removed** (code deleted 2026-11-24; revive from Git history of the parent of that deletion, not via `FEATURES` / `window.ringfallFeatures`). Each POI has one locked bin (`vault: true` in its `bins`), opened
-only with that POI's key; keys drop from the bins of the POI named by its `keyFrom` (`VAULT`).
-POIs have a stable `id` (`PoiId` in `map.ts`); saves, `keyFrom` and `EXTRA_BINS` refer to a
+The quest board (入門／今日の依頼／物語の依頼, `meta/quests.ts` / `contracts.ts` / `story.ts`, `RECORD_SPOTS`, board payouts) was **removed** (code deleted 2026-11-24; revive from Git history of the parent of that deletion, not via `FEATURES` / `window.ringfallFeatures`). Each POI has one vault (`vault: true` in its `bins`, `VAULT`): the bin that holds its best, slower to search (`SEARCH.vaultTime`) and watched by a guard in a plate, open to anyone. The vaults' keys (a key found in another POI's bins, `keyFrom`, carried in the kit and kept in the stash) were **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag).
+POIs have a stable `id` (`PoiId` in `map.ts`); saves and `EXTRA_BINS` refer to a
 POI by it, never by its place in `POIS` (the run's state may index `POIS` internally). The profile
-is versioned (`Profile.v`, which is 56), and `parseProfile()` moves older saves forward (a save from
+is versioned (`Profile.v`, which is 59), and `parseProfile()` moves older saves forward (a save from
 before the ways in starts at its region's first way in; a save from before ways in were learned
 knows them all; a save from before v12 drops its explored map, since `cellOf()` follows `WORLD`,
 which then grew wider; a save from before v13 starts on the day after its raids with every POI
@@ -161,7 +159,7 @@ at threat 0; a save from before v19 has the factory at level 0; a save from befo
 loadout; a save from before v22 has its POIs freed or thin the player's and the rest the enemy's,
 and drops the network, its pressure, the outposts' standing and the battles' points; a save from
 before v23 gains the starter weapons; a save from before v24 or v25 drops its explored map, since the
-world grew wider again; a save from before v26 holds no other player's node; a save from before v28 may hold `cycle` / `cycleDay` / `liberations` (島の解放) which v43 drops; a save from before v29 knows of no expedition coming; a save from before v30 holds no parcel; a save from before v32 starts with starter trophies; a save from before v33 normalizes held/freed to foe/own; a save from before v34 drops `quests` / `board` / `taken` / `records`; a save from before v35 drops `events`; a save from before v36 has nothing night-related on Profile to drop — night was ephemeral; a save from before v37 has nothing map-table-related on Profile — the station was UI-only; a save from before v38 has nothing vehicle-related on Profile — the camp vehicle was UI-only; a save from before v39 has nothing fortify-related on Profile — fortify was raid/server only; a save from before v40 holds no island-news archive (`Profile.news`); a save from before v41 has nothing contested-hub-specific on Profile — ownership is `poiState` rival holds, accepted as v41 for stack consistency; a save from before v42 holds no `pending` / `goal` — overflow on load and after settle waits for 倉庫の整理, goal is auto; a save from before v43 drops `cycle` / `cycleDay` / `liberations` — the island never resets; a save from before v44 marks outer-edge contested hubs (作り順②) for stack consistency — ownership still in `poiState`; a save from before v45 holds no `outerGuard` — anti-snowball island shield / loss cap start empty; a save from before v49 holds no `raided` — no neighbour's holding taken by a sortie; a save from before v50 may hold `team` / `teamBattle` (チーム・部隊戦, removed), which v50 drops; a save from before v51 may hold other players' nodes on the player's own island, which v51 makes the enemy's, and starts its `attackedAt` clock at the first look; a save from before v52 counts its day by raids, which v52 keeps as calendar days since it started, `since`; a save from before v53 was paid 拠点の収入 at each settle and starts its holdings' `stores` empty; a save from before v54 keeps no record of the sorties on its holdings, `attacks`; a save from before v55 may hold `expeditions` / `incoming` (遠征, removed), which v55 drops; a save from before v56 may have built the 作業台 or the 無線機 (removed), which v56 drops, paying back what their levels took) and moves its
+world grew wider again; a save from before v26 holds no other player's node; a save from before v28 may hold `cycle` / `cycleDay` / `liberations` (島の解放) which v43 drops; a save from before v29 knows of no expedition coming; a save from before v30 holds no parcel; a save from before v32 starts with starter trophies; a save from before v33 normalizes held/freed to foe/own; a save from before v34 drops `quests` / `board` / `taken` / `records`; a save from before v35 drops `events`; a save from before v36 has nothing night-related on Profile to drop — night was ephemeral; a save from before v37 has nothing map-table-related on Profile — the station was UI-only; a save from before v38 has nothing vehicle-related on Profile — the camp vehicle was UI-only; a save from before v39 has nothing fortify-related on Profile — fortify was raid/server only; a save from before v40 holds no island-news archive (`Profile.news`); a save from before v41 has nothing contested-hub-specific on Profile — ownership is `poiState` rival holds, accepted as v41 for stack consistency; a save from before v42 holds no `pending` / `goal` — overflow on load and after settle waits for 倉庫の整理, goal is auto; a save from before v43 drops `cycle` / `cycleDay` / `liberations` — the island never resets; a save from before v44 marks outer-edge contested hubs (作り順②) for stack consistency — ownership still in `poiState`; a save from before v45 holds no `outerGuard` — anti-snowball island shield / loss cap start empty; a save from before v49 holds no `raided` — no neighbour's holding taken by a sortie; a save from before v50 may hold `team` / `teamBattle` (チーム・部隊戦, removed), which v50 drops; a save from before v51 may hold other players' nodes on the player's own island, which v51 makes the enemy's, and starts its `attackedAt` clock at the first look; a save from before v52 counts its day by raids, which v52 keeps as calendar days since it started, `since`; a save from before v53 was paid 拠点の収入 at each settle and starts its holdings' `stores` empty; a save from before v54 keeps no record of the sorties on its holdings, `attacks`; a save from before v55 may hold `expeditions` / `incoming` (遠征, removed), which v55 drops; a save from before v56 may have built the 作業台 or the 無線機 (removed), which v56 drops, paying back what their levels took; a save from before v57 may hold a 強度 and the best each POI was freed at, `threat` / `freedAt` (removed), which v57 drops; a save from before v58 may hold routes opened and tools in its stash (removed), and vault keys (removed), which v58 drops, paying each tool and key back; a save from before v59 may hold what went through each depot, `depotSent` (the depots' allowance, removed), which v59 drops) and moves its
 start to one it may choose (`allowedStart()`).
 Island day events (破片の落下 / 嵐 / 回収部隊: `EVENTS`, `DEBRIS`, `STORM`, `CREW`, `Profile.events`)
 were removed 2026-11-24 without feature flags (restore from Git history before that PR). Night raids
@@ -173,25 +171,8 @@ up switches it on for good, its use key sends the bag home (it survives a wipe) 
 leaves the raid there; neither works while a robot fighting the player is within `DEPOT.safe`. The profile keeps the depots on (`Profile.depots`) and the explored map (`Profile.seen`);
 `newRun(seed, kit, region, start)` may begin on the ground at a depot that a node held opens a start from
 (`departDepots()` in `meta/island.ts`: the supply depot's and the yard's, `UNLOCKS[].depart`).
-A start from a depot carries a limited loadout: `loadoutCost()` prices stash weapons, armour and keys
-(the starter weapons and heals are free), `depotAllowance()` gives the depot's level and budget from the
-credits' worth sent through it (`Profile.depotSent`, added up in `settle()` from `State.sentVia`), and
-`takeKit(p, loadout, from)` refuses a loadout over it (`fitsStart()`); the numbers are in `DEPOT`.
-Some ways are blocked until a tool opens them for good: `ROUTES` in `map.ts` (a stable `RouteId`,
-the tool, the obstacle boxes `closed`, what stands once open `open`, and for a way through rock a
-`carve`, a trench cut into the terrain only while the route is open). The tools (`TOOLS` in
-`config.ts`) lie in the bins of one POI each, decided by `toolIn()` in `world.ts` from the raid's
-seed and the bin, never from `rand(s)`; they fill bag slots (`Player.tools`, `bagLoad()`), are taken
-with the use key (the bot passes `Input.leaveTools`), go home through a depot (`State.sentTools`) or
-the pouch, and `settle()` spends each one home on the first of its routes still closed
-(`Profile.routes`, `Settlement.opened`). `newRun(seed, kit, region, { routes })` plays in the world
-with those routes open: `routes.ts` keeps one world in place at a time (`useRoutes()`, called by
-`newRun()` and every `step()`), carving the terrain (`carveTerrain()`), swapping the routes' boxes in
-the collision grid (`setRouteBoxes()` in `geom.ts`) and dropping the bot's and the hunters' grids
-(`resetNav()`, `resetHunt()`); the view rebuilds the chunks a route touches when `worldKey()`
-changes. With every route closed the terrain, the map's boxes and the walkers' grids are the ones
-before routes existed, and the obstacles stand in cliffs and on a deck where path finding does not
-go (its grids and its sight checks, `los(a, b, true)`, leave them out).
+A start from a depot carries the same loadout as a start at a way in (`takeKit(p, loadout, from)` refuses only a depot no raid may start from, `fitsStart()`). The depots' allowance (a depot's level from the credits' worth sent through it, `Profile.depotSent` / `State.sentVia`, and the points a loadout cost of it, `loadoutCost()` / `depotAllowance()`, `DEPOT.levels` / `budget`) was **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag).
+The ways a tool opened (`ROUTES`: the mountain tunnel, the dam's gallery, the wreck's gangway; the tools `TOOLS` in the bins, `Player.tools`, `Profile.routes`, `sim/routes.ts`, the terrain's carves and the routes' boxes swapped in the collision grid) were **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag): the world is the one with every route closed, without the obstacles, and never changes between raids.
 The island has a state between raids (`docs/ringfall/island-v2.md`): no raid moves the day, which is the
 calendar's in Japan (`meta/days.ts`: `islandDay()` counts the calendar days since the island started, `Profile.since`, set at its first camp; nothing shows a count of days), and each POI is the enemy's (`foe`), the player's (`own`) or another
 player's (`rival:` and that player's id, `RivalHold` in `sim/holds.ts`; docs/ringfall/multiplayer.md)
@@ -205,7 +186,7 @@ night raids. Each node a raid takes by its core after the first raises its momen
 enemy's squads in a battle (which, bound for a node of the player's, go by the name of an AI player next door, `BattleStart.raiders` / `BattleSquad.by`, drawn in another player's colour; a holding they take is that player's attack in 島の知らせ and costs trophies as one while away, `lostToRaiders()` / `battleLosses()`, checked by `npx tsx scripts/ringfall-raiders.ts`; names only, no rule reads them), to another player's sortie, or to the AI players' attacks while away; nothing goes thin and nothing lapses. The titan's pad is never the player's. A
 raid reads the standings through `newRun(seed, kit, region, { island })` (`State.hold`):
 `garrison()` in `sim/island.ts` stands every squad of a foe POI and none of an own one, which
-starts cleared, its vault open without the key (`canOpen()` in `world.ts`) and its depot on. With
+starts cleared and its depot on. With
 no `island` every POI is foe, which the sim gate plays.
 The enemy's strength (`STRENGTH` in `config.ts`, `State.strength`, `strengthLevel()`) follows the
 share of the nodes the player holds (`STRENGTH.byShare`, `strengthFor()` in `state.ts`, `ownNodes()` in
@@ -214,19 +195,13 @@ packs flying (`activePacks()`, from the seed), the rogue patrols (`ROGUE.patrols
 siege (`FRONT.siege.extra`) and the battle's enemy squads (`CONQUEST.net`, whose `work` the nodes share). A raid whose start names no
 island plays at `STRENGTH.play` (2): the raid the sim gate's tables are played on. A node's garrison (its POI's squads, and those of them out on a beat)
 wears plates of the node's `TIER` (`tierPlated()` in `sim/island.ts`, `PLATE.garrison`, a hash of the
-seed and the robot's id), and plain grunts and heavies elsewhere wear a tier-1 plate only at a
-raised threat (`netPlated()`).
+seed and the robot's id); plain grunts and heavies elsewhere wear none.
 Mod parts (`MODS` in `config.ts`, `sim/mods.ts`) are the raid's own build: three body slots
 (`Player.mods`), lost when the raid ends, each setting one number the sim already reads
 (`modScale()`). Bins hold kinds the profile knows (`State.known`, `Profile.known`), robots any;
 which bin or robot holds one is a hash of the seed and the bin or robot (`binMod()`, `robotMod()`),
 never `rand(s)`, and the bot passes `Input.leaveMods`, so the gate's raids play as without them. A core the player takes lays out `MOD.core` parts round it (`coreReward()`, `Loot.choice`): the use key takes one and the rest go, and walking over them puts none on. Three kinds pay for a kill from behind or unseen, or one made sliding or in the air (`killMods()`, `Player.haste`). A
-raid got off alive may analyse one worn part on its results (`analyse()` in `profile.ts`). The
-強度 (`THREAT`, `newRun(..., { threat })`) for a profile raid is `raidThreat()` = 0 (島の解放 /
-cycle 強度 is gone; the board-chosen contract 強度 is gone with the quest board). A start may still
-name `threat` for the sim gate. Higher scales its times and plates (`raidClock()`, `netPlated()`),
-the range robots answer shots from afar, and the mod parts' odds. `Profile.freedAt` keeps each
-POI's best 強度 for the map; `Profile.threat` is kept for save compat.
+raid got off alive may analyse one worn part on its results (`analyse()` in `profile.ts`). The 強度 (`THREAT`, a raid's `threat` on top of the enemy's strength: sooner clocks, plates on plain robots, a longer answer to shots from afar, more mod parts; `Profile.threat` / `freedAt`, `raidThreat()`, `netPlated()`) was **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag): the enemy's strength alone sets a raid.
 The front (`docs/ringfall/island-v2.md`): the twenty-one freeable POIs are the nodes (`NODES` in
 `map.ts`, linked along the roads by the twenty-nine `FRONT_LINKS`, in loops, each with its depth, `TIER` from `POI_DEFS`); the
 outposts are places to loot with an enemy guard, no nodes, and the rogues hold no ground.
@@ -452,7 +427,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   storeys of hull holed on both sides, bulkheads cutting the holds, stairs at both ends to the
   main deck, deck cargo stacked in bays (`DECK_BAYS`) with gaps between them, the accommodation
   block five storeys over the deck with the bridge's wings over both sides, the funnel, and
-  containers lost overboard on the sand. Its gangway route climbs the north side to the deck.
+  containers lost overboard on the sand.
   The world was the ground base of an orbital ring (the brief's 「世界の由来」), and the fallen
   tether lies east and west through the anchor in four lengths 12 m across (`TETHER`, each a
   `tetherPiece()`): the root end, its back level with the plinth's top; a corridor through the
@@ -556,9 +531,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   scripts and the world map name are data in `map.ts` (`FRAMES`, `LANDMARKS`, `STOPS`).
   Tuning numbers are in `config.ts`. `npm run sim:ringfall` first
   checks that every authored point (POI entries, ways in, bins, loot, squad posts, patrols) stands
-  on a floor and not inside a box, and that the pass and the railway bridge are walkable end to end;
-  `checkRoutes()` walks each route closed (the long way round) and open (straight through), with
-  the authored points checked again in the world with every route open.
+  on a floor and not inside a box, and that the pass and the railway bridge are walkable end to end.
 - The player moves fast (`PLAYER`, `CLIMB`, `ZIP` in `config.ts`, `player.ts`): a sprint of 7.6 m/s;
   a jump out of a slide adds `slideJumpBoost` up to `slideJumpMax` (a faster slide keeps its own
   speed), the air keeps it, a landing with the crouch held slides on (event `slide` with `chain`),
@@ -663,11 +636,11 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   the sim gate's `ally` column is its damage share, downs and revives, and `checkSupport()`
   (`scripts/ringfall-support.ts`) checks that the player's robots help and that a squad fighting
   them stays engaged after losing the player.
-- `EXTRACTS` in `map.ts` are the ways off; `stepExtract()` in `world.ts` runs them: a pickup with
-  `call` (the dropship, the boat) is called by standing in it and comes after its time, while robots
-  beam in round its `waves` point out of the player's sight and come to look at the pickup (`SHIP_WAVES`; `State.calls` keeps each call); the flare; the waits.
-  The sim gate's `exit` column counts which one each run used; the bot leaves by a way off of the
-  region it started in, chosen by its skill, and takes only that region's POIs. The gate's raids
+- `EXTRACTS` in `map.ts` are the ways off; `stepExtract()` in `world.ts` runs them: a craft (the dropship,
+  the boat, the city's and the runway's pickups) is called by standing in its spot and comes after its time, while robots
+  beam in round its `waves` point out of the player's sight and come to look at the pickup (`SHIP_WAVES`; `State.calls` keeps each call). Each region has one, a craft, and no other extraction point (`checkCrafts()`): the plateau's pickup called by a flare (the flares in the tall buildings' top bins, `needsFlare`, `Player.flares`) and the pickups only waited at (the village's, the city's north end's, the canyon floor's) were **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag); the tall buildings' top bins stay as `Bin.top`, slower to search and holding `TOP_BINS`.
+  The sim gate's `exit` column counts which one each run used; the bot leaves by the craft of the
+  region it started in (in the home region, beginners and anyone while the titan stands or the raiders are in walk back into the camp's yard, the column's `home`), and takes only that region's POIs. The gate's raids
   start at the region's ways in in turn (raid `r` at way `r` mod their count).
 - `nav.ts` is ground path finding for the bot only (built on first use); the game never reads it.
   Its A* estimates with landmarks (`LANDMARKS`: each POI's middle and the ways off, each with the
@@ -710,7 +683,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   page audit check them). `bag.ts` (`Hud.bag`) is the bag peek, shown while Tab or the phone's bag
   button is held, the game running on under it with nothing to manage, and the card a pickup slides
   in: each thing carried as its slots in its rarity's colour, its name, credits and what it is for
-  (the hideout module and factory level whose next level takes it, the route a tool opens) as the
+  (the hideout module and factory level whose next level takes it) as the
   base's marks, and the pouch's mark on what a wipe keeps. It reads the state and the profile the
   raid started from (`BagView.setProfile()`),
   and finds a pickup by comparing what is carried frame to frame. Past a sprint's speed the view widens with the speed (up to 12° on a

@@ -43,8 +43,6 @@ const SAVE = {
   retaken: [],
   trophies: 1000,
   known: [],
-  routes: [],
-  depotSent: {},
   lastKit: null,
   // 案 E: 制圧した行. 案 F: 取られた行 → やり返す (hub still rival-held).
   news: [
@@ -53,8 +51,6 @@ const SAVE = {
   ],
   pending: [],
   goal: null,
-  freedAt: {},
-  threat: 0,
   parcels: [],
   hideout: { infirmary: 1, workbench: 1, radio: 1, pouch: 1, storage: 1 },
 };

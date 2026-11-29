@@ -1,6 +1,5 @@
-import { ALLY, BOOST, DEPOT, SORTIE, SWEEP, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, THREAT, VALUABLES, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type ToolKind, type WeaponKind } from "./config";
-import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type RouteId, type NodeId } from "./map";
-import { openRoutes, useRoutes } from "./routes";
+import { ALLY, BOOST, DEPOT, SORTIE, SWEEP, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, VALUABLES, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
+import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type NodeId } from "./map";
 import { populate } from "./enemies";
 import { placeParties } from "./world";
 import { placeAlly } from "./ally";
@@ -32,8 +31,6 @@ export interface Kit {
   armor: Rarity;
   /** Heals carried: those issued to every raid and those taken from the stash, alike. */
   heals: Record<HealKind, number>;
-  /** Vault keys taken along, as POI indices. */
-  keys: number[];
 }
 
 /** The starter weapons with the heals issued to every raid: a new player's kit, and the default for the gates. */
@@ -41,7 +38,6 @@ export const starterKit = (): Kit => ({
   weapons: META.starter.weapons.map((w) => ({ ...w, starter: true })),
   armor: 0,
   heals: { ...META.starter.heals },
-  keys: [],
 });
 
 export interface Player {
@@ -94,8 +90,6 @@ export interface Player {
   reveal: number; // seconds left of seeing robots through walls
   stepNoise: number; // seconds until the next sprint footstep sound
   heals: Record<HealKind, number>;
-  /** Flares carried (0 or 1): they call the plateau pickup. */
-  flares: number;
   /** Valuables carried; their worth is the raid's score if the player gets off the island. */
   haul: ValuableKind[];
   /**
@@ -103,10 +97,6 @@ export interface Player {
    * found anywhere else.
    */
   haulAt: number[];
-  /** Keys on the ring, as the POIs whose vaults they open (copies included). They take no bag space. */
-  keys: number[];
-  /** Tools carried (`TOOLS`): they fill bag slots beside the haul and score nothing, but open a route once home. */
-  tools: ToolKind[];
   /** Mod parts worn (`MODS`), the one worn longest first: at most `MOD.slots`, gone when the raid ends. */
   mods: ModKind[];
   /** The bin being searched and for how long, or null. */
@@ -376,7 +366,7 @@ export interface Shockwave {
   allyHit?: boolean;
 }
 
-export type LootKind = "weapon" | "armor" | "heal" | "shard" | "flare" | "valuable" | "key" | "tool" | "mod";
+export type LootKind = "weapon" | "armor" | "heal" | "shard" | "valuable" | "mod";
 
 export interface Loot {
   id: number;
@@ -384,9 +374,6 @@ export interface Loot {
   weapon?: Weapon;
   heal?: HealKind;
   valuable?: ValuableKind;
-  /** For a key: the POI whose vault it opens. */
-  key?: number;
-  tool?: ToolKind;
   mod?: ModKind;
   /** For a part a taken core laid out (`coreReward()`): the node, as a place in `NODES`. One of a node's is taken, by the use key; the rest go with it. */
   choice?: number;
@@ -407,8 +394,8 @@ export interface Bin {
   z: number;
   poi: number;
   open: boolean;
-  /** One of the high-rises' top-floor bins, which also hold a flare. */
-  flare: boolean;
+  /** One of the tall buildings' top-floor bins, which hold the best (`TOP_BINS`) and take longer to search. */
+  top: boolean;
   /** Locked: opened only with the key of its POI. */
   vault: boolean;
   /** Out on the island between the POIs: `poi` only picks its loot table, and it never holds a key. */
@@ -466,7 +453,6 @@ export type GameEvent =
   | { t: "zipOff"; line: number; cut: boolean }
   | { t: "land"; speed: number }
   | { t: "pickup"; kind: LootKind; rarity: Rarity; label: string; valuable?: ValuableKind }
-  | { t: "locked"; poi: number }
   | { t: "binOpen"; id: number }
   | { t: "tactical"; targets: Vec3[] }
   | { t: "tacticalMiss" }
@@ -501,7 +487,6 @@ export type GameEvent =
   /** A pickup that has to be called (the dropship, the boat) was called, came, or had robots beam in round it. */
   | { t: "shipCalled"; id: ExtractId }
   | { t: "shipLanded"; id: ExtractId }
-  | { t: "flareLit" }
   | { t: "shipWave"; id: ExtractId }
   /** A depot was switched on by walking up to it. */
   | { t: "depotOn"; poi: PoiId }
@@ -625,9 +610,7 @@ export interface State {
   phase: Phase;
   /** The region the raid started in. */
   region: RegionId;
-  /** The routes open in this raid's world (`ROUTES` order); `step()` keeps that world in place. */
-  routes: RouteId[];
-  /** The raid's seed, for what is decided without drawing on `rng` (the tools in the bins). */
+  /** The raid's seed, for what is decided without drawing on `rng` (the mod parts in the bins). */
   seed: number;
   rng: number;
   /**
@@ -655,7 +638,7 @@ export interface State {
   cleared: boolean[];
   /**
    * Who holds each POI on the island this raid, by POI index (`PoiHold`): its garrison. A freed
-   * POI starts cleared, with no robots, its vault open to search and its depot on.
+   * POI starts cleared, with no robots and its depot on.
    */
   hold: PoiHold[];
   /**
@@ -686,8 +669,6 @@ export interface State {
   raiderT: number;
   /** The enemy's strength the raid is played at (`STRENGTH.levels`), from the nodes it holds: it sets the hunters' times and numbers. */
   strength: number;
-  /** The threat the player chose for the raid (`THREAT.levels`), on top of the enemy's strength. */
-  threat: number;
   /** The mod kinds the profile knows: the bins hold only these (`binMod()`). */
   known: ModKind[];
   /** A factor on every mod part's chance: 1, or 0 for a raid without parts (the sim gate's check of their independence). */
@@ -708,11 +689,8 @@ export interface State {
   /** Valuables sent home from a depot this raid: they reach the stash however the raid ends. */
   sent: ValuableKind[];
   /** Tools sent home the same way. */
-  sentTools: ToolKind[];
   /** Where each of `sent` came from, as `Player.haulAt`. */
   sentAt: number[];
-  /** Credits' worth sent home through each depot this raid, by place in `DEPOTS`: it levels that depot (`DEPOT.levels`). */
-  sentVia: number[];
   /**
    * Free stash slots left for depot sends this raid (set at start from the profile after takeKit).
    * Decremented on each deposit; Infinity when the start omitted it (sim gate). 0 means 倉庫が満杯
@@ -833,8 +811,6 @@ export interface Input {
   touch: boolean;
   /** The use key never swaps back into armour taken off (the bot keeps the better one). */
   keepArmor?: boolean;
-  /** The use key never takes up a tool: the bot plays the gate's raids as they stand without tools. */
-  leaveTools?: boolean;
   /** Mod parts are neither put on by walking over them nor by the use key: the bot plays without them. */
   leaveMods?: boolean;
   /**
@@ -867,7 +843,7 @@ export const idleInput = (): Input => ({
 /** Seconds until a called pickup is there: -1 when it has not been called, 0 once it is there. */
 export const callLeft = (s: State, id: ExtractId) => s.calls[id]?.t ?? -1;
 
-/** A small integer hash, so the boost and the tools do not draw on the raid's random numbers. */
+/** A small integer hash, so the boost does not draw on the raid's random numbers. */
 export function mix(n: number): number {
   let h = Math.imul((n >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
@@ -934,12 +910,8 @@ export interface Start {
   /** A way in on foot; left out, or not one of the region's, the region's first. */
   entry?: EntryId;
   seen?: string;
-  /** The routes opened in earlier raids: the raid's world has them open. */
-  routes?: RouteId[];
   /** Who holds each POI (meta/island.ts); left out, every POI is held. The titan's pad is always held. */
   island?: Partial<Record<PoiId, PoiHold>>;
-  /** The threat for this raid, 0 to `THREAT.max`; left out, 0. */
-  threat?: number;
   /** The mod kinds the profile knows; left out, `MOD_START`. */
   known?: ModKind[];
   /** No mod part anywhere in the raid (for the sim gate's check that they draw on nothing). */
@@ -1013,13 +985,11 @@ export const strengthFor = (held: number) => STRENGTH.byShare.find(([share]) => 
 
 /**
  * The reinforcements' first time and interval and the raiders' time of a raid at the enemy's
- * strength `strength` and threat `threat`: the strength's numbers, sooner by the threat's factors (to the second).
+ * strength `strength`.
  */
-export function raidClock(strength: number, threat: number) {
+export function raidClock(strength: number) {
   const l = STRENGTH.levels[strength];
-  const t = THREAT.levels[threat];
-  const at = (n: number, k: number) => (k === 1 ? n : Math.round(n * k));
-  return { first: at(l.reinforce.first, t.reinforce), every: at(l.reinforce.every, t.reinforce), raiders: at(l.raiders, t.raiders) };
+  return { first: l.reinforce.first, every: l.reinforce.every, raiders: l.raiders };
 }
 
 /**
@@ -1028,8 +998,6 @@ export function raidClock(strength: number, threat: number) {
  * which the sim gate plays.
  */
 export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOME_REGION.id, start: Start = {}): State {
-  const routes = openRoutes(start.routes ?? []);
-  useRoutes(routes);
   // The hunters' fields kept from an earlier raid would steer this one's hunters near the
   // same spots: a raid starts with none, so it plays the same whatever was played before it.
   forgetFields();
@@ -1039,8 +1007,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
   const nodes = nodeHolds((id) => hold[poiIndex(id)]);
   // A raid whose start names no island is the one the balance tables are played on.
   const strength = start.island ? strengthFor(ownNodes(nodes)) : STRENGTH.play;
-  const threat = Math.max(0, Math.min(THREAT.max, Math.round(start.threat ?? 0)));
-  const clock = raidClock(strength, threat);
+  const clock = raidClock(strength);
   const owned = (poi: PoiId) => hold[poiIndex(poi)] === "own";
   // An owned POI's depot is on, so a raid may start from it too.
   const depotsOn = DEPOTS.map((d) => !!start.depots?.includes(d.poi) || owned(d.poi) || sortie?.id === d.poi);
@@ -1050,8 +1017,8 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
   const entry = entryOf(start.entry && ways.includes(start.entry) ? start.entry : ways[0]);
   const bins: Bin[] = [];
   let id = 1;
-  POIS.forEach((p, poi) => p.bins.forEach((b) => bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi, open: false, flare: false, vault: !!b.vault, outside: false })));
-  for (const b of EXTRA_BINS) bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi: poiIndex(b.table), open: false, flare: !!b.flare, vault: false, outside: true });
+  POIS.forEach((p, poi) => p.bins.forEach((b) => bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi, open: false, top: false, vault: !!b.vault, outside: false })));
+  for (const b of EXTRA_BINS) bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi: poiIndex(b.table), open: false, top: !!b.top, vault: false, outside: true });
   const loot: Loot[] = [];
   POIS.forEach((p) =>
     p.floor.forEach((f) => {
@@ -1081,7 +1048,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     time: 0,
     phase: "play",
     region: regionOf(region).id,
-    routes,
     seed: seed >>> 0,
     rng: seed >>> 0 || 1,
     roamRng: mix(seed) || 1,
@@ -1122,11 +1088,8 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
       reveal: 0,
       stepNoise: 0,
       heals: { ...kit.heals },
-      flares: 0,
       haul: [],
       haulAt: [],
-      keys: [...kit.keys],
-      tools: [],
       mods: [],
       search: null,
       healing: null,
@@ -1182,7 +1145,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     reinforceN: 0,
     raiderT: sortie ? Infinity : clock.raiders,
     strength,
-    threat,
     known: [...(start.known ?? MOD_START)],
     modOdds: start.noMods ? 0 : 1,
     boost: boostFor(seed, region),
@@ -1193,9 +1155,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     extractedAt: null,
     depots: depotsOn,
     sent: [],
-    sentTools: [],
     sentAt: [],
-    sentVia: DEPOTS.map(() => 0),
     stashRoom: start.stashRoom ?? Infinity,
     stashWant: { ...(start.stashWant ?? {}) },
     goal: start.goal ?? null,

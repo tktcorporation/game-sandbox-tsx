@@ -1,4 +1,4 @@
-import type { PoiId, RegionId } from "./map";
+import type { RegionId } from "./map";
 /**
  * Every tuning number of RINGFALL. Units are metres, seconds and degrees unless noted.
  * Change a number here only together with a re-run of `npm run sim:ringfall` and an
@@ -406,23 +406,6 @@ export const DEPOT = {
   cell: 20,
   /** Cells uncovered round the player's own, each way. */
   sight: 1,
-  /**
-   * Credits' worth sent home through one depot, over all raids, that each level of it needs.
-   * A start at a depot skips the walk in from the region's edge and begins beside a POI with the teammate, so the gear it
-   * may carry is earned at that depot: the more it has been trusted with, the more it lets in.
-   */
-  levels: [0, 1500, 5000, 12000],
-  /** Loadout points a raid started from a depot may carry, by that depot's level. A start at a way in has no limit. */
-  budget: [2, 4, 6, 9],
-  /**
-   * Points a stash weapon costs, by rarity. The starter weapons and every heal cost nothing: a
-   * start with them alone is always allowed, so a depot never locks the player out.
-   */
-  weaponCost: [1, 2, 3, 4],
-  /** Points armour costs, by tier (tier 0 is no armour). */
-  armorCost: [0, 1, 2, 3],
-  /** Points a vault key costs: it opens a POI's best bin, worth a step of rarity in a weapon. */
-  keyCost: 1,
 };
 
 /**
@@ -697,8 +680,6 @@ export const META = {
   /** Armour by tier (1 to 3); tier 0 is none. */
   armor: [0, 400, 1200, 3000],
   heal: { cell: 60, battery: 250, syringe: 60, medkit: 250 } as Record<HealKind, number>,
-  /** What a key counts as for selling (the trader never sells keys). */
-  key: 800,
   /** Share of the price the trader pays for gear (valuables sell at their full value). */
   sellShare: 0.4,
   /**
@@ -773,15 +754,13 @@ export const HIDEOUT_EFFECT = {
  * Searching a bin takes time with the hands busy and makes a noise; a top-floor bin
  * of a high-rise takes longer. Moving away, shooting or healing breaks it off.
  */
-export const SEARCH = { time: 2.2, flareTime: 3.5, vaultTime: 5, noise: 9 };
+export const SEARCH = { time: 2.2, topTime: 3.5, vaultTime: 5, noise: 9 };
 
 /**
- * Vaults: one locked bin per POI, opened only with that POI's key. A key turns up in the
- * bins of the POI before it (`(poi + 3) % 4`, so the supply depot's key is at the landing
- * pad), comes home like any other find and opens its vault on every later raid.
+ * Vaults: one bin per POI that holds its best (a top weapon, armour, heals and dear valuables),
+ * slower to search (`SEARCH.vaultTime`) and watched by a guard in a plate. Anyone may open it.
  */
 export const VAULT = {
-  keyChance: 0.15,
   weapon: [["talon", 3], ["lance", 3], ["pike", 3], ["hornet", 3], ["maul", 2]] as [WeaponKind, Rarity][],
   armor: 3 as Rarity,
   /**
@@ -862,8 +841,7 @@ export const MOD_START = MOD_KINDS.filter((k) => MODS[k].start);
  * Where mod parts come from and how many a body holds. A body wears `slots` of them; they take no
  * bag slots. A bin other than a vault holds one with `bin`, of a kind the profile knows; a robot
  * drops one as it falls with `robot`, a raider with `elite` and the
- * titan always, of any kind, so new kinds are found on robots. Each chance is multiplied by the
- * raid's threat (`THREAT.levels[].mods`). Which bin or robot holds one, and of which kind, is
+ * titan always, of any kind, so new kinds are found on robots. Which bin or robot holds one, and of which kind, is
  * decided from the raid's seed and the bin or robot, never from the raid's random numbers, so a
  * raid in which nothing is picked up plays out as one without mods. A core the player takes lays
  * out `core` parts of any kind not worn, of which the use key takes one and the rest are gone:
@@ -880,49 +858,6 @@ export const MOD = {
   /** Seconds the slipstream part's speed lasts after a kill from behind or unseen. */
   haste: 4,
 };
-
-/**
- * The threat (脅威度) applied to a raid, 0 to `max`: on top of the
- * enemy's strength (`STRENGTH.levels`), the reinforcements come `reinforce` times as soon and as
- * often, the raiders `raiders` times as soon, `plate` of the plain grunts and heavies wear a
- * tier-1 plate, and robots answer shots from afar `range` times as far (`RETURN`). In return the
- * taken contract pays `reward` times its credits, and mod parts turn up `mods` times as often.
- * Threat 0 is the raid as the enemy's strength alone sets it.
- */
-export interface ThreatLevel {
-  reinforce: number;
-  raiders: number;
-  plate: number;
-  range: number;
-  reward: number;
-  mods: number;
-}
-export const THREAT = {
-  max: 5,
-  levels: [
-    { reinforce: 1, raiders: 1, plate: 0, range: 1, reward: 1, mods: 1 },
-    { reinforce: 0.9, raiders: 0.92, plate: 0.05, range: 1.1, reward: 1.15, mods: 1.25 },
-    { reinforce: 0.8, raiders: 0.84, plate: 0.1, range: 1.2, reward: 1.3, mods: 1.5 },
-    { reinforce: 0.72, raiders: 0.76, plate: 0.15, range: 1.3, reward: 1.5, mods: 1.75 },
-    { reinforce: 0.64, raiders: 0.68, plate: 0.22, range: 1.4, reward: 1.75, mods: 2 },
-    { reinforce: 0.56, raiders: 0.6, plate: 0.3, range: 1.5, reward: 2, mods: 2.5 },
-  ] satisfies ThreatLevel[],
-};
-
-export type ToolKind = "cutter" | "charge";
-
-/**
- * Tools open the blocked routes (`ROUTES` in map.ts) for good once one reaches the stash.
- * Each lies in the bins of one POI (`from`): every bin there but the vault holds it with
- * `chance`, decided from the raid's seed and the bin rather than the raid's random numbers, so
- * the rest of every bin's loot is the same with tools as without. A tool fills `size` bag
- * slots, and one whose routes are all open sells for `value`.
- */
-export const TOOLS: Record<ToolKind, { label: string; size: number; value: number; from: PoiId; chance: number }> = {
-  cutter: { label: "ボルトカッター", size: 2, value: 700, from: "yard", chance: 0.1 },
-  charge: { label: "発破キット", size: 3, value: 900, from: "quarry", chance: 0.1 },
-};
-export const TOOL_KINDS = Object.keys(TOOLS) as ToolKind[];
 
 /**
  * Reinforcements: a squad beams in somewhere `dist` metres from the player, out of
