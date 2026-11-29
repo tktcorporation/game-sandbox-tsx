@@ -220,7 +220,7 @@ export const sfx = {
       const r = RELOAD[kind];
       hiss(0.025, { freq: r === "bolt" ? 2600 : r === "shells" ? 1600 : 3600, q: 2, vol: 0.8 });
       tone(r === "shells" ? 900 : 1900, 0.025, { type: "square", vol: 0.22 });
-    });
+    }, 0.12, 1.3);
   },
   reload(time: number, kind: WeaponKind = "pike") {
     own(0.3, () => {
@@ -437,7 +437,8 @@ export const sfx = {
   },
   enemyFire(pos: P3, kind: EnemyKind = "grunt") {
     const [f, to] = BOLT[kind];
-    at(pos, { level: 0.6, ref: 6, send: 0.35 }, () => {
+    // Close by it is dry (audio.ts): the gain makes up what the reverb used to add.
+    at(pos, { level: 0.6, ref: 6, send: 0.35, gain: 1.5 }, () => {
       tone(vary(f, 0.05), 0.14, { type: "square", to, vol: 0.3 });
       tone(vary(f * 1.5, 0.05), 0.08, { type: "sawtooth", to: to * 1.5, vol: 0.12 });
       hiss(0.1, { freq: 2400, to: 700, q: 1, vol: 0.4 });
@@ -487,7 +488,7 @@ export const sfx = {
   /** A robot's footfall or hover nearby (soundscape.ts rate-limits these). */
   step(pos: P3, kind: EnemyKind, servo: boolean) {
     const heavy = kind === "heavy" || kind === "titan";
-    at(pos, { level: heavy ? 0.3 : 0.15, ref: heavy ? 5 : 2.5, maxDist: heavy ? 40 : 22, send: 0.15 }, () => {
+    at(pos, { level: heavy ? 0.3 : 0.15, ref: heavy ? 5 : 2.5, maxDist: heavy ? 40 : 22, send: 0.15, gain: heavy ? 1 : 1.35 }, () => {
       if (kind === "drone") {
         tone(vary(190, 0.04), 0.4, { type: "sawtooth", vol: 0.04, wobble: [23, 40], attack: 0.1 });
         hiss(0.4, { freq: 1600, q: 3, vol: 0.03, attack: 0.1 });
