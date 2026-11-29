@@ -6,7 +6,7 @@ const config = JSON.parse(readFileSync(new URL("../.devcontainer/devcontainer.js
 const node = readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim();
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 assert.equal(config.image, `node:${node}-bookworm`);
-assert.equal(pkg.devDependencies.cf, "1.0.0-beta.24");
+assert.match(pkg.devDependencies.cf, /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/, "cf must remain exactly pinned");
 assert.equal(config.remoteUser, "node");
 assert.equal(config.containerUser, "node");
 assert.equal(config.updateRemoteUserUID, true);

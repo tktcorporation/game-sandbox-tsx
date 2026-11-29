@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const cfPackage = fileURLToPath(import.meta.resolve("cf/package.json"));
 const cfRoot = dirname(cfPackage);
-assert.equal(JSON.parse(readFileSync(cfPackage, "utf8")).version, "1.0.0-beta.24");
+const manifest = JSON.parse(readFileSync(resolve(repo, "package.json"), "utf8"));
+const cf = JSON.parse(readFileSync(cfPackage, "utf8"));
+assert.equal(cf.version, manifest.devDependencies.cf, "testing the exact cf pin");
 const productionId = "11111111-1111-4111-8111-111111111111";
 const previewId = "22222222-2222-4222-8222-222222222222";
 
@@ -36,8 +39,14 @@ assert.deepEqual(worker.exports.IslandDO, { type: "durable-object", storage: "sq
 assert.ok(!JSON.stringify(worker).includes(productionId));
 assert.match(readFileSync(resolve(repo, ".cloudflare/output/v0/workers/default/bundle/index.js"), "utf8"), /export\s*\{[^}]*\bIslandDO\b[^}]*\}/s);
 
-// This is the exact @cloudflare/config copy bundled with the pinned cf CLI.
-const configModule = pathToFileURL(resolve(cfRoot, "node_modules/@cloudflare/config/dist/index.mjs"));
+// Resolve from cf, not the test: npm can hoist a shared copy or keep one under cf.
+const configManifest = createRequire(cfPackage).resolve.paths("@cloudflare/config")
+  ?.map((dir) => resolve(dir, "@cloudflare/config/package.json"))
+  .find(existsSync);
+assert.ok(configManifest, "resolving cf’s @cloudflare/config copy");
+const config = JSON.parse(readFileSync(configManifest, "utf8"));
+assert.equal(config.version, cf.dependencies["@cloudflare/config"]);
+const configModule = pathToFileURL(resolve(dirname(configManifest), config.exports["."].import));
 const { convertToWranglerConfig } = await import(configModule.href);
 const { manifest: _manifest, ...builtWorker } = worker;
 const upload = convertToWranglerConfig({ worker: builtWorker, containers: [] });
