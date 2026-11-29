@@ -36,13 +36,13 @@ interface GunSound {
 }
 
 const GUNS: Record<WeaponKind, GunSound> = {
-  pike: { click: 0.08, body: [160, 55, 0.09, 0.6], crack: [3400, 1600, 0.07, 0.55, 0.7], snap: [3200, 0.05, 1.1], punch: [120, 48, 0.07, 0.5], ring: [900, 220, 0.035, 0.06], tail: [0.4, 0.1], echoes: [0.28], vary: 0.05 },
-  hornet: { click: 0.07, body: [230, 90, 0.05, 0.5], crack: [4400, 2200, 0.045, 0.55, 0.8], snap: [3800, 0.04, 1], punch: [150, 60, 0.05, 0.35], ring: [1300, 400, 0.025, 0.04], tail: [0.2, 0.05], echoes: [], vary: 0.08 },
+  pike: { click: 0.08, body: [160, 55, 0.09, 0.6], crack: [3400, 1600, 0.07, 0.55, 0.7], snap: [3200, 0.05, 1.8], punch: [120, 48, 0.07, 0.5], ring: [900, 220, 0.035, 0.06], tail: [0.4, 0.1], echoes: [0.28], vary: 0.05 },
+  hornet: { click: 0.07, body: [230, 90, 0.05, 0.5], crack: [4400, 2200, 0.045, 0.55, 0.8], snap: [3400, 0.035, 1.3], punch: [150, 60, 0.05, 0.35], ring: [1300, 400, 0.025, 0.04], tail: [0.2, 0.05], echoes: [], vary: 0.08 },
   maul: {
     click: 0.08,
     body: [100, 34, 0.24, 0.6],
     crack: [1900, 700, 0.13, 0.36, 0.5],
-    snap: [2400, 0.08, 1.5],
+    snap: [2600, 0.08, 2.4],
     boom: [700, 0.32, 0.45],
     tail: [0.8, 0.16],
     echoes: [0.3, 0.62],
@@ -53,12 +53,12 @@ const GUNS: Record<WeaponKind, GunSound> = {
       tone(240, 0.05, { type: "square", vol: 0.04, at: t + 0.13, to: 160 });
     },
   },
-  lance: { click: 0.08, body: [85, 40, 0.18, 0.55], crack: [5400, 1500, 0.12, 0.5, 1], snap: [3000, 0.07, 1.4], ring: [440, 110, 0.12, 0.12], tail: [0.7, 0.14], echoes: [0.27, 0.6], vary: 0.04 },
+  lance: { click: 0.08, body: [85, 40, 0.18, 0.55], crack: [5400, 1500, 0.12, 0.5, 1], snap: [3200, 0.07, 2.2], ring: [440, 110, 0.12, 0.12], tail: [0.7, 0.14], echoes: [0.27, 0.6], vary: 0.04 },
   talon: {
     click: 0.09,
     body: [62, 26, 0.36, 0.65],
     crack: [6200, 900, 0.2, 0.6, 0.9],
-    snap: [3000, 0.09, 1.6],
+    snap: [3000, 0.09, 2.6],
     ring: [320, 60, 0.2, 0.16],
     boom: [500, 0.5, 0.45],
     tail: [1.3, 0.2],
@@ -79,7 +79,9 @@ function gun(g: GunSound) {
   tone(g.body[0] * k, g.body[2], { type: "sine", to: g.body[1], vol: g.body[3] });
   hiss(g.crack[2], { freq: g.crack[0] * k, to: g.crack[1], vol: g.crack[3], q: g.crack[4] });
   if (g.ring) tone(g.ring[0] * k, g.ring[2], { type: "sawtooth", to: g.ring[1], vol: g.ring[3] });
-  if (g.snap) hiss(g.snap[1], { type: "highpass", freq: g.snap[0] * k, vol: g.snap[2], q: 0.7 });
+  // Band-passed round the presence (2–6 kHz), not high-passed: white noise above a cutoff piles its
+  // energy into the air band and the shot turns to a hiss.
+  if (g.snap) hiss(g.snap[1], { type: "bandpass", freq: g.snap[0] * k, vol: g.snap[2], q: 0.9 });
   if (g.punch) tone(g.punch[0] * k, g.punch[2], { type: "sine", to: g.punch[1], vol: g.punch[3] });
   if (g.boom) hiss(g.boom[1], { brown: true, type: "lowpass", freq: g.boom[0], to: 60, vol: g.boom[2], q: 0.4 });
   // The tail: longer and louder outside, a short slap indoors.
@@ -103,7 +105,7 @@ const BOLT: Record<EnemyKind, [number, number]> = { drone: [760, 380], grunt: [5
 
 export const sfx = {
   shot(kind: WeaponKind) {
-    own(kind === "talon" ? 1 : kind === "hornet" ? 0.5 : 0.8, () => gun(GUNS[kind]), kind === "talon" || kind === "lance" ? 0.35 : 0.2, kind === "hornet" ? 1.8 : kind === "pike" ? 1.4 : 1);
+    own(kind === "talon" ? 1 : kind === "hornet" ? 0.5 : 0.8, () => gun(GUNS[kind]), kind === "talon" || kind === "lance" ? 0.35 : 0.2, kind === "hornet" ? 2.6 : kind === "pike" ? 2 : 1);
   },
   hit(crit: boolean, shield: boolean, flank = false, plate = false) {
     // A plain hit is the tick heard most often: over the gun's tail, under a weak point's dink.
@@ -264,7 +266,7 @@ export const sfx = {
     me(0.15, () => {
       hiss(0.08, { freq: 500, vol: 0.35 });
       hiss(0.07, { brown: true, type: "lowpass", freq: 400, vol: 0.8 });
-    }, 0.1, 2.2);
+    }, 0.1, 2.7);
   },
   mantle() {
     me(0.2, () => {
@@ -746,7 +748,7 @@ export const sfx = {
   },
   /** The harbor: a buoy's bell out on the old sea floor, rocked by the wind. */
   buoy(pos: P3) {
-    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.38 }, () => {
+    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.3 }, () => {
       const f = vary(520, 0.04);
       for (const [k, v, d] of [
         [1, 0.05, 2.2],

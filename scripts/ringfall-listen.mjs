@@ -127,10 +127,13 @@ function stats({ x, sr }) {
 function spectrum(x, sr, from, to) {
   const N = to - from < 4096 ? 2048 : 4096;
   const sum = new Float64Array(N / 2);
-  for (let s = from; s < Math.max(from + 1, to - N / 2); s += N / 2) {
+  // Windows overlap by half and start half a window before `from` (zero-padded), so a sharp attack
+  // at the very start falls under a window's middle as well as its edge, and the bands do not depend
+  // on where in the window the sound happens to begin.
+  for (let s = from - N / 2; s < to; s += N / 2) {
     const re = new Float64Array(N);
     const im = new Float64Array(N);
-    for (let i = 0; i < N; i++) re[i] = (s + i < to ? (x[s + i] ?? 0) : 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+    for (let i = 0; i < N; i++) re[i] = (s + i >= from && s + i < to ? (x[s + i] ?? 0) : 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
     fft(re, im);
     for (let k = 0; k < N / 2; k++) sum[k] += re[k] * re[k] + im[k] * im[k];
   }
