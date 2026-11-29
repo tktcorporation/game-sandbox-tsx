@@ -3209,36 +3209,6 @@ body.touch #camp-prompt {
   font-size: 16px;
 }
 
-/* The camp's 今日の作戦: the node to go for, the contract or record taken, and the kit, under the head. */
-#camp-plan {
-  position: absolute;
-  top: calc(max(14px, env(safe-area-inset-top)) + 40px);
-  left: max(18px, env(safe-area-inset-left));
-  width: min(360px, 42vw);
-  padding: 8px 12px;
-  background: var(--plate);
-  border-left: 4px solid var(--hot);
-}
-#camp-plan h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 800;
-}
-#camp-plan dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-#camp-plan dt {
-  color: var(--muted);
-}
-#camp-plan dd {
-  margin: 0;
-}
 @media (max-height: 500px) {
   #camp-head {
     gap: 10px;
@@ -3251,19 +3221,6 @@ body.touch #camp-prompt {
   }
   #camp-hint {
     font-size: 11px;
-  }
-  #camp-plan {
-    top: calc(max(10px, env(safe-area-inset-top)) + 28px);
-    width: min(300px, 40vw);
-    padding: 5px 9px;
-  }
-  #camp-plan h3 {
-    font-size: 12px;
-    margin-bottom: 2px;
-  }
-  #camp-plan dl {
-    font-size: 11px;
-    line-height: 1.3;
   }
 }
 
@@ -3814,9 +3771,6 @@ body.touch #results #restart {
 .hub-list > * {
   flex-shrink: 0;
 }
-#camp-plan[hidden] {
-  display: none;
-}
 .hub-list .slot.count {
   flex-wrap: nowrap;
 }
@@ -3832,14 +3786,8 @@ body.touch #obj-raid .short {
   display: inline;
 }
 
-@media (max-height: 500px) {
-  #camp-plan .wide {
-    display: none;
-  }
-}
-/* The day's line and the card stay over the stations' names, which follow the view. */
-#camp-head,
-#camp-plan {
+/* The day's line stays over the stations' names, which follow the view. */
+#camp-head {
   z-index: 1;
 }
 

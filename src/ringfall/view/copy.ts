@@ -257,7 +257,7 @@ export const LOG_WORD = {
   retaken: "制圧",
 } as const;
 
-/** 今日の作戦・出撃の行名（同じ一手は同じ行名）。 */
+/** 出撃の行名（同じ一手は同じ行名）。 */
 export const PLAN_GOAL = "目的";
 
 /** 信号所に残す島の知らせの件数（2026-11-24 決定）。 */
@@ -415,7 +415,7 @@ export function jumpHome(hub: string): string {
 }
 
 /**
- * Goal / 今日の作戦 / 出撃の目的 for a rival hub (TKT-204 案 D).
+ * Goal / 出撃の目的 for a rival hub (TKT-204 案 D).
  * 【元】前線：浄水場 【案】ツバキの浄水場を攻める 【理由】野営と出撃を同じ言い方に
  */
 export function attackGoal(whoHub: string): string {

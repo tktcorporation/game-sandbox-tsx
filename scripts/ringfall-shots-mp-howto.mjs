@@ -117,7 +117,7 @@ await pg.click("#start", { force: true });
 await pg.waitForFunction(() => getComputedStyle(document.getElementById("fade")).opacity === "0", null, { timeout: 8000 }).catch(() => {});
 await pg.evaluate(() => window.advanceTime(500));
 
-// Camp with tip / 今日の作戦
+// Camp with its tip
 await snap(pg, "01-camp");
 
 // 案 E: core prompt wording (overlay — HUD clears #prompt every frame in camp).

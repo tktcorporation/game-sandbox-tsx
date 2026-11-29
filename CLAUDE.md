@@ -124,7 +124,7 @@ second click on the chosen start goes, the arrows step the choice, Tab switches 
 From the gate, a start at
 `FIRST_ENTRY` walks out where the player stands (`walkOut()`); any other start comes after a fade.
 The chosen depot is kept by the hub between departures, not in the profile. The departure goes one way, a raid of the island: another player's holding is attacked from the same node's core on the player's own island (the core's sortie below, `sim/jump.ts`), walked to in the raid. Its map rings the player's nodes whose core reaches one (`IslandMap.jumps`, the other players' colour, dashed; the raid's map too, `Hud.setJumps()`), and when the signal station pointed at a holding (`Hub.reach`, set by `Hub.revenge()`) its side names the core to set out from, or the node to take first (`#depart-reach`). The
-camp shows the day's line and a 今日の作戦 card (`Hub.today()`: 前線 with the front node to raid, 攻める with the first holding a core of the player's reaches, `sortieTopFor()`, the kit). No robot
+camp shows the day's line (`Hub.today()`: the island shield or today's loss, and the island's row) and a tip of the next hand (`nextHint()`); the 今日の作戦 card (the front node, the holding to attack, the kit: all on the departure too) was **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag). No robot
 walks into the yard (`inCamp()` in `enemies.ts`); during a raid they see and shoot into it as
 anywhere. Walking back into it during a raid, after `HOME.away` seconds outside and with no robot
 fighting the player within `DEPOT.safe`, ends the raid alive with the bag (`stepHome()` in

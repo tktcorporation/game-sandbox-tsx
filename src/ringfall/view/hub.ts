@@ -40,7 +40,7 @@ export function frontPickFor(p: Profile, from: { x: number; z: number } = CAMP.w
 }
 
 /**
- * First sessions name 核 · 制圧 on the next hand / 今日の作戦,
+ * First sessions name 核 · 制圧 on the next hand,
  * until the player holds a node.
  */
 export function teachFrontCapture(p: Profile): boolean {
@@ -1245,40 +1245,14 @@ export class Hub {
     return nextHandFor(this.profile);
   }
 
-  /**
-   * The camp's 今日の作戦 card and its line of the day: the day and the row of the six nodes;
-   * then the node to go for and the kit.
-   */
-  today(): { head: string; row: string; plan: [string, string][] } {
+    /** The camp's day: the island shield's timer or today's loss (no count of days: a day is the calendar's), and the island's row. */
+  today(): { head: string; row: string } {
     const p = this.profile;
     const now = Date.now();
     const remain = shieldRemainingMs(p.outerGuard, now);
     const guard = guardOn(p.outerGuard, now);
-    // The island shield's timer and/or today's loss (no count of days: a day is the calendar's).
-    const headParts: string[] = [];
-    if (remain > 0) headParts.push(shieldLine(remain));
-    else if (guard.lost > 0) headParts.push(lostTodayLine(guard.lost, OUTER_GUARD.lossCap));
-    const head = headParts.join(" · ");
-    const pick = this.frontPick();
-    // Each value is HTML: marks, and names escaped here.
-    const rival = sortieTopFor(p);
-    const plan: [string, string][] = [
-      // The front node to raid (first sessions name 核 · 制圧 on it), then the holding a core of the player's reaches.
-      [
-        TERM.front,
-        pick
-          ? teachFrontCapture(p)
-            ? `${esc(pick.name)} · ${TERM.captureCore}`
-            : esc(pick.name)
-          : "—",
-      ],
-      ...(rival ? [[TERM.attack, `${flagIcon(SIDE.rival)}${esc(rival.title)}`] as [string, string]] : []),
-      ["装備", this.kitMarks()],
-    ];
-    if (remain > 0 || guard.lost > 0) {
-      plan.push([TERM.shielding, remain > 0 ? esc(shieldLine(remain)) : esc(lostTodayLine(guard.lost, OUTER_GUARD.lossCap))]);
-    }
-    return { head, row: nodeRow(islandHolds(p)), plan };
+    const head = remain > 0 ? shieldLine(remain) : guard.lost > 0 ? lostTodayLine(guard.lost, OUTER_GUARD.lossCap) : "";
+    return { head, row: nodeRow(islandHolds(p)) };
   }
 
   render() {
