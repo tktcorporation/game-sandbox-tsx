@@ -6,6 +6,7 @@
  * as the hover text.
  */
 import { MODS, type ModKind } from "../sim/config";
+import { TERM } from "./copy";
 
 type Form = "less" | "more" | "times" | "plus" | "none";
 
@@ -24,14 +25,14 @@ const GIST: Record<ModKind, { what: string; form: Form; when?: string }> = {
   jolt: { what: "よろめき", form: "more" },
   lock: { what: "照準の吸い付き", form: "times" },
   stalker: { when: "背後", what: "威力", form: "more" },
-  capacitor: { what: "アーク", form: "less" },
-  surge: { what: "離脱ジャンプ", form: "more" },
+  capacitor: { what: TERM.tactical, form: "less" },
+  surge: { what: TERM.leap, form: "more" },
   sponge: { what: "欠片のシールド", form: "times" },
   mender: { what: "自然回復", form: "times" },
   stride: { what: "速さ", form: "more" },
   stock: { what: "反動", form: "less" },
   slipstream: { when: "背後か奇襲で撃破", what: "速さ", form: "more" },
-  recharge: { when: "滑りか空中で撃破", what: "アーク", form: "none" },
+  recharge: { when: "滑りか空中で撃破", what: TERM.tactical, form: "none" },
   reloader: { when: "背後か奇襲で撃破", what: "装填", form: "none" },
 };
 

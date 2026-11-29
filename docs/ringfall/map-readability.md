@@ -9,7 +9,7 @@
 | Clash of Clans / Into the Breach | 開いた瞬間に対象が枠に収まる（fit-to-content）と、端の余白 |
 | Slay the Spire / FTL | 全体が一目で見える初期表示（出撃・全体表示） |
 | Pokémon GO | ピンチとホイールのズーム、ドラッグのパン、フィットより外へは出さない限界 |
-| アークナイツ / Into the Breach | 画面外の目標への端矢印 |
+| 電撃ナイツ / Into the Breach | 画面外の目標への端矢印 |
 | （共通） | セーフエリアと UI が重ならない余白。大きな作り直しより見切れと狭さを消す |
 
 ## 初期表示

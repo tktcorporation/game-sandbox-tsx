@@ -211,6 +211,19 @@ addEventListener("keydown", (e) => {
     hub.close();
     return;
   }
+  // Esc pauses whether or not the browser freed the pointer for it (a sandboxed frame never locks it,
+  // and some do not free it on Esc): the open map closes first, and paused, Esc goes back into the
+  // game. The Esc that freed the pointer has paused already (pointerlockchange) and goes no further.
+  if (e.code === "Escape" && performance.now() - unlockedAt > 400 && (running || camping)) {
+    if ($("hud").classList.contains("map-open")) hud.toggleMap(false);
+    else if (paused) $("resume").click();
+    else {
+      setPaused(true);
+      if (paused && document.pointerLockElement) document.exitPointerLock();
+    }
+    e.preventDefault();
+    return;
+  }
   // F aims on its own key, for trackpads that cannot hold the right button while clicking to fire.
   if (bound("aim", e.code) && adsMode === "toggle" && running && !paused) adsLatch = !adsLatch;
   // The map opens over the game straight from the key, whoever is at the controls.
@@ -1148,8 +1161,11 @@ function setPaused(on: boolean) {
   if (on) fire = ads = adsLatch = false;
 }
 
+/** When the pointer was last freed: the Esc that freed it is the browser's, which already paused. */
+let unlockedAt = -Infinity;
 document.addEventListener("pointerlockerror", () => (noLock = true));
 document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement !== stage) unlockedAt = performance.now();
   // The raid map unlocks the pointer so wheel/drag work; do not treat that as a pause.
   if ($("hud").classList.contains("map-open")) return;
   // 起動時の一枚: ポインタを外しても pause にしない（campFrozen にも awaySheetOpen を含めている）。

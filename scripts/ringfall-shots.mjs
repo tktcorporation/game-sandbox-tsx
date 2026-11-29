@@ -2229,7 +2229,7 @@ if (part("rules")) for (const phone of [false, true]) {
   // The bag's slots: the pouch's, outlined in its colour, hold what it would keep.
   await pg.evaluate(() => window.ringfallBag(["drive", "board", "parts", "parts", "gyro"]));
   await pg.evaluate(() => window.advanceTime(100));
-  const cells = await pg.evaluate(() => ({ pouch: document.querySelectorAll("#obj-bag .bag-cells i.p").length, kept: document.querySelectorAll("#obj-bag .bag-cells i.k").length }));
+  const cells = await pg.evaluate(() => ({ pouch: document.querySelectorAll(".bp-head .bag-cells i.p").length, kept: document.querySelectorAll(".bp-head .bag-cells i.k").length }));
   if (cells.pouch !== 3 || cells.kept < 1) errors.push(`${why}: the bag's slots read ${JSON.stringify(cells)}`);
   await pg.locator("#objective").screenshot({ path: name("2-pouch-bag") });
   // The flare: its mark by the plateau's pickup and on the tall buildings, then its smoke from 140 m off.

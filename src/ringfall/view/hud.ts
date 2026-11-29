@@ -223,6 +223,11 @@ export class Hud {
   }
 
   constructor() {
+    // The abilities' names (copy.ts): on the ring by Q and on the phone's buttons.
+    $("ab-tac-name").textContent = TERM.tactical;
+    $("t-tac-name").textContent = TERM.tactical;
+    $("t-tac").setAttribute("aria-label", TERM.tactical);
+    $("t-ult").setAttribute("aria-label", TERM.leap);
     $("map-close").addEventListener("click", () => this.toggleMap(false));
     $("minimap").addEventListener("click", () => this.toggleMap(true));
     $("map-zoom").addEventListener("click", () => this.toggleMapView());
@@ -430,14 +435,14 @@ export class Hud {
       }
       case "kill":
         if (e.ally) {
-          this.toast(`${ALLY.name}が撃破`, 0);
+          this.toast(`${ALLY.name}が 1 体倒した`, 0);
           break;
         }
         this.hitT = 0.4;
         $("hitmark").className = "kill";
         break;
       case "allyDown":
-        this.banner(`${ALLY.name}がダウン`);
+        this.banner(`${ALLY.name}が倒れた`, isTouch() ? "そばで「使う」で起こす" : "そばで E で起こす");
         break;
       case "allyUp":
         this.toast(e.by === "player" ? `${ALLY.name}を起こした` : `${ALLY.name}が起き上がった`, 1);
@@ -526,10 +531,10 @@ export class Hud {
         this.toast(`${eyeIcon("currentColor", true)}見失わせた`, 1);
         break;
       case "tacticalMiss":
-        this.toast(`${crossIcon()}アーク`, 0);
+        this.toast(`${crossIcon()}${TERM.tactical}`, 0);
         break;
       case "leapBlocked":
-        this.toast(`${crossIcon()}離脱ジャンプ`, 0);
+        this.toast(`${crossIcon()}${TERM.leap}`, 0);
         break;
       case "entryFound":
         // A way in found: the ring the map draws for it, dashed until a raid home makes it a start,
@@ -599,7 +604,7 @@ export class Hud {
         break;
       }
       case "ultReady":
-        this.toast(isTouch() ? "離脱ジャンプ" : "<kbd>Z</kbd> 離脱ジャンプ", 3);
+        this.toast(isTouch() ? TERM.leap : `<kbd>Z</kbd> ${TERM.leap}`, 3);
         break;
     }
   }
@@ -682,7 +687,7 @@ export class Hud {
     this.bag.frame(s, dt, bagCells);
     // Worth only once something is carried: an empty "回収 0" is noise on a fresh spawn.
     const worth = haulAndSentWorth(s);
-    setHtml($("obj-bag"), `バッグ ${bagCells}${bagLoad(p)}/${BAG.slots}${worth ? `<span class="worth">・回収 ${worth}</span>` : ""}`);
+    setHtml($("obj-bag"), `バッグ ${bagLoad(p)}/${BAG.slots}${worth ? `<span class="worth">・回収 ${worth}</span>` : ""}`);
     // A raid of the island has no time limit and shows no clock; a sortie's runs out, and then it ends alive.
     const left = s.sortie ? Math.max(0, s.sortie.end - s.time) : null;
     const raid = s.phase === "play" && left !== null ? `<span class="deadline">${clockIcon()}<b>${clock(left)}</b></span>` : "";
@@ -733,7 +738,7 @@ export class Hud {
     const ult = $("ab-ult");
     ult.style.setProperty("--p", String(p.ult));
     ult.className = p.ult >= 1 ? "ab ult ready" : "ab ult";
-    const ultPct = p.ult >= 1 ? "離脱" : `${Math.floor(p.ult * 100)}%`;
+    const ultPct = p.ult >= 1 ? "滑空" : `${Math.floor(p.ult * 100)}%`;
     setText($("ult-pct"), ultPct);
     $("fx-ult").style.opacity = p.leap ? "1" : "0";
     // Streaks at the edges past a sprint's speed: a slide-jump faintly, a zipline fully; calmer on a phone.
@@ -883,10 +888,10 @@ export class Hud {
     $("downed").className = p.downed > 0 ? "on" : "";
     if (p.awaitAlly) {
       const a = s.ally;
-      $("downed-sub").innerHTML = a.rescue > 0 ? `${reviveIcon()}${ALLY.name}` : `${ALLY.name} ${clockIcon()}${Math.ceil(p.downed)}`;
+      $("downed-sub").innerHTML = a.rescue > 0 ? `${reviveIcon()}${ALLY.name}が起こしている` : `${ALLY.name}が来るのを待つ ${clockIcon()}${Math.ceil(p.downed)}`;
       $("downed-bar").style.width = `${(a.rescue / reviveTime(p)) * 100}%`;
     } else {
-      $("downed-sub").textContent = "";
+      $("downed-sub").textContent = "自分で起き上がる";
       $("downed-bar").style.width = `${(1 - p.downed / PLAYER.downedTime) * 100}%`;
     }
     this.mate(s, view, w, h);
@@ -1034,12 +1039,12 @@ export class Hud {
       s.phase !== "play" || !near || worst === 0
         ? ""
         : worst === 3 && !tracked && anyLost
-          ? "見失わせた"
+          ? "隠れた · 探されている"
           : worst === 3
-            ? "交戦"
+            ? "見つかった"
             : worst === 2
-              ? "警戒"
-              : "見られている";
+              ? "探されている"
+              : "見つかりそう";
     setHtml(st, word ? `${eyeIcon("currentColor", worst === 3 && !tracked && anyLost)}${word}` : "");
     st.className = worst === 3 && !tracked && anyLost ? "lost" : worst === 3 ? "engaged" : worst === 2 ? "alert" : "";
     // Calm fold (ux-design Round 8): primary step stays; exits / stealth already empty when quiet.
@@ -1124,7 +1129,7 @@ export class Hud {
       tag.style.left = `${x}px`;
       tag.style.top = `${y}px`;
       tag.className = down ? "down" : "";
-      $("mate-tag-sub").textContent = down ? (a.helped > 0 ? `${Math.floor((a.helped / helpTime(s.player)) * 100)}%` : `ダウン ${Math.round(d)}m`) : `${Math.round(d)}m`;
+      $("mate-tag-sub").textContent = down ? (a.helped > 0 ? `${Math.floor((a.helped / helpTime(s.player)) * 100)}%` : `倒れた ${Math.round(d)}m`) : `${Math.round(d)}m`;
     }
   }
 

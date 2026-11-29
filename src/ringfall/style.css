@@ -1390,6 +1390,19 @@ body.touch .mate-bars {
 .keys kbd {
   margin-right: 0;
 }
+/* What a key does, after its name, where the name alone does not say. */
+.keys li small {
+  margin-left: 0.4em;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The pause screen's list under its own head, apart from the button back into the game. */
+.keys-head {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
 /* The camp's pause lists only what works in the camp: walking, looking, jumping, crouching, the use key. */
 body.camp #pause .keys .raid {
   display: none;
@@ -3963,28 +3976,6 @@ body.touch #obj-raid .short {
 }
 
 /* --- rules shown by shape and colour (docs/ringfall/island-v2.md, 見せ方) */
-
-/* The HUD's bag as its slots: the pouch's slots outlined in its colour, what it would keep filled in it. */
-#obj-bag .bag-cells {
-  display: inline-flex;
-  gap: 2px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
-#obj-bag .bag-cells i {
-  width: 8px;
-  height: 12px;
-  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.4);
-}
-#obj-bag .bag-cells i.p {
-  box-shadow: inset 0 0 0 1.5px var(--pouch);
-}
-#obj-bag .bag-cells i[style] {
-  background: var(--c);
-}
-#obj-bag .bag-cells i.k {
-  background: var(--pouch);
-}
 
 /* Slot boxes: a box a slot (the pouch). */
 .boxes {

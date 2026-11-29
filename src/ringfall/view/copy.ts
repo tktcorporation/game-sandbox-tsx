@@ -45,6 +45,8 @@ export type TermId =
   | "heldHolding"
   | "watch"
   | "today"
+  | "tactical"
+  | "leap"
   | "shielding"
   | "lostToday"
   | "backToCamp"
@@ -126,6 +128,16 @@ export const TERM = {
   watch: "見る",
   /** The calendar day the player is on (glossary.md 日 / 今日). No count of days is shown. */
   today: "今日",
+  /**
+   * Q: a shock that stops the robots in front for a moment.
+   * 【元】アーク 【案】電撃 【理由】「アーク」では何が起きるか分からない（プレイヤーの声）
+   */
+  tactical: "電撃",
+  /**
+   * Z: a leap straight up and a glide away.
+   * 【元】離脱ジャンプ 【案】滑空ジャンプ 【理由】「離脱」は脱出（レイドを出る）と読める。実際は跳んで滑空する移動（プレイヤーの声）
+   */
+  leap: "滑空ジャンプ",
   /**
    * Island-wide shield after an outer hub is taken (作り順③).
    * 【元】（なし）／保護中（新規島） 【案】守り中 【理由】取られたあとの島全体の盾。新規保護と語を分けず「守り」に寄せる
@@ -240,7 +252,7 @@ export const landedIn = (region: string) => `${region}${TERM.landed}`;
  * Landing banner sub: 「タイタンは発着場（474 m）」.
  * 【元】（なし） 【案】{入手先}は{拠点}（○ m） 【理由】着地で目標までの距離
  */
-export const goalIsAt = (where: string, place: string, metres: number) => `${where}は${place}（${metres} m）`;
+export const goalIsAt = (where: string, place: string, metres: number) => (where === place ? `${place}（${metres} m）` : `${where}は${place}（${metres} m）`);
 
 /**
  * Compass mark when hunting: 「タイタン 474m」.
@@ -560,6 +572,8 @@ export const BANNED: { bad: string; keep: TermId; note: string }[] = [
   { bad: "仕返し", keep: "revenge", note: "やり返す（TKT-204 案 F）" },
   { bad: "取り返す", keep: "attack", note: "攻めるに統合（E4）" },
   { bad: "お隣", keep: "otherPlayers", note: "別プレイヤー（隣り合っている必要はない）" },
+  { bad: "アーク", keep: "tactical", note: "電撃（何が起きるかが分かる名前）" },
+  { bad: "離脱ジャンプ", keep: "leap", note: "滑空ジャンプ（脱出と読まれない）" },
   /**
    * Exact match only in lint (送る ⊂ 倉庫へ送る). 中継ボックスの「倉庫へ送る」は別 TERM.
    */
