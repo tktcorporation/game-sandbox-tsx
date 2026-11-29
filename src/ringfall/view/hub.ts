@@ -1147,7 +1147,7 @@ export class Hub {
       ? `<div class="ws-needs">${next.items
           .map(([k, n]) => {
             const ok = have(k) >= n;
-            const body = `<em style="color:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}</em><b>${Math.min(have(k), n)} / ${n}</b>`;
+            const body = `<em style="--c:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}</em><b>${Math.min(have(k), n)} / ${n}</b>`;
             return ok ? `<span class="need ok">${body}${checkIcon()}</span>` : `<button type="button" class="need short${asked === k ? " on" : ""}" data-act="src-open" data-arg="${m}" data-kind="${k}">${body}</button>`;
           })
           .join("")}<span class="need cash${p.cash >= next.cash ? " ok" : " short"}">${coinIcon()}<b>${yen(next.cash)}</b>${p.cash >= next.cash ? checkIcon() : ""}</span></div>`
@@ -1262,7 +1262,7 @@ export class Hub {
     const panel = PANELS[st];
     $("hub-title").textContent = panel.title;
     $("hub-cash").textContent = yen(p.cash);
-    $("hub-res").innerHTML = (Object.keys(VALUABLES) as ValuableKind[]).map((k) => `<span style="color:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}<b>${p.res[k]}</b></span>`).join("");
+    $("hub-res").innerHTML = (Object.keys(VALUABLES) as ValuableKind[]).map((k) => `<span style="--c:${RARITY_CSS[VALUABLES[k].rarity]}">${esc(VALUABLES[k].label)}<b>${p.res[k]}</b></span>`).join("");
     $("hub-record").textContent = `${TERM.sortie} ${p.raids} ・ 生還 ${p.extracted}`;
     // Count + capacity bar above the lists (always visible in narrow tabs too).
     $("hub-cap-strip").hidden = !panel.stash;

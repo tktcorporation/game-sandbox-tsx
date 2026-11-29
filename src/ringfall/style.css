@@ -295,9 +295,11 @@ kbd {
 #island-row:empty {
   display: none;
 }
-/* Calm raid: readable but quiet so the objective leads (ux-design I4). */
-#island-row.calm {
+/* Calm raid: the bar quiet so the objective leads (ux-design I4); its counts stay readable. */
+#island-row.calm .tug-bar,
+#island-row.calm .momentum {
   opacity: 0.42;
+  transition: opacity 0.35s ease;
 }
 /* The tug of war: the player's blue from the left, the enemy's red from the right, a segment a node. */
 .tug {
@@ -1770,6 +1772,18 @@ body.touch #hub-close kbd {
   align-items: baseline;
   gap: 12px;
   font-size: 13px;
+}
+.hub-res span {
+  color: var(--white);
+}
+/* Its rarity as a swatch before the name: the name itself stays light enough to read on the plate. */
+.hub-res span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  background: var(--c);
 }
 .hub-res b {
   margin-left: 4px;
@@ -4799,7 +4813,7 @@ body.touch .bag-card:nth-last-child(n + 3) {
   border: 0;
   border-radius: 0;
   background: var(--own);
-  color: var(--white);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 800;
   box-shadow: none;
@@ -4873,6 +4887,13 @@ body.touch .bag-card:nth-last-child(n + 3) {
 .island-news em.own {
   color: var(--white);
   background: rgb(var(--own-rgb) / 0.7);
+}
+/* On a phone the small buttons in a line of text take a finger. */
+body.touch .island-news .revenge,
+body.touch #hub .attack-line .watch,
+body.touch #hub .ws-card .src-map,
+body.touch #hub .ws-card .src-goal {
+  min-height: 40px;
 }
 /* やり返す (TKT-204 案 F): 島の知らせ / 起動時の一枚 */
 .island-news .revenge,
@@ -5286,7 +5307,12 @@ body:has(#depart:not([hidden])) #touch {
   font-weight: 800;
 }
 .ws-needs .need em {
+  padding-left: 6px;
+  border-left: 3px solid var(--c);
   font-style: normal;
+}
+body.touch #hub .ws-needs .need {
+  min-height: 40px;
 }
 .ws-needs .need b {
   font-family: var(--num);
