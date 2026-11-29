@@ -692,7 +692,8 @@ export interface State {
    * and POI attacked, its owner, when time runs out and how far from the core the player may walk
    * before the sortie ends. Null for a raid of the player's own island.
    */
-  sortie: { node: number; poi: number; owner: string; end: number; leave: number } | null;
+  /** `out`: seconds the player has been out of its ground in a row (`SORTIE.grace`). */
+  sortie: { node: number; poi: number; owner: string; end: number; leave: number; out: number } | null;
   /**
    * The nodes (indices) of the player's whose core a sortie may set out from (`Start.jumps`): another
    * player holds the same node on their island. The use key there pushes `sortieOut`; no rule reads it.
@@ -1105,7 +1106,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
           const node = nodeIndex(sortie.id);
           const core = NODES[node].core;
           const d = DEPOTS[depotIndex(sortie.id)];
-          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave };
+          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave, out: 0 };
         })()
       : null,
     jumps: sortie ? [] : (start.jumps ?? []).map((id) => nodeIndex(id)).filter((i) => i >= 0),

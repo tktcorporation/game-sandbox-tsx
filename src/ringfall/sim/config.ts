@@ -431,9 +431,10 @@ export const HOME = { away: 10 };
 /**
  * A sortie to a neighbour's holding (docs/ringfall/holdings-raid.md): the raid starts at the
  * holding's depot with only the owner's defence standing, and ends alive when `time` runs out or
- * the player walks `leave` metres further from the core than the depot stands.
+ * the player has stayed `grace` seconds out of its ground: more than `leave` metres further from
+ * the core than the depot stands (coming back in before then calls it off; the HUD counts it down).
  */
-export const SORTIE = { time: 300, leave: 120 };
+export const SORTIE = { time: 300, leave: 120, grace: 10 };
 
 /**
  * The front (docs/ringfall/island-v2.md): the freeable POIs are the island's nodes (`NODES`,
