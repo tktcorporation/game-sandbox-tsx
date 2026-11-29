@@ -837,16 +837,48 @@ function waterworks(): Box[] {
   ];
 }
 
-/** The workers' lodge at the harbor's foot of the pass: a terrace of bunkhouses, the canteen hall, the lodge's office and a garage. */
-function lodge(): Box[] {
-  return [
+/**
+ * The workers' lodge at the harbor's foot of the pass: a terrace of bunkhouses, the canteen hall, the
+ * lodge's office and the pass's maintenance yard; in its south-east the valley station of the
+ * ropeway that carried the crews up the mountain (`LODGE`), its bull wheel on the roof, the cable
+ * over a pylon taller than anything round it (the place's landmark) to the upper station on the crag,
+ * a cabin stopped on the way. The cable, the pylon's crossarm and the upper station stand off the
+ * ground (`loose`), so the mountain keeps its shape under them.
+ */
+const LODGE = { station: [20, 18], pylon: [18, 62, 34], upper: [20, 115, 22.6] } as const;
+function lodge(): Floors {
+  const [sx, sz] = LODGE.station;
+  const [px, pz, ph] = LODGE.pylon;
+  const [ux, uz, uy] = LODGE.upper;
+  const ground: Box[] = [
     ...compound(0, 0, 76, 64, 1.1, [{ side: "n", w: 8 }, { side: "s", at: 10, w: 6 }, { side: "e", w: 6 }, { side: "w", w: 6 }]),
     ...rowHouses(-34, -18, 4, 7, 8, 2),
     ...hall(20, -14, 22, 14, 6, { doors: [{ side: "s" }], hatches: [{ side: "w" }, { side: "n" }], windows: ["n"], columns: 6 }),
     ...tower(-20, 18, 9, 8, 3, { doors: [["e", "s"]], windows: [["w"], ["n", "e", "s", "w"], ["n", "s"]] }),
-    ...building(20, 18, 10, 7, 3.6, { doors: ["w", "n"], roof: "e" }),
-    box(4, 22, 2.5, 6, 2.2, "steel", 3),
-    box(-6, -2, 1.2, 1.2, 0.9, "crate"),
+    // The valley station, two storeys, its bull wheel on a column over the roof.
+    ...tower(sx, sz, 12, 9, 2, { doors: [["w", "n"]], windows: [["e"], ["e", "s"]] }),
+    box(sx, sz + 3, 1.2, 1.2, 8.2, "steel", 2, 2 * STOREY),
+    box(sx, sz + 3, 6.4, 6.4, 8.8, "steel", 0, 8.2),
+    // The pylon outside the south wall: an open tower with stairs to its first platforms.
+    ...lattice(px, pz, 5, 5, 3, ph),
+    // The pass's maintenance yard: a snowplough with its blade down, a grader, the grit heap and the
+    // woodpile for the bunkhouses' stoves.
+    box(6, 22, 2.5, 5, 2.2, "steel", 3), box(6, 25.3, 2.4, 1.6, 3, "steel", 3), box(6, 26.6, 3.6, 0.5, 1.2, "steel", 0),
+    box(-4, 16, 2.4, 8, 1.6, "steel", 0), box(-4, 13, 2.2, 2, 3, "steel", 0, 1.6), box(-4, 17, 3.4, 0.4, 0.6, "steel", 2, 0.1),
+    rect(28, 0, 35, 8, 0, 1, "rock", 1), rect(29, 1, 34, 7, 0, 2, "rock", 1), rect(30.5, 2, 32.5, 6, 0, 2.8, "rock", 1),
+    box(-30, 2, 6, 1.4, 1.1, "prop", PROP.pallets), box(-30, 2, 6, 1, 1.9, "prop", PROP.pallets, 1.1),
+  ];
+  // The cable from the bull wheel over the pylon's crossarm to the upper station, the cabin hung on it.
+  const off: Box[] = [
+    box(px, pz, 9, 5, ph + 1, "steel", 0, ph),
+    ...strand([sx, 8.5, sz + 6.2], [px, ph + 1.1, pz], 0.12, 2),
+    ...strand([px, ph + 1.1, pz], [ux, uy + 4, uz - 4], 0.12, 2),
+    box((px + ux) / 2, (pz + uz - 4) / 2, 2.4, 2.4, (ph + uy + 5) / 2 - 1, "steel", 0, (ph + uy + 5) / 2 - 3.6),
+    box(ux, uz, 9, 8, uy + 4, "wall", 1, uy), box(ux, uz, 10, 9, uy + 4.4, "slab", 1, uy + 4),
+  ];
+  return [
+    [LEVEL.lodge, ground],
+    [LEVEL.lodge, off, "loose"],
   ];
 }
 
@@ -6121,7 +6153,7 @@ const AUTHORED: Box[] = [
   // --- the nodes on the open ground between the areas
   ...onLevel(LEVEL.station, placeIn("station", station())),
   ...onLevel(LEVEL.waterworks, placeIn("waterworks", waterworks())),
-  ...onLevel(LEVEL.lodge, placeIn("lodge", lodge())),
+  ...onFloors(AREA.lodge[0], AREA.lodge[1], lodge()),
   ...onLevel(LEVEL.cannery, placeIn("cannery", cannery())),
   ...onLevel(LEVEL.coldstore, placeIn("coldstore", coldstore())),
   // --- the machine city
