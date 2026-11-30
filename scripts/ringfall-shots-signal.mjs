@@ -80,6 +80,24 @@ export async function signalShots({ browser, port, out, errors }) {
   // No other players' islands are listed, and no code is typed: those to attack are found from the departure and the cores.
   if (await pg.evaluate(() => !!document.querySelector("#hub-exped .exp-near, #exp-code"))) errors.push("signal: the station still lists other players' islands or a code to type");
   await pg.screenshot({ path: `${out}/150-signal-news.png` });
+  // The league (docs/ringfall/leagues.md): the player 55th of 60 in 銀, their trophies already pointing to 金, 3rd in 銅 the period before.
+  const end = Date.now() + (2 * 24 + 5) * 3600_000;
+  const names = ["ツバキ", "みなと", "砂丘の人", "となり", "鉄の道", "北の灯", "Raven", "しずく"];
+  const row = (rank) => ({ rank, name: names[rank % names.length] + rank, trophies: 1600 - rank * 3 });
+  const board = {
+    period: { n: 2970, start: end - 7 * 24 * 3600_000, end },
+    league: 2,
+    counts: [3, 41, 60, 18, 4, 1, 0],
+    top: Array.from({ length: 50 }, (_, k) => row(k + 1)),
+    around: [52, 53, 54, 55, 56, 57, 58].map((r) => ({ ...row(r), ...(r === 55 ? { me: true, name: "プレイヤー-0f8f" } : {}) })),
+    mine: { league: 2, rank: 55, trophies: 1435, size: 60 },
+    last: { league: 1, rank: 3, size: 38 },
+  };
+  if (!(await pg.evaluate((b) => window.ringfallLeague(b), board))) errors.push("signal: the league's board did not read");
+  const rows = await pg.evaluate(() => document.querySelectorAll("#hub-league .lg-row").length);
+  if (rows !== 57) errors.push(`signal: the league lists ${rows} rows, not the top 50 and the 7 round the player`);
+  await pg.evaluate(() => document.getElementById("hub-league")?.scrollIntoView());
+  await pg.screenshot({ path: `${out}/151-signal-league.png` });
   await close();
   // The factory's panel is the factory's alone.
   await open("factory");

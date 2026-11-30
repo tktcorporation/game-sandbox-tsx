@@ -30,6 +30,7 @@ import { islandPost } from "../src/ringfall/meta/summary";
 import { defaultName, loadIdentity, parseIdentity } from "../src/ringfall/meta/identity";
 import { NEIGHBOUR_SLOTS, parseNeighbours } from "../src/ringfall/meta/neighbours";
 import { picksAreMutual, type PairPick } from "../worker/neighbour-pair";
+import { LEAGUE_PERIOD, parseBoard, periodOf } from "../src/ringfall/meta/leagues";
 
 /** D1's statement over node:sqlite: bind, then run / first / all. */
 class Statement implements DbStatement {
@@ -417,6 +418,82 @@ const count = (table: string) => Number((sqlite.prepare(`SELECT COUNT(*) AS n FR
   check(mem.get(codeA)!.holds[station] === "own", "report: A's station is not A's");
   check(bIsle.holds[station] === "foe" && bIsle.log.length === 0, `report: A's report changed B's island (station ${bIsle.holds[station]}, log ${bIsle.log.length})`);
   console.log(`report: A took its station; B's station ${bIsle.holds[station]}, B's log ${bIsle.log.length}`);
+  // A rename (POST /api/standing) reaches the island's owner record, which names the owner in others' logs, and moves nothing else.
+  const holdsBefore = JSON.stringify(mem.get(codeA)!.holds);
+  const rn = await answer({ DB: env.DB, ISLAND: ns }, post({ player: { id: idA, name: "あたらしいツバキ" }, trophies: 1000 }, "POST", "/api/standing"), T + 2000);
+  const isle = mem.get(codeA)!;
+  console.log(`rename: ${rn.status}; the island's owner now ${isle.owner.name}`);
+  check(rn.status === 200 && isle.owner.name === "あたらしいツバキ", "rename: the island's owner record kept the old name");
+  check(JSON.stringify(isle.holds) === holdsBefore, "rename: the island's holdings changed with the name");
+  check(islandOp(mem.get(codeB)!, { t: "rename", player: { id: idA, name: "x" } }, T).status === 403, "rename: another player's island took the name");
+}
+
+// --- leagues (docs/ringfall/leagues.md): a player joins the league of the trophies they had before
+// their first report of a period and keeps it to the period's end; the board ranks a league by the
+// trophies last reported in it, gives the player's place and those round it, and the last period's
+{
+  const db = new DatabaseSync(":memory:");
+  for (const f of files) db.exec(readFileSync(new URL(f, dir), "utf8"));
+  const lenv: ApiEnv = { DB: new SqliteD1(db) };
+  const p0 = periodOf(Date.UTC(2026, 10, 30, 3));
+  const at = (k: number) => p0.start + 3600_000 + k;
+  const idOf = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, "0")}`;
+  const report = (k: number, trophies: number, when: number) =>
+    answer(lenv, post({ player: { id: idOf(k), name: `p${k}` }, island: { day: 2, held: 3, enemy: 15, rival: 3, factory: 1, strength: 1, trophies } }), when);
+  // Sixty players at 1300 to 1359 (銀); one more who came in at 1000 (銅) and has since reached 1500.
+  for (let k = 0; k < 60; k++) await report(k, 1300 + k, at(k));
+  await report(99, 1000, at(100));
+  await report(99, 1500, at(101));
+  const board = async (id: string | null, q: string, when = at(200)) => {
+    const res = await handleApi(new Request(BASE + "/api/league" + q, { headers: id ? { authorization: `Bearer ${id}` } : {} }), lenv, when);
+    return parseBoard(res ? await res.json() : null);
+  };
+  const mine = await board(idOf(99), "?band=2");
+  console.log(`leagues: counts ${mine?.counts.join(",")}; the late riser in ${mine?.mine?.league} at ${mine?.mine?.rank}/${mine?.mine?.size}`);
+  check(!!mine && mine.counts[2] === 60 && mine.counts[1] === 1, "leagues: the counts by league are not 60 in 銀 and 1 in 銅");
+  check(mine?.mine?.league === 1 && mine.league === 1 && mine.mine.rank === 1 && mine.mine.trophies === 1500, "leagues: a player who rose within the period moved league before its end");
+  const silver = await board(idOf(5), "?band=2");
+  check(!!silver && silver.top.length === LEAGUE_PERIOD.top && silver.top[0]!.trophies === 1359 && silver.top[0]!.rank === 1, "leagues: the top is not the 50 best by trophies");
+  check(silver?.mine?.rank === 55 && silver.around.length === LEAGUE_PERIOD.around * 2 + 1 && silver.around.some((r) => r.me && r.rank === 55), "leagues: the player's place and those round it are not given");
+  check(!JSON.stringify(silver).includes(idOf(5)), "leagues: a player's id left the server");
+  const other = await board(idOf(99), "?band=1&league=2");
+  check(other?.league === 2 && other.mine?.league === 1 && other.around.length === 0, "leagues: another league could not be looked at");
+  const stranger = await board(null, "?band=3");
+  check(stranger?.league === 3 && stranger.mine === null && stranger.top.length === 0, "leagues: a player with no league did not see their trophies' league");
+  // The next period: the riser joins 銀 by the trophies they now have, and their last period is kept.
+  const n1 = p0.end + 3600_000;
+  await report(99, 1510, n1);
+  const next = await board(idOf(99), "?band=2", n1 + 1);
+  console.log(`leagues: next period ${next?.period.n}; the riser in ${next?.mine?.league}; last ${JSON.stringify(next?.last)}`);
+  check(next?.period.n === p0.n + 1 && next.mine?.league === 2 && next.mine.trophies === 1510, "leagues: the next period did not move the riser up by their trophies");
+  check(next?.last?.league === 1 && next.last.rank === 1 && next.last.size === 1, "leagues: the last period's place was not kept");
+  // The standing: a rename and the trophies now, kept for a player the server has seen only.
+  const st = await answer(lenv, post({ player: { id: idOf(99), name: "あたらしい名前" }, trophies: 1520 }, "POST", "/api/standing"), n1 + 2);
+  const named = (db.prepare("SELECT name FROM players WHERE id = ?").get(idOf(99)) as { name: string }).name;
+  const after = await board(idOf(99), "?band=2", n1 + 3);
+  check(st.status === 200 && named === "あたらしい名前" && after?.mine?.trophies === 1520, "leagues: the standing did not rename the player or move their trophies");
+  await answer(lenv, post({ player: { id: idOf(500), name: "だれ" }, trophies: 1200 }, "POST", "/api/standing"), n1 + 4);
+  check(Number((db.prepare("SELECT COUNT(*) AS n FROM players WHERE id = ?").get(idOf(500)) as { n: number }).n) === 0, "leagues: the standing kept a player the server had not seen");
+  // Ties in trophies and time: the rank and the board's rows agree, and one past the top still sees those round them.
+  {
+    const tdb = new DatabaseSync(":memory:");
+    for (const f of files) tdb.exec(readFileSync(new URL(f, dir), "utf8"));
+    const tenv: ApiEnv = { DB: new SqliteD1(tdb) };
+    const t = p0.start + 7200_000;
+    for (let k = 0; k < 60; k++)
+      await answer(tenv, post({ player: { id: idOf(1000 + k), name: `t${k}` }, island: { day: 2, held: 3, enemy: 15, rival: 3, factory: 1, strength: 1, trophies: 1300 } }), t);
+    const last = idOf(1059);
+    const res = await handleApi(new Request(BASE + "/api/league?band=2", { headers: { authorization: `Bearer ${last}` } }), tenv, t + 1);
+    const tb = parseBoard(res ? await res.json() : null);
+    const shown = [...(tb?.top ?? []), ...(tb?.around ?? [])].find((r) => r.me);
+    console.log(`leagues: sixty tied, the last id ranks ${tb?.mine?.rank}, shown at ${shown?.rank}`);
+    check(tb?.mine?.rank === 60 && shown?.rank === 60, "leagues: with trophies and time tied, the rank and the board's row disagree");
+  }
+  const bad = await answer(lenv, post(null, "GET", "/api/league?league=9"), n1);
+  check(bad.status === 400, "leagues: a league out of range was not refused");
+  const none = await answer({}, post(null, "GET", "/api/league"));
+  check(none.status === 202, "leagues: with no database the board did not answer 202");
+  check(periodOf(p0.start).n === p0.n && periodOf(p0.end - 1).n === p0.n && new Date(p0.start + 9 * 3600_000).getUTCDay() === 1, "leagues: a period does not start on a Monday at midnight in Japan");
 }
 
 if (errors.length) {

@@ -7,7 +7,7 @@
  * Lint: `npm run lint:ringfall-copy` — fails on banned synonyms and on raw
  * literals of TERM / PHRASE values outside this file and the allowlist.
  */
-import { leagueOf } from "../meta/trophies";
+import { LEAGUE, leagueOf } from "../meta/trophies";
 
 /** Stable ids for player-facing place / action terms (one concept = one id). */
 export type TermId =
@@ -64,6 +64,13 @@ export type TermId =
   | "island"
   | "trophy"
   | "league"
+  | "leagueRank"
+  | "period"
+  | "nextPeriod"
+  | "lastPeriod"
+  | "playerName"
+  | "changeName"
+  | "decide"
   | "organize"
   | "broughtHome"
   | "putInWarehouse"
@@ -184,6 +191,21 @@ export const TERM = {
    * 【元】（なし） 【案】リーグ 【理由】帯の名前の見出し。数値帯は trophies.leagueOf
    */
   league: "リーグ",
+  /** A place in a league's order. */
+  leagueRank: "順位",
+  /**
+   * The days a league lasts (docs/ringfall/leagues.md).
+   * 【元】（なし） 【案】期間 【理由】リーグの区切り。シーズンと呼ぶとリセットに読める
+   */
+  period: "期間",
+  /** The league the trophies now point to, for the next period. */
+  nextPeriod: "次の期間",
+  /** The league and place of the period before. */
+  lastPeriod: "前の期間",
+  /** The name other players see. */
+  playerName: "名前",
+  changeName: "変える",
+  decide: "決める",
   /**
    * Post-raid stash tidy (モンハンの報酬画面にあたる).
    * 【元】（なし） 【案】倉庫の整理 【理由】倉庫・倉庫の棚と同じ語でつなぐ
@@ -370,8 +392,9 @@ export function trophyLine(before: number, after: number, gained = 0, lost = 0, 
  * Trophy header label with league band (day-1 surface).
  * 【元】トロフィー 【案】トロフィー · 銅 【理由】リーグ帯を常時見せる（開始 1000＝銅）
  */
-export function trophyHead(trophies: number): string {
-  return `${TERM.trophy} · ${leagueOf(trophies).name}`;
+export function trophyHead(trophies: number, league?: number | null): string {
+  // The league joined for the period when the server has told it, else the trophies' band.
+  return `${TERM.trophy} · ${league != null ? (LEAGUE[league]?.name ?? leagueOf(trophies).name) : leagueOf(trophies).name}`;
 }
 
 /** 島の知らせの控え: 新しい行を先頭に足し、最新 NEWS_KEEP 件だけ残す。 */
@@ -510,7 +533,7 @@ export function lostTodayLine(lost: number, cap: number): string {
  * 【元】（なし） 【案】リーグ · 銅 → 銀 【理由】昇格・降格が一目で分かる
  */
 export function leagueChangeLine(from: string, to: string): string {
-  return `${TERM.league} · ${from} → ${to}`;
+  return `${TERM.nextPeriod} · ${from} → ${to}${TERM.league}`;
 }
 
 /**
@@ -631,3 +654,16 @@ export const PENDING_SYNONYMS: { bad: string; keep: TermId; note: string }[] = [
 
 /** TERM + PHRASE string values, longest first — for lint. */
 export const COPY_VALUES = [...Object.values(TERM), ...Object.values(PHRASE)].sort((a, b) => b.length - a.length);
+
+/** A league's name as a heading: 銀リーグ. */
+export const leagueTitle = (name: string) => `${name}${TERM.league}`;
+
+/** A place in a league: 12位 / 48. */
+export const rankLine = (rank: number, size: number) => `${rank}位 / ${size}`;
+
+/** The time left in the period: 残り 3日 5時間, or 残り 5時間 on its last day. */
+export function periodLeft(ms: number): string {
+  const h = Math.max(0, Math.floor(ms / 3600000));
+  const d = Math.floor(h / 24);
+  return d > 0 ? `残り ${d}日 ${h % 24}時間` : `残り ${h}時間`;
+}

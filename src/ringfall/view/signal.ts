@@ -3,7 +3,8 @@
  * 開くたびに自分の島をサーバーと同期し、届いた知らせを hub へ渡す。攻める相手はここでは探さない:
  * 出撃地図の輪とレイド中の核（sim/jump.ts）、攻められた記録の「やり返す」から行く。
  */
-import { syncOwn, takeReport, takeSync } from "../island-net";
+import { cachedLeague, syncOwn, takeReport, takeSync } from "../island-net";
+import { periodOf } from "../meta/leagues";
 import type { IslandLogEntry } from "../meta/island-sync";
 import { errorText } from "../meta/island-errors";
 import { type Profile } from "../meta/profile";
@@ -82,7 +83,7 @@ export class SignalPanel {
     const c = this.conn;
     // Trophy is the signal station's primary ranking readout: large number first.
     const tropN = p.trophies ?? 0;
-    const trop = `<div class="exp-trophy"><small>${trophyHead(tropN)}</small><b>${tropN}</b></div>`;
+    const trop = `<div class="exp-trophy"><small>${trophyHead(tropN, cachedLeague(periodOf(Date.now()).n))}</small><b>${tropN}</b></div>`;
     // 作り順③: island shield / loss cap under the trophy (protected state + remaining time).
     const now = Date.now();
     const remain = shieldRemainingMs(p.outerGuard, now);
