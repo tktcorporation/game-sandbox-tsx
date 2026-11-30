@@ -167,7 +167,7 @@ async function priorTrophies(db: Db, player: string): Promise<number | null> {
 /**
  * The player's standing in this period's league (docs/ringfall/leagues.md): on their first report of
  * the period they join the league of `from` (the trophies they had before it), which holds to the
- * period's end; each report keeps the trophies they now have. Before the league migration ran nothing
+ * period's end; each report keeps the trophies they now have. Ties go to who reported first, then to the lower id, the same in a rank and in the board. Before the league migration ran nothing
  * is kept and nothing fails.
  */
 async function joinLeague(db: Db, player: string, from: number, trophies: number, now: number) {
@@ -221,10 +221,10 @@ async function rankIn(db: Db, period: number, player: string): Promise<{ league:
   const r = (
     await db
       .prepare(
-        "SELECT (SELECT COUNT(*) FROM league_members WHERE period = ?1 AND league = ?2 AND (trophies > ?3 OR (trophies = ?3 AND updated_at < ?4))) AS above, " +
+        "SELECT (SELECT COUNT(*) FROM league_members WHERE period = ?1 AND league = ?2 AND (trophies > ?3 OR (trophies = ?3 AND (updated_at < ?4 OR (updated_at = ?4 AND player_id < ?5))))) AS above, " +
           "(SELECT COUNT(*) FROM league_members WHERE period = ?1 AND league = ?2) AS size",
       )
-      .bind(period, me.league, me.trophies, me.at)
+      .bind(period, me.league, me.trophies, me.at, player)
       .all<{ above: number; size: number }>()
   ).results[0]!;
   return { league: me.league, rank: r.above + 1, trophies: me.trophies, size: r.size };
@@ -259,7 +259,7 @@ async function board(env: ApiEnv, url: URL, player: string | null, now: number):
         await db
           .prepare(
             "SELECT p.name AS name, m.trophies AS trophies, m.player_id = ?3 AS me FROM league_members m JOIN players p ON p.id = m.player_id " +
-              "WHERE m.period = ?1 AND m.league = ?2 ORDER BY m.trophies DESC, m.updated_at ASC LIMIT ?4 OFFSET ?5",
+              "WHERE m.period = ?1 AND m.league = ?2 ORDER BY m.trophies DESC, m.updated_at ASC, m.player_id ASC LIMIT ?4 OFFSET ?5",
           )
           .bind(period.n, league, player ?? "", limit, offset)
           .all<{ name: string; trophies: number; me: number }>()

@@ -35,6 +35,11 @@ export class LeaguePanel {
     void this.read(true);
   }
 
+  /** The trophies moved while the station is open (the island's sync): sent again and the board read anew, on the league shown. */
+  resend() {
+    void this.read(true);
+  }
+
   cancel() {
     this.ask++;
   }
