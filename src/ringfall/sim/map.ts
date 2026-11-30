@@ -5804,7 +5804,7 @@ const QUAY_CRANES = [-40, 46] as const;
  * reaching out north over the old sea floor and back over the yard, and the A-frame holding it
  * by its stays. With `stair` an open stair tower beside its east legs climbs to the deck.
  */
-function quayCrane(cx: number, stair: boolean): Box[] {
+function quayCrane(cx: number, stair: boolean, raised = false): Box[] {
   const out: Box[] = [];
   const [zs, zn, deck] = [-43, -57, 34];
   for (const x of [cx - 9, cx + 9]) {
@@ -5819,6 +5819,14 @@ function quayCrane(cx: number, stair: boolean): Box[] {
     out.push(...lattice(cx + 13, -50, 6, 6, 10, deck + 4, ["w"]));
   }
   out.push(box(cx - 3, -50, 9, 9, deck + 6, "steel", 3, deck));
+  if (raised) {
+    // Its boom left raised, as a crane stands idle: the back reach over the yard, the boom
+    // itself standing up over the sea floor from its hinge, held by its stay.
+    out.push(rect(cx - 1.6, -46, cx + 1.6, -34, 40, 42.4, "steel", 3));
+    out.push(...strand([cx, 42.4, -46], [cx, 96, -58], 3, 3));
+    out.push(box(cx, -50, 2, 2, 58, "steel", 3, 42.4), ...strand([cx, 58, -50], [cx, 84, -55], 0.3, 2), ...strand([cx, 58, -50], [cx, 42.4, -36], 0.3, 2));
+    return out;
+  }
   out.push(rect(cx - 1.6, -110, cx + 1.6, -34, 40, 42.4, "steel", 3));
   out.push(box(cx, -50, 2, 2, 58, "steel", 3, 42.4), ...strand([cx, 58, -50], [cx, 42.4, -104], 0.3, 2), ...strand([cx, 58, -50], [cx, 42.4, -36], 0.3, 2));
   return out;
@@ -5841,22 +5849,34 @@ function yard(): Box[] {
     bays.forEach((x, i) =>
       rows.flat().forEach((z, r) => {
         const n = STACK[(b * 5 + i * 3 + r * 7) % STACK.length];
-        for (let k = 0; k < n; k++) out.push(box(x, z, 12.2, 2.5, 2.6 * (k + 1), "container", (b + i + r + k) % 3, 2.6 * k));
+        // The ring's fall shook the stacks: the top box of each slid along its bay, by its own amount.
+        const slid = ((b * 4 + i * 5 + r * 3) % 7 - 3) * 0.45;
+        for (let k = 0; k < n; k++) out.push(box(x + (k === n - 1 && n > 1 ? slid : 0), z, 12.2, 2.5, 2.6 * (k + 1), "container", (b + i + r + k) % 3, 2.6 * k));
       }),
     ),
   );
   // The island down the main lane: two rows, one or two high.
+  // The island down the main lane: two rows, one or two high, and in the middle a pair of
+  // 20-foot boxes where a 40-foot one stood.
   [-12.8, 0, 12.8].forEach((x, i) => [-1.3, 1.3].forEach((z, r) => {
     const n = (i + r) % 2 === 0 ? 2 : 1;
-    for (let k = 0; k < n; k++) out.push(box(x, z, 12.2, 2.5, 2.6 * (k + 1), "container", (i + r + k + 1) % 3, 2.6 * k));
+    if (i === 1 && r === 0) {
+      out.push(box(x - 3.1, z, 6, 2.5, 2.6, "container", 2), box(x + 3.4, z, 6, 2.5, 2.6, "container", 0), box(x + 3.1, z, 6, 2.5, 5.2, "container", 1, 2.6));
+      return;
+    }
+    for (let k = 0; k < n; k++) out.push(box(x + (k === 1 ? (i - 1) * 0.8 : 0), z, 12.2, 2.5, 2.6 * (k + 1), "container", (i + r + k + 1) % 3, 2.6 * k));
   }));
   for (const g of GANTRIES) {
     const crane = gantry(g.x, Math.min(g.z0, g.z1), Math.max(g.z0, g.z1), CRANE, g.cab);
     // The helper climbs from its north end; a gantry climbed from the south is the same, mirrored.
     out.push(...(g.z0 < g.z1 ? crane : crane.map((b) => ({ ...b, z0: g.z0 + g.z1 - b.z1, z1: g.z0 + g.z1 - b.z0 }))));
   }
-  QUAY_CRANES.forEach((x, i) => out.push(...quayCrane(x, i === QUAY_CRANES.length - 1)));
-  out.push(...trailer(-22, -12, 0), ...trailer(-62, 6, 2), ...trailer(34, -8, 1), ...trailer(30, 14, 2));
+  QUAY_CRANES.forEach((x, i) => out.push(...quayCrane(x, i === QUAY_CRANES.length - 1, i === 0)));
+  // Left in the lanes: two trailers with their boxes, one with a 20-foot box, and a flatbed
+  // emptied but for its lashing frame.
+  out.push(...trailer(-22, -12, 0), ...trailer(-62, 6, 2));
+  out.push(box(34, -8, 12.4, 2.5, 1.4, "steel", 1), box(31, -8, 6.1, 2.5, 4.0, "container", 1, 1.4), box(37.8, -8, 0.4, 2.5, 3, "steel", 2, 1.4));
+  out.push(box(30, 14, 12.4, 2.5, 1.4, "steel", 0), box(24.5, 14, 0.4, 2.5, 3, "steel", 2, 1.4), box(35.5, 14, 0.4, 2.5, 3, "steel", 2, 1.4));
   // The terminal office, and the gate house by the way in.
   out.push(...tower(-70, 0, 12, 10, 3, { scale: WORKS, doors: [["e", "s"]], windows: [["n"], ["n", "e", "s"], ["n", "e", "s"]] }));
   out.push(...building(-10, 44, 6, 4, WORKS.storey, { scale: WORKS, doors: ["e"], windows: ["s", "w"] }));
