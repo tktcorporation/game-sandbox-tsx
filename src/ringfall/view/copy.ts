@@ -20,6 +20,8 @@ export type TermId =
   | "gate"
   | "relayBox"
   | "warehouse"
+  | "ammo"
+  | "refill"
   | "islandGuard"
   | "core"
   | "front"
@@ -88,6 +90,10 @@ export const TERM = {
   gate: "門",
   relayBox: "中継ボックス",
   warehouse: "倉庫",
+  /** The rounds a gun fires, of three kinds (`AMMO`, glossary 弾). */
+  ammo: "弾",
+  /** Buying the next raid's rounds up to the cap at the shelves (glossary 補充). */
+  refill: "補充",
   islandGuard: "島の守り",
   core: "核",
   front: "前線",
@@ -211,6 +217,8 @@ export const TERM = {
 
 /** Full live phrases built from TERM. */
 export const PHRASE = {
+  /** The magazine is empty and no rounds of its kind are carried. */
+  outOfAmmo: "弾切れ",
   nextWorkshopRaise: `${TERM.nextHand}${TERM.workshop} · ${TERM.raiseLevel}`,
   nextFactoryRaise: `${TERM.nextHand}${TERM.factory} · ${TERM.raiseLevel}`,
   /** Departure opens only at the gate (車両 deleted 2026-11-24). */
@@ -224,6 +232,13 @@ export const PHRASE = {
   /** A sortie's results: the core taken, or the holding held against it. */
   sortieTaken: TERM.captureCore,
   sortieHeld: "攻めきれず",
+  /** A sortie's clock under the compass: the time left before it ends and the player is taken back; once the core is taken, what comes when it runs out. */
+  sortieLeft: "攻めの残り",
+  sortieAfter: `${TERM.captureCore}済み · 時間で戻る`,
+  /** Out of the sortie's ground: the seconds before it ends there, and the way to call it off. */
+  sortieOutside: "範囲の外 · 核の方へ戻る",
+  /** The toast a minute before a sortie ends. */
+  sortieMinute: "あと 1 分で戻る",
   factoryRaiseReady: `${TERM.factory} · ${TERM.raiseLevelReady}`,
   sideWorkshop: TERM.workshop,
   sideFactory: TERM.factory,

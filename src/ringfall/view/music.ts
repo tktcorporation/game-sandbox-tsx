@@ -95,7 +95,7 @@ const TUNES: Record<RegionId, Tune> = {
     pad: "triangle",
     bright: 0.75,
     pluck: "bell",
-    roamLevel: 1.4,
+    roamLevel: 1.05,
   },
   city: {
     bpm: 104,
@@ -106,6 +106,7 @@ const TUNES: Record<RegionId, Tune> = {
     bright: 0.85,
     pluck: "tick",
     roamPluck: [0, 2, 4, 6, 8, 10, 12, 14],
+    roamLevel: 1.38,
   },
   launch: {
     bpm: 88,
@@ -155,13 +156,13 @@ const PHRASE_LIFT: (number | null)[] = [
 ];
 
 const MOODS: Record<On, MoodDef> = {
-  title: { mix: { pad: 0.8, bass: 0.5, pluck: 0.55, lead: 0.5 }, role: "home", bass: [0, 10], pluck: [0, 3, 6, 8, 11, 14], lead: PHRASE_HOME, bright: 1400, level: 0.9 },
-  camp: { mix: { pad: 0.7, bass: 0.5, pluck: 0.6 }, role: "home", bass: [0, 10], pluck: [0, 3, 6, 8, 11, 14], bright: 1200, level: 0.9 },
-  explore: { mix: { pad: 0.45, bass: 0.6, pluck: 0.35 }, role: "roam", bass: [0, 6, 8, 14], pluck: [0, 10], bright: 700, level: 0.27 },
-  alert: { mix: { pad: 0.5, bass: 0.7, pluck: 0.3, hat: 0.5 }, role: "tense", bass: [0, 2, 4, 6, 8, 10, 12, 14], pluck: [0, 6, 12], bright: 900, level: 0.7 },
-  fight: { mix: { pad: 0.45, bass: 0.85, pluck: 0.45, kick: 0.9, snare: 0.7, hat: 0.6 }, role: "fight", bass: [0, 2, 3, 6, 8, 10, 11, 14], pluck: [0, 3, 6, 8, 11, 14], bright: 1100, level: 0.5 },
-  extract: { mix: { pad: 0.7, bass: 0.7, pluck: 0.55, lead: 0.45, kick: 0.5, hat: 0.4 }, role: "lift", bass: [0, 4, 8, 12], pluck: [0, 2, 4, 6, 8, 10, 12, 14], lead: PHRASE_LIFT, bright: 1600, level: 0.85 },
-  result: { mix: { pad: 0.8, pluck: 0.4, bass: 0.4 }, role: "rest", bass: [0], pluck: [0, 6, 12], bright: 1000, level: 1 },
+  title: { mix: { pad: 0.8, bass: 0.4, pluck: 0.6, lead: 0.6 }, role: "home", bass: [0, 10], pluck: [0, 3, 6, 8, 11, 14], lead: PHRASE_HOME, bright: 2000, level: 0.9 },
+  camp: { mix: { pad: 0.7, bass: 0.4, pluck: 0.65 }, role: "home", bass: [0, 10], pluck: [0, 3, 6, 8, 11, 14], bright: 1800, level: 0.9 },
+  explore: { mix: { pad: 0.55, bass: 0.45, pluck: 0.5 }, role: "roam", bass: [0, 6, 8, 14], pluck: [0, 6, 10], bright: 1300, level: 0.52 },
+  alert: { mix: { pad: 0.55, bass: 0.55, pluck: 0.4, hat: 0.6 }, role: "tense", bass: [0, 2, 4, 6, 8, 10, 12, 14], pluck: [0, 6, 12], bright: 1500, level: 0.7 },
+  fight: { mix: { pad: 0.5, bass: 0.7, pluck: 0.55, kick: 0.8, snare: 0.8, hat: 0.7 }, role: "fight", bass: [0, 2, 3, 6, 8, 10, 11, 14], pluck: [0, 3, 6, 8, 11, 14], bright: 2000, level: 0.8 },
+  extract: { mix: { pad: 0.7, bass: 0.55, pluck: 0.6, lead: 0.6, kick: 0.5, hat: 0.5 }, role: "lift", bass: [0, 4, 8, 12], pluck: [0, 2, 4, 6, 8, 10, 12, 14], lead: PHRASE_LIFT, bright: 2400, level: 0.85 },
+  result: { mix: { pad: 0.8, pluck: 0.5, bass: 0.35 }, role: "rest", bass: [0], pluck: [0, 6, 12], bright: 1600, level: 1 },
 };
 
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
@@ -337,14 +338,17 @@ export class Music {
 
   private pad(type: OscillatorType, f: number, t: number, len: number) {
     // A triangle is far quieter than a sawtooth at the same gain.
-    const vol = type === "triangle" ? 0.06 : 0.03;
+    const vol = type === "triangle" ? 0.1 : 0.05;
     this.osc(type, f, t, len, this.padTone, vol, 0.5, 0.9, -7);
     this.osc(type, f, t, len, this.padTone, vol, 0.5, 0.9, 7);
   }
 
   private bass(f: number, t: number, len: number) {
-    this.osc("sine", f, t, len, this.out.bass, 0.32, 0.01, 0.12);
-    this.osc("triangle", f * 2, t, len * 0.7, this.out.bass, 0.08, 0.01, 0.08);
+    // The root under the mix and its octave and a soft sawtooth's harmonics over it, so a phone's
+    // speaker (which drops the root) still hears the line.
+    this.osc("sine", f, t, len, this.out.bass, 0.17, 0.01, 0.12);
+    this.osc("triangle", f * 2, t, len * 0.7, this.out.bass, 0.1, 0.01, 0.08);
+    this.osc("sawtooth", f * 2, t, len * 0.5, this.out.bass, 0.025, 0.01, 0.06);
   }
 
   private pluck(kind: Tune["pluck"], f: number, t: number, vel: number) {
@@ -378,8 +382,10 @@ export class Music {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.frequency.setValueAtTime(140, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-    this.env(g, t, 0.5, 0.003, 0.02, 0.22);
+    o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+    this.env(g, t, 0.42, 0.003, 0.02, 0.18);
+    // The beater's click, so the kick is heard on a small speaker too.
+    this.noise(t, 0.012, "bandpass", 3200, 0.08, this.out.kick);
     o.connect(g).connect(this.out.kick);
     o.start(t);
     o.stop(t + 0.5);

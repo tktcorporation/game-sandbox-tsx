@@ -181,10 +181,18 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const r = w.sortie!.leave + 5;
     const x = core.x + (dx / l) * r;
     const z = core.z + (dz / l) * r;
+    const inside = { ...w.player.pos };
     w.player.pos = { x, y: w.player.pos.y, z };
-    const left = run(w, 2);
-    const err2 = w.outcome !== "extracted" || !left.includes("sortieLeft") ? `walking off: outcome ${w.outcome}` : null;
-    out.push({ name: "leave", err: err2, line: `leave line ${Math.round(w.sortie!.leave)} m from the core` });
+    // A moment out of its ground does not end it (`SORTIE.grace`), and coming back in calls the count off.
+    run(w, 2);
+    const stayed = w.phase === "play" && w.sortie!.out > 0;
+    w.player.pos = { ...inside };
+    run(w, 1);
+    const reset = w.phase === "play" && w.sortie!.out === 0;
+    w.player.pos = { x, y: w.player.pos.y, z };
+    const left = run(w, SORTIE.grace + 1);
+    const err2 = !stayed ? "a step out of its ground ended it at once" : !reset ? "coming back in did not call the count off" : w.outcome !== "extracted" || !left.includes("sortieLeft") ? `walking off: outcome ${w.outcome}` : null;
+    out.push({ name: "leave", err: err2, line: `leave line ${Math.round(w.sortie!.leave)} m from the core, ${SORTIE.grace} s out of it to end` });
   }
 
   // none

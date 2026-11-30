@@ -1,4 +1,4 @@
-import { FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, META, MOD_KINDS, MOMENTUM, MOD_START, VALUABLES, valuableNow, type ModKind, type HealKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type FactoryCost } from "../sim/config";
+import { AMMO, AMMO_KINDS, FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, META, MOD_KINDS, MOMENTUM, MOD_START, VALUABLES, valuableNow, type ModKind, type HealKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type FactoryCost, type AmmoKind } from "../sim/config";
 import { parseAttacks, type Attack } from "./attacks";
 import { DEPOTS, ENTRIES, HOME_REGION, NODES, nodeIndex, POIS, poiIndex, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
 import { encodeSeen, type Kit, type State } from "../sim/state";
@@ -52,9 +52,15 @@ export type Item = Gear | { t: "valuable"; kind: ValuableKind };
 
 /** What persists between raids. */
 export interface Profile {
-  v: 60;
+  v: 61;
   cash: number;
   stash: Gear[];
+  /**
+   * The rounds the base holds, a count a kind (docs/ringfall/ammo.md): bought at the trader's and
+   * brought home from raids. Every raid takes them along on top of the issued rounds, up to a
+   * kind's cap (`takeKit()`), and what is left comes home only alive. v60 and older hold none.
+   */
+  ammo: Record<AmmoKind, number>;
   /** The valuables held, a count a kind: they take no stash room and the base's levels are built of them. */
   res: Res;
   raids: number;
@@ -199,6 +205,25 @@ export function withStarters(stash: Gear[]): Gear[] {
 /** The stash entries that take room (`stashCap()`): all but the starter weapons. */
 export const stashUsed = (p: Pick<Profile, "stash">) => p.stash.filter((i) => !isStarter(i)).length;
 
+/** No rounds of any kind. */
+export const emptyAmmo = (): Record<AmmoKind, number> => ({ light: 0, heavy: 0, shell: 0 });
+
+/**
+ * The rounds a raid takes of each kind: the issued ones (`AMMO.issued`) and, on top, the base's
+ * own (`Profile.ammo`) up to the kind's cap; and what of the base's stays behind.
+ */
+export function ammoFor(p: Pick<Profile, "ammo">): { carry: Record<AmmoKind, number>; left: Record<AmmoKind, number> } {
+  const carry = emptyAmmo();
+  const left = emptyAmmo();
+  for (const k of AMMO_KINDS) {
+    const own = Math.max(0, p.ammo?.[k] ?? 0);
+    const take = Math.min(own, Math.max(0, AMMO.kinds[k].cap - AMMO.issued[k]));
+    carry[k] = AMMO.issued[k] + take;
+    left[k] = own - take;
+  }
+  return { carry, left };
+}
+
 export function newProfile(seed = 1): Profile {
   const stash: Gear[] = [...starterItems(), ...META.start.weapons.map((w): Gear => ({ t: "weapon", ...w }))];
   for (const k of HEAL_KINDS) for (let i = 0; i < META.start.heals[k]; i++) stash.push({ t: "heal", kind: k });
@@ -206,9 +231,10 @@ export function newProfile(seed = 1): Profile {
   // Day-1 multiplayer surface: sea-route shores + AI footholds so 「攻める」 is not empty.
   const poiState = newIsland();
   return {
-    v: 60,
+    v: 61,
     cash: META.start.cash,
     stash,
+    ammo: emptyAmmo(),
     res: emptyRes(),
     raids: 0,
     extracted: 0,
@@ -293,6 +319,32 @@ export function sell(p: Profile, index: number): Profile {
   const i = p.stash[index];
   if (!i || isStarter(i)) return p;
   return { ...p, cash: p.cash + sellPrice(i), stash: p.stash.filter((_, n) => n !== index) };
+}
+
+/** Buys a pack of rounds of `kind` (`AMMO.kinds[kind].pack`) onto the base's count; null when it cannot be afforded. */
+export function buyAmmo(p: Profile, kind: AmmoKind): Profile | null {
+  const a = AMMO.kinds[kind];
+  const cost = a.pack * a.price;
+  if (p.cash < cost) return null;
+  return { ...p, cash: p.cash - cost, ammo: { ...(p.ammo ?? emptyAmmo()), [kind]: (p.ammo?.[kind] ?? 0) + a.pack } };
+}
+
+/** The rounds of `kind` a fill would buy (what the next raid could carry and the base lacks) and what they cost. */
+export function ammoShort(p: Pick<Profile, "ammo">, kind: AmmoKind): { n: number; cost: number } {
+  const a = AMMO.kinds[kind];
+  const n = Math.max(0, a.cap - AMMO.issued[kind] - (p.ammo?.[kind] ?? 0));
+  return { n, cost: n * a.price };
+}
+
+/**
+ * Fills the next raid's rounds of `kind` to the cap, as a tower is refilled: the rounds lacking at
+ * their price, as many as the cash pays for. Null when none can be bought.
+ */
+export function fillAmmo(p: Profile, kind: AmmoKind): Profile | null {
+  const a = AMMO.kinds[kind];
+  const n = Math.min(ammoShort(p, kind).n, Math.floor(p.cash / a.price));
+  if (n <= 0) return null;
+  return { ...p, cash: p.cash - n * a.price, ammo: { ...(p.ammo ?? emptyAmmo()), [kind]: (p.ammo?.[kind] ?? 0) + n } };
 }
 
 /** Sells one valuable of `kind` at its worth; the profile stays as it is with none held. */
@@ -435,12 +487,14 @@ export function takeKit(p: Profile, given: Loadout, from: PoiId | null = null): 
       }
     });
   }
+  const rounds = ammoFor(p);
   const kit: Kit = {
     weapons,
     armor,
     heals: Object.fromEntries(HEAL_KINDS.map((k) => [k, heals[k] + issued[k]])) as Record<HealKind, number>,
+    ammo: rounds.carry,
   };
-  return { profile: { ...p, stash: p.stash.filter((_, n) => !take.has(n)), lastKit: kitPicks(p, l) }, kit };
+  return { profile: { ...p, stash: p.stash.filter((_, n) => !take.has(n)), ammo: rounds.left, lastKit: kitPicks(p, l) }, kit };
 }
 
 /**
@@ -778,7 +832,10 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
   // The nodes this raid took back from other players, by the island it started with (`State.hold`), wait to be reported.
   const started = { poiState: Object.fromEntries(POIS.map((o, i) => [o.id, { state: s.hold?.[i] ?? "foe" }])) as Island };
   // Manual 目標 lasts one sortie: clear on return so camp no longer shows 目標にしている.
-  const fresh = { ...next, stash: withStarters(next.stash), goal: null };
+  // The rounds left come home with a raid got off alive (more than was taken, if picked up); a wipe loses them.
+  const ammo = { ...(next.ammo ?? emptyAmmo()) };
+  if (s.outcome === "extracted") for (const k of AMMO_KINDS) ammo[k] += Math.max(0, Math.floor(pl.ammo?.[k] ?? 0));
+  const fresh = { ...next, stash: withStarters(next.stash), ammo, goal: null };
   // A sortie's hold is the neighbour's island, not this one: nothing of the player's was taken back.
   fresh.retaken = sortieRaid ? [...p.retaken] : addRetaken(p.retaken, retakenNodes(started, fresh, capturedIds(s)));
   const takenRival = [
@@ -830,7 +887,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
  * here and no raid is counted: that is `settle()`'s, when the island's raid ends.
  */
 export function settleSortie(p: Profile, s: State, rivalTrop?: (owner: string) => number): Settlement {
-  const bare: State = { ...s, player: { ...s.player, weapons: [], armor: 0, heals: Object.fromEntries(HEAL_KINDS.map((k) => [k, 0])) as State["player"]["heals"], haul: [], haulAt: [], mods: [] } };
+  const bare: State = { ...s, player: { ...s.player, weapons: [], armor: 0, heals: Object.fromEntries(HEAL_KINDS.map((k) => [k, 0])) as State["player"]["heals"], haul: [], haulAt: [], mods: [], ammo: emptyAmmo() } };
   const r = settle(p, bare, rivalTrop);
   return { ...r, profile: { ...r.profile, raids: p.raids, extracted: p.extracted, time: p.time, seed: p.seed, goal: p.goal ?? null, lastKit: p.lastKit } };
 }
@@ -990,7 +1047,7 @@ const REMOVED_ITEMS: Record<string, (i: Record<string, unknown>) => number> = { 
 export function parseProfile(raw: unknown, seed = 1): Profile | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
   const old = o.v === 1 || o.v === 2;
   const migrate = (i: unknown): unknown => {
     // v60: a valuable of a kind that is gone is the kind it became.
@@ -1080,10 +1137,15 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   // v49: holdings of other islands the sorties took (`raided`).
   const raided = typeof o.v === "number" && o.v >= 49 ? parseRaided(o.raided) : [];
   const seedN = Number.isInteger(o.seed) ? (o.seed as number) & 0xffff : seed & 0xffff;
+  // v61: the rounds the base holds (`ammo`); older saves hold none.
+  const savedAmmo = (typeof o.v === "number" && o.v >= 61 && o.ammo && typeof o.ammo === "object" ? o.ammo : {}) as Record<string, unknown>;
+  const ammo = emptyAmmo();
+  for (const k of AMMO_KINDS) if (Number.isInteger(savedAmmo[k]) && (savedAmmo[k] as number) > 0) ammo[k] = savedAmmo[k] as number;
   return {
-    v: 60,
+    v: 61,
     cash: Math.max(0, Math.floor(o.cash)) + refund,
     stash,
+    ammo,
     res,
     raids,
     extracted: num(o.extracted),

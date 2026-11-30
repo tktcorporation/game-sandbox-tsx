@@ -1,4 +1,4 @@
-import { ALLY, DEPOT, SORTIE, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
+import { AMMO, AMMO_KINDS, type AmmoKind, ALLY, DEPOT, SORTIE, DUCK, ELITE, ENEMIES, META, MOD_START, STRENGTH, WORLD, type ModKind, type ValuableKind, PLAYER, ULT, type EnemyKind, type Flank, type HealKind, type Rarity, type WeaponKind } from "./config";
 import { DEPOTS, depotIndex, entryOf, EXTRA_BINS, HOME_REGION, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionOf, UNLOCKS, type EntryId, type ExtractId, type PoiId, type RegionId, type NodeId } from "./map";
 import { populate } from "./enemies";
 import { placeParties } from "./world";
@@ -31,6 +31,8 @@ export interface Kit {
   armor: Rarity;
   /** Heals carried: those issued to every raid and those taken from the stash, alike. */
   heals: Record<HealKind, number>;
+  /** Rounds carried of each kind (`AMMO`): those issued to every raid and those taken from the base, alike. */
+  ammo: Record<AmmoKind, number>;
 }
 
 /** The starter weapons with the heals issued to every raid: a new player's kit, and the default for the gates. */
@@ -38,6 +40,7 @@ export const starterKit = (): Kit => ({
   weapons: META.starter.weapons.map((w) => ({ ...w, starter: true })),
   armor: 0,
   heals: { ...META.starter.heals },
+  ammo: { ...AMMO.issued },
 });
 
 export interface Player {
@@ -90,6 +93,8 @@ export interface Player {
   reveal: number; // seconds left of seeing robots through walls
   stepNoise: number; // seconds until the next sprint footstep sound
   heals: Record<HealKind, number>;
+  /** Rounds carried of each kind, past what the magazines hold (`AMMO`): a reload takes from them. */
+  ammo: Record<AmmoKind, number>;
   /** Valuables carried; their worth is the raid's score if the player gets off the island. */
   haul: ValuableKind[];
   /**
@@ -362,7 +367,7 @@ export interface Shockwave {
   allyHit?: boolean;
 }
 
-export type LootKind = "weapon" | "armor" | "heal" | "shard" | "valuable" | "mod";
+export type LootKind = "weapon" | "armor" | "heal" | "shard" | "valuable" | "mod" | "ammo";
 
 export interface Loot {
   id: number;
@@ -371,6 +376,8 @@ export interface Loot {
   heal?: HealKind;
   valuable?: ValuableKind;
   mod?: ModKind;
+  /** Rounds lying there: their kind and how many. */
+  ammo?: { kind: AmmoKind; n: number };
   /** For a part a taken core laid out (`coreReward()`): the node, as a place in `NODES`. One of a node's is taken, by the use key; the rest go with it. */
   choice?: number;
   /** For a valuable: the POI (index) whose bin it came out of, kept through the bag (`Player.haulAt`). */
@@ -434,7 +441,8 @@ export type GameEvent =
   | { t: "wipe" }
   | { t: "reload"; time: number }
   | { t: "reloaded" }
-  | { t: "dry" }
+  /** The trigger on an empty magazine; `empty`: no rounds of its kind are carried either. */
+  | { t: "dry"; empty: boolean }
   /** A slide; `chain` when a landing with the crouch held slid on. */
   | { t: "slide"; chain?: boolean }
   | { t: "jump" }
@@ -692,7 +700,8 @@ export interface State {
    * and POI attacked, its owner, when time runs out and how far from the core the player may walk
    * before the sortie ends. Null for a raid of the player's own island.
    */
-  sortie: { node: number; poi: number; owner: string; end: number; leave: number } | null;
+  /** `out`: seconds the player has been out of its ground in a row (`SORTIE.grace`). */
+  sortie: { node: number; poi: number; owner: string; end: number; leave: number; out: number } | null;
   /**
    * The nodes (indices) of the player's whose core a sortie may set out from (`Start.jumps`): another
    * player holds the same node on their island. The use key there pushes `sortieOut`; no rule reads it.
@@ -972,15 +981,6 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
   POIS.forEach((p, poi) => p.bins.forEach((b) => bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi, open: false, top: false, vault: !!b.vault, outside: false })));
   for (const b of EXTRA_BINS) bins.push({ id: id++, x: b.x, y: b.y ?? 0, z: b.z, poi: poiIndex(b.table), open: false, top: !!b.top, vault: false, outside: true });
   const loot: Loot[] = [];
-  POIS.forEach((p) =>
-    p.floor.forEach((f) => {
-      const pos = { x: f.x, y: f.y ?? 0, z: f.z };
-      const vel = { x: 0, y: 0, z: 0 };
-      if (f.weapon) loot.push({ id: id++, kind: "weapon", rarity: f.weapon[1], weapon: { kind: f.weapon[0], rarity: f.weapon[1], mag: -1 }, pos, vel, age: 99 });
-      if (f.armor !== undefined) loot.push({ id: id++, kind: "armor", rarity: f.armor, pos, vel, age: 99 });
-      if (f.heal) loot.push({ id: id++, kind: "heal", heal: f.heal, rarity: 1, pos, vel, age: 99 });
-    }),
-  );
   const defence: Record<string, number> = {};
   if (sortie) defence[sortie.owner] = sortie.factory;
   for (const d of start.defence ?? []) {
@@ -1040,6 +1040,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
       reveal: 0,
       stepNoise: 0,
       heals: { ...kit.heals },
+      ammo: Object.fromEntries(AMMO_KINDS.map((k) => [k, Math.max(0, Math.min(AMMO.kinds[k].cap, kit.ammo?.[k] ?? 0))])) as Record<AmmoKind, number>,
       haul: [],
       haulAt: [],
       mods: [],
@@ -1114,7 +1115,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
           const node = nodeIndex(sortie.id);
           const core = NODES[node].core;
           const d = DEPOTS[depotIndex(sortie.id)];
-          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave };
+          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave, out: 0 };
         })()
       : null,
     jumps: sortie ? [] : (start.jumps ?? []).map((id) => nodeIndex(id)).filter((i) => i >= 0),
@@ -1150,7 +1151,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     p.yaw = from.yaw;
   }
   if (s.sortie) {
-    // A sortie is played at the holding alone: only its own bins and floor loot are there.
+    // A sortie is played at the holding alone: only its own bins and what spills from them are there.
     const at = s.sortie.poi;
     const there = POIS[at];
     s.bins = s.bins.filter((b) => b.poi === at && !b.outside);

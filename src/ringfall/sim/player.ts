@@ -404,16 +404,20 @@ function weapons(s: State, input: Input) {
   if (w.mag < 0) w.mag = size;
   p.ads += ((input.ads && !p.healing ? 1 : 0) - p.ads) * Math.min(1, TICK / 0.08);
 
+  // A reload takes from the rounds carried of the weapon's kind (`AMMO`); with none it cannot start.
+  const kind = spec.ammo;
   if (p.reload > 0) {
     p.reload -= TICK;
     if (p.reload <= 0) {
       p.reload = 0;
-      w.mag = size;
+      const take = Math.min(size - w.mag, p.ammo[kind]);
+      w.mag += take;
+      p.ammo[kind] -= take;
       s.events.push({ t: "reloaded" });
     }
   }
   const startReload = () => {
-    if (p.reload > 0 || w.mag >= size) return;
+    if (p.reload > 0 || w.mag >= size || p.ammo[kind] <= 0) return;
     p.reload = spec.reload * RARITY.reload[w.rarity] * modScale(p, "grip");
     s.events.push({ t: "reload", time: p.reload });
   };
@@ -426,7 +430,7 @@ function weapons(s: State, input: Input) {
   const canFire = input.fire && p.cooldown <= 0 && p.reload <= 0 && !p.healing;
   if (canFire) {
     if (w.mag <= 0) {
-      if (!p.triggerHeld) s.events.push({ t: "dry" });
+      if (!p.triggerHeld) s.events.push({ t: "dry", empty: p.ammo[kind] <= 0 });
       startReload();
     } else {
       // Spend the round first: a kill with a gold weapon refills the magazine inside shoot().

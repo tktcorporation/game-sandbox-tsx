@@ -1,4 +1,4 @@
-import { AWARE, CONQUEST, DEG, FRONT, HEALS, PLAYER, TICK, ULT } from "./config";
+import { AWARE, CONQUEST, DEG, FRONT, HEALS, PLAYER, TICK, ULT, WEAPONS } from "./config";
 import { battleFocus } from "./battle";
 import { frontNodes } from "./front";
 import { currentStep, objectiveSteps } from "./objective";
@@ -571,7 +571,12 @@ export class Bot {
       // Pick the weapon that suits the distance (when it has two).
       const other = p.weapons[1 - p.slot];
       this.swapT -= TICK;
-      if (other && w && this.swapT <= 0 && p.reload <= 0) {
+      // A gun with an empty magazine and no rounds of its kind left is put away for one that has some.
+      const dry = (g: typeof w) => !!g && g.mag === 0 && p.ammo[WEAPONS[g.kind].ammo] <= 0;
+      if (other && w && dry(w) && !dry(other) && p.reload <= 0) {
+        inp.swap = true;
+        this.swapT = 3;
+      } else if (other && w && !dry(other) && this.swapT <= 0 && p.reload <= 0) {
         // The scoped rifle for an opening shot from range (every skill does that much);
         // otherwise, past a beginner, what suits the distance.
         const scope = opening && d > 16 && other.kind === "talon";

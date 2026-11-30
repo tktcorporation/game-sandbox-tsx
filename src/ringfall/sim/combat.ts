@@ -1,4 +1,4 @@
-import { MODS, ALLY, ASSIST, DEG, DODGE, ELITE, ENEMIES, FLANK, KICK_PATTERN, KICK_RESET, NOISE, PLATE, PLAYER, RARITY, RETURN, ROBOT_DROPS, STAGGER, TICK, ULT, VALUABLES, WEAPONS, type Flank, type Rarity, type ValuableKind, type WeaponKind, type WeaponSpec } from "./config";
+import { AMMO, MODS, ALLY, ASSIST, DEG, DODGE, ELITE, ENEMIES, FLANK, KICK_PATTERN, KICK_RESET, NOISE, PLATE, PLAYER, RARITY, RETURN, ROBOT_DROPS, STAGGER, TICK, ULT, VALUABLES, WEAPONS, type Flank, type Rarity, type ValuableKind, type WeaponKind, type WeaponSpec } from "./config";
 import { dropRobotMod, hasMod, killMods, modScale } from "./mods";
 import { engageSquad, learnSpot, located, makeNoise, shotFromAfar } from "./awareness";
 import { POIS } from "./map";
@@ -364,6 +364,12 @@ function spoils(s: State, e: Enemy, c: Vec3) {
   for (const v of drops) {
     const a = rand(s) * Math.PI * 2;
     s.loot.push({ id: s.nextId++, kind: "valuable", valuable: v, rarity: VALUABLES[v].rarity, pos: { ...c }, vel: { x: Math.cos(a) * 1.5, y: 5, z: Math.sin(a) * 1.5 }, age: 0 });
+  }
+  // Rounds of the kind it fights with (`AMMO.drop`): none from the player's own robots.
+  const rounds = e.friend ? undefined : AMMO.drop[e.kind];
+  if (rounds) {
+    const a = gearHash(s, e, 5) * Math.PI * 2;
+    s.loot.push({ id: -(6_000_000 + e.id), kind: "ammo", rarity: 0, ammo: { kind: rounds[0], n: rounds[1] }, pos: { ...c }, vel: { x: Math.cos(a) * 1.2, y: 4, z: Math.sin(a) * 1.2 }, age: 0 });
   }
   // A mod part, decided by its own hash: the raid's numbers are drawn as without it.
   dropRobotMod(s, e, c);

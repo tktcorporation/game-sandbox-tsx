@@ -674,7 +674,13 @@ export interface Poi {
   /** The one with `vault` is its vault (`VAULT`). */
   bins: { x: number; z: number; y?: number; vault?: true }[];
   loot: LootTable;
-  floor: { x: number; z: number; y?: number; weapon?: [WeaponKind, Rarity]; armor?: Rarity; heal?: HealKind }[];
+  /**
+   * What its plain bins hold for sure, each by the bin's place in `bins` (never the vault): nothing lies
+   * loose on the floor, a thing is found in a bin or on a robot (the things that lay loose went into the
+   * bin nearest where they lay, 2026-11-30). `at` is where it lay, in the POI's frame: the scattered
+   * cover still keeps clear of it, so the ground is as it was built.
+   */
+  stock: { bin: number; at: [number, number]; weapon?: [WeaponKind, Rarity]; armor?: Rarity; heal?: HealKind }[];
   carePackage?: { x: number; z: number; weapon: [WeaponKind, Rarity] };
   boss?: true;
 }
@@ -714,7 +720,7 @@ function placePoi(p: Poi, [dx, dz]: readonly [number, number]): Poi {
     entry: at(p.entry),
     squads: p.squads.map((sq) => placeSquad(sq, dx, dz)),
     bins: p.bins.map(up),
-    floor: p.floor.map(up),
+    stock: p.stock.map((k) => ({ ...k, at: [k.at[0] + dx, k.at[1] + dz] as [number, number] })),
     carePackage: p.carePackage && at(p.carePackage),
   };
 }
@@ -2392,11 +2398,11 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -84, z: -56.5, y: WORKS.storey, vault: true },
     ],
     loot: { weapon: [["hornet", 1], ["maul", 0], ["lance", 0], ["pike", 1]], armor: [1], heals: 1 },
-    floor: [
-      { x: 6, z: 104, weapon: ["hornet", 0] },
-      { x: -6, z: 104, heal: "syringe" },
-      { x: 26, z: 7, y: WORKS.storey, armor: 1 },
-      { x: -36, z: -23, y: WORKS.storey * 2, heal: "battery" },
+    stock: [
+      { bin: 4, at: [6, 104], weapon: ["hornet", 0] },
+      { bin: 4, at: [-6, 104], heal: "syringe" },
+      { bin: 0, at: [26, 7], armor: 1 },
+      { bin: 7, at: [-36, -23], heal: "battery" },
     ],
   },
   quarry: {
@@ -2428,7 +2434,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -31, z: -55, y: WORKS.storey * 2, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["maul", 1], ["lance", 1], ["hornet", 1], ["talon", 1]], armor: [1], heals: 2 },
-    floor: [{ x: -20, z: 12, heal: "medkit" }],
+    stock: [{ bin: 3, at: [-20, 12], heal: "medkit" }],
     carePackage: { x: -15, z: 22, weapon: ["lance", 1] },
   },
   relay: {
@@ -2456,9 +2462,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -29, z: -20, y: WORKS.storey, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["hornet", 1], ["maul", 1], ["lance", 1], ["talon", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: -20, z: -18, y: WORKS.storey, weapon: ["lance", 1] },
-      { x: -22, z: -18, y: WORKS.storey * 3, armor: 2 },
+    stock: [
+      { bin: 1, at: [-20, -18], weapon: ["lance", 1] },
+      { bin: 1, at: [-22, -18], armor: 2 },
     ],
   },
   pad: {
@@ -2478,7 +2484,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 80, z: 4, y: WORKS.storey, vault: true },
     ],
     loot: { weapon: [], armor: [1], heals: 2 },
-    floor: [],
+    stock: [],
     boss: true,
   },
   // --- the harbor: three POIs whose squads come in pairs and with heavies more often
@@ -2510,9 +2516,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 54, z: -10, y: SHIP_DECK + STOREY * 3, vault: true },
     ],
     loot: { weapon: [["talon", 1], ["lance", 1], ["maul", 1], ["pike", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: 2, z: -4, y: WORKS.storey, heal: "medkit" },
-      { x: 10, z: -8, y: SHIP_DECK, weapon: ["lance", 1] },
+    stock: [
+      { bin: 2, at: [2, -4], heal: "medkit" },
+      { bin: 2, at: [10, -8], weapon: ["lance", 1] },
     ],
   },
   yard: {
@@ -2542,9 +2548,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 47.8, z: 22, y: CRANE, vault: true },
     ],
     loot: { weapon: [["hornet", 1], ["maul", 1], ["pike", 1], ["lance", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: 14, z: -12, heal: "battery" },
-      { x: -67, z: -1, y: WORKS.storey * 2, armor: 2 },
+    stock: [
+      { bin: 1, at: [14, -12], heal: "battery" },
+      { bin: 3, at: [-67, -1], armor: 2 },
     ],
   },
   smelter: {
@@ -2571,7 +2577,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 35, z: -7, y: WORKS.storey * 2, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["maul", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 37, z: -9, y: WORKS.storey * 3, weapon: ["talon", 1] }],
+    stock: [{ bin: 1, at: [37, -9], weapon: ["talon", 1] }],
   },
 
   // --- the nodes built on the open ground between the areas: a garrison of two squads each
@@ -2599,7 +2605,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 8, z: -19, y: STOREY, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 9, z: -17, heal: "battery" }],
+    stock: [{ bin: 5, at: [9, -17], heal: "battery" }],
   },
   waterworks: {
     region: "reservoir",
@@ -2625,7 +2631,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -4, z: 23, y: STOREY, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["maul", 1], ["lance", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 6, z: -12, heal: "syringe" }],
+    stock: [{ bin: 4, at: [6, -12], heal: "syringe" }],
   },
   lodge: {
     region: "harbor",
@@ -2651,7 +2657,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -16, z: 20, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["hornet", 1], ["maul", 1], ["talon", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 22, z: -10, heal: "medkit" }],
+    stock: [{ bin: 0, at: [22, -10], heal: "medkit" }],
   },
   cannery: {
     region: "harbor",
@@ -2677,7 +2683,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -21, z: 16, y: STOREY, vault: true },
     ],
     loot: { weapon: [["talon", 1], ["lance", 1], ["pike", 1]], armor: [1], heals: 2 },
-    floor: [{ x: -14, z: -12, heal: "battery" }],
+    stock: [{ bin: 4, at: [-14, -12], heal: "battery" }],
   },
   coldstore: {
     region: "harbor",
@@ -2703,7 +2709,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 25, z: 16, y: STOREY, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["maul", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [{ x: -16, z: -4, heal: "medkit" }],
+    stock: [{ bin: 3, at: [-16, -4], heal: "medkit" }],
   },
 
   // --- the machine city across the dried strait
@@ -2733,7 +2739,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -8, z: 22, y: WORKS.storey, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 4, z: 0, heal: "medkit" }],
+    stock: [{ bin: 2, at: [4, 0], heal: "medkit" }],
   },
   // The car park on the west street, the city's nearest node to the bridges: two squads of two.
   carpark: {
@@ -2760,7 +2766,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -4, z: -18, y: carDeck(4), vault: true },
     ],
     loot: { weapon: [["pike", 1], ["hornet", 1], ["talon", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 6, z: -8, heal: "battery" }],
+    stock: [{ bin: 0, at: [6, -8], heal: "battery" }],
   },
   // The robot works at the city's north end: the city's deepest node, heavies in every squad.
   robotworks: {
@@ -2791,9 +2797,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -51, z: 20, y: WORKS.storey * 3, vault: true },
     ],
     loot: { weapon: [["lance", 2], ["maul", 2], ["talon", 1], ["pike", 1], ["hornet", 1]], armor: [1, 2], heals: 2 },
-    floor: [
-      { x: -46, z: 18, y: WORKS.storey * 5, weapon: ["lance", 2] },
-      { x: 52, z: -10, heal: "medkit" },
+    stock: [
+      { bin: 8, at: [-46, 18], weapon: ["lance", 2] },
+      { bin: 4, at: [52, -10], heal: "medkit" },
     ],
   },
   // The high-rise district south-east of the station: the plaza, the shops' roof and the towers' feet,
@@ -2827,9 +2833,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 24, z: 44, y: HIGHRISE.bridge * OFFICE.storey, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: 26, z: 34, heal: "battery" },
-      { x: 24, z: 40, y: (HIGHRISE.a.floors - 1) * OFFICE.storey, weapon: ["lance", 2] },
+    stock: [
+      { bin: 3, at: [26, 34], heal: "battery" },
+      { bin: 8, at: [24, 40], weapon: ["lance", 2] },
     ],
   },
   // The power plant on the open ground east of the city: the cooling towers, the boiler house's
@@ -2860,7 +2866,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 2, z: 2, y: POWERPLANT.boilerTop, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["maul", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [{ x: -8, z: 40, heal: "medkit" }],
+    stock: [{ bin: 6, at: [-8, 40], heal: "medkit" }],
   },
 
   // --- the launch site across the dry canyon
@@ -2892,7 +2898,7 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: -10, z: 3, y: 2 * WORKS.storey, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["hornet", 1], ["talon", 1], ["lance", 1]], armor: [1], heals: 2 },
-    floor: [{ x: 2, z: -2, heal: "battery" }],
+    stock: [{ bin: 1, at: [2, -2], heal: "battery" }],
   },
   // The assembly building in the plateau's middle: its four bays' floors and work platforms, the
   // rocket's launcher platform, and the apron before its open door; the vault up on a platform.
@@ -2925,9 +2931,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 40, z: -69.5, y: 3 * VAB.tier, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: -22, z: 22, heal: "medkit" },
-      { x: -44, z: 69.5, y: 4 * VAB.tier, weapon: ["lance", 2] },
+    stock: [
+      { bin: 0, at: [-22, 22], heal: "medkit" },
+      { bin: 4, at: [-44, 69.5], weapon: ["lance", 2] },
     ],
   },
   // The launch pad at the plateau's west end: the deck round the rocket, the service tower's
@@ -2957,9 +2963,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: LAUNCHPAD.tower.x + 3, z: -3, y: towerLevel(LAUNCHPAD.tower.floors - 1), vault: true },
     ],
     loot: { weapon: [["lance", 1], ["maul", 1], ["talon", 1], ["pike", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: LAUNCHPAD.tower.x + 3, z: 3, y: towerLevel(LAUNCHPAD.arms[4]), weapon: ["lance", 2] },
-      { x: 30, z: 4, heal: "medkit" },
+    stock: [
+      { bin: 5, at: [LAUNCHPAD.tower.x + 3, 3], weapon: ["lance", 2] },
+      { bin: 1, at: [30, 4], heal: "medkit" },
     ],
   },
   // The fuel depot south of the crawlerway: the yard among its tanks, the walkways on its pipe
@@ -2990,9 +2996,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 12, z: -32, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["hornet", 1], ["talon", 1], ["lance", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: -5, z: 0, heal: "battery" },
-      { x: 10, z: FUEL.alongZ + 0.6, y: FUEL.rack, weapon: ["hornet", 1] },
+    stock: [
+      { bin: 2, at: [-5, 0], heal: "battery" },
+      { bin: 6, at: [10, FUEL.alongZ + 0.6], weapon: ["hornet", 1] },
     ],
   },
   // The tracking radar on its ridge in the plateau's north: the rooms under its three domes, the
@@ -3023,9 +3029,9 @@ const POI_DEFS: { [K in PoiId]: K extends BossId ? BossDef : NodeDef } = {
       { x: 45, z: -6, vault: true },
     ],
     loot: { weapon: [["pike", 1], ["lance", 1], ["talon", 1], ["hornet", 1]], armor: [1], heals: 2 },
-    floor: [
-      { x: -37, z: -12, heal: "medkit" },
-      { x: -7.3, z: RADAR.z + 7.3, y: WORKS.storey * RADAR.floors, weapon: ["lance", 2] },
+    stock: [
+      { bin: 0, at: [-37, -12], heal: "medkit" },
+      { bin: 6, at: [-7.3, RADAR.z + 7.3], weapon: ["lance", 2] },
     ],
   },
 };
@@ -6228,7 +6234,7 @@ function authoredKeep(): Keep {
     points.push({ x: p.entry.x, z: p.entry.z, r: 5 });
     p.squads.forEach(squadArea);
     for (const b of p.bins) points.push({ x: b.x, z: b.z, r: 2.5 });
-    for (const f of p.floor) points.push({ x: f.x, z: f.z, r: 2.5 });
+    for (const k of p.stock) points.push({ x: k.at[0], z: k.at[1], r: 2.5 });
     if (p.carePackage) points.push({ x: p.carePackage.x, z: p.carePackage.z, r: 4 });
     if (p.boss) points.push({ x: p.x, z: p.z, r: 34 }); // the titan's arena stays open
   }
