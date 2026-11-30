@@ -101,8 +101,12 @@ export class LeaguePanel {
     this.paint();
   }
 
-  /** Enter in the name field keeps it. */
+  /**
+   * Enter in the name field keeps it, but not the Enter that confirms an input method's conversion:
+   * that one ends the conversion and the typing goes on (`isComposing`, and WebKit's `keyCode` 229).
+   */
   key(e: KeyboardEvent) {
+    if (e.isComposing || e.keyCode === 229) return;
     if (this.naming && e.key === "Enter" && (e.target as HTMLElement | null)?.id === "lg-name-in") {
       e.preventDefault();
       this.saveName();

@@ -123,6 +123,43 @@ export async function signalShots({ browser, port, out, errors }) {
   console.log(`signal: name through a conversion ${JSON.stringify({ mid, kept })}`);
   if (!mid || !mid.same || !mid.focused || mid.rows !== 57) errors.push(`signal: the board coming in mid-conversion replaced the name's field (${JSON.stringify(mid)})`);
   if (!kept || !kept.same || !kept.value.endsWith("あたらし") || kept.events.join() !== "start,end:らし") errors.push(`signal: the conversion did not finish in the same field (${JSON.stringify(kept)})`);
+  // The Enter that confirms a conversion is not the Enter that keeps the name (view/league.ts key()): it ends the
+  // conversion and the typing goes on; the next plain Enter keeps the name, once.
+  await pg.evaluate(() => {
+    window.__saves = 0;
+    window.__enters = [];
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "ringfall.player.v1") window.__saves++;
+      return set.call(this, k, v);
+    };
+    document.getElementById("lg-name-in").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.keyCode === 229) window.__enters.push({ composing: e.isComposing, code: e.keyCode });
+    });
+  });
+  await cdp.send("Input.imeSetComposition", { text: "めい", selectionStart: 2, selectionEnd: 2 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await cdp.send("Input.insertText", { text: "めい" });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  // The two ways a browser marks a conversion's Enter, as events of their own (a real IME's Enter is not to be had here).
+  await pg.evaluate(() => {
+    const el = document.getElementById("lg-name-in");
+    if (!el) return;
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    const webkit = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    Object.defineProperty(webkit, "keyCode", { get: () => 229 });
+    el.dispatchEvent(webkit);
+  });
+  const during = await pg.evaluate(() => {
+    const el = document.getElementById("lg-name-in");
+    return { field: !!el, value: el?.value, saves: window.__saves, enters: window.__enters };
+  });
+  await pg.keyboard.press("Enter");
+  await pg.keyboard.press("Enter");
+  const after = await pg.evaluate(() => ({ field: !!document.getElementById("lg-name-in"), shown: document.querySelector("#hub-league .lg-name b")?.textContent, saves: window.__saves }));
+  console.log(`signal: the name's Enter ${JSON.stringify({ during, after })}`);
+  if (!during.field || during.saves !== 0 || !during.value?.endsWith("あたらしめい")) errors.push(`signal: an Enter confirming a conversion kept the name (${JSON.stringify(during)})`);
+  if (after.field || after.shown !== "あたらしめい" || after.saves !== 1) errors.push(`signal: a plain Enter did not keep the name once (${JSON.stringify(after)})`);
   await pg.evaluate(() => document.getElementById("lg-name-in")?.blur());
   await pg.evaluate(() => document.getElementById("hub-league")?.scrollIntoView());
   await pg.screenshot({ path: `${out}/151-signal-league.png` });
