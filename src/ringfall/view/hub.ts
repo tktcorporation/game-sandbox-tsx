@@ -462,7 +462,12 @@ export class Hub {
     this.fixStart();
     this.exped = new SignalPanel(
       () => this.profile,
-      (p) => this.set(p),
+      (p) => {
+        // The island's sync can move the trophies: the league is sent them again and read anew.
+        const before = this.profile.trophies;
+        this.set(p);
+        if (this.station === "signal" && p.trophies !== before) this.league.resend();
+      },
       (n) => this.takeNews(n),
     );
     this.league = new LeaguePanel(() => this.profile);

@@ -466,6 +466,21 @@ const count = (table: string) => Number((sqlite.prepare(`SELECT COUNT(*) AS n FR
   check(st.status === 200 && named === "あたらしい名前" && after?.mine?.trophies === 1520, "leagues: the standing did not rename the player or move their trophies");
   await answer(lenv, post({ player: { id: idOf(500), name: "だれ" }, trophies: 1200 }, "POST", "/api/standing"), n1 + 4);
   check(Number((db.prepare("SELECT COUNT(*) AS n FROM players WHERE id = ?").get(idOf(500)) as { n: number }).n) === 0, "leagues: the standing kept a player the server had not seen");
+  // Ties in trophies and time: the rank and the board's rows agree, and one past the top still sees those round them.
+  {
+    const tdb = new DatabaseSync(":memory:");
+    for (const f of files) tdb.exec(readFileSync(new URL(f, dir), "utf8"));
+    const tenv: ApiEnv = { DB: new SqliteD1(tdb) };
+    const t = p0.start + 7200_000;
+    for (let k = 0; k < 60; k++)
+      await answer(tenv, post({ player: { id: idOf(1000 + k), name: `t${k}` }, island: { day: 2, held: 3, enemy: 15, rival: 3, factory: 1, strength: 1, trophies: 1300 } }), t);
+    const last = idOf(1059);
+    const res = await handleApi(new Request(BASE + "/api/league?band=2", { headers: { authorization: `Bearer ${last}` } }), tenv, t + 1);
+    const tb = parseBoard(res ? await res.json() : null);
+    const shown = [...(tb?.top ?? []), ...(tb?.around ?? [])].find((r) => r.me);
+    console.log(`leagues: sixty tied, the last id ranks ${tb?.mine?.rank}, shown at ${shown?.rank}`);
+    check(tb?.mine?.rank === 60 && shown?.rank === 60, "leagues: with trophies and time tied, the rank and the board's row disagree");
+  }
   const bad = await answer(lenv, post(null, "GET", "/api/league?league=9"), n1);
   check(bad.status === 400, "leagues: a league out of range was not refused");
   const none = await answer({}, post(null, "GET", "/api/league"));
