@@ -209,6 +209,11 @@ async function standing(env: ApiEnv, request: Request, now: number): Promise<Res
   } catch {
     return fail(503, "db-error");
   }
+  // The island's own record takes the name too (its log and attacks name the owner by it), and nothing else.
+  if (env.ISLAND) {
+    const own = (await db.prepare("SELECT code FROM islands WHERE player_id = ?1").bind(player.id).all<{ code: string }>().catch(() => ({ results: [] as { code: string }[] }))).results;
+    for (const { code } of own) await ask(env.ISLAND, code, { t: "rename", player }, now);
+  }
   return json(200, { ok: true });
 }
 
