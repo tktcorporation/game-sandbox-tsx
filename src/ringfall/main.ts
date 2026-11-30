@@ -1390,6 +1390,8 @@ declare global {
     ringfallNews: (entries: IslandLogEntry[]) => void;
     /** The signal station's league as a board the server might send (the shots gate: no server answers under a browser driver). */
     ringfallLeague: (board: unknown) => boolean;
+    /** Draws the open station's panel anew, as a sync's answer does (the shots gate). */
+    ringfallHubRender: () => void;
     ringfallBag: (haul: string[], more?: { at?: (string | null)[] }) => void;
     ringfallEnd: (how: "dead" | "extracted", haul?: string[], found?: string[]) => boolean;
     ringfallMods: {
@@ -1863,6 +1865,7 @@ window.ringfallBot = (skill: string) => {
 /** Automation only: the island's news as a sync would bring it (the signal station lists it). */
 window.ringfallNews = (entries) => hub.takeNews(entries);
 window.ringfallLeague = (board) => hub.showLeague(board);
+window.ringfallHubRender = () => hub.render();
 /**
  * Automation only: mod parts. `wear` puts these kinds on the player in the raid under way (up to
  * the slots); `drop` lays a part of `kind` on the ground `ahead` metres in front of the player.

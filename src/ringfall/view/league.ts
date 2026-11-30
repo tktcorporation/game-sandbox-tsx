@@ -109,37 +109,37 @@ export class LeaguePanel {
     }
   }
 
-  private paint() {
+  /** Whether the name's field is on the page: then nothing redraws it, so typing (and an input method's conversion) goes on. */
+  typing(): boolean {
+    return this.naming && document.getElementById("lg-name-in") !== null;
+  }
+
+  /** Draws the section; while the name is being typed only the board is drawn anew, the field itself left as it is. */
+  paint() {
     const el = document.getElementById("hub-league");
     if (!el) return;
-    // A read that ends while the name is being typed keeps what was typed, where the caret was and the focus.
-    const typing = this.naming ? (document.getElementById("lg-name-in") as HTMLInputElement | null) : null;
-    const draft = typing ? { value: typing.value, from: typing.selectionStart, to: typing.selectionEnd, focused: document.activeElement === typing } : null;
-    el.innerHTML = this.html();
-    if (!draft) return;
-    const input = document.getElementById("lg-name-in") as HTMLInputElement | null;
-    if (!input) return;
-    input.value = draft.value;
-    if (draft.focused) {
-      input.focus();
-      input.setSelectionRange(draft.from, draft.to);
-    }
+    const board = document.getElementById("lg-board");
+    if (this.typing() && board) board.innerHTML = this.board();
+    else el.innerHTML = this.html();
   }
 
   html(): string {
-    const c = this.conn;
     const name = loadIdentity().name;
     const nameRow = this.naming
       ? `<div class="lg-name"><small>${TERM.playerName}</small><input id="lg-name-in" type="text" maxlength="24" value="${esc(name)}" autocomplete="off"><button type="button" data-act="lg-name-ok">${TERM.decide}</button></div>`
       : `<div class="lg-name"><small>${TERM.playerName}</small><b>${esc(name)}</b><button type="button" data-act="lg-name">${TERM.changeName}</button></div>`;
+    return `<div class="mod open up-card lg-card"><div class="mod-head"><strong>${TERM.league}</strong></div><div class="mod-body"><div id="lg-board">${this.board()}</div>${nameRow}</div></div>`;
+  }
+
+  /** The section but the name's field: the league and place, the tabs and the board, or why there is none. */
+  private board(): string {
+    const c = this.conn;
     if (c.t !== "ok") {
-      const line =
-        c.t === "wait"
-          ? `<p class="exp-wait">…</p>`
-          : c.t === "none"
-            ? `<p class="lock-note">${lockIcon()}${errorText("no-island-server")}</p>`
-            : `<p class="lock-note">${lockIcon()}${esc(errorText(c.error))}<button type="button" data-act="lg-retry">もう一度</button></p>`;
-      return `<div class="mod open up-card lg-card"><div class="mod-head"><strong>${TERM.league}</strong></div><div class="mod-body">${line}${nameRow}</div></div>`;
+      return c.t === "wait"
+        ? `<p class="exp-wait">…</p>`
+        : c.t === "none"
+          ? `<p class="lock-note">${lockIcon()}${errorText("no-island-server")}</p>`
+          : `<p class="lock-note">${lockIcon()}${esc(errorText(c.error))}<button type="button" data-act="lg-retry">もう一度</button></p>`;
     }
     const b = c.board;
     const trop = this.get().trophies ?? TROPHY.start;
@@ -165,6 +165,6 @@ export class LeaguePanel {
       ? `<ol class="lg-list">${b.top.map(row).join("")}${b.around.length ? `<li class="lg-gap">…</li>${b.around.map(row).join("")}` : ""}</ol>`
       : `<p class="lg-empty">—</p>`;
     const title = `<h4 class="fac-sub">${esc(leagueTitle(leagueName(b.league)))} · ${TERM.leagueRank} ${LEAGUE_PERIOD.top}</h4>`;
-    return `<div class="mod open up-card lg-card"><div class="mod-head"><strong>${TERM.league}</strong></div><div class="mod-body">${head}${moves}${tabs}${title}${list}${nameRow}</div></div>`;
+    return `${head}${moves}${tabs}${title}${list}`;
   }
 }

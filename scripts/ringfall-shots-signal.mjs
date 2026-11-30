@@ -96,15 +96,33 @@ export async function signalShots({ browser, port, out, errors }) {
   if (!(await pg.evaluate((b) => window.ringfallLeague(b), board))) errors.push("signal: the league's board did not read");
   const rows = await pg.evaluate(() => document.querySelectorAll("#hub-league .lg-row").length);
   if (rows !== 57) errors.push(`signal: the league lists ${rows} rows, not the top 50 and the 7 round the player`);
-  // A name half typed survives a board that comes in meanwhile (view/league.ts paint()).
+  // A name half typed survives a board that comes in meanwhile (view/league.ts paint()): the field is the same element,
+  // so an input method's conversion in progress goes on through the redraw, and the hub's own redraw leaves it too.
   await pg.evaluate(() => document.querySelector('#hub-league [data-act="lg-name"]')?.click());
-  await pg.keyboard.type("あたらし");
+  await pg.keyboard.type("あた");
+  await pg.evaluate(() => {
+    const el = document.getElementById("lg-name-in");
+    el.dataset.mark = "first";
+    window.__composing = [];
+    el.addEventListener("compositionstart", () => window.__composing.push("start"));
+    el.addEventListener("compositionend", (e) => window.__composing.push(`end:${e.data}`));
+  });
+  const cdp = await pg.context().newCDPSession(pg);
+  await cdp.send("Input.imeSetComposition", { text: "らし", selectionStart: 2, selectionEnd: 2 });
   await pg.evaluate((b) => window.ringfallLeague(b), board);
+  await pg.evaluate(() => window.ringfallHubRender?.());
+  const mid = await pg.evaluate(() => {
+    const el = document.getElementById("lg-name-in");
+    return el ? { same: el.dataset.mark === "first", focused: document.activeElement === el, rows: document.querySelectorAll("#hub-league .lg-row").length } : null;
+  });
+  await cdp.send("Input.insertText", { text: "らし" });
   const kept = await pg.evaluate(() => {
     const el = document.getElementById("lg-name-in");
-    return el ? { value: el.value, focused: document.activeElement === el } : null;
+    return el ? { value: el.value, same: el.dataset.mark === "first", focused: document.activeElement === el, events: window.__composing } : null;
   });
-  if (!kept || !kept.value.endsWith("あたらし") || !kept.focused) errors.push(`signal: a name half typed was lost when the board came in (${JSON.stringify(kept)})`);
+  console.log(`signal: name through a conversion ${JSON.stringify({ mid, kept })}`);
+  if (!mid || !mid.same || !mid.focused || mid.rows !== 57) errors.push(`signal: the board coming in mid-conversion replaced the name's field (${JSON.stringify(mid)})`);
+  if (!kept || !kept.same || !kept.value.endsWith("あたらし") || kept.events.join() !== "start,end:らし") errors.push(`signal: the conversion did not finish in the same field (${JSON.stringify(kept)})`);
   await pg.evaluate(() => document.getElementById("lg-name-in")?.blur());
   await pg.evaluate(() => document.getElementById("hub-league")?.scrollIntoView());
   await pg.screenshot({ path: `${out}/151-signal-league.png` });
