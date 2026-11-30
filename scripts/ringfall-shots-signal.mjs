@@ -96,6 +96,16 @@ export async function signalShots({ browser, port, out, errors }) {
   if (!(await pg.evaluate((b) => window.ringfallLeague(b), board))) errors.push("signal: the league's board did not read");
   const rows = await pg.evaluate(() => document.querySelectorAll("#hub-league .lg-row").length);
   if (rows !== 57) errors.push(`signal: the league lists ${rows} rows, not the top 50 and the 7 round the player`);
+  // A name half typed survives a board that comes in meanwhile (view/league.ts paint()).
+  await pg.evaluate(() => document.querySelector('#hub-league [data-act="lg-name"]')?.click());
+  await pg.keyboard.type("あたらし");
+  await pg.evaluate((b) => window.ringfallLeague(b), board);
+  const kept = await pg.evaluate(() => {
+    const el = document.getElementById("lg-name-in");
+    return el ? { value: el.value, focused: document.activeElement === el } : null;
+  });
+  if (!kept || !kept.value.endsWith("あたらし") || !kept.focused) errors.push(`signal: a name half typed was lost when the board came in (${JSON.stringify(kept)})`);
+  await pg.evaluate(() => document.getElementById("lg-name-in")?.blur());
   await pg.evaluate(() => document.getElementById("hub-league")?.scrollIntoView());
   await pg.screenshot({ path: `${out}/151-signal-league.png` });
   await close();

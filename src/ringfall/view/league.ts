@@ -111,7 +111,19 @@ export class LeaguePanel {
 
   private paint() {
     const el = document.getElementById("hub-league");
-    if (el) el.innerHTML = this.html();
+    if (!el) return;
+    // A read that ends while the name is being typed keeps what was typed, where the caret was and the focus.
+    const typing = this.naming ? (document.getElementById("lg-name-in") as HTMLInputElement | null) : null;
+    const draft = typing ? { value: typing.value, from: typing.selectionStart, to: typing.selectionEnd, focused: document.activeElement === typing } : null;
+    el.innerHTML = this.html();
+    if (!draft) return;
+    const input = document.getElementById("lg-name-in") as HTMLInputElement | null;
+    if (!input) return;
+    input.value = draft.value;
+    if (draft.focused) {
+      input.focus();
+      input.setSelectionRange(draft.from, draft.to);
+    }
   }
 
   html(): string {
