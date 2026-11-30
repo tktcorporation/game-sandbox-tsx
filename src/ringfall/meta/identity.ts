@@ -71,3 +71,24 @@ export function rememberCode(code: string): Identity {
   }
   return who;
 }
+
+/** A name as players may set it: trimmed, 1 to 24 characters; null for anything else. */
+export function cleanName(raw: string): string | null {
+  const n = raw.trim().replace(/\s+/g, " ");
+  const chars = [...n].length;
+  return chars >= 1 && chars <= 24 ? n : null;
+}
+
+/** Changes the name others see (the league, the island's log), for this page and, where storage works, the next. */
+export function rename(name: string): Identity | null {
+  const n = cleanName(name);
+  if (!n) return null;
+  const who = { ...loadIdentity(), name: n };
+  current = who;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(who));
+  } catch {
+    // Without storage the name lasts for this page.
+  }
+  return who;
+}

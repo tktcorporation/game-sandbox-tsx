@@ -72,6 +72,8 @@
 | `GET /api/islands/:code/log?after=<n>`（`Authorization: Bearer <id>`） | 持ち主 | | 200 と、番号 `n` より後の記録（取られた・守りきった・取り返した）。ヘッダーが無ければ 401、持ち主でなければ 403 |
 | `POST /api/islands/:code/raids` | 攻めた人 | `{ from: { id, name, code }, target, captured, stars?, won?, replay? }` | 200 と `taken`。攻めた人は自分の島を ID で示す。相手に見える名前は、攻めた人の島が持つ名前 |
 | `GET /api/neighbours`（`Authorization: Bearer <id>`） | 島を持つ人 | | 200 と最大 4 つの島 |
+| `GET /api/league?band=<k>&league=<k>`（`Authorization: Bearer <id>` は任意） | 誰でも | | 200 と今の期間、リーグごとの人数、そのリーグの上位 50、自分の順位と前後、前の期間の順位。`league` が無ければ自分のリーグ、まだ無ければ `band`。ID は含めない（docs/ringfall/leagues.md） |
+| `POST /api/standing` | 遊んだことのある人 | `{ player: { id, name }, trophies }` | 200。名前と今のトロフィーを、リーグと一覧に入れる。サーバーが知らない人は何も残さない |
 
 持ち主の報告は、攻めで取られた陣地を消せない。報告が自分の陣地としていても、`retaken`（そのレイドで取り返した拠点）に無ければロボットのままに残る。ブラウザの島は、取られたことを知る前の写しのままレイドに出ることがあるため。
 

@@ -152,7 +152,7 @@ export async function upgradeShots({ browser, port, out, errors }) {
     // Where the marks stand again: the shelves' issued heals beside the infirmary's case, the pouch, the stash's crate.
     await station(pg, "stash", cdp);
     const shelves = await pg.evaluate(() => ({
-      issued: document.querySelectorAll("#hub-side .slot.count .issued .ico.issue").length,
+      issued: document.querySelectorAll("#hub-side .slot.count:not(.ammo) .issued .ico.issue").length,
       pouch: document.querySelectorAll("#hub-side .slot.pouch .ico.pouch").length,
       crate: document.querySelectorAll("#hub-stash-count .ico.stash").length,
     }));

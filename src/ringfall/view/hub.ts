@@ -14,6 +14,7 @@ import { saveProfile } from "../meta/storage";
 import { departDepots, islandHolds, playerNodes, shopRarity, unlocked } from "../meta/island";
 import { rivalOf } from "../sim/holds";
 import { SignalPanel } from "./signal";
+import { LeaguePanel } from "./league";
 import { logLine, type IslandLogEntry } from "../meta/island-sync";
 import { frontNodes, NEIGHBOURS, ownNodes } from "../sim/front";
 import { nodeRow } from "./row";
@@ -445,6 +446,8 @@ export class Hub {
   sought: { id: NodeId; owner: string } | null = null;
   /** The signal station's top section, which draws itself (`#hub-exped`). */
   private exped: SignalPanel;
+  /** The signal station's league (`#hub-league`). */
+  private league: LeaguePanel;
   /** The island's news from the server (its log), as lines for the signal station, and whether it has shown them. */
   private news: IslandLogEntry[] = [];
   private newsSeen = true;
@@ -462,6 +465,8 @@ export class Hub {
       (p) => this.set(p),
       (n) => this.takeNews(n),
     );
+    this.league = new LeaguePanel(() => this.profile);
+    $("hub").addEventListener("keydown", (e) => this.league.key(e));
     $("hub").addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-hub-tab]");
       if (tab?.dataset.hubTab) {
@@ -509,7 +514,10 @@ export class Hub {
     sfx.tab();
     if (station === "signal") this.newsSeen = true;
     this.render();
-    if (station === "signal") this.exped.open();
+    if (station === "signal") {
+      this.exped.open();
+      this.league.open();
+    }
   }
 
   /** 島の知らせの控えを Profile に足して保存する（リザルトと同じ文・最新 NEWS_KEEP 件）。`set` は呼ばない（上書きで消えないように）。 */
@@ -518,6 +526,11 @@ export class Hub {
     if (news.join("\0") === (this.profile.news ?? []).join("\0")) return;
     this.profile = { ...this.profile, news };
     saveProfile(this.profile);
+  }
+
+  /** The league section drawn from `board` as the server might send it (the shots gate); false when it does not read. */
+  showLeague(board: unknown): boolean {
+    return this.league.show(board);
   }
 
   /** Takes the island's news from the server (its log's new entries): the signal station lists them and its mark tells of them until it is opened. */
@@ -599,6 +612,7 @@ export class Hub {
     this.sourceAt = null;
     this.sellConfirm = "";
     this.exped.cancel();
+    this.league.cancel();
     // A field typed in (the signal station's island code) gives up the keys with the panel.
     if (document.activeElement instanceof HTMLElement && $("hub").contains(document.activeElement)) document.activeElement.blur();
     $("hub").hidden = true;
@@ -680,6 +694,10 @@ export class Hub {
     if (act.startsWith("exp-")) {
       sfx.click();
       return this.exped.act(act);
+    }
+    if (act.startsWith("lg-")) {
+      sfx.click();
+      return this.league.act(act, arg);
     }
     if (act === "src-open" && kind) {
       // A workshop chip: its card and the kind (the factory's rows give the kind alone, below).
@@ -1093,11 +1111,11 @@ export class Hub {
   }
 
   /**
-   * The signal station's panel (信号所): トロフィーとその日の守り、攻められた記録、島の知らせの控え.
+   * The signal station's panel (信号所): トロフィーとその日の守り、リーグ、攻められた記録、島の知らせの控え.
    * The top section draws itself (`#hub-exped`); under it the records and one 島の知らせ list.
    */
   private signalPanel(): string {
-    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
+    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
   }
 
   /** 攻められた記録 (view/attacks.ts): each with やり返す while its attacker has a holding to attack. */

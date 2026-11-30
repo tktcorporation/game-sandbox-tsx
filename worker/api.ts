@@ -1,6 +1,7 @@
 import { FACTORY_TOP } from "../src/ringfall/sim/config";
 import { newIslandCode, parseIslandCode } from "../src/ringfall/meta/island-code";
-import { TROPHY } from "../src/ringfall/meta/trophies";
+import { LEAGUE, TROPHY, leagueIndex } from "../src/ringfall/meta/trophies";
+import { LEAGUE_PERIOD, isLeague, periodOf, type LeagueBoard, type StandingRow } from "../src/ringfall/meta/leagues";
 import { parseReplay } from "../src/ringfall/sim/replay-data";
 import { NODE_IDS, parseHolds, parseParcels, parseRetaken, parseTakenParcels, type IslandOp } from "./island";
 import type { ApiError } from "../src/ringfall/meta/island-errors";
@@ -140,6 +141,7 @@ async function readBody(request: Request): Promise<string | null> {
 /** Records a post in one batch: the player (keeping when they were first seen), the island, and the raid. */
 async function record(db: Db, post: IslandPost, now: number) {
   const { player, island, raid } = post;
+  const before = await priorTrophies(db, player.id);
   const statements = [
     db
       .prepare("INSERT INTO players (id, name, created_at, seen_at) VALUES (?1, ?2, ?3, ?3) ON CONFLICT(id) DO UPDATE SET name = excluded.name, seen_at = excluded.seen_at")
@@ -153,6 +155,133 @@ async function record(db: Db, post: IslandPost, now: number) {
   ];
   if (raid) statements.push(db.prepare("INSERT INTO raids (player_id, day, outcome, captured, at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(player.id, raid.day, raid.outcome, raid.captured, now));
   await db.batch(statements);
+  await joinLeague(db, player.id, before ?? island.trophies, island.trophies, now);
+}
+
+/** The trophies the player last reported, or null for a player not seen before. */
+async function priorTrophies(db: Db, player: string): Promise<number | null> {
+  const row = (await db.prepare("SELECT trophies FROM island_summaries WHERE player_id = ?1").bind(player).all<{ trophies: number }>()).results[0];
+  return row ? row.trophies : null;
+}
+
+/**
+ * The player's standing in this period's league (docs/ringfall/leagues.md): on their first report of
+ * the period they join the league of `from` (the trophies they had before it), which holds to the
+ * period's end; each report keeps the trophies they now have. Before the league migration ran nothing
+ * is kept and nothing fails.
+ */
+async function joinLeague(db: Db, player: string, from: number, trophies: number, now: number) {
+  try {
+    await db
+      .prepare(
+        "INSERT INTO league_members (period, player_id, league, trophies, updated_at) VALUES (?1, ?2, ?3, ?4, ?5) " +
+          "ON CONFLICT(period, player_id) DO UPDATE SET trophies = excluded.trophies, updated_at = excluded.updated_at",
+      )
+      .bind(periodOf(now).n, player, leagueIndex(from), trophies, now)
+      .run();
+  } catch {
+    // The table is not there yet: the league shows nobody until it is.
+  }
+}
+
+/**
+ * The player's name and trophies as they stand now (`POST /api/standing`), sent when the signal
+ * station opens and when the name is changed, so the league is not a raid behind. Only a player the
+ * server has seen (a summary of theirs) is kept.
+ */
+async function standing(env: ApiEnv, request: Request, now: number): Promise<Response> {
+  const db = env.DB;
+  if (!db) return unbound("no-database");
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const raw = body.raw;
+  const player = isObj(raw) ? parsePlayer(raw.player) : null;
+  if (!player || !isObj(raw) || !int(raw.trophies, TROPHY.min, TROPHY.max)) return fail(400, "bad-request");
+  const trophies = raw.trophies as number;
+  try {
+    const before = await priorTrophies(db, player.id);
+    if (before === null) return json(200, { ok: true });
+    await db.batch([
+      db.prepare("UPDATE players SET name = ?2, seen_at = ?3 WHERE id = ?1").bind(player.id, player.name, now),
+      db.prepare("UPDATE island_summaries SET trophies = ?2 WHERE player_id = ?1").bind(player.id, trophies),
+    ]);
+    await joinLeague(db, player.id, before, trophies, now);
+  } catch {
+    return fail(503, "db-error");
+  }
+  return json(200, { ok: true });
+}
+
+/** Where `player` stands in `league` of `period`: their rank and the league's size, or null when they are not in it. */
+async function rankIn(db: Db, period: number, player: string): Promise<{ league: number; rank: number; trophies: number; size: number } | null> {
+  const me = (
+    await db.prepare("SELECT league, trophies, updated_at AS at FROM league_members WHERE period = ?1 AND player_id = ?2").bind(period, player).all<{ league: number; trophies: number; at: number }>()
+  ).results[0];
+  if (!me) return null;
+  const r = (
+    await db
+      .prepare(
+        "SELECT (SELECT COUNT(*) FROM league_members WHERE period = ?1 AND league = ?2 AND (trophies > ?3 OR (trophies = ?3 AND updated_at < ?4))) AS above, " +
+          "(SELECT COUNT(*) FROM league_members WHERE period = ?1 AND league = ?2) AS size",
+      )
+      .bind(period, me.league, me.trophies, me.at)
+      .all<{ above: number; size: number }>()
+  ).results[0]!;
+  return { league: me.league, rank: r.above + 1, trophies: me.trophies, size: r.size };
+}
+
+/**
+ * A league's board (`GET /api/league?league=k`, the player's id in the header if they have one):
+ * the period, how many are in each league, the league's top, and the player's own rank with those
+ * round it; their last period's rank too. No player's id leaves the server, only names.
+ */
+async function board(env: ApiEnv, url: URL, player: string | null, now: number): Promise<Response> {
+  const db = env.DB;
+  if (!db) return unbound("no-database");
+  // `league`: the league to show; else the player's own, else `band` (the league their trophies point to).
+  const num = (k: string) => {
+    const v = url.searchParams.get(k);
+    return v === null ? null : Number(v);
+  };
+  const want = num("league");
+  const band = num("band");
+  if ((want !== null && !isLeague(want)) || (band !== null && !isLeague(band))) return fail(400, "bad-request");
+  const period = periodOf(now);
+  try {
+    const mine = player ? await rankIn(db, period.n, player) : null;
+    const last = player ? await rankIn(db, period.n - 1, player) : null;
+    const league = want ?? mine?.league ?? band ?? 0;
+    const counts = LEAGUE.map(() => 0);
+    for (const c of (await db.prepare("SELECT league, COUNT(*) AS n FROM league_members WHERE period = ?1 GROUP BY league").bind(period.n).all<{ league: number; n: number }>()).results)
+      if (isLeague(c.league)) counts[c.league] = c.n;
+    const page = async (offset: number, limit: number): Promise<StandingRow[]> =>
+      (
+        await db
+          .prepare(
+            "SELECT p.name AS name, m.trophies AS trophies, m.player_id = ?3 AS me FROM league_members m JOIN players p ON p.id = m.player_id " +
+              "WHERE m.period = ?1 AND m.league = ?2 ORDER BY m.trophies DESC, m.updated_at ASC LIMIT ?4 OFFSET ?5",
+          )
+          .bind(period.n, league, player ?? "", limit, offset)
+          .all<{ name: string; trophies: number; me: number }>()
+      ).results.map((r, k) => ({ rank: offset + k + 1, name: r.name, trophies: r.trophies, ...(r.me ? { me: true } : {}) }));
+    const top = await page(0, LEAGUE_PERIOD.top);
+    const around =
+      mine && mine.league === league && mine.rank > LEAGUE_PERIOD.top
+        ? await page(Math.max(LEAGUE_PERIOD.top, mine.rank - 1 - LEAGUE_PERIOD.around), LEAGUE_PERIOD.around * 2 + 1)
+        : [];
+    const out: LeagueBoard = {
+      period,
+      league,
+      counts,
+      top,
+      around,
+      mine,
+      last: last ? { league: last.league, rank: last.rank, size: last.size } : null,
+    };
+    return json(200, { ok: true, ...out });
+  } catch {
+    return unbound("no-database");
+  }
 }
 
 const notAllowed = (allow: string) => new Response(JSON.stringify({ ok: false, error: "method-not-allowed" satisfies ApiError }), { status: 405, headers: { "content-type": "application/json", allow } });
@@ -418,6 +547,16 @@ export async function handleApi(request: Request, env: ApiEnv, now = Date.now(),
     const player = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
     if (!UUID.test(player)) return fail(401, "unauthorized");
     return neighbours(env, player, now);
+  }
+  if (pathname === "/api/league") {
+    if (request.method !== "GET") return notAllowed("GET");
+    const bearer = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
+    if (bearer !== null && !UUID.test(bearer)) return fail(401, "unauthorized");
+    return board(env, url, bearer, now);
+  }
+  if (pathname === "/api/standing") {
+    if (request.method !== "POST") return notAllowed("POST");
+    return standing(env, request, now);
   }
   if (pathname !== "/api/island") return fail(404, "not-found");
   if (request.method !== "POST") return notAllowed("POST");

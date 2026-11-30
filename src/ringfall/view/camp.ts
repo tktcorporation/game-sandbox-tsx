@@ -2,6 +2,8 @@ import { CAMP, type CampSpot, type StationId } from "../sim/map";
 import type { State } from "../sim/state";
 import { tipIsDefence } from "./hub";
 import { TERM, trophyHead } from "./copy";
+import { cachedLeague } from "../island-net";
+import { periodOf } from "../meta/leagues";
 import type { World } from "./world";
 
 /*
@@ -105,7 +107,7 @@ export class CampView {
     $("camp-cash").textContent = o.cash;
     $("camp-trop").textContent = Math.max(0, Math.round(o.trophies)).toLocaleString("ja-JP");
     // League band beside the trophy label (開始 1000 → 銅).
-    $("camp-head").querySelector(".camp-trop small")!.textContent = trophyHead(o.trophies);
+    $("camp-head").querySelector(".camp-trop small")!.textContent = trophyHead(o.trophies, cachedLeague(periodOf(Date.now()).n));
     $("camp-hint").textContent = o.today.head;
     const row = $("camp-row");
     if (row.dataset.html !== o.today.row) {

@@ -23,6 +23,7 @@ import { addAttacks } from "./meta/attacks";
 import { rivalTrophiesLookup, TROPHY, trophiesTable } from "./meta/trophies";
 import type { NodeId } from "./sim/map";
 import type { Replay } from "./sim/replay-data";
+import { parseBoard, type LeagueBoard } from "./meta/leagues";
 
 /** An answer: the body of a success, or why it failed. */
 export type Answer<T> = { ok: true; body: T } | { ok: false; error: ApiError | NetError };
@@ -383,4 +384,47 @@ export function takeSync(p: Profile, s: OwnSync): { profile: Profile; news: Isla
   // トロフィーの増減は必ず知らせの一行と一緒に Profile.news へ残す.
   if (!r.notes.length) return { profile: r.profile, news: r.news, notes: r.notes };
   return { profile: { ...r.profile, news: pushNews(r.profile.news ?? [], r.notes) }, news: r.news, notes: r.notes };
+}
+
+/** Where the browser keeps this player's league as the server last told it, for the camp's line between reads. */
+const LEAGUE_KEY = "ringfall.league.v1";
+
+/** This player's league in period `n` as last read, or null. */
+export function cachedLeague(n: number): number | null {
+  if (leagueMemo === undefined)
+    try {
+      const raw = JSON.parse(localStorage.getItem(LEAGUE_KEY) ?? "null") as { n?: unknown; league?: unknown } | null;
+      leagueMemo = raw && typeof raw.n === "number" && typeof raw.league === "number" ? { n: raw.n, league: raw.league } : null;
+    } catch {
+      leagueMemo = null;
+    }
+  return leagueMemo && leagueMemo.n === n ? leagueMemo.league : null;
+}
+/** The league last read, kept in the page (the camp asks for it every frame). */
+let leagueMemo: { n: number; league: number } | null | undefined;
+
+/**
+ * A league's board (`GET /api/league`, docs/ringfall/leagues.md): the player's own league, or `band`
+ * (the league their trophies point to) before they have one; `league` to look at another. The player's own league is kept for the camp's line.
+ */
+export async function readLeague(band: number, league?: number): Promise<Answer<LeagueBoard>> {
+  const who = loadIdentity();
+  const q = `?band=${band}${league === undefined ? "" : `&league=${league}`}`;
+  const r = await call(`/api/league${q}`, { headers: { authorization: `Bearer ${who.id}` } }, 8000);
+  if (!r.ok) return r;
+  const b = parseBoard(r.body);
+  if (!b) return failed("bad-response");
+  if (b.mine) leagueMemo = { n: b.period.n, league: b.mine.league };
+  if (b.mine)
+    try {
+      localStorage.setItem(LEAGUE_KEY, JSON.stringify({ n: b.period.n, league: b.mine.league }));
+    } catch {
+      // Storage blocked: the camp's line shows the trophies' band.
+    }
+  return { ok: true, body: b };
+}
+
+/** Sends the player's name and trophies as they now stand (`POST /api/standing`), so the league is not a raid behind. */
+export async function sendStanding(trophies: number): Promise<Answer<unknown>> {
+  return call("/api/standing", { method: "POST", body: JSON.stringify({ player: player(loadIdentity()), trophies }) }, 8000);
 }
