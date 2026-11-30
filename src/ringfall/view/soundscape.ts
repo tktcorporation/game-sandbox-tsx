@@ -1,11 +1,11 @@
 import { Vector3, type Camera } from "three";
 import { ENEMIES, PLAYER } from "../sim/config";
-import { ceilingAt, los } from "../sim/geom";
+import { ceilingAt, floorKind, los } from "../sim/geom";
 import { EXTRACTS, regionHere, type ExtractId, type RegionId } from "../sim/map";
 import { callLeft, type GameEvent, type State } from "../sim/state";
-import { terrainHeight } from "../sim/terrain";
+import { groundOf, surfaceAt, terrainHeight, type Ground } from "../sim/terrain";
 import { getMixer, loop, placeLoop, type Loop, type P3 } from "./audio";
-import { sfx } from "./sfx";
+import { sfx, type FootSurface } from "./sfx";
 import { boatSpot, CHANNEL } from "./world";
 import { battleClock, landerSpot } from "./battle";
 
@@ -15,6 +15,17 @@ import { battleClock, landerSpot } from "./battle";
  * walk nearby, keeps the wind, the dropship's engines and the sparse distant
  * ambience going, and turns the sim's events into cues. It only reads the sim.
  */
+
+/** What each painted ground sounds of underfoot; the ground between (no paint of its own) is earth. */
+const FOOT: Record<Ground, FootSurface> = { dune: "sand", salt: "sand", mud: "dirt", scrub: "dirt", paved: "hard", concrete: "hard", asphalt: "hard", oiled: "hard", sandstone: "hard", quarry: "gravel", caliche: "gravel", gravel: "gravel" };
+
+/** Under the boots at (x, z), feet at `feet`: a steel box or container's deck, any other built floor, or the ground's own. */
+export function footSurface(x: number, z: number, feet: number): FootSurface {
+  const box = floorKind(x, z, feet);
+  if (box === "steel" || box === "container") return "deck";
+  if (box) return "hard";
+  return FOOT[groundOf(surfaceAt(x, z)) ?? "scrub"];
+}
 
 /** Rays cast per frame to test whether a source is walled off; the rest reuse the last answer. */
 const RAYS_PER_FRAME = 4;
@@ -80,6 +91,13 @@ export class Soundscape {
   /** Robot step sounds allowed in the current window (rate limit). */
   private stepTokens = 4;
   private ambT = 6;
+  /** Metres walked since the last footfall, and which foot falls next. */
+  private stride = 0;
+  private foot = 0;
+  /** Where the player stood at the last footfall check: strides are counted from ground actually covered. */
+  private lastFoot: { x: number; z: number } | null = null;
+  /** Seconds until another bullet impact may sound (a fast gun strikes more often than is worth hearing). */
+  private impactT = 0;
   private time = 0;
   private readonly fwd = { x: 0, y: 0, z: -1 } as P3;
   private readonly up = { x: 0, y: 1, z: 0 } as P3;
@@ -109,6 +127,8 @@ export class Soundscape {
     this.regionBed(ear, play);
     this.craft(s, play, ear);
     this.landings(s, play, ear);
+    this.impactT -= dt;
+    if (play && s.phase === "play") this.footsteps(s);
     if (play && s.phase === "play") {
       this.robotSteps(s, ear, dt);
       this.swarms(s, ear, dt);
@@ -267,6 +287,30 @@ export class Soundscape {
     if (this.steps.size > seen.size) for (const id of this.steps.keys()) if (!seen.has(id)) this.steps.delete(id);
   }
 
+  /**
+   * The player's own footfalls: one each stride walked on the ground (longer at a sprint, shorter
+   * crouched), of what lies underfoot. None in a slide, a climb, on a cable, in the leap or down.
+   */
+  private footsteps(s: State) {
+    const p = s.player;
+    const last = this.lastFoot;
+    this.lastFoot = { x: p.pos.x, z: p.pos.z };
+    // The ground covered since the last frame, not the velocity: pushing into a wall moves nothing,
+    // and a hitstop or slow motion moves less. A jump of more than a few metres is a teleport.
+    const moved = last ? Math.hypot(p.pos.x - last.x, p.pos.z - last.z) : 0;
+    const pace = Math.hypot(p.vel.x, p.vel.z);
+    if (!p.onGround || p.sliding || p.mantle || p.zip || p.leap || p.downed > 0 || pace < 0.8 || moved > 3) {
+      this.stride = Math.min(this.stride, 0.6);
+      return;
+    }
+    this.stride += moved;
+    const length = p.crouch ? 1.1 : p.sprinting ? 2.3 : 1.6;
+    if (this.stride < length) return;
+    this.stride = 0;
+    this.foot ^= 1;
+    sfx.footstep(footSurface(p.pos.x, p.pos.z, p.pos.y), p.crouch ? 0.4 : p.sprinting ? 1 : 0.7, this.foot);
+  }
+
   /** Each drone pack within earshot hums from its member nearest the listener, so a pack is heard before it is seen. */
   private swarms(s: State, ear: P3, dt: number) {
     for (const [i, sq] of s.squads.entries()) {
@@ -343,6 +387,16 @@ export class Soundscape {
       return en ? lift(en.pos, dy) : undefined;
     };
     switch (e.t) {
+      case "impact":
+        if (this.impactT > 0) break;
+        this.impactT = 0.06;
+        {
+          // Above the ground it struck something built; on the ground, whatever the ground is.
+          const built = e.pos.y > terrainHeight(e.pos.x, e.pos.z) + 0.2;
+          const under = built ? "hard" : footSurface(e.pos.x, e.pos.z, e.pos.y);
+          sfx.impact(e.pos, under !== "sand" && under !== "dirt");
+        }
+        break;
       case "shot":
         sfx.shot(e.weapon);
         break;
@@ -420,6 +474,9 @@ export class Soundscape {
         break;
       case "land":
         sfx.land(e.speed);
+        // Both boots on what is underfoot, so a landing on gravel crunches and on a deck rings.
+        sfx.footstep(footSurface(p.pos.x, p.pos.z, p.pos.y), Math.min(1, 0.5 + e.speed * 0.05), 0);
+        this.stride = 0;
         break;
       case "pickup":
         if (e.kind === "shard") sfx.shard();

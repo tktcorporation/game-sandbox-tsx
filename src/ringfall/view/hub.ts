@@ -3,11 +3,11 @@ import { attacksHtml, playAttack } from "./attacks";
 import { aiSalt, cachedHoldings, neighboursFor } from "../island-net";
 import { isContestedShore, neighbourNameByCode } from "../meta/neighbours";
 import { jumpNodes, jumpTargets, sortieTargets, type SortieTarget } from "../meta/sortie";
-import { armorIcon, entryIcon, coinIcon, dmgIcon, magIcon, rateIcon, checkIcon, coreIcon, factoryIcon, flagIcon, hideoutIcon, clockIcon, depotIcon, gunIcon, healIcon, issueIcon, lockIcon, pinIcon, pouchIcon, robotIcon, SIDE, stashIcon, turretIcon, upIcon } from "./icons";
-import { FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, PLATE, RARITY, VALUABLES, WEAPONS, type EnemyKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind } from "../sim/config";
+import { ammoIcon, armorIcon, entryIcon, coinIcon, dmgIcon, magIcon, rateIcon, checkIcon, coreIcon, factoryIcon, flagIcon, hideoutIcon, clockIcon, depotIcon, gunIcon, healIcon, issueIcon, lockIcon, pinIcon, pouchIcon, robotIcon, SIDE, stashIcon, turretIcon, upIcon } from "./icons";
+import { AMMO, AMMO_KINDS, FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, PLATE, RARITY, VALUABLES, WEAPONS, type EnemyKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type AmmoKind } from "../sim/config";
 import { type Kit } from "../sim/state";
 import { CAMP, DEPOTS, ENTRIES, entryOf, HOME_REGION, NODES, POIS, UNLOCKS, poiIndex, poiRegion, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId, type StationId } from "../sim/map";
-import { armed, build, buildBuying, keepParcels, buildFactory, buy, buyPrice, canBuild, canBuildFactory, shortPrice, factoryNeeded, nextFactory, canStartIn, emptyLoadout, FIRST_ENTRY, isStarter, issuedHeals, healCount, healRoom, kitPicks, needsOrganize, stashUsed, recallLoadout, sell, sellPrice, sellRes, startsIn, takeKit, wanted, wares, type Item, type Loadout, type Profile, type Settlement } from "../meta/profile";
+import { ammoFor, ammoShort, armed, build, buildBuying, keepParcels, buildFactory, buy, buyAmmo, buyPrice, fillAmmo, canBuild, canBuildFactory, shortPrice, factoryNeeded, nextFactory, canStartIn, emptyLoadout, FIRST_ENTRY, isStarter, issuedHeals, healCount, healRoom, kitPicks, needsOrganize, stashUsed, recallLoadout, sell, sellPrice, sellRes, startsIn, takeKit, wanted, wares, type Item, type Loadout, type Profile, type Settlement } from "../meta/profile";
 // buyPrice / canStartIn used by sourceGuide
 import { maxLevel, MODULES, nextLevel, pouchSlots, sources, stashCap, stillNeeded, type Hideout, type Source } from "../meta/hideout";
 import { saveProfile } from "../meta/storage";
@@ -784,6 +784,14 @@ export class Hub {
         this.set(sellRes(this.profile, kind));
         sfx.sell();
       }
+    } else if (act === "ammo-fill" || act === "ammo-buy") {
+      const kind = arg as AmmoKind;
+      if (!AMMO_KINDS.includes(kind)) return this.render();
+      const next = act === "ammo-fill" ? fillAmmo(this.profile, kind) : buyAmmo(this.profile, kind);
+      if (next) {
+        this.set(next);
+        sfx.buy();
+      }
     } else if (act === "buy") {
       const next = buy(this.profile, wares(this.profile)[pick[0]]);
       if (next) {
@@ -1200,6 +1208,15 @@ export class Hub {
       HEAL_KINDS.filter((k) => healCount(p, k) + issued[k] > 0)
         .map(heal)
         .join("") +
+      // The rounds the raid carries of each kind (issued ones and the base's), and a refill to the cap at its price.
+      AMMO_KINDS.map((k) => {
+        const carry = ammoFor(p).carry[k];
+        const short = ammoShort(p, k);
+        // What the cash pays of the rounds lacking: the price shown is what the press takes.
+        const n = Math.min(short.n, Math.floor(p.cash / AMMO.kinds[k].price));
+        const fill = short.n > 0 ? `<button type="button" class="fill" data-act="ammo-fill" data-arg="${k}" ${n <= 0 ? "disabled" : ""}>${TERM.refill} ${yen((n || short.n) * AMMO.kinds[k].price)}</button>` : "";
+        return `<div class="slot count ammo"><small>${ammoIcon()}${AMMO.kinds[k].label}</small><b>${carry}</b><small>/ ${AMMO.kinds[k].cap}<span class="issued">${issueIcon()}${AMMO.issued[k]}</span></small>${fill}</div>`;
+      }).join("") +
       // The pouch: the slots of valuables a wipe leaves the player.
       `<div class="slot pouch"><small>${pouchIcon()}ポーチ</small><span class="boxes">${Array.from({ length: pouchSlots(p.hideout) }, () => `<i class="seg pouch" style="--n:1"></i>`).join("")}</span><b>${pouchSlots(p.hideout)}</b></div>`;
     // The column's own heading (or the narrow layout's tab) names it.
@@ -1219,7 +1236,9 @@ export class Hub {
     const worn = l.armor === null ? null : p.stash[l.armor];
     const armor = worn?.t === "armor" ? `<span style="color:${itemColor(worn)}">${armorIcon()}<b>${worn.tier}</b></span>` : `<span class="none">${armorIcon()}</span>`;
     const heals = HEAL_KINDS.filter((k) => l.heals[k] + issued[k] > 0).map((k) => `<span>${healIcon(HEAL_SPECS[k].shield)}<b>${l.heals[k] + issued[k]}</b></span>`);
-    return `<span class="kit">${[...weapons, armor, ...heals].join("")}</span>`;
+    const rounds = ammoFor(p).carry;
+    const ammo = AMMO_KINDS.map((k) => `<span title="${AMMO.kinds[k].label}">${ammoIcon()}<b>${rounds[k]}</b></span>`);
+    return `<span class="kit">${[...weapons, armor, ...heals, ...ammo].join("")}</span>`;
   }
 
   /**
@@ -1341,7 +1360,14 @@ export class Hub {
           return `<button type="button" class="item" data-act="buy" data-arg="${n}" style="--c:${itemShade(item)}" ${p.cash < buyPrice(item) || (full && item.t !== "valuable") ? "disabled" : ""}><span style="color:${itemColor(item)}">${esc(itemName(item))}</span><small${item.t === "valuable" && want[item.kind] > 0 ? ' class="need"' : ""}>${item.t === "valuable" ? (want[item.kind] > 0 ? `${upIcon()}${want[item.kind]}` : need.hideout[item.kind] + need.factory[item.kind] > 0 ? checkIcon() : "") : itemNote(item)}</small><b>${yen(buyPrice(item))}</b></button>`;
         });
       // The rarities still shut head the list (as a trader's next level and what it takes), then the wares.
-      $("hub-side").innerHTML = lockedTiers(p) + list;
+      // Rounds by the pack, onto the base's count (no stash room): what the shelves' refill buys by the round.
+      const ammo =
+        `<h4 class="item-section">${TERM.ammo}</h4>` +
+        AMMO_KINDS.map((k) => {
+          const a = AMMO.kinds[k];
+          return `<button type="button" class="item" data-act="ammo-buy" data-arg="${k}" style="--c:var(--white)" ${p.cash < a.pack * a.price ? "disabled" : ""}><span>${ammoIcon()}${a.label} ×${a.pack}</span><small>${TERM.warehouse} ${p.ammo?.[k] ?? 0}</small><b>${yen(a.pack * a.price)}</b></button>`;
+        }).join("");
+      $("hub-side").innerHTML = lockedTiers(p) + list + ammo;
     } else $("hub-side").innerHTML = this.kitPanel();
     // The shelves' footer: what the next raid takes out, in a line. Grid row keeps it below the lists.
     $("hub-foot").hidden = !kit;

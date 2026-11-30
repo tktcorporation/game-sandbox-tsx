@@ -277,6 +277,24 @@ kbd {
 }
 
 /* The island's six nodes under the compass (view/row.ts): the player's filled blue, the enemy's hollow red. */
+/* A sortie's clock in the island bar's place: large, red in its last minute. */
+.sortie-clock {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--white);
+}
+.sortie-clock b {
+  font-family: var(--num);
+  font-size: 24px;
+}
+.sortie-clock small {
+  font-size: 13px;
+  color: var(--mist);
+}
+.sortie-clock.late b {
+  color: var(--foe-soft);
+}
 #island-row {
   position: absolute;
   top: 58px;
@@ -414,19 +432,6 @@ kbd {
   left: 0;
   right: 0;
   background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 1px), rgb(var(--scope-rgb) / 0.85) calc(100% / var(--n) - 1px) calc(100% / var(--n)));
-}
-#obj-raid.late {
-  color: var(--foe-soft);
-}
-#obj-raid b {
-  font-family: var(--num);
-}
-#obj-raid .why {
-  font-size: 11px;
-  color: var(--muted);
-}
-body.touch #obj-raid .why {
-  display: none;
 }
 
 #objective {
@@ -568,15 +573,6 @@ body.touch #obj-raid .why {
   font-weight: 800;
 }
 #obj-bag:empty {
-  display: none;
-}
-#obj-raid {
-  grid-column: 1 / -1;
-  color: var(--peach);
-  font-size: 13px;
-  font-weight: 800;
-}
-#obj-raid:empty {
   display: none;
 }
 
@@ -1090,6 +1086,10 @@ body.touch #obj-raid .why {
   display: none;
 }
 .slot.low .ammo b {
+  color: var(--danger);
+}
+/* No rounds of the gun's kind left beyond the magazine: the reserve in the warning colour. */
+.slot.dry .ammo small {
   color: var(--danger);
 }
 #toasts {
@@ -1928,6 +1928,16 @@ body.touch #hub-close kbd {
   box-shadow: none;
   background: var(--white);
 }
+/* A kind of rounds on the shelves: carried, its cap and issue, and the refill to the cap at the right. */
+#hub .slot.count.ammo .fill {
+  margin-left: auto;
+  font-size: 14px;
+  padding: 4px 12px;
+}
+.hub-list .slot.count.ammo small:nth-of-type(2) {
+  color: var(--muted);
+  font-weight: 500;
+}
 .hub-list .slot.count small:last-child {
   margin-left: auto;
   color: var(--muted);
@@ -2558,7 +2568,6 @@ body.touch #obj-text {
   min-width: 0;
 }
 body.touch #obj-bag,
-body.touch #obj-raid,
 body.touch #obj-stealth {
   grid-column: auto;
   order: 2;
@@ -3860,52 +3869,14 @@ body.touch #results #restart {
 .hub-list .slot.count {
   flex-wrap: nowrap;
 }
-/* On a phone the card keeps to three rows: the deadline and the bag shortened, the haul's worth left to the results. */
-#obj-raid .short {
-  display: none;
-}
-body.touch #obj-raid .lbl,
+/* On a phone the card keeps to three rows: the haul's worth left to the results. */
 body.touch #obj-bag .worth {
   display: none;
-}
-body.touch #obj-raid .short {
-  display: inline;
 }
 
 /* The day's line stays over the stations' names, which follow the view. */
 #camp-head {
   z-index: 1;
-}
-
-/* A node of the player's the enemy's robots have come to: a red arrow over its core, or at the
-   screen's edge pointing the way, pulsing (sim/battle.ts `threat`). */
-.threat-mark {
-  position: absolute;
-  width: 36px;
-  height: 30px;
-  transform: translate(-50%, -50%) rotate(var(--a, 180deg));
-  background: var(--alert);
-  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
-  filter: drop-shadow(0 0 6px rgb(var(--alert-rgb) / 0.9));
-  animation: threat-pulse 0.9s ease-in-out infinite;
-  pointer-events: none;
-}
-/* A counter-attack still on its way to the node: smaller and slower, the same arrow. */
-.threat-mark.coming {
-  width: 26px;
-  height: 22px;
-  animation-duration: 1.6s;
-}
-@keyframes threat-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    scale: 1.15;
-  }
-  50% {
-    opacity: 0.35;
-    scale: 0.85;
-  }
 }
 
 /*
@@ -3935,11 +3906,6 @@ body.touch #obj-raid .short {
 }
 #obj-until b.paused {
   color: var(--amber);
-}
-#obj-raid {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
 }
 #obj-exits div {
   display: flex;

@@ -26,6 +26,8 @@ interface GunSound {
   body: [number, number, number, number]; // from Hz, to Hz, seconds, volume
   crack: [number, number, number, number, number]; // from Hz, to Hz, seconds, volume, Q
   ring?: [number, number, number, number]; // sawtooth bite: from, to, seconds, volume
+  snap?: [number, number, number]; // the muzzle's snap, high-passed noise: cutoff Hz, seconds, volume
+  punch?: [number, number, number, number]; // the kick in the chest, a falling sine: from Hz, to Hz, seconds, volume
   boom?: [number, number, number]; // brown-noise boom: cutoff, seconds, volume
   tail: [number, number]; // seconds, volume in the open
   echoes: number[]; // seconds after the shot, open air only
@@ -34,13 +36,14 @@ interface GunSound {
 }
 
 const GUNS: Record<WeaponKind, GunSound> = {
-  pike: { click: 0.08, body: [160, 55, 0.09, 0.6], crack: [3400, 900, 0.07, 0.55, 0.7], ring: [900, 220, 0.035, 0.06], tail: [0.4, 0.1], echoes: [0.28], vary: 0.05 },
-  hornet: { click: 0.07, body: [230, 90, 0.05, 0.5], crack: [4400, 1500, 0.045, 0.55, 0.8], ring: [1300, 400, 0.025, 0.04], tail: [0.2, 0.05], echoes: [], vary: 0.08 },
+  pike: { click: 0.08, body: [160, 55, 0.09, 0.6], crack: [3400, 1600, 0.07, 0.55, 0.7], snap: [3200, 0.05, 1.8], punch: [120, 48, 0.07, 0.5], ring: [900, 220, 0.035, 0.06], tail: [0.4, 0.1], echoes: [0.28], vary: 0.05 },
+  hornet: { click: 0.07, body: [230, 90, 0.05, 0.5], crack: [4400, 2200, 0.045, 0.55, 0.8], snap: [3400, 0.035, 1.3], punch: [150, 60, 0.05, 0.35], ring: [1300, 400, 0.025, 0.04], tail: [0.2, 0.05], echoes: [], vary: 0.08 },
   maul: {
     click: 0.08,
-    body: [100, 34, 0.3, 0.75],
-    crack: [1900, 320, 0.13, 0.36, 0.5],
-    boom: [700, 0.4, 0.6],
+    body: [100, 34, 0.24, 0.6],
+    crack: [1900, 700, 0.13, 0.36, 0.5],
+    snap: [2600, 0.08, 2.4],
+    boom: [700, 0.32, 0.45],
     tail: [0.8, 0.16],
     echoes: [0.3, 0.62],
     vary: 0.06,
@@ -50,13 +53,14 @@ const GUNS: Record<WeaponKind, GunSound> = {
       tone(240, 0.05, { type: "square", vol: 0.04, at: t + 0.13, to: 160 });
     },
   },
-  lance: { click: 0.08, body: [85, 40, 0.18, 0.55], crack: [5400, 900, 0.12, 0.5, 1], ring: [440, 110, 0.12, 0.12], tail: [0.7, 0.14], echoes: [0.27, 0.6], vary: 0.04 },
+  lance: { click: 0.08, body: [85, 40, 0.18, 0.55], crack: [5400, 1500, 0.12, 0.5, 1], snap: [3200, 0.07, 2.2], ring: [440, 110, 0.12, 0.12], tail: [0.7, 0.14], echoes: [0.27, 0.6], vary: 0.04 },
   talon: {
     click: 0.09,
-    body: [62, 26, 0.45, 0.85],
-    crack: [6200, 420, 0.2, 0.6, 0.9],
+    body: [62, 26, 0.36, 0.65],
+    crack: [6200, 900, 0.2, 0.6, 0.9],
+    snap: [3000, 0.09, 2.6],
     ring: [320, 60, 0.2, 0.16],
-    boom: [500, 0.6, 0.6],
+    boom: [500, 0.5, 0.45],
     tail: [1.3, 0.2],
     echoes: [0.34, 0.74, 1.2],
     vary: 0.03,
@@ -75,6 +79,10 @@ function gun(g: GunSound) {
   tone(g.body[0] * k, g.body[2], { type: "sine", to: g.body[1], vol: g.body[3] });
   hiss(g.crack[2], { freq: g.crack[0] * k, to: g.crack[1], vol: g.crack[3], q: g.crack[4] });
   if (g.ring) tone(g.ring[0] * k, g.ring[2], { type: "sawtooth", to: g.ring[1], vol: g.ring[3] });
+  // Band-passed round the presence (2–6 kHz), not high-passed: white noise above a cutoff piles its
+  // energy into the air band and the shot turns to a hiss.
+  if (g.snap) hiss(g.snap[1], { type: "bandpass", freq: g.snap[0] * k, vol: g.snap[2], q: 0.9 });
+  if (g.punch) tone(g.punch[0] * k, g.punch[2], { type: "sine", to: g.punch[1], vol: g.punch[3] });
   if (g.boom) hiss(g.boom[1], { brown: true, type: "lowpass", freq: g.boom[0], to: 60, vol: g.boom[2], q: 0.4 });
   // The tail: longer and louder outside, a short slap indoors.
   hiss(g.tail[0] * (0.4 + 0.6 * open), { type: "lowpass", freq: 1400 * k, to: 220, vol: g.tail[1] * (0.4 + 0.6 * open), attack: 0.02, q: 0.5, at: 0.02 });
@@ -95,9 +103,15 @@ const latch = (at: number, freq: number, vol = 0.16) => {
 /** The enemy's plasma bolt, by kind. */
 const BOLT: Record<EnemyKind, [number, number]> = { drone: [760, 380], grunt: [540, 250], charger: [400, 200], heavy: [300, 130], titan: [200, 80] };
 
+/** What the player's boots strike: built floors and paving, loose stones, sand and salt, earth and mud, a steel deck. */
+export type FootSurface = "hard" | "gravel" | "sand" | "dirt" | "deck";
+
+/** Each surface's footfall brought to one loudness (the soft ones carry less of their own). */
+const FOOT_GAIN: Record<FootSurface, number> = { hard: 1.8, gravel: 1, sand: 1.1, dirt: 2, deck: 1.4 };
+
 export const sfx = {
   shot(kind: WeaponKind) {
-    own(kind === "talon" ? 1 : kind === "hornet" ? 0.5 : 0.8, () => gun(GUNS[kind]), kind === "talon" || kind === "lance" ? 0.35 : 0.2, kind === "hornet" ? 1.8 : kind === "pike" ? 1.4 : 1);
+    own(kind === "talon" ? 1 : kind === "hornet" ? 0.5 : 0.8, () => gun(GUNS[kind]), kind === "talon" || kind === "lance" ? 0.35 : 0.2, kind === "hornet" ? 2.6 : kind === "pike" ? 2 : 1);
   },
   hit(crit: boolean, shield: boolean, flank = false, plate = false) {
     // A plain hit is the tick heard most often: over the gun's tail, under a weak point's dink.
@@ -214,7 +228,7 @@ export const sfx = {
       const r = RELOAD[kind];
       hiss(0.025, { freq: r === "bolt" ? 2600 : r === "shells" ? 1600 : 3600, q: 2, vol: 0.8 });
       tone(r === "shells" ? 900 : 1900, 0.025, { type: "square", vol: 0.22 });
-    });
+    }, 0.12, 1.3);
   },
   reload(time: number, kind: WeaponKind = "pike") {
     own(0.3, () => {
@@ -258,7 +272,7 @@ export const sfx = {
     me(0.15, () => {
       hiss(0.08, { freq: 500, vol: 0.35 });
       hiss(0.07, { brown: true, type: "lowpass", freq: 400, vol: 0.8 });
-    }, 0.1, 2.2);
+    }, 0.1, 2.7);
   },
   mantle() {
     me(0.2, () => {
@@ -272,6 +286,49 @@ export const sfx = {
       tone(80, 0.12, { type: "sine", vol: Math.min(0.5, 0.12 + speed * 0.028), to: 45 });
       hiss(0.1, { freq: 300, vol: Math.min(0.3, speed * 0.02) });
       hiss(0.06, { freq: 2000, q: 2, vol: Math.min(0.1, speed * 0.008) });
+    });
+  },
+  /**
+   * The player's own footfall on what lies under the boots (`FootSurface`, soundscape.ts): a heel's
+   * thump with its harmonic (heard on a phone's speaker too), then the surface's own texture: a
+   * hard scuff, a crunch of stones, a hiss of sand, a dull pat of earth, a steel deck's ring. `pace`
+   * is 0.4 crouched, 0.7 walking, 1 sprinting; `foot` alternates so the two feet differ a little.
+   */
+  footstep(surface: FootSurface, pace: number, foot: number) {
+    const k = vary(1, 0.06) * (foot ? 0.96 : 1.04);
+    me(0.12, () => {
+      tone(110 * k, 0.05, { type: "sine", to: 70, vol: 0.12 * pace });
+      tone(220 * k, 0.03, { type: "triangle", to: 150, vol: 0.06 * pace });
+      if (surface === "hard") {
+        hiss(0.018, { freq: 2600 * k, q: 2.5, vol: 0.4 * pace });
+        hiss(0.05, { freq: 1300 * k, q: 1.2, vol: 0.2 * pace, at: 0.012 });
+      } else if (surface === "gravel") {
+        for (let i = 0; i < 4; i++) hiss(0.012, { freq: vary(3800, 0.25), q: 4, vol: vary(0.16, 0.3) * pace, at: i * 0.017 + Math.random() * 0.01 });
+        hiss(0.07, { freq: 1500 * k, q: 1, vol: 0.06 * pace, at: 0.01 });
+      } else if (surface === "sand") {
+        hiss(0.11, { type: "lowpass", freq: 1400 * k, vol: 0.16 * pace, attack: 0.025 });
+        hiss(0.05, { freq: 4200, q: 1.5, vol: 0.03 * pace, at: 0.04 });
+      } else if (surface === "deck") {
+        hiss(0.015, { freq: 3000 * k, q: 3, vol: 0.18 * pace });
+        tone(340 * k, 0.12, { type: "sine", vol: 0.05 * pace });
+        tone(820 * k, 0.07, { type: "sine", vol: 0.025 * pace });
+      } else {
+        hiss(0.06, { freq: 800 * k, q: 1.2, vol: 0.26 * pace });
+        hiss(0.03, { freq: 2200 * k, q: 2, vol: 0.1 * pace, at: 0.01 });
+      }
+    }, 0.06, FOOT_GAIN[surface]);
+  },
+  /** A round of the player's striking the world: a crack on what is built, a puff of dirt on the ground, out where it struck. */
+  impact(pos: P3, hard: boolean) {
+    at(pos, { level: 0.12, ref: 4, maxDist: 60, send: 0.2, gain: 5 }, () => {
+      if (hard) {
+        hiss(0.012, { freq: vary(4200, 0.15), q: 2, vol: 0.4 });
+        tone(vary(1700, 0.2), 0.04, { type: "sine", vol: 0.06, to: 1200 });
+        hiss(0.06, { freq: 1600, q: 1, vol: 0.12, at: 0.008 });
+      } else {
+        hiss(0.07, { freq: vary(900, 0.15), q: 0.9, vol: 0.3 });
+        hiss(0.12, { type: "lowpass", freq: 700, vol: 0.12, at: 0.02, attack: 0.02 });
+      }
     });
   },
   /** A jump out of a slide: the air torn past the ears, rising with the speed carried. */
@@ -431,7 +488,8 @@ export const sfx = {
   },
   enemyFire(pos: P3, kind: EnemyKind = "grunt") {
     const [f, to] = BOLT[kind];
-    at(pos, { level: 0.6, ref: 6, send: 0.35 }, () => {
+    // Close by it is dry (audio.ts): the gain makes up what the reverb used to add.
+    at(pos, { level: 0.6, ref: 6, send: 0.35, gain: 1.5 }, () => {
       tone(vary(f, 0.05), 0.14, { type: "square", to, vol: 0.3 });
       tone(vary(f * 1.5, 0.05), 0.08, { type: "sawtooth", to: to * 1.5, vol: 0.12 });
       hiss(0.1, { freq: 2400, to: 700, q: 1, vol: 0.4 });
@@ -481,7 +539,7 @@ export const sfx = {
   /** A robot's footfall or hover nearby (soundscape.ts rate-limits these). */
   step(pos: P3, kind: EnemyKind, servo: boolean) {
     const heavy = kind === "heavy" || kind === "titan";
-    at(pos, { level: heavy ? 0.3 : 0.15, ref: heavy ? 5 : 2.5, maxDist: heavy ? 40 : 22, send: 0.15 }, () => {
+    at(pos, { level: heavy ? 0.3 : 0.15, ref: heavy ? 5 : 2.5, maxDist: heavy ? 40 : 22, send: 0.15, gain: heavy ? 1 : 1.35 }, () => {
       if (kind === "drone") {
         tone(vary(190, 0.04), 0.4, { type: "sawtooth", vol: 0.04, wobble: [23, 40], attack: 0.1 });
         hiss(0.4, { freq: 1600, q: 3, vol: 0.03, attack: 0.1 });
@@ -739,7 +797,7 @@ export const sfx = {
   },
   /** The harbor: a buoy's bell out on the old sea floor, rocked by the wind. */
   buoy(pos: P3) {
-    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.38 }, () => {
+    at(pos, { bus: "amb", level: 0.12, ref: 40, maxDist: 500, send: 0.8, occluded: false, gain: 0.24 }, () => {
       const f = vary(520, 0.04);
       for (const [k, v, d] of [
         [1, 0.05, 2.2],

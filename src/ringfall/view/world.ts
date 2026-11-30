@@ -1606,7 +1606,7 @@ export class World {
     for (const l of s.loot) {
       let g = this.loot.get(l.id);
       if (!g) {
-        g = buildLootItem(l.kind, l.rarity, l.weapon?.kind, l.heal, l.valuable);
+        g = buildLootItem(l.kind, l.rarity, l.weapon?.kind, l.heal, l.valuable, l.ammo?.kind);
         this.loot.set(l.id, g);
         this.scene.add(still(g));
       }
@@ -1890,7 +1890,7 @@ export class World {
     extra.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glow(PAL.orb, 0.35)));
     extra.add(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), glow(PAL.orb)));
     extra.add(haloSprite(PAL.orb, 1, 0.5));
-    for (const kind of ["weapon", "armor", "heal", "shard", "valuable", "mod"] as const) extra.add(buildLootItem(kind, 1, "pike", "cell", "parts"));
+    for (const kind of ["weapon", "armor", "heal", "shard", "valuable", "mod", "ammo"] as const) extra.add(buildLootItem(kind, 1, "pike", "cell", "parts", "light"));
     for (const heal of ["cell", "battery", "syringe", "medkit"] as const) extra.add(buildLootItem("heal", 1, undefined, heal));
     extra.add(buildBin(false).root, buildBin(true).root, buildCare(), buildDropship(), buildBoat());
     const guns = new THREE.Group();

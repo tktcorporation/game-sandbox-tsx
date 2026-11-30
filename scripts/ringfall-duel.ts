@@ -10,7 +10,7 @@
  * `duelLines()` gives the line the sim gate prints and balance.md keeps; run this file alone
  * (`npx tsx scripts/ringfall-duel.ts [seeds]`) for the whole table by kind, distance and kit.
  */
-import { DEG, PLAYER, TICK, type EnemyKind, type Rarity, type WeaponKind } from "../src/ringfall/sim/config";
+import { AMMO, DEG, PLAYER, TICK, type EnemyKind, type Rarity, type WeaponKind } from "../src/ringfall/sim/config";
 import { BOXES, POIS } from "../src/ringfall/sim/map";
 import { inArea } from "../src/ringfall/sim/areas";
 import { groundAt, inWorld, lookAngles, los, wrapAngle } from "../src/ringfall/sim/geom";
@@ -53,7 +53,7 @@ const LIMIT = 30;
 
 /** A run with nobody about: no robots, no teammate, no timers. */
 function emptyRun(seed: number, kit: Kit): State {
-  const s = newRun(seed, { weapons: [{ kind: kit.gun, rarity: kit.rarity }], armor: kit.armor, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 } });
+  const s = newRun(seed, { weapons: [{ kind: kit.gun, rarity: kit.rarity }], armor: kit.armor, heals: { cell: 0, battery: 0, syringe: 0, medkit: 0 }, ammo: { light: AMMO.kinds.light.cap, heavy: AMMO.kinds.heavy.cap, shell: AMMO.kinds.shell.cap } });
   s.enemies = [];
   s.phase = "play";
   s.cleared = POIS.map(() => true);

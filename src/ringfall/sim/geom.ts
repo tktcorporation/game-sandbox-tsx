@@ -1,5 +1,5 @@
 import { WORLD } from "./config";
-import { BOXES, deckAt, type Box } from "./map";
+import { BOXES, deckAt, type Box, type BoxKind } from "./map";
 import { steepAt, terrainGrad, terrainHeight } from "./terrain";
 import type { Vec3 } from "./state";
 import { hypot2, hypot3 } from "./hypot";
@@ -121,6 +121,12 @@ export function ceilingAt(x: number, z: number, r: number, head: number, feet: n
  * there that reaches above `lo` and starts below `hi` (-Infinity for none), and whether one of
  * them is a fence. A climb reads its wall here (player.ts, `ledgeAhead()`).
  */
+/** The kind of the box whose top the feet stand on (within a hand's breadth), or null on the ground: what the view's footsteps sound of. */
+export function floorKind(x: number, z: number, feet: number): BoxKind | null {
+  for (const b of near(x, z, 0)) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && Math.abs(b.h - feet) < 0.15) return b.kind;
+  return null;
+}
+
 export function boxTopAt(x: number, z: number, lo: number, hi: number): { top: number; fence: boolean } {
   let top = -Infinity;
   let fence = false;

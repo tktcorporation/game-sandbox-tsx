@@ -100,7 +100,7 @@ export class Mixer {
     const musicVerb = ctx.createConvolver();
     musicVerb.buffer = openAir(ctx, lowPower ? 1.4 : 2.6);
     const musicSend = ctx.createGain();
-    musicSend.gain.value = 0.2;
+    musicSend.gain.value = 0.08;
     this.musicVolume.connect(musicSend).connect(musicVerb).connect(this.ambDuck);
     this.buses = { weapons: bus(1), world: bus(1), ui: bus(0.85), amb, music: this.musicVolume };
 
@@ -227,8 +227,12 @@ export class Mixer {
     }
     if (o.gain !== undefined) out.gain.value *= o.gain;
     tail.connect(this.buses[o.bus]);
-    // Distant and walled-off sounds are heard more through the space than direct.
-    const send = (o.send ?? (o.pos ? 0.3 : 0.12)) * (o.pos ? 1 + Math.min(1.5, dist / 40) + (occluded ? 0.8 : 0) : 1);
+    // Distant and walled-off sounds are heard more through the space than direct. What is close
+    // stays dry (sound.md, 残響): the screens' cues none, the player's own sounds and guns a touch
+    // (the guns ring out in their own synthesized tails and echoes), a robot beside the player a
+    // little, growing to the whole send by 40 m.
+    const dry = o.bus === "ui" ? 0 : o.pos ? 0.4 + 0.6 * Math.min(1, dist / 40) : 0.3;
+    const send = (o.send ?? (o.pos ? 0.3 : 0.12)) * dry * (o.pos ? 1 + Math.min(1.5, dist / 40) + (occluded ? 0.8 : 0) : 1);
     if (send > 0) {
       const s = ctx.createGain();
       s.gain.value = Math.min(1.2, send);

@@ -66,6 +66,10 @@ const TIERS = [
   { name: "body", lufs: [-42, -26], ids: /^(jump|land|land-hop|slide|slide-jump|mantle|climb|climb-top|hurt|hurt-shield|leap-land|heal-(cell|battery|syringe|medkit))$/ },
   { name: "signal", lufs: [-42, -20], ids: /^(heal-done|suspect|engage|reinforce|raiders|banner|ult-ready|tactical|tactical-miss|threat|alarm|down|revive|ally-down|ally-up|pickup-\d|depot-on|deposit|gate|depot-out)$/ },
   { name: "robot", lufs: [-44, -20], ids: /^(enemy-fire-.*|far-fire|telegraph|lunge|step-.*|swarm|collapse.*|stagger.*|ally-shot|wreck|care-drop)$/ },
+  // The player's own footfalls: under the robots' steps, so a robot nearby is heard over one's own boots.
+  { name: "foot", lufs: [-52, -34], ids: /^foot-/ },
+  // Rounds striking the world out where they land: under the hit marker that a hit on a robot gives.
+  { name: "impact", lufs: [-50, -32], ids: /^impact-/ },
   { name: "camp", lufs: [-46, -22], ids: /^(tab|click|buy|sell|deliver|deploy)$/ },
   { name: "air", lufs: [-48, -34], ids: /^(creak|machinery|gull|buoy|groan|siren|zap|ping|harp)$/ },
   { name: "music", lufs: [-40, -22], ids: /^music-/ },
@@ -82,6 +86,9 @@ const UNDER = [
   ["climb", "shot-pike", 3],
   ["click", "buy", 3],
   ["step-grunt", "enemy-fire-grunt", 6],
+  ["foot-hard", "step-grunt", 2],
+  ["foot-sprint", "step-grunt", 0],
+  ["impact-hard", "hit", 4],
   // The music sits under the guns, and out on the island under the robots too.
   ["music-fight", "shot-pike", 3],
   ["music-explore", "enemy-fire-grunt", 3],

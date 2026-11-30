@@ -210,6 +210,8 @@ export type Rarity = 0 | 1 | 2 | 3; // white, blue, purple, gold
 export interface WeaponSpec {
   name: string;
   label: string;
+  /** The rounds it loads (`AMMO`). */
+  ammo: AmmoKind;
   dmg: number;
   pellets: number;
   interval: number; // seconds between shots
@@ -235,12 +237,37 @@ export interface WeaponSpec {
 }
 
 export const WEAPONS: Record<WeaponKind, WeaponSpec> = {
-  pike: { name: "PIKE", label: "アサルトライフル", dmg: 14, pellets: 1, interval: 0.1, auto: true, mag: 24, reload: 1.6, hipSpread: 1.3, adsSpread: 0.3, falloffStart: 40, falloffEnd: 70, falloffMin: 0.7, crit: 1.75, recoil: 0.32, kick: 0.32, adsFov: 52 },
-  hornet: { name: "HORNET", label: "サブマシンガン", dmg: 10, pellets: 1, interval: 0.066, auto: true, mag: 26, reload: 1.3, hipSpread: 2.0, adsSpread: 0.9, falloffStart: 18, falloffEnd: 40, falloffMin: 0.55, crit: 1.6, recoil: 0.22, kick: 0.28, adsFov: 60 },
-  maul: { name: "MAUL", label: "ショットガン", dmg: 11, pellets: 8, interval: 0.8, auto: false, mag: 6, reload: 2.2, hipSpread: 5.0, adsSpread: 3.6, falloffStart: 9, falloffEnd: 22, falloffMin: 0.3, crit: 1.5, recoil: 2.2, kick: 0.9, adsFov: 62 },
+  pike: { name: "PIKE", label: "アサルトライフル", ammo: "light", dmg: 14, pellets: 1, interval: 0.1, auto: true, mag: 24, reload: 1.6, hipSpread: 1.3, adsSpread: 0.3, falloffStart: 40, falloffEnd: 70, falloffMin: 0.7, crit: 1.75, recoil: 0.32, kick: 0.32, adsFov: 52 },
+  hornet: { name: "HORNET", label: "サブマシンガン", ammo: "light", dmg: 10, pellets: 1, interval: 0.066, auto: true, mag: 26, reload: 1.3, hipSpread: 2.0, adsSpread: 0.9, falloffStart: 18, falloffEnd: 40, falloffMin: 0.55, crit: 1.6, recoil: 0.22, kick: 0.28, adsFov: 60 },
+  maul: { name: "MAUL", label: "ショットガン", ammo: "shell", dmg: 11, pellets: 8, interval: 0.8, auto: false, mag: 6, reload: 2.2, hipSpread: 5.0, adsSpread: 3.6, falloffStart: 9, falloffEnd: 22, falloffMin: 0.3, crit: 1.5, recoil: 2.2, kick: 0.9, adsFov: 62 },
   // A bolt-action sniper: one hit drops most robots that have not noticed the player.
-  talon: { name: "TALON", label: "スナイパー", dmg: 90, pellets: 1, interval: 1.2, auto: false, mag: 5, reload: 2.6, hipSpread: 4.5, adsSpread: 0, falloffStart: 999, falloffEnd: 1000, falloffMin: 1, crit: 2.0, recoil: 3.2, kick: 0, adsFov: 18, scope: true },
-  lance: { name: "LANCE", label: "マークスマン", dmg: 48, pellets: 1, interval: 0.36, auto: false, mag: 10, reload: 2.0, hipSpread: 1.6, adsSpread: 0, falloffStart: 999, falloffEnd: 1000, falloffMin: 1, crit: 2.0, recoil: 1.6, kick: 0.5, adsFov: 38 },
+  talon: { name: "TALON", label: "スナイパー", ammo: "heavy", dmg: 90, pellets: 1, interval: 1.2, auto: false, mag: 5, reload: 2.6, hipSpread: 4.5, adsSpread: 0, falloffStart: 999, falloffEnd: 1000, falloffMin: 1, crit: 2.0, recoil: 3.2, kick: 0, adsFov: 18, scope: true },
+  lance: { name: "LANCE", label: "マークスマン", ammo: "heavy", dmg: 48, pellets: 1, interval: 0.36, auto: false, mag: 10, reload: 2.0, hipSpread: 1.6, adsSpread: 0, falloffStart: 999, falloffEnd: 1000, falloffMin: 1, crit: 2.0, recoil: 1.6, kick: 0.5, adsFov: 38 },
+};
+
+/** The three kinds of rounds (docs/ringfall/ammo.md): light for the rifle and the SMG, heavy for the marksman and the sniper, shells for the shotgun. */
+export type AmmoKind = "light" | "heavy" | "shell";
+export const AMMO_KINDS: AmmoKind[] = ["light", "heavy", "shell"];
+
+/**
+ * Rounds (docs/ringfall/ammo.md). A weapon's magazine is full when a raid starts; a reload takes
+ * from the rounds carried of its kind (`Player.ammo`), and with none it cannot reload. Each kind
+ * is carried up to `cap`, bought at the trader's by `pack` at `price` credits a round (kept at the
+ * base, `Profile.ammo`, taking no stash room), and found in bins (a pack, `bin`) and on robots
+ * (`drop`, by kind). Every raid is issued `issued` on top of what it takes, and what is left comes
+ * home with the player alive, as the heals do.
+ */
+export const AMMO = {
+  kinds: {
+    light: { label: "軽弾", cap: 240, pack: 30, price: 2 },
+    heavy: { label: "重弾", cap: 40, pack: 5, price: 10 },
+    shell: { label: "散弾", cap: 36, pack: 6, price: 6 },
+  } satisfies Record<AmmoKind, { label: string; cap: number; pack: number; price: number }>,
+  issued: { light: 72, heavy: 15, shell: 12 } satisfies Record<AmmoKind, number>,
+  /** What a robot leaves as it falls, by its kind: rounds of a kind. */
+  drop: { grunt: ["light", 18], heavy: ["heavy", 5], charger: ["shell", 6], drone: ["light", 8] } as Partial<Record<EnemyKind, [AmmoKind, number]>>,
+  /** A plain bin's pack: the kinds weighted. */
+  bin: [["light", 0.5], ["heavy", 0.3], ["shell", 0.2]] as [AmmoKind, number][],
 };
 
 /**
@@ -431,9 +458,10 @@ export const HOME = { away: 10 };
 /**
  * A sortie to a neighbour's holding (docs/ringfall/holdings-raid.md): the raid starts at the
  * holding's depot with only the owner's defence standing, and ends alive when `time` runs out or
- * the player walks `leave` metres further from the core than the depot stands.
+ * the player has stayed `grace` seconds out of its ground: more than `leave` metres further from
+ * the core than the depot stands (coming back in before then calls it off; the HUD counts it down).
  */
-export const SORTIE = { time: 300, leave: 120 };
+export const SORTIE = { time: 300, leave: 120, grace: 10 };
 
 /**
  * The front (docs/ringfall/island-v2.md): the freeable POIs are the island's nodes (`NODES`,

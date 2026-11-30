@@ -94,9 +94,18 @@ for (const phone of [false, true]) {
   else await pg.keyboard.press("Digit1");
   await pg.waitForTimeout(2000);
   if (!(await pg.evaluate(() => window.ringfallJump.away()))) fail("no sortie was set out on");
+  // Its clock stands large in the island bar's place, and says what it counts.
+  const clock = await pg.evaluate(() => document.querySelector("#island-row .sortie-clock")?.textContent ?? "");
+  if (!/\d:\d\d/.test(clock) || !/攻めの残り/.test(clock)) fail(`the sortie's clock reads "${clock}"`);
   await shot("05-sortie");
+  // Off the ground the sortie ends only after the grace (`SORTIE.grace`), counted down in the clock's place.
   await pg.evaluate(() => window.ringfallJump.walkOff());
-  await pg.waitForTimeout(3500);
+  await pg.waitForTimeout(1500);
+  const leaving = await pg.evaluate(() => document.querySelector("#island-row")?.textContent ?? "");
+  if (!/範囲の外/.test(leaving)) fail(`off the ground the clock reads "${leaving}"`);
+  await shot("05b-leaving");
+  await pg.waitForFunction(() => !window.ringfallJump.away(), null, { timeout: 20000 }).catch(() => {});
+  await pg.waitForTimeout(1000);
   const back = JSON.parse(await pg.evaluate(() => window.render_game_to_text()));
   if (await pg.evaluate(() => window.ringfallJump.away())) fail("the sortie did not come back to the core");
   else if (back.phase !== "play") fail(`back at the core the raid is ${back.phase}, not going on`);

@@ -4,7 +4,7 @@
  * played at the other player's same node as a run of its own (`Start.sortie`), and takes the
  * player back at the core they left when it ends.
  *
- * What the player carries goes with them both ways: health, armour, weapons, heals, the bag,
+ * What the player carries goes with them both ways: health, armour, weapons, heals, rounds, the bag,
  * mod parts and the leap's charge. A wipe in the sortie is the raid's wipe. Nothing here
  * reads or writes the profile; what the sortie won is settled by `settleSortie()` in meta/profile.ts.
  */
@@ -21,6 +21,7 @@ const kitOf = (p: Player): Kit => ({
   weapons: p.weapons.flatMap((w) => (w ? [{ kind: w.kind, rarity: w.rarity, ...(w.starter ? { starter: true } : {}) }] : [])),
   armor: p.armor as Rarity,
   heals: { ...p.heals },
+  ammo: { ...p.ammo },
 });
 
 /** Moves what `from` carries onto `to`, which keeps where it stands and how it moves. */
@@ -31,6 +32,7 @@ function carry(from: Player, to: Player) {
   to.weapons = from.weapons.map((w) => (w ? { ...w } : null));
   to.slot = from.slot;
   to.heals = { ...from.heals };
+  to.ammo = { ...from.ammo };
   to.haul = [...from.haul];
   to.haulAt = from.haul.map(() => -1);
   to.mods = [...from.mods];
