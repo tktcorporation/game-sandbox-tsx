@@ -94,6 +94,8 @@ export class Soundscape {
   /** Metres walked since the last footfall, and which foot falls next. */
   private stride = 0;
   private foot = 0;
+  /** Where the player stood at the last footfall check: strides are counted from ground actually covered. */
+  private lastFoot: { x: number; z: number } | null = null;
   /** Seconds until another bullet impact may sound (a fast gun strikes more often than is worth hearing). */
   private impactT = 0;
   private time = 0;
@@ -126,7 +128,7 @@ export class Soundscape {
     this.craft(s, play, ear);
     this.landings(s, play, ear);
     this.impactT -= dt;
-    if (play && s.phase === "play") this.footsteps(s, dt);
+    if (play && s.phase === "play") this.footsteps(s);
     if (play && s.phase === "play") {
       this.robotSteps(s, ear, dt);
       this.swarms(s, ear, dt);
@@ -289,14 +291,19 @@ export class Soundscape {
    * The player's own footfalls: one each stride walked on the ground (longer at a sprint, shorter
    * crouched), of what lies underfoot. None in a slide, a climb, on a cable, in the leap or down.
    */
-  private footsteps(s: State, dt: number) {
+  private footsteps(s: State) {
     const p = s.player;
+    const last = this.lastFoot;
+    this.lastFoot = { x: p.pos.x, z: p.pos.z };
+    // The ground covered since the last frame, not the velocity: pushing into a wall moves nothing,
+    // and a hitstop or slow motion moves less. A jump of more than a few metres is a teleport.
+    const moved = last ? Math.hypot(p.pos.x - last.x, p.pos.z - last.z) : 0;
     const pace = Math.hypot(p.vel.x, p.vel.z);
-    if (!p.onGround || p.sliding || p.mantle || p.zip || p.leap || p.downed > 0 || pace < 0.8) {
+    if (!p.onGround || p.sliding || p.mantle || p.zip || p.leap || p.downed > 0 || pace < 0.8 || moved > 3) {
       this.stride = Math.min(this.stride, 0.6);
       return;
     }
-    this.stride += pace * dt;
+    this.stride += moved;
     const length = p.crouch ? 1.1 : p.sprinting ? 2.3 : 1.6;
     if (this.stride < length) return;
     this.stride = 0;
