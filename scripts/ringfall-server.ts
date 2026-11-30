@@ -418,6 +418,14 @@ const count = (table: string) => Number((sqlite.prepare(`SELECT COUNT(*) AS n FR
   check(mem.get(codeA)!.holds[station] === "own", "report: A's station is not A's");
   check(bIsle.holds[station] === "foe" && bIsle.log.length === 0, `report: A's report changed B's island (station ${bIsle.holds[station]}, log ${bIsle.log.length})`);
   console.log(`report: A took its station; B's station ${bIsle.holds[station]}, B's log ${bIsle.log.length}`);
+  // A rename (POST /api/standing) reaches the island's owner record, which names the owner in others' logs, and moves nothing else.
+  const holdsBefore = JSON.stringify(mem.get(codeA)!.holds);
+  const rn = await answer({ DB: env.DB, ISLAND: ns }, post({ player: { id: idA, name: "あたらしいツバキ" }, trophies: 1000 }, "POST", "/api/standing"), T + 2000);
+  const isle = mem.get(codeA)!;
+  console.log(`rename: ${rn.status}; the island's owner now ${isle.owner.name}`);
+  check(rn.status === 200 && isle.owner.name === "あたらしいツバキ", "rename: the island's owner record kept the old name");
+  check(JSON.stringify(isle.holds) === holdsBefore, "rename: the island's holdings changed with the name");
+  check(islandOp(mem.get(codeB)!, { t: "rename", player: { id: idA, name: "x" } }, T).status === 403, "rename: another player's island took the name");
 }
 
 // --- leagues (docs/ringfall/leagues.md): a player joins the league of the trophies they had before

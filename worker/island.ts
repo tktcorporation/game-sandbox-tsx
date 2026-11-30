@@ -148,6 +148,8 @@ export type IslandOp =
   | { t: "view" }
   | { t: "log"; player: string; after: number }
   | { t: "whois"; player: string }
+  /** The owner changed the name others see: only the name moves, never the holdings or their guard. */
+  | { t: "rename"; player: { id: string; name: string } }
   /**
    * Another player's sortie on a holding of this island (docs/ringfall/glossary.md 攻め): reported by
    * the attacker when it ends. Captured, the holding goes back to the robots with its 島の守り;
@@ -317,6 +319,12 @@ export function islandOp(state: IslandState | null, op: IslandOp, now: number): 
     op.holds = op.holds.map(normalizeHold);
     report(s, op, now);
     return done(200, { ok: true, holds: s.holds }, true);
+  }
+  if (op.t === "rename") {
+    if (s.owner.id !== op.player.id) return done(403, fail("not-owner"));
+    if (s.owner.name === op.player.name) return done(200, { ok: true });
+    s.owner.name = op.player.name;
+    return done(200, { ok: true }, true);
   }
   if (op.t === "view") return done(200, publicView(s, now));
   // Who the sender is: the name their island keeps, which is the one others see.
