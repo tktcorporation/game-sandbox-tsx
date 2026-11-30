@@ -1368,7 +1368,19 @@ export class Hub {
     $("hub-stash-title").hidden = !shop;
     $("hub-tab-side").textContent = sideTitle;
     if (st === "factory") $("hub-side").innerHTML = this.factoryPanel();
-    else if (st === "signal") $("hub-side").innerHTML = this.signalPanel();
+    else if (st === "signal") {
+      // A name being typed in the league is never redrawn (an input method's conversion would end): the rest is, part by part.
+      if (this.league.typing()) {
+        const part = (id: string, html: string) => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = html;
+        };
+        part("hub-exped", this.exped.html());
+        part("hub-attacks", this.attacksList());
+        part("hub-signal-news", this.signalNews());
+        this.league.paint();
+      } else $("hub-side").innerHTML = this.signalPanel();
+    }
     else if (st === "workshop") {
       // 倉庫を含む隠れ家設備は作業場の一覧で上げる.
       $("hub-side").innerHTML = MODULES.map((m) => this.moduleCard(m)).join("");
