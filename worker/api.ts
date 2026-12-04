@@ -3,7 +3,7 @@ import { newIslandCode, parseIslandCode } from "../src/ringfall/meta/island-code
 import { LEAGUE, TROPHY, leagueIndex } from "../src/ringfall/meta/trophies";
 import { LEAGUE_PERIOD, isLeague, periodOf, type LeagueBoard, type StandingRow } from "../src/ringfall/meta/leagues";
 import { parseReplay } from "../src/ringfall/sim/replay-data";
-import { NODE_IDS, parseHolds, parseParcels, parseRetaken, parseTakenParcels, type IslandOp } from "./island";
+import { NODE_IDS, parseHolds, parseLayoutsBody, parseParcels, parseRetaken, parseTakenParcels, type IslandOp } from "./island";
 import type { ApiError } from "../src/ringfall/meta/island-errors";
 import { ensureSchema, type Migration } from "./schema";
 import { planMutualPicks, type PairCandidate, type PairPick } from "./neighbour-pair";
@@ -467,8 +467,8 @@ async function neighbours(env: ApiEnv, player: string, now: number): Promise<Res
 
 /**
  * /api/islands (a claim) and /api/islands/:code and below (docs/ringfall/multiplayer.md): the owner's
- * report (PUT), the island as anyone sees it (GET), the owner's log (GET …/log) and how another
- * player's sortie on a holding ended (POST …/raids).
+ * report (PUT), the island as anyone sees it (GET), the owner's log (GET …/log), the owner's layout
+ * of their holdings' defence (PUT …/layout) and how another player's sortie on a holding ended (POST …/raids).
  */
 async function handleIslands(request: Request, env: ApiEnv, now: number, url: URL, draw: () => string): Promise<Response> {
   if (url.pathname === "/api/islands") {
@@ -478,9 +478,9 @@ async function handleIslands(request: Request, env: ApiEnv, now: number, url: UR
   const parts = url.pathname.split("/").slice(3);
   const code = parseIslandCode(parts[0]);
   const sub = parts.slice(1).join("/");
-  if (!code || (sub !== "" && sub !== "log" && sub !== "raids")) return fail(404, "not-found");
+  if (!code || (sub !== "" && sub !== "log" && sub !== "raids" && sub !== "layout")) return fail(404, "not-found");
   const method = request.method;
-  const allow = sub === "" ? "GET, PUT" : sub === "log" ? "GET" : "POST";
+  const allow = sub === "" ? "GET, PUT" : sub === "log" ? "GET" : sub === "layout" ? "PUT" : "POST";
   if (!allow.split(", ").includes(method)) return notAllowed(allow);
   const ns = env.ISLAND;
   if (!ns) return unbound("no-island-server");
@@ -503,10 +503,18 @@ async function handleIslands(request: Request, env: ApiEnv, now: number, url: UR
     const retaken = parseRetaken(raw.retaken);
     const parcels = parseParcels(raw.parcels);
     const takenParcels = parseTakenParcels(raw.takenParcels);
-    if (!player || !holds || !retaken || !parcels || !takenParcels || !int(raw.factory, 0, FACTORY_TOP) || !int(raw.day, 0, DAY_MAX)) return fail(400, "bad-request");
-    const r = await ask(ns, code, { t: "report", player, holds, retaken, factory: raw.factory, day: raw.day, parcels, takenParcels }, now);
+    const layouts = parseLayoutsBody(raw.layouts, undefined);
+    if (!player || !holds || !retaken || !parcels || !takenParcels || layouts === null || !int(raw.factory, 0, FACTORY_TOP) || !int(raw.day, 0, DAY_MAX)) return fail(400, "bad-request");
+    const r = await ask(ns, code, { t: "report", player, holds, retaken, factory: raw.factory, day: raw.day, parcels, takenParcels, ...(layouts ? { layouts } : {}) }, now);
     if (r.status === 200) await ownCode(env, code, player.id, now);
     return r;
+  }
+  // The owner laid out their holdings' defence at the camp (docs/ringfall/defence-layout.md): only the layouts move.
+  if (sub === "layout") {
+    const player = parsePlayer(raw.player);
+    const layouts = parseLayoutsBody(raw.layouts, {});
+    if (!player || !layouts) return fail(400, "bad-request");
+    return ask(ns, code, { t: "layout", player, layouts }, now);
   }
   // A sortie's end: the sender proves their own island with their id.
   const from = parsePlayer(raw.from);

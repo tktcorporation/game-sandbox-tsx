@@ -8,12 +8,14 @@
  * as it was. The holding goes back to the robots on its owner's island: for the game's own islands
  * (AI の島) it is no target for `SORTIE_META.regrow` days (`Profile.raided`).
  *
- * The islands of real players come with their holdings from the island server in a later step.
+ * The islands of real players come with their holdings from the island server (island-net.ts
+ * `cachedHoldings()`), each with its owner's layout of the defence, which the sortie stands.
  */
 import { DEFENCE_AID } from "../sim/island";
 import { aiOwner } from "../sim/holds";
 import { NODES, nodeIndex, type NodeId } from "../sim/map";
 import type { Start } from "../sim/state";
+import { isEmptyLayout, type DefenceLayout, type Layouts } from "./defence-layout";
 import { aiDefenceParcels, aiFactory, aiIslands, aiNodes } from "./ai-islands";
 import { aiLabel, type Neighbour } from "./neighbours";
 import { SEIZE, canRaidOwner, raidOdds, rivalTrophies, trophiesTable, winBonusBase } from "./trophies";
@@ -76,6 +78,8 @@ export interface SortieTarget {
   loot: number;
   /** League win-bonus materials at ★★★ (0 in 見習い). */
   winBonus: number;
+  /** How the owner laid out the holding's defence (docs/ringfall/defence-layout.md); left out, round the core. */
+  layout?: DefenceLayout;
 }
 
 /**
@@ -89,7 +93,7 @@ export function sortieTargets(
   day: number,
   selfTrop: number,
   raided: readonly Raided[] = [],
-  real: Readonly<Record<string, { held: readonly string[]; guard: Readonly<Record<string, number>> }>> = {},
+  real: Readonly<Record<string, { held: readonly string[]; guard: Readonly<Record<string, number>>; layout?: Layouts }>> = {},
 ): SortieTarget[] {
   const table = trophiesTable(neighbours);
   const taken = neighbours.filter((n) => !n.ai && n.slot !== undefined).map((n) => n.slot!);
@@ -140,6 +144,7 @@ export function sortieTargets(
       const i = nodeIndex(id as NodeId);
       if (i < 0 || regrowing(raided, owner, id as NodeId, day)) continue;
       const node = NODES[i];
+      const layout = h.layout?.[id];
       rows.push({
         id: node.id,
         title: `${n.name}の${node.name}`,
@@ -154,6 +159,7 @@ export function sortieTargets(
         lose: M,
         loot: SEIZE.emptyReserve + SEIZE.bonus,
         winBonus: winBonusBase(selfTrop),
+        ...(layout && !isEmptyLayout(layout) ? { layout } : {}),
         gap: Math.abs(rivalTrop - selfTrop),
         slot: n.slot ?? 9,
         order: i,
@@ -183,4 +189,4 @@ export function jumpTargets(targets: readonly SortieTarget[], id: NodeId, first?
 export const jumpNodes = (targets: readonly SortieTarget[]): NodeId[] => [...new Set(targets.map((t) => t.id))];
 
 /** What a sortie to `t` starts the raid with (`Start.sortie`). */
-export const sortieStart = (t: SortieTarget): NonNullable<Start["sortie"]> => ({ id: t.id, owner: t.owner, factory: t.factory, aid: t.guard, N: t.win, M: t.lose });
+export const sortieStart = (t: SortieTarget): NonNullable<Start["sortie"]> => ({ id: t.id, owner: t.owner, factory: t.factory, aid: t.guard, N: t.win, M: t.lose, ...(t.layout ? { layout: t.layout } : {}) });

@@ -4,6 +4,7 @@
  * into the profile (`applySync()`). Pure: the requests themselves are made by the browser
  * (island-net.ts), and scripts/ringfall-island-sync.ts drives these rules on made-up answers.
  */
+import { isEmptyLayout, parseLayout, type DefenceLayout, type Layouts } from "./defence-layout";
 import { isAiOwner, parseHold, rivalOf, type PoiHold } from "../sim/holds";
 import { NODES, nodeIndex, type NodeId } from "../sim/map";
 import { LOG_WORD as COPY_LOG_WORD, newsRetaken, newsTaken, newsWipedEnemy, trophyLine } from "../view/copy";
@@ -31,11 +32,32 @@ export interface IslandView {
   outerLost: number;
   /** Loss cap for outer hubs (作り順③). Older servers omit → OUTER_GUARD.lossCap. */
   outerLossCap: number;
-  nodes: { id: string; hold: PoiHold; open: boolean; shielded?: boolean }[];
+  /** `layout`: how the owner laid out a holding's defence (docs/ringfall/defence-layout.md), what a sortie on it meets; left out, round the core. */
+  nodes: { id: string; hold: PoiHold; open: boolean; shielded?: boolean; layout?: DefenceLayout }[];
   /** Parcels at depots (ux-design C2). */
   parcels: Parcel[];
   /** Holdings sorties took that the owner's reports have not shown lost yet (outlives the bounded log). */
   raided: string[];
+}
+
+/**
+ * Each other player's island (by code): the nodes they hold, the 島の守り at each, how each holding's
+ * defence is laid out (`layout`, docs/ringfall/defence-layout.md), and until when the island is shielded (0, none).
+ */
+export type Holdings = Record<string, { held: string[]; guard: Record<string, number>; layout?: Layouts; until?: number }>;
+
+/** What island `v` (a real player's, just looked at) offers a sortie: the nodes it holds, the 島の守り and the layout at each, and until when nothing there can be taken. */
+export function holdingsOf(v: IslandView): Holdings[string] {
+  // A holding under its own day's shield is no target either.
+  const held = v.nodes.filter((x) => x.hold === "own" && !x.shielded).map((x) => x.id);
+  const guard: Record<string, number> = {};
+  for (const q of v.parcels ?? []) guard[q.poi] = (guard[q.poi] ?? 0) + 1;
+  // The owner's layouts: a sortie on one of these holdings meets the defence where they put it.
+  const layout: Layouts = {};
+  for (const x of v.nodes) if (x.layout && held.includes(x.id)) layout[x.id] = x.layout;
+  // Shielded for the day or still under a new island's protection: nothing to attack until then.
+  const until = Math.max(v.shieldUntil, v.protectedUntil);
+  return { held, guard, ...(Object.keys(layout).length ? { layout } : {}), ...(until > 0 ? { until } : {}) };
 }
 
 /** A change on this island the owner reads (`GET …/log`, `LogEntry` in worker/island.ts). */
@@ -65,7 +87,9 @@ export function parseView(raw: unknown): IslandView | null {
   if (!isObj(raw) || !isIslandCode(raw.code) || typeof raw.owner !== "string" || !Array.isArray(raw.nodes)) return null;
   const nodes = raw.nodes.flatMap((n) => {
     const hold = isObj(n) ? parseHold(n.hold) : null;
-    return isObj(n) && typeof n.id === "string" && hold ? [{ id: n.id, hold, open: n.open === true, ...(n.shielded === true ? { shielded: true } : {}) }] : [];
+    if (!isObj(n) || typeof n.id !== "string" || !hold) return [];
+    const layout = hold === "own" ? parseLayout(n.layout) : null;
+    return [{ id: n.id, hold, open: n.open === true, ...(n.shielded === true ? { shielded: true } : {}), ...(layout && !isEmptyLayout(layout) ? { layout } : {}) }];
   });
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   return {

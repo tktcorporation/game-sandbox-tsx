@@ -260,6 +260,42 @@ const station = NODE_IDS.indexOf("station");
   console.log(`legacy: ${JSON.stringify(stored.holds)}, kept as lost ${JSON.stringify(stored.raided)}`);
 }
 
+// --- layouts: the owner lays out a holding's defence; the view shows it on a holding, which a sortie meets
+{
+  const T = T1 + 20 * DAY;
+  await report(A, holdsWith({ station: "own", waterworks: "own", supply: "own" }), 2, 50, T, ["station"]);
+  const lay = ["turret", "grunt", null, null, null, "heavy"];
+  const put = (who: typeof A, layouts: unknown, code = A.code) => call("PUT", `/api/islands/${code}/layout`, { player: { id: who.id, name: who.name }, layouts }, T);
+  const r = await put(A, { station: lay, waterworks: ["drone", "mortar", null, null, null, null], supply: ["grunt", null, null, null, null, null], nowhere: lay });
+  const g = await call("GET", `/api/islands/${A.code}`, undefined, T);
+  const nodes = g.body.nodes as { id: string; hold: string; layout?: unknown[] }[];
+  const at = (id: string) => nodes.find((n) => n.id === id)?.layout;
+  const other = await put(B, { station: [] });
+  const bad = await Promise.all([[], "x", { station: "turret" }, { station: Array(40).fill(null) }].map((x) => put(A, x)));
+  const get = await call("GET", `/api/islands/${A.code}/layout`, undefined, T);
+  const same = await put(A, { station: lay, waterworks: ["drone", null, null, null, null, null] });
+  const sameAgain = op(islands.get(A.code)!, { t: "layout", player: A, layouts: { station: lay as never, waterworks: ["drone", null, null, null, null, null] } }, T);
+  console.log(`layouts: owner ${r.status}, station ${JSON.stringify(at("station"))}, waterworks ${JSON.stringify(at("waterworks"))}, supply (no holding to lay out) ${JSON.stringify(at("supply"))}; another player ${other.status} ${err(other)}; malformed ${bad.map((b) => b.status).join()}; GET ${get.status}; the same again stores ${sameAgain.changed}`);
+  check(r.status === 200 && JSON.stringify(at("station")) === JSON.stringify(lay), "layouts: the owner's layout of the station is not on the island's view");
+  check(JSON.stringify(at("waterworks")) === JSON.stringify(["drone", null, null, null, null, null]), "layouts: an unknown piece was kept, or a known one dropped");
+  check(at("supply") === undefined && !("nowhere" in (islands.get(A.code)!.layouts ?? {})), "layouts: a node that cannot be attacked kept a layout");
+  check(other.status === 403 && err(other) === "not-owner", "layouts: another player laid out the owner's defence");
+  check(bad.every((b) => b.status === 400) && get.status === 405, "layouts: a malformed layout was accepted");
+  check(same.status === 200 && !sameAgain.changed, "layouts: sending the same layouts stored the island again");
+  // A report without layouts (an older client) keeps them; one with layouts replaces them.
+  await report(A, holdsWith({ station: "own", waterworks: "own" }), 2, 51, T + 1000);
+  const kept = islands.get(A.code)!.layouts?.station;
+  await call("PUT", `/api/islands/${A.code}`, { player: { id: A.id, name: A.name }, holds: holdsWith({ station: "own", waterworks: "own" }), retaken: [], factory: 2, day: 52, layouts: { waterworks: ["heavy", null, null, null, null, null] } }, T + 2000);
+  const after = islands.get(A.code)!.layouts ?? {};
+  // A holding lost shows no layout: nothing of it stands for anyone.
+  op(islands.get(A.code)!, { t: "raid", from: { code: C.code, name: C.name }, target: "waterworks", captured: true, stars: 3 }, T + 3000);
+  const lost = (op(islands.get(A.code)!, { t: "view" }, T + 3000).body as { nodes: { id: string; layout?: unknown }[] }).nodes.find((n) => n.id === "waterworks");
+  console.log(`layouts: after a report without them station ${JSON.stringify(kept)}; with them ${JSON.stringify(after)}; taken waterworks shows ${JSON.stringify(lost?.layout)}`);
+  check(JSON.stringify(kept) === JSON.stringify(lay), "layouts: a report without layouts dropped them");
+  check(!after.station && after.waterworks?.[0] === "heavy", "layouts: a report's layouts did not replace the island's");
+  check(lost?.layout === undefined, "layouts: a holding lost still shows its layout");
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

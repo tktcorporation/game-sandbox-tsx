@@ -15,7 +15,7 @@ import { awayAttacks, battleLosses } from "./meta/away-attacks";
 import { aiLabel } from "./meta/neighbours";
 import { islandDay } from "./meta/days";
 import { playerNodes } from "./meta/island";
-import { applySync, outerGuardFromView, parseLog, parseView, reportedHolds, reportHolds, type IslandLogEntry, type IslandView, type Synced } from "./meta/island-sync";
+import { applySync, holdingsOf, outerGuardFromView, parseLog, parseView, reportedHolds, reportHolds, type Holdings, type IslandLogEntry, type IslandView, type Synced } from "./meta/island-sync";
 import type { Profile } from "./meta/profile";
 import { clawBackLine, pushNews } from "./view/copy";
 import { clawBack } from "./meta/income";
@@ -23,6 +23,7 @@ import { addAttacks } from "./meta/attacks";
 import { rivalTrophiesLookup, TROPHY, trophiesTable } from "./meta/trophies";
 import type { NodeId } from "./sim/map";
 import type { Replay } from "./sim/replay-data";
+import type { Layouts } from "./meta/defence-layout";
 import { parseBoard, type LeagueBoard } from "./meta/leagues";
 
 /** An answer: the body of a success, or why it failed. */
@@ -103,8 +104,7 @@ export async function readNeighbours(): Promise<Neighbour[]> {
 
 /** Where the browser keeps the other players' holdings as their islands last showed them. */
 const HOLDINGS_KEY = "ringfall.holdings.v1";
-/** Each other player's island (by code): the nodes they hold and the 島の守り at each, and until when the island is shielded (0, none). */
-export type Holdings = Record<string, { held: string[]; guard: Record<string, number>; until?: number }>;
+export type { Holdings };
 let lastHoldings: Holdings | null = null;
 
 /** The other players' holdings as last read (the 攻める list's real players); an island shielded at `now` offers none. */
@@ -125,17 +125,6 @@ function storedHoldings(): Holdings {
 /** The holdings a sortie can take at `now`: none on an island under its day's shield (a capture there would not take). */
 export const attackable = (h: Holdings, now: number): Holdings =>
   Object.fromEntries(Object.entries(h).map(([code, x]) => [code, (x.until ?? 0) > now ? { ...x, held: [] } : x]));
-
-/** What island `v` offers a sortie: the nodes it holds, the 島の守り at each, and until when nothing there can be taken. */
-function holdingsOf(v: IslandView): Holdings[string] {
-  // A holding under its own day's shield is no target either.
-  const held = v.nodes.filter((x) => x.hold === "own" && !x.shielded).map((x) => x.id);
-  const guard: Record<string, number> = {};
-  for (const q of v.parcels ?? []) guard[q.poi] = (guard[q.poi] ?? 0) + 1;
-  // Shielded for the day or still under a new island's protection: nothing to attack until then.
-  const until = Math.max(v.shieldUntil, v.protectedUntil);
-  return { held, guard, ...(until > 0 ? { until } : {}) };
-}
 
 /** Keeps what island `v` (a real player's, just looked at) offers a sortie, so the 攻める list and the signal station show it at once. */
 /** Reads each real neighbour's island for the nodes it holds (a sortie's targets). */
@@ -313,6 +302,7 @@ export async function syncOwn(p: Profile, report: boolean, raid?: RaidReport): P
         day: islandDay(p),
         ...(raid?.parcels?.length ? { parcels: raid.parcels } : {}),
         ...(raid?.takenParcels?.length ? { takenParcels: raid.takenParcels } : {}),
+        layouts: p.layout,
       }),
     });
     if (!r.ok) return r;
@@ -422,6 +412,17 @@ export async function readLeague(band: number, league?: number): Promise<Answer<
       // Storage blocked: the camp's line shows the trophies' band.
     }
   return { ok: true, body: b };
+}
+
+/**
+ * Sends how the player's holdings' defence is laid out (`PUT /api/islands/:code/layout`,
+ * docs/ringfall/defence-layout.md), so another player's sortie meets it before the next raid's report.
+ * Nothing goes before the island is claimed: the first report carries the layouts.
+ */
+export async function sendLayouts(layouts: Layouts): Promise<Answer<unknown>> {
+  const who = loadIdentity();
+  if (!who.code) return { ok: false, error: "no-island" };
+  return call(`/api/islands/${encodeURIComponent(who.code)}/layout`, { method: "PUT", body: JSON.stringify({ player: player(who), layouts }) }, 8000);
 }
 
 /** Sends the player's name and trophies as they now stand (`POST /api/standing`), so the league is not a raid behind. */
