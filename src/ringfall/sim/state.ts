@@ -6,6 +6,7 @@ import { placeAlly } from "./ally";
 import { groundAt } from "./geom";
 import { forgetFields } from "./hunt";
 import { DEFENCE_AID, defencePool, isContestedPoi, type PoiHold } from "./island";
+import { isEmptyLayout, parseLayout, type DefenceLayout, type DefencePiece } from "../meta/defence-layout";
 import { rivalHold, rivalOf } from "./holds";
 import { enemyNodes, nodeHolds, ownNodes, useZones, type NodeHold } from "./front";
 import { initBattle, type Battle, type BattleStart, type Side } from "./battle";
@@ -701,7 +702,8 @@ export interface State {
    * before the sortie ends. Null for a raid of the player's own island.
    */
   /** `out`: seconds the player has been out of its ground in a row (`SORTIE.grace`). */
-  sortie: { node: number; poi: number; owner: string; end: number; leave: number; out: number } | null;
+  /** `layout`: how the owner laid out the holding's defence (`DefencePiece` a place, docs/ringfall/defence-layout.md); left out, round the core. */
+  sortie: { node: number; poi: number; owner: string; end: number; leave: number; out: number; layout?: DefenceLayout } | null;
   /**
    * The nodes (indices) of the player's whose core a sortie may set out from (`Start.jumps`): another
    * player holds the same node on their island. The use key there pushes `sortieOut`; no rule reads it.
@@ -916,7 +918,7 @@ export interface Start {
    * `N` / `M` are the stars' trophy odds (`raidOdds()`), scored as `attack` is. Overrides `island`,
    * `from`, `entry`, `battle`, `defence`, `parcels` and `attack`.
    */
-  sortie?: { id: NodeId; owner: string; factory: number; aid?: number; N: number; M: number };
+  sortie?: { id: NodeId; owner: string; factory: number; aid?: number; N: number; M: number; layout?: readonly (DefencePiece | null)[] };
   /** The nodes whose core, while the player's, a sortie may set out from (`State.jumps`). None for a sortie. */
   jumps?: NodeId[];
 }
@@ -1090,7 +1092,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
         owner: a.owner,
         N: Math.max(1, Math.round(a.N)),
         M: Math.max(1, Math.round(a.M)),
-        defenceMax: defencePool(factory, aid),
+        defenceMax: defencePool(factory, aid, sortie && sortie.id === a.id ? sortie.layout : undefined),
         defenceDealt: 0,
       };
     })(),
@@ -1115,7 +1117,8 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
           const node = nodeIndex(sortie.id);
           const core = NODES[node].core;
           const d = DEPOTS[depotIndex(sortie.id)];
-          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave, out: 0 };
+          const layout = isEmptyLayout(sortie.layout) ? undefined : parseLayout(sortie.layout);
+          return { node, poi: poiIndex(sortie.id), owner: sortie.owner, end: SORTIE.time, leave: Math.hypot(d.x - core.x, d.z - core.z) + SORTIE.leave, out: 0, ...(layout ? { layout } : {}) };
         })()
       : null,
     jumps: sortie ? [] : (start.jumps ?? []).map((id) => nodeIndex(id)).filter((i) => i >= 0),

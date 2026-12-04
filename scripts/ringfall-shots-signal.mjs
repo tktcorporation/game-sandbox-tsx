@@ -3,7 +3,7 @@
  * `node scripts/ringfall-shots-signal.mjs` runs them alone against the build). The other players
  * are the signal station's (信号所): its mark tells of the island's news until it is opened, and
  * its panel lists the other players' islands (one of the game's own, marked AI), the sorties on
- * the player's holdings (攻められた記録) and the news. The factory's panel is the factory's alone.
+ * the player's holdings (攻められた記録), how each holding's defence is laid out (守り) and the news. The factory's panel is the factory's alone.
  * No island server answers under a browser driver, so the profile is the save's.
  */
 import { createServer } from "node:http";
@@ -171,6 +171,43 @@ export async function signalShots({ browser, port, out, errors }) {
   await close();
   await ctx.close();
   await attackShots({ browser, port, out, errors });
+  await defenceShots({ browser, port, out, errors });
+}
+
+/**
+ * 守り on the signal station (view/defence.ts, docs/ringfall/defence-layout.md): a save holding three of
+ * the holdings that can be attacked, the waterworks laid out with a turret and a heavy; the holding is
+ * picked by its chip, a place by its number, a piece put on it, and the layout is kept in the save.
+ */
+export async function defenceShots({ browser, port, out, errors }) {
+  const save = { ...SAVE, v: 62, factory: 6, layout: { waterworks: ["turret", "heavy", null, null, null, null] } };
+  const { ctx, pg } = await camp(browser, port, save, errors, "defence");
+  if (!(await pg.evaluate(() => window.ringfallCamp.open("signal")))) errors.push("defence: the signal station did not open");
+  await pg.evaluate(() => window.advanceTime(400));
+  const chips = await pg.evaluate(() => ({
+    held: [...document.querySelectorAll("#hub-defence button.def-node")].map((b) => b.dataset.arg),
+    shut: document.querySelectorAll("#hub-defence .def-node.shut").length,
+  }));
+  if (chips.held.join() !== "station,waterworks,lodge" || chips.shut !== 7) errors.push(`defence: the holdings' chips read ${JSON.stringify(chips)}`);
+  await pg.click('#hub-defence button.def-node[data-arg="waterworks"]');
+  const spots = await pg.evaluate(() => [...document.querySelectorAll("#hub-defence .def-spot")].map((b) => b.classList.contains("full")));
+  if (spots.join() !== "true,true,false,false,false,false") errors.push(`defence: the waterworks' places read ${JSON.stringify(spots)}`);
+  // The high place (3), then a drone on it: the next empty place is picked.
+  await pg.click('#hub-defence .def-spot[data-arg="2"]');
+  await pg.click('#hub-defence .def-piece[data-arg="drone"]');
+  const after = await pg.evaluate((k) => ({
+    saved: JSON.parse(localStorage.getItem(k) ?? "{}").layout?.waterworks,
+    on: document.querySelector("#hub-defence .def-spot.on")?.dataset.arg,
+    map: (() => {
+      const c = document.querySelector("#hub-defence canvas.def-map");
+      return c ? c.clientWidth : 0;
+    })(),
+  }), KEY);
+  if (after.saved?.join() !== "turret,heavy,drone,,," || after.on !== "3" || after.map < 100) errors.push(`defence: after a drone on the high place ${JSON.stringify(after)}`);
+  await pg.evaluate(() => document.getElementById("hub-defence")?.scrollIntoView());
+  await pg.waitForTimeout(200);
+  await pg.screenshot({ path: `${out}/158-signal-defence.png` });
+  await ctx.close();
 }
 
 /**
