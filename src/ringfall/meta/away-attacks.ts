@@ -3,9 +3,10 @@
  * 本物の人の攻めはサーバーが届けるまで、AI プレイヤーが現実の時間で陣地を攻めてくる。
  *
  * 一時間ごとに一度、AI プレイヤーのどれかが攻めに来るかを引く（島の種と時刻のハッシュ。乱数は使わない）。
- * 来たら陣地の一つを選び、攻め手の工場と守り（工場のレベル＋その陣地の島の守り）を比べて勝ち負けを決める。
- * 取られた陣地は持ち主の島でロボットの側に戻り（攻めた側の物にはならない）、その陣地の島の守りは攻め手の倉庫へ。
- * 取られたらその日は島全体が守られ（盾）、一日に失うのは `OUTER_GUARD.lossCap` まで。
+ * 来たら陣地の一つを選び、その陣地へのボットの攻めを頭の中だけで走らせる（meta/away-fight.ts）。守りは持ち主の
+ * 置き方（`Profile.layout`）、工場のレベルとその陣地の島の守り。核を取られたら、陣地は持ち主の島でロボットの側に
+ * 戻り（攻めた側の物にはならない）、その陣地の島の守りは攻め手の倉庫へ。星と道筋は攻められた記録に残る。
+ * 取られたらその日は島全体が守られ（盾）、守りのあいだは攻めに来ない。一日に失うのは `OUTER_GUARD.lossCap` まで。
  */
 import { nodeIndex, POIS, type NodeId } from "../sim/map";
 import { FACTORY_TOP } from "../sim/config";
@@ -16,7 +17,9 @@ import { playerNodes, type Island } from "./island";
 import { aiLabel } from "./neighbours";
 import { canLoseOuter, emptyOuterGuard, recordOuterLoss, type OuterGuard } from "./outer-guard";
 import type { Parcel } from "./parcels";
-import { clampTrophies, raidOdds, TROPHY } from "./trophies";
+import { clampTrophies, raidOdds, starGain, TROPHY } from "./trophies";
+import { awayFight, type AwayFight } from "./away-fight";
+import type { Layouts } from "./defence-layout";
 import { accrue, emptyStores, type Stores } from "./income";
 
 export const AWAY = {
@@ -28,8 +31,6 @@ export const AWAY = {
   catchUp: 48,
   /** The attacker's factory: this many of the player's holdings make one level. */
   perLevel: 3,
-  /** How sharply the gap between attack and defence decides (a level of gap ≈ ±0.25 on the odds). */
-  slope: 0.25,
 } as const;
 
 const hash = (...xs: number[]) => {
@@ -43,7 +44,7 @@ const hash = (...xs: number[]) => {
 };
 const unit = (...xs: number[]) => (hash(...xs) % 100_000) / 100_000;
 
-type Seen = { poiState: Island; parcels: readonly Parcel[]; factory: number; trophies: number; outerGuard: OuterGuard; attackedAt: number; stores: Stores };
+type Seen = { poiState: Island; parcels: readonly Parcel[]; factory: number; trophies: number; outerGuard: OuterGuard; attackedAt: number; stores: Stores; layout?: Layouts };
 
 /** What the hours since the last look brought: the profile after them and the island's news of them. */
 export interface AwayResult<P> {
@@ -53,17 +54,17 @@ export interface AwayResult<P> {
   lost: number;
   /** Credits waiting at the holdings taken, which the attackers carried off (拠点の収入). */
   stolen: number;
+  /** What each line's attack carried off, by its seq (for 攻められた記録). */
+  credits?: Record<number, number>;
 }
 
-/** The odds an attacker of factory `attack` takes a holding defended by `defence` (factory + its 島の守り). */
-export const takeOdds = (attack: number, defence: number): number => Math.max(0.1, Math.min(0.9, 0.5 + (attack - defence) * AWAY.slope));
-
-/** The AI players' attacks on the player's holdings between `p.attackedAt` and `now`. */
 /**
+ * The AI players' attacks on the player's holdings between `p.attackedAt` and `now`, each played by `fight`.
  * `held`, when given, is the holdings as the reckoned hours began (a profile settled since may hold nodes it took
- * after them): an attack picks only among those still held.
+ * after them): an attack picks only among those still held. A line of the news is a sortie's (its stars, what it
+ * cost, its track; `seq` its time, which no log line of the server's reaches), so 攻められた記録 keeps it.
  */
-export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, taken: readonly number[] = [], held?: readonly NodeId[]): AwayResult<P> {
+export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, taken: readonly number[] = [], held?: readonly NodeId[], fight: AwayFight = awayFight): AwayResult<P> {
   const news: IslandLogEntry[] = [];
   const first = Math.max(Math.floor(p.attackedAt / AWAY.hour) + 1, Math.floor(now / AWAY.hour) - AWAY.catchUp + 1);
   const last = Math.floor(now / AWAY.hour);
@@ -78,6 +79,7 @@ export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, tak
   let stolen = 0;
   let stores = p.stores ?? emptyStores();
   let checked = now;
+  const credits: Record<number, number> = {};
   for (let h = first; h <= last; h++) {
     if (!islands.length || unit(salt, h, 3) >= AWAY.chance) continue;
     const at = h * AWAY.hour + (hash(salt, h, 5) % AWAY.hour);
@@ -86,29 +88,36 @@ export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, tak
       checked = h * AWAY.hour - 1;
       break;
     }
+    // Under the island's shield nobody comes.
+    if (!canLoseOuter(guard, at)) continue;
     const own = playerNodes({ poiState }).filter((id) => !POIS[nodeIndex(id)]?.boss && (!held || held.includes(id)));
     if (!own.length) continue;
     const node: NodeId = own[hash(salt, h, 7) % own.length]!;
     const a: AiIsland = islands[hash(salt, h, 11) % islands.length]!;
     const by = { code: a.code, name: aiLabel(a.name) };
     const attack = Math.min(FACTORY_TOP, Math.floor(own.length / AWAY.perLevel));
-    const guardAt = Math.min(DEFENCE_AID, parcels.filter((q) => q.poi === node).length);
-    const odds = takeOdds(attack, p.factory + guardAt / 2);
-    if (canLoseOuter(guard, at) && unit(salt, h, 13) < odds) {
+    const aid = Math.min(DEFENCE_AID, parcels.filter((q) => q.poi === node).length);
+    const layout = p.layout?.[node];
+    const r = fight({ node, attack, factory: p.factory, aid, ...(layout ? { layout } : {}), seed: hash(salt, h, 17) });
+    // What it costs: as another player's sortie does (meta/island-sync.ts `applySync()`), the stars' share of N.
+    const won = r.stars ? starGain(raidOdds(trophies, trophies).N, r.stars) : 0;
+    lost += won;
+    trophies = clampTrophies(trophies - won);
+    const line = { seq: at, at, node, by, stars: r.stars, ...(won ? { won } : {}), ...(r.replay ? { replay: r.replay } : {}) };
+    if (r.captured) {
       // What the holding made up to the attack goes with it.
       stores = accrue(stores, poiState, at);
-      stolen += Math.floor(stores.at[node] ?? 0);
+      const gone = Math.floor(stores.at[node] ?? 0);
+      stolen += gone;
+      if (gone) credits[at] = gone;
       stores = { ...stores, at: { ...stores.at, [node]: 0 } };
       poiState = { ...poiState, [node]: { state: "foe" } };
       parcels = parcels.filter((q) => q.poi !== node);
       guard = recordOuterLoss(guard, at);
-      const { N } = raidOdds(trophies, trophies);
-      lost += N;
-      trophies = clampTrophies(trophies - N);
-      news.push({ seq: 0, at, t: "taken", node, by });
-    } else news.push({ seq: 0, at, t: "wiped", node, by });
+      news.push({ ...line, t: "taken" });
+    } else news.push({ ...line, t: "wiped" });
   }
-  return { profile: { ...p, poiState, parcels, outerGuard: guard, trophies, attackedAt: checked, stores }, news, lost, stolen };
+  return { profile: { ...p, poiState, parcels, outerGuard: guard, trophies, attackedAt: checked, stores }, news, lost, stolen, credits };
 }
 
 /**

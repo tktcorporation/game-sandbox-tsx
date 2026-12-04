@@ -610,7 +610,8 @@ export class Hub {
     this.takeNews(r.news);
     const lines = r.news.map(logLine);
     if (r.lost) this.recordNews([trophyLine(before, this.profile.trophies ?? TROPHY.start, 0, r.lost, 0)]);
-    const def = this.awardDefence(r.news.filter((e) => e.t === "wiped"));
+    // Held with no star won (守りきった): the attacker pays; a star won without the core costs it instead (`lost`).
+    const def = this.awardDefence(r.news.filter((e) => e.t === "wiped" && !e.stars));
     return { lines, before, after: this.profile.trophies ?? TROPHY.start, lost: r.lost, defended: def?.defended ?? 0 };
   }
 

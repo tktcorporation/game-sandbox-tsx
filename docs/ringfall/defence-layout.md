@@ -12,7 +12,7 @@
 
 - 攻めの守りは `rivalDefenceSquad()`（`sim/island.ts`）の一部隊。工場のレベルの種類（`FACTORY[].kinds`）と、島の守りの兵（`DEFENCE_AID` まで）が、核のまわりに等間隔で並ぶ。
 - 砲台は工場の `turrets` にあるが、攻めの守りには立たない。
-- AI の島の攻めは確率で決まる（`awayAttacks()`、`raidOdds()`）。守りの中身は効かない。
+- AI の島の攻めは確率で決まる（`awayAttacks()`、`raidOdds()`）。守りの中身は効かない（③で直した）。
 - 攻められる陣地は外側の 10 拠点（`CONTESTED_OUTER_TABLE`）。
 
 ## 決まり
@@ -58,7 +58,10 @@
 
 - **② サーバーへ**: 島が持ち主の置き方を持つ（`IslandState.layouts`、`worker/island.ts`）。信号所で置き直すと、押し終わって少しして `PUT /api/islands/:code/layout`（op `layout`）で送り（`sendLayouts()`、`island-net.ts`）、レイドの後の報告にも入れる（`layouts`。無い報告は前のまま）。島の見え方は、持っている陣地にだけ `layout` を付ける（取られた陣地には出ない）。別のプレイヤーは見え方から読んだ置き方を攻め先に持ち（`holdingsOf()`、`meta/island-sync.ts`）、`sortieStart()` が `Start.sortie.layout` に渡す。`ringfall-island-server.ts`（受け取り・持ち主以外は 403・読めない形は 400・報告で置き換え）と `ringfall-sortie.ts` の `owner`（持ち主の置き方が見え方を通って、攻めで砲台がその場所に立つ）が確かめる。
 
+- **③ AI の攻めを戦わせる**: 留守のあいだの AI の攻めは、抽選で「来る」と決まった回ごとに、その陣地へのボットの攻めを描かずに走らせて決める（`awayFight()`、`meta/away-fight.ts`）。守りは持ち主の置き方・工場のレベル・その陣地の島の守り。攻め手の技量は AI の島の工場のレベル（持ち主の陣地 `AWAY.perLevel` 個で 1）から `attackerSkill()` で決める（工場の上限の 3 分の 1 まで初心者、3 分の 2 まで普通、その上は上手い）。核を取られたら陣地はロボットに戻り、星の分のトロフィーを失う（別のプレイヤーの攻めと同じ `starGain()`）。核を守っても星を取られたら、その分を失う。星も道筋も、別のプレイヤーの攻めと同じ行として攻められた記録に入り（`seq` は攻めの時刻）、「見る」で再生できる。盾のあいだは攻めに来ない。ボットは攻めのときは攻め先の核だけを狙い、取ったら、弱ったら、自分で起き上がれなくなったら帰る（`sim/bot.ts`）。1 回は 0.3〜0.9 秒で、最初の野営地で 2 日留守にした分（3 回ほど）を待たせて走らせる。シミュレーションのゲートの `checkAwayFight`（`scripts/ringfall-away-fight.ts`）が、核の前を固めた置き方で星と核の取られ方が減ることを確かめる（何も置かない ★1.93・核 20/40、固めた ★1.50・核 12/40）。撮影ゲートの `159-away-sheet.png` / `160-away-attack.png`（`awayShots()`）が、最初の野営地で攻めが走り、記録と道筋が出ることを確かめる。画面: [`img/defence-layout/away-sheet.png`](img/defence-layout/away-sheet.png)、[`img/defence-layout/away-attack.png`](img/defence-layout/away-attack.png)。
+
 ## まだ決めていないこと
 
 - 場所の数（6）と、場所の選び方が陣地ごとに妥当かは、1 の撮影を見て直す。
-- AI の攻め手の技量を、AI の島の強さとどう対応させるか。3 で、ゲートの結果を見て決める。
+- AI の攻め手の技量と工場のレベルの対応（`attackerSkill()`）は、ゲートの数で仮に決めた。上手いボットは普通より目立って強くはない。
+- 長く留守にした後の最初の野営地は、攻めを走らせる分（最大で数秒）待つ。重く感じたら野営地の空き時間に分ける。
