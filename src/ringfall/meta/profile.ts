@@ -1,3 +1,5 @@
+import { parseLayouts, type Layouts } from "./defence-layout";
+import { CONTESTED_OUTER_IDS } from "./contested-outer-table";
 import { AMMO, AMMO_KINDS, FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, META, MOD_KINDS, MOMENTUM, MOD_START, VALUABLES, valuableNow, type ModKind, type HealKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type FactoryCost, type AmmoKind } from "../sim/config";
 import { parseAttacks, type Attack } from "./attacks";
 import { DEPOTS, ENTRIES, HOME_REGION, NODES, nodeIndex, POIS, poiIndex, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
@@ -52,7 +54,7 @@ export type Item = Gear | { t: "valuable"; kind: ValuableKind };
 
 /** What persists between raids. */
 export interface Profile {
-  v: 61;
+  v: 62;
   cash: number;
   stash: Gear[];
   /**
@@ -61,6 +63,12 @@ export interface Profile {
    * kind's cap (`takeKit()`), and what is left comes home only alive. v60 and older hold none.
    */
   ammo: Record<AmmoKind, number>;
+  /**
+   * How each of the player's holdings that can be attacked lays out its defence, by node id
+   * (docs/ringfall/defence-layout.md): a factory's piece on each of its places, or none. A holding
+   * left out stands its defence round the core. v61 and older hold none.
+   */
+  layout: Layouts;
   /** The valuables held, a count a kind: they take no stash room and the base's levels are built of them. */
   res: Res;
   raids: number;
@@ -231,10 +239,11 @@ export function newProfile(seed = 1): Profile {
   // Day-1 multiplayer surface: sea-route shores + AI footholds so 「攻める」 is not empty.
   const poiState = newIsland();
   return {
-    v: 61,
+    v: 62,
     cash: META.start.cash,
     stash,
     ammo: emptyAmmo(),
+    layout: {},
     res: emptyRes(),
     raids: 0,
     extracted: 0,
@@ -1047,7 +1056,7 @@ const REMOVED_ITEMS: Record<string, (i: Record<string, unknown>) => number> = { 
 export function parseProfile(raw: unknown, seed = 1): Profile | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
   const old = o.v === 1 || o.v === 2;
   const migrate = (i: unknown): unknown => {
     // v60: a valuable of a kind that is gone is the kind it became.
@@ -1141,11 +1150,14 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   const savedAmmo = (typeof o.v === "number" && o.v >= 61 && o.ammo && typeof o.ammo === "object" ? o.ammo : {}) as Record<string, unknown>;
   const ammo = emptyAmmo();
   for (const k of AMMO_KINDS) if (Number.isInteger(savedAmmo[k]) && (savedAmmo[k] as number) > 0) ammo[k] = savedAmmo[k] as number;
+  // v62: how each holding lays out its defence (`layout`); older saves lay out none.
+  const layout = typeof o.v === "number" && o.v >= 62 ? parseLayouts(o.layout, CONTESTED_OUTER_IDS) : {};
   return {
-    v: 61,
+    v: 62,
     cash: Math.max(0, Math.floor(o.cash)) + refund,
     stash,
     ammo,
+    layout,
     res,
     raids,
     extracted: num(o.extracted),

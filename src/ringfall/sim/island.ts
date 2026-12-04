@@ -3,6 +3,8 @@ import { BIN_VALUABLES, CORE, ENEMIES, FACTORY, FACTORY_TOP, PLATE, STRENGTH, TO
 import { rivalOf, type PoiHold } from "./holds";
 import { NODES, PACKS, POIS, REGIONS, regionHere, TIER, nodeIndex, type Member, type NodeId, type Squad } from "./map";
 import { mix } from "./state";
+import { defencePieces, isEmptyLayout, pieceKind, placePieces, type DefencePiece } from "../meta/defence-layout";
+import { DEFENCE_SPOT_TABLE } from "../meta/defence-spots-table";
 
 /*
  * What a POI's standing on the island (meta/island.ts) means inside a raid: whether its robots
@@ -36,36 +38,49 @@ export const defenceKinds = (factory: number): EnemyKind[] =>
   FACTORY.levels[Math.max(0, Math.min(FACTORY_TOP, Math.round(factory) || 0))].kinds;
 
 /**
- * Members of a contested defence squad at POI `poi`: factory kinds, then up to `aid` grunts from
- * 島の守り, standing round the node's core.
+ * Members of a contested defence squad at POI `poi`: the factory's pieces (its kinds, its turrets
+ * and up to `aid` grunts of 島の守り, `defencePieces()`). Those the owner's `layout` places stand on
+ * their places (`DEFENCE_SPOT_TABLE`, docs/ringfall/defence-layout.md), a turret as a heavy that
+ * never leaves it; the rest stand round the node's core, the turrets among them not at all.
+ * With nothing placed it is the defence as it always stood.
  */
-export function defenceMembers(poi: number, factory: number, aid = 0): Member[] {
-  const kinds: EnemyKind[] = [...defenceKinds(factory), ...Array(Math.max(0, Math.min(DEFENCE_AID, Math.floor(aid)))).fill("grunt" as EnemyKind)];
+export function defenceMembers(poi: number, factory: number, aid = 0, layout?: readonly (DefencePiece | null)[]): Member[] {
   const id = POIS[poi]?.id as NodeId | undefined;
+  const spots = id !== undefined && !isEmptyLayout(layout) ? DEFENCE_SPOT_TABLE[id] : undefined;
+  const { placed, rest } = placePieces(spots ? layout : undefined, defencePieces(factory, aid, DEFENCE_AID));
+  const kinds: EnemyKind[] = rest.filter((p) => p !== "turret").map(pieceKind);
   const n = id !== undefined ? NODES[nodeIndex(id)] : undefined;
   const cx = n?.core.x ?? POIS[poi]?.x ?? 0;
   const cz = n?.core.z ?? POIS[poi]?.z ?? 0;
   const cy = n?.core.y;
-  return kinds.map((kind, i) => {
+  const round = kinds.map((kind, i): Member => {
     const a = (i / Math.max(1, kinds.length)) * Math.PI * 2;
     const r = 4 + (i % 3);
     return { kind, x: cx + Math.sin(a) * r, z: cz - Math.cos(a) * r, ...(cy !== undefined ? { y: cy } : {}), face: a + Math.PI };
   });
+  const on: Member[] = [];
+  placed.forEach((p, i) => {
+    const at = spots?.[i];
+    if (!p || !at) return;
+    on.push({ kind: pieceKind(p), x: at.x, z: at.z, y: at.y, face: at.face, ...(p === "turret" ? { post: true as const } : {}) });
+  });
+  return [...on, ...round];
 }
 
-/** One squad defending a contested hub from the owner's 工場 + 島の守り. */
-export function rivalDefenceSquad(poi: number, factory: number, aid = 0): Squad {
-  return { name: `守備·${POIS[poi]?.id ?? poi}`, members: defenceMembers(poi, factory, aid) };
+/** One squad defending a contested hub from the owner's 工場 + 島の守り, laid out by the owner's `layout`. */
+export function rivalDefenceSquad(poi: number, factory: number, aid = 0, layout?: readonly (DefencePiece | null)[]): Squad {
+  return { name: `守備·${POIS[poi]?.id ?? poi}`, members: defenceMembers(poi, factory, aid, layout) };
 }
 
 /**
- * Total HP+shield pool of a contested defence (★1 = half of this dealt).
- * Kinds only — positions unused.
+ * Total HP+shield pool of a contested defence (★1 = half of this dealt): the robots that stand,
+ * the placed turrets among them. Kinds only — positions unused.
  */
-export function defencePool(factory: number, aid = 0): number {
-  const kinds: EnemyKind[] = [...defenceKinds(factory), ...Array(Math.max(0, Math.min(DEFENCE_AID, Math.floor(aid)))).fill("grunt" as EnemyKind)];
-  return kinds.reduce((sum, kind) => {
-    const k = ENEMIES[kind];
+export function defencePool(factory: number, aid = 0, layout?: readonly (DefencePiece | null)[]): number {
+  const { placed, rest } = placePieces(isEmptyLayout(layout) ? undefined : layout, defencePieces(factory, aid, DEFENCE_AID));
+  const stand = [...placed.filter((p): p is DefencePiece => !!p), ...rest.filter((p) => p !== "turret")];
+  return stand.reduce((sum, p) => {
+    const k = ENEMIES[pieceKind(p)];
     return sum + k.hp + k.shield;
   }, 0);
 }

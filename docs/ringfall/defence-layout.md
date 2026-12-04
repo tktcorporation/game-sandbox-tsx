@@ -51,6 +51,11 @@
 2. **サーバーへ**: 報告と島の見え方に置き方を入れ、別のプレイヤーの攻めが持ち主の置き方と戦う。`ringfall-island-server.ts` と `ringfall-sortie.ts` で確かめる。
 3. **AI の攻めを戦わせる**: 留守の攻めをボットの攻めで決め、記録に道筋を残す。シミュレーションのゲートに、置き方で結果が変わることを確かめる節を足す（核の前を固めた置き方と、何も置かない置き方を比べる）。
 
+## できたこと
+
+- **①-a 場所と置き方の仕組み**（この PR）: `computeDefenceSpots()`（`sim/defence.ts`）が場所を選び、`meta/defence-spots-table.ts` に固めて持つ（`npx tsx scripts/ringfall-defence-layout.ts --write`、シミュレーションのゲートの `checkDefenceLayout` が表と計算の食い違いを止める）。高所は 40 m 以内に核を見下ろせる床が無ければ 60 m まで探す（ハイライズは 57 m 先、発電所は 21 m 先）。置ける駒は `defencePieces()`（`meta/defence-layout.ts`、ワーカーも読める軽い形）、置き方は `Profile.layout`（v62）。`Start.sortie.layout` を渡すと `defenceMembers()` が駒を場所に立て、砲台は持ち場から動かない（`moveBody()` と押し合いの `nudge()` が `Enemy.post` を動かさない）。置いていない砲台は今と同じく立たない（置くと立つ。置かないで今より弱くはならない）。
+- **①-b 信号所の「守り」の欄**（同じ PR）: `view/defence.ts`。攻められる陣地を札で並べ（取っていない陣地は錠前で閉じる）、選んだ陣地の小さな地図に場所を番号の輪で描く（置いた場所は青、選んでいる場所は黄の縁、輪から出る線が見張る向き）。場所の列（番号・何の場所か・置いた駒）で場所を選び、駒の列（残り/持っている数）を押すとそこへ置き、次の空いた場所へ移る。「外す」で空ける。撮影ゲートの `158-signal-defence.png`（`defenceShots()`、`scripts/ringfall-shots-signal.mjs`）が、札・場所・置いたあとのセーブを確かめる。
+
 ## まだ決めていないこと
 
 - 場所の数（6）と、場所の選び方が陣地ごとに妥当かは、1 の撮影を見て直す。

@@ -80,7 +80,10 @@ export type TermId =
   | "setGoal"
   | "goalActive"
   | "goal"
-  | "landed";
+  | "landed"
+  | "defence"
+  | "turret"
+  | "unplace";
 
 /**
  * Canonical place / action words as the game shows them.
@@ -235,7 +238,19 @@ export const TERM = {
    * 【元】（なし） 【案】に着いた 【理由】着地で今いる地域を言う
    */
   landed: "に着いた",
+  /** The signal station's section where the owner lays out a holding's defence (glossary.md 守り, docs/ringfall/defence-layout.md). */
+  defence: "守り",
+  /** The factory's piece that never leaves its place (`turrets`). */
+  turret: "砲台",
+  /** Takes the piece off a place of the defence. */
+  unplace: "外す",
 } as const satisfies Record<TermId, string>;
+
+/** The robots' kinds by name: the factory's panel and the defence's pieces. */
+export const ROBOT_NAME = { grunt: "グラント", heavy: "ヘビー", drone: "ドローン", charger: "チャージャー", titan: "タイタン" } as const;
+
+/** The places of a holding's defence by what they are (docs/ringfall/defence-layout.md 守りの場所). */
+export const SPOT_NAME = { core: "核", gate: "入口", high: "高所", cover: "遮蔽", back: "奥" } as const;
 
 /** Full live phrases built from TERM. */
 export const PHRASE = {

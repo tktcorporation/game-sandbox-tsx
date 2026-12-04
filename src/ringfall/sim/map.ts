@@ -637,6 +637,8 @@ export interface Member {
   face?: number;
   /** Its armour plate's tier (see PLATE): each POI's vault guard wears one. */
   plate?: Rarity;
+  /** A turret of a holding's defence: it never leaves where it stands (`Enemy.post`). */
+  post?: true;
 }
 
 /**

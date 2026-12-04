@@ -145,7 +145,10 @@ export function populate(s: State) {
     // A POI's own squads wear its node's plates; its vault guard wears one of at least that tier.
     // Contested defence (工場 + 島の守り) wears no authored plate; factory rarity is the fight.
     const tier = poi >= 0 && !rival ? poiTier(poi) : 0;
-    for (const m of sq.members) spawnEnemy(s, m.kind, m.x, m.z, poi, index, { floor: m.y, face: m.face, plate: rival !== undefined ? 0 : m.plate === undefined ? undefined : (Math.max(m.plate, tier) as Rarity), tier, rogue, rival });
+    for (const m of sq.members) {
+      const e = spawnEnemy(s, m.kind, m.x, m.z, poi, index, { floor: m.y, face: m.face, plate: rival !== undefined ? 0 : m.plate === undefined ? undefined : (Math.max(m.plate, tier) as Rarity), tier, rogue, rival });
+      if (m.post) e.post = true;
+    }
   };
   const walker = (st: State, kind: EnemyKind, x: number, z: number, squad: number, face: number, rogue: boolean) => void spawnEnemy(st, kind, x, z, -1, squad, { face, hashed: true, rogue });
   // A garrison's squad out on its beat still wears its node's plates.
@@ -157,7 +160,7 @@ export function populate(s: State) {
     // A sortie stands the holding's defence alone, round its core: no beat, walk, pack or roamer.
     const i = s.sortie.poi;
     const factory = s.defence[s.sortie.owner] ?? 0;
-    add(rivalDefenceSquad(i, factory, s.defenceAid[i] ?? 0), i, false, s.sortie.owner);
+    add(rivalDefenceSquad(i, factory, s.defenceAid[i] ?? 0, s.sortie.layout), i, false, s.sortie.owner);
     return;
   }
   const beats: { m: Mobile; kinds: EnemyKind[]; tier: number }[] = [];
@@ -311,6 +314,8 @@ const stood = new WeakMap<Enemy, Stood>();
 const still = (e: Enemy) => Object.is(e.vel.x, 0) && Object.is(e.vel.y, 0) && Object.is(e.vel.z, 0);
 
 function moveBody(e: Enemy, vx: number, vz: number): boolean {
+  // A turret never leaves where it stands, whatever its fight would have it do.
+  if (e.post) vx = vz = 0;
   if (!Object.is(vx, 0) || !Object.is(vz, 0) || !still(e)) return stepBody(e, vx, vz);
   const { pos, home } = e;
   const a = stood.get(e);
@@ -1395,6 +1400,7 @@ let sepPairs = new Float64Array(2048);
 
 /** Shift a walker sideways, but never into a wall or off the floor it stands on. */
 function nudge(e: Enemy, dx: number, dz: number) {
+  if (e.post) return;
   const k = ENEMIES[e.kind];
   const bx = e.pos.x;
   const bz = e.pos.z;

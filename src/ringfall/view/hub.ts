@@ -15,6 +15,7 @@ import { departDepots, islandHolds, playerNodes, shopRarity, unlocked } from "..
 import { rivalOf } from "../sim/holds";
 import { SignalPanel } from "./signal";
 import { LeaguePanel } from "./league";
+import { DefencePanel } from "./defence";
 import { logLine, type IslandLogEntry } from "../meta/island-sync";
 import { frontNodes, NEIGHBOURS, ownNodes } from "../sim/front";
 import { nodeRow } from "./row";
@@ -22,14 +23,14 @@ import { sfx } from "./sfx";
 import { rarityText } from "./palette";
 import { islandDay } from "../meta/days";
 import { collect } from "../meta/income";
-import { NEWS_KEEP, PLAN_GOAL, PHRASE, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
+import { NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
 const RARITY_CSS = ["var(--r0)", "var(--r1)", "var(--r2)", "var(--r3)"];
 
 /** The robots' kinds by name, for the factory. */
-const ENEMY_NAME: Record<EnemyKind, string> = { grunt: "グラント", heavy: "ヘビー", drone: "ドローン", charger: "チャージャー", titan: "タイタン" };
+const ENEMY_NAME: Record<EnemyKind, string> = ROBOT_NAME;
 
 /** The front node nearest `from` (camp wake by default — same pick as the objective with no contract). */
 export function frontPickFor(p: Profile, from: { x: number; z: number } = CAMP.wake): { name: string; x: number; z: number } | null {
@@ -448,6 +449,8 @@ export class Hub {
   private exped: SignalPanel;
   /** The signal station's league (`#hub-league`). */
   private league: LeaguePanel;
+  /** The signal station's 守り: how each holding's defence is laid out (`#hub-defence`). */
+  private defence: DefencePanel;
   /** The island's news from the server (its log), as lines for the signal station, and whether it has shown them. */
   private news: IslandLogEntry[] = [];
   private newsSeen = true;
@@ -471,6 +474,10 @@ export class Hub {
       (n) => this.takeNews(n),
     );
     this.league = new LeaguePanel(() => this.profile);
+    this.defence = new DefencePanel(
+      () => this.profile,
+      (p) => this.set(p),
+    );
     $("hub").addEventListener("keydown", (e) => this.league.key(e));
     $("hub").addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-hub-tab]");
@@ -694,6 +701,11 @@ export class Hub {
       sfx.click();
       const root = document.getElementById("hub-attacks");
       if (root) playAttack(root, this.profile, Number(arg));
+      return;
+    }
+    if (act.startsWith("def-")) {
+      sfx.click();
+      if (this.defence.act(act, arg)) this.paintDefence();
       return;
     }
     if (act.startsWith("exp-")) {
@@ -1066,7 +1078,7 @@ export class Hub {
       })),
       { key: "every", mark: clockIcon(), label: "間隔", n: FACTORY.levels[lv].every, show: (n: number, was?: number) => `${num(n, was)}<small>秒</small>` },
       { key: "max", mark: flagIcon(), label: "部隊", n: FACTORY.levels[lv].max + extra, show: num },
-      { key: "turrets", mark: turretIcon(SIDE.own), label: "砲台", n: FACTORY.levels[lv].turrets, show: num, hideZero: true },
+      { key: "turrets", mark: turretIcon(SIDE.own), label: TERM.turret, n: FACTORY.levels[lv].turrets, show: num, hideZero: true },
     ];
   }
 
@@ -1120,7 +1132,15 @@ export class Hub {
    * The top section draws itself (`#hub-exped`); under it the records and one 島の知らせ list.
    */
   private signalPanel(): string {
-    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
+    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-defence">${this.defence.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
+  }
+
+  /** The signal station's 守り drawn again, its small map with it. */
+  private paintDefence() {
+    const el = this.station === "signal" ? document.getElementById("hub-defence") : null;
+    if (!el) return;
+    el.innerHTML = this.defence.html();
+    this.defence.draw(el);
   }
 
   /** 攻められた記録 (view/attacks.ts): each with やり返す while its attacker has a holding to attack. */
@@ -1379,7 +1399,12 @@ export class Hub {
         part("hub-attacks", this.attacksList());
         part("hub-signal-news", this.signalNews());
         this.league.paint();
-      } else $("hub-side").innerHTML = this.signalPanel();
+        this.paintDefence();
+      } else {
+        $("hub-side").innerHTML = this.signalPanel();
+        const el = document.getElementById("hub-defence");
+        if (el) this.defence.draw(el);
+      }
     }
     else if (st === "workshop") {
       // 倉庫を含む隠れ家設備は作業場の一覧で上げる.
