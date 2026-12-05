@@ -9,6 +9,8 @@
  * - **regrow**: a holding taken is no target for `SORTIE_META.regrow` days, then is again.
  * - **lose**: a sortie wiped with the defence untouched scores 0★ (−M) and records nothing.
  * - **saves**: a v48 save loads as v49 with nothing taken; `raided` survives a round trip.
+ * - **daily**: the day's first ★3 pays 今日の箱 once; a second the same day counts but pays none; the next day starts again.
+ * - **road**: each trophy milestone pays once, by the best trophies; a v62 save starts past the ones it already holds.
  *
  * `checkSortieSettle()` gives the sim gate's error, or null; run alone with
  * `npx tsx scripts/ringfall-sortie-settle.ts`.
@@ -23,6 +25,8 @@ import { withAi } from "../src/ringfall/meta/ai-islands";
 import { newProfile, parseProfile, settle, type Profile } from "../src/ringfall/meta/profile";
 import { SORTIE_META, sortieStart, sortieTargets, type SortieTarget } from "../src/ringfall/meta/sortie";
 import { TROPHY } from "../src/ringfall/meta/trophies";
+import { DAILY_STARS, addDailyStars } from "../src/ringfall/meta/daily-stars";
+import { TROPHY_ROAD, climbRoad, roadAt } from "../src/ringfall/meta/trophy-road";
 
 const SALT = 4242;
 const NOW = Date.UTC(2026, 10, 27, 3);
@@ -134,6 +138,45 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const trop = (r.profile.trophies ?? 0) - (p0.trophies ?? 0);
     const err = r.trophies?.stars !== 0 ? `stars ${r.trophies?.stars}` : trop !== -t.lose ? `trophies ${trop}, not −${t.lose}` : r.profile.raided.length ? "a lost sortie recorded a holding" : null;
     out.push({ name: "lose", err, line: `★0 trophies ${trop}` });
+  }
+  // daily + road: 今日の星 counts a day's stars and pays its box once; the trophy road pays each milestone once.
+  {
+    const s = play(t, true);
+    const r1 = settle(p0, s);
+    const r2 = settle(r1.profile, play(t, true));
+    const box = DAILY_STARS.reward;
+    const tomorrow = addDailyStars(r2.profile.daily, 3, Date.now() + 86_400_000);
+    const err =
+      !r1.daily?.box || r1.daily.stars !== 3
+        ? `first ★3 of the day paid no box (${JSON.stringify(r1.daily)})`
+        : r1.profile.res.parts < p0.res.parts + (box.res.parts ?? 0)
+          ? "the box's parts did not come"
+          : r2.daily?.box
+            ? "a second box the same day"
+            : r2.profile.daily.stars !== 6
+              ? `stars ${r2.profile.daily.stars}, not 6`
+              : !tomorrow.box || tomorrow.daily.stars !== 3
+                ? "the next day did not start again"
+                : null;
+    out.push({ name: "daily", err, line: `★${r1.daily?.stars}→${r2.profile.daily.stars}, box ${r1.daily?.box ? "once" : "none"}, next day ${tomorrow.box ? "again" : "none"}` });
+
+    const climb = climbRoad(roadAt(TROPHY.start), 1350);
+    const again = climbRoad(climb.road, 1250);
+    const old = parseProfile({ ...JSON.parse(JSON.stringify(p0)), v: 62, trophies: 1720, road: undefined, daily: undefined });
+    const won = (r1.profile.trophies ?? 0) >= TROPHY_ROAD[0].at;
+    const err2 =
+      climb.paid.map((m) => m.at).join() !== "1100,1200,1300"
+        ? `1000→1350 paid ${climb.paid.map((m) => m.at).join()}`
+        : again.paid.length || again.road.best !== 1350
+          ? "falling back paid again or lowered the best"
+          : !old || old.road.claimed !== TROPHY_ROAD.filter((m) => m.at <= 1720).length || old.daily.stars
+            ? "a v62 save is paid the milestones it already passed"
+            : won && !r1.road?.length
+              ? "trophies passed a milestone and nothing was paid"
+              : TROPHY_ROAD.filter((m) => m.reward.res.core).map((m) => m.at).join() !== "1200,1600,2000,2600,3400"
+                ? "the league floors' cores moved"
+                : null;
+    out.push({ name: "road", err: err2, line: `1000→1350 paid ${climb.paid.length}, v62 at 1720 starts at ${old?.road.claimed}/${TROPHY_ROAD.length}` });
   }
   void FRONT;
   return out;

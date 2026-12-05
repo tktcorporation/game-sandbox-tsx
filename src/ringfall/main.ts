@@ -41,6 +41,7 @@ import { Music, type Mood } from "./view/music";
 import { sfx } from "./view/sfx";
 import { Soundscape } from "./view/soundscape";
 import { setupSoundCheck } from "./view/soundcheck";
+import { rewardChips, starPips } from "./view/goals";
 import { aiLabel, attackGoal, awaySheetParts, goalIsAt, incomeLine, jumpHome, landedIn, newsIncursion, PHRASE, raidStarsLine, TERM } from "./view/copy";
 import { JumpSheet } from "./view/jump";
 import { AwayWatch } from "./view/away-watch";
@@ -467,7 +468,10 @@ function backFromJump(s: State, won: Settlement) {
   showRun();
   if (!on) return onEvent({ t: "done" }, state);
   const t = won.trophies;
-  hud.banner(jumpHome(NODES[s.sortie!.node].name), t?.stars !== undefined ? raidStarsLine(t.stars, t.gained - (t.failed ?? 0)) : "", false, 3.6);
+  const stars = t?.stars !== undefined ? raidStarsLine(t.stars, t.gained - (t.failed ?? 0)) : "";
+  // 今日の星 and the box this attack filled, under the stars (the results tell them again).
+  const day = won.daily ? `<span class="banner-goal"><small>${TERM.dailyStars}</small>${starPips(won.daily.stars, !!won.daily.box || won.daily.stars >= won.daily.goal)}${won.daily.box ? rewardChips(won.daily.box) : ""}</span>` : "";
+  hud.banner(jumpHome(NODES[s.sortie!.node].name), stars + day, !!won.daily?.box, won.daily?.box ? 4.4 : 3.6);
 }
 
 /** `st`, the settlement of the island's raid, with what the sorties from its cores won beside it. */
@@ -482,6 +486,11 @@ function withJumps(st: Settlement): Settlement {
   // What the sorties brought to the stash (their depots' sends, the attack's reward, what did not fit) is listed with the raid's.
   const seized = [...won.flatMap((w) => w.seized ?? []), ...(st.seized ?? [])];
   const pending = [...won.flatMap((w) => w.pending), ...st.pending];
+  // 今日の星: today's count as the last attack left it, with the box if any of them reached it.
+  const days = [...won.flatMap((w) => (w.daily ? [w.daily] : [])), ...(st.daily ? [st.daily] : [])];
+  const box = days.find((d) => d.box)?.box;
+  const daily = days.length ? { ...days[days.length - 1], ...(box ? { box } : {}) } : undefined;
+  const road = [...won.flatMap((w) => w.road ?? []), ...(st.road ?? [])];
   return {
     ...st,
     home: [...won.flatMap((w) => w.home), ...st.home],
@@ -502,6 +511,8 @@ function withJumps(st: Settlement): Settlement {
       : {}),
     ...(takenRival.length ? { takenRival } : {}),
     ...(winBonus > 0 ? { winBonus } : {}),
+    ...(daily ? { daily } : {}),
+    ...(road.length ? { road } : {}),
   };
 }
 
@@ -1066,7 +1077,7 @@ function campFrame() {
   const p = hub.profile;
   // One next hand on the line (design-direction): grow the base if ready, else sortie at the gate.
   const tip = p.raids === 0 ? `${TERM.gate}から${TERM.sortie}` : hub.nextHand().replace(/^次：/, "");
-  campView.frame(state, world, dims.w, dims.h, { near, marks: hub.marks(), cash: p.cash.toLocaleString("ja-JP"), trophies: p.trophies ?? 0, touch: touchMode, today: hub.today(), panel: hub.station !== null || departing !== null, tip });
+  campView.frame(state, world, dims.w, dims.h, { near, marks: hub.marks(), cash: p.cash.toLocaleString("ja-JP"), trophies: p.trophies ?? 0, touch: touchMode, today: hub.today(), panel: hub.station !== null || departing !== null, tip, daily: p.daily });
 }
 
 /** Ground under the look ray, for a local ping (view only). */

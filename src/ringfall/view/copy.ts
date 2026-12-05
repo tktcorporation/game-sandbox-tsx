@@ -65,6 +65,9 @@ export type TermId =
   | "trophy"
   | "league"
   | "leagueRank"
+  | "dailyStars"
+  | "dailyBox"
+  | "trophyRoad"
   | "period"
   | "nextPeriod"
   | "lastPeriod"
@@ -196,6 +199,18 @@ export const TERM = {
   league: "リーグ",
   /** A place in a league's order. */
   leagueRank: "順位",
+  /**
+   * 攻めで取った星の、その日の数（docs/ringfall/daily-stars.md）。野営地の頭・答え合わせ・攻めから戻った帯。
+   * 【元】（なし） 【案】今日の星 【理由】日ごとに数え直すのが名前で分かる
+   */
+  dailyStars: "今日の星",
+  /** 今日の星が揃った日に一度だけ出る報酬。 */
+  dailyBox: "今日の箱",
+  /**
+   * トロフィーの節目ごとの一度きりの報酬（docs/ringfall/daily-stars.md）。信号所のカードと答え合わせ。
+   * 【元】（なし） 【案】トロフィーの道 【理由】トロフィーを上っていく道の節目で受け取る
+   */
+  trophyRoad: "トロフィーの道",
   /**
    * The days a league lasts (docs/ringfall/leagues.md).
    * 【元】（なし） 【案】期間 【理由】リーグの区切り。シーズンと呼ぶとリセットに読める

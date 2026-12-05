@@ -1,4 +1,5 @@
 import { canBuild, canBuildFactory, factoryNeeded, nextFactory, pouchKeep, stashUsed, wanted, type Profile, type Settlement } from "../meta/profile";
+import { dailyLine, roadLines } from "./goals";
 import { MODULES, nextLevel, stashCap, stillNeeded } from "../meta/hideout";
 import { neighboursNowOnMap } from "../island-net";
 import type { ModKind, ValuableKind } from "../sim/config";
@@ -1652,8 +1653,10 @@ export class Hud {
       settled?.winBonus && settled.winBonus > 0
         ? `<p class="trop-line">${esc(winBonusMark(settled.winBonus))}</p>`
         : "";
+    // 今日の星 and the trophy road's milestones reached: what the attacks pay beyond the trophies.
+    const goals = (settled?.daily ? dailyLine(settled.daily) : "") + (settled?.road?.length ? roadLines(settled.road) : "");
     // A sortie's stars and trophies stand in its head (`sortieResult()`), so only the league and the bonus follow here.
-    const tropLine = sortie ? `${leagueLine}${bonusLine}` : `${starLine}${tropBreakdown}${leagueLine}${bonusLine}`;
+    const tropLine = sortie ? `${leagueLine}${bonusLine}${goals}` : `${starLine}${tropBreakdown}${leagueLine}${bonusLine}${goals}`;
     const growth = settled && before ? this.baseGrowth(before, settled) : "";
     const defence = this.defenceLines(s);
     const dayHead = settled
