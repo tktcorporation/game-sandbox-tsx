@@ -24,7 +24,7 @@ import { callLeft, enemyHp, enemyShield, weakY, type GameEvent, type State, type
 import { haulAndSentWorth } from "../sim/results";
 import { pickHeal } from "../sim/player";
 import { RARITY_CSS, SCOPE_IN } from "./models";
-import { IslandMap, islandScene, shieldedBy } from "./map";
+import { IslandMap, islandScene, lockReason } from "./map";
 import { sfx } from "./sfx";
 import { nodeRow } from "./row";
 import { compassUrgent, currentStep, huntSpot, objectiveSteps, type Objective, type Step, type Task } from "../sim/objective";
@@ -576,7 +576,7 @@ export class Hud {
         break;
       }
       case "coreShielded":
-        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">先に${esc(shieldedBy(s.nodes, e.node))}を制圧</span>`, 0, 4000);
+        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">${esc(lockReason(s.nodes, e.node, s.rooting, s.time * 1000))}</span>`, 0, 4000);
         break;
       case "momentum":
         // The raid's momentum rose: that many marks, and what the next node pays.
@@ -1271,7 +1271,7 @@ export class Hud {
       const n = NODES[t.node];
       const c = foeSide(s.nodes[t.node]);
       const whoHub = rivalWhoHub(s.nodes[t.node], n.name, this.rivalNames);
-      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ 先に${esc(shieldedBy(s.nodes, t.node))}</small>`);
+      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ ${esc(lockReason(s.nodes, t.node, s.rooting, s.time * 1000))}</small>`);
       if (s.capture?.node === t.node) {
         const label = whoHub ? attackCapturing(whoHub) : `${TERM.captureCore} ${n.name}`;
         return tip(`${coreIcon(c)}${esc(label)} <b>${Math.floor((s.capture.t / FRONT.capture) * 100)}%</b>`);

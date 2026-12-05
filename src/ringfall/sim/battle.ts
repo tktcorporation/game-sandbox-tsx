@@ -5,7 +5,7 @@ import { CAMP, DEPOTS, depotIndex, FRONT_LINKS, LANDING_NODES, NET_EDGE, NODES, 
 import { fieldUses, forgetFields, onMainGround, walkLine } from "./hunt";
 import { inArea } from "./areas";
 import { spawnEnemy } from "./enemies";
-import { dueCounter, frontNodes, garrisonLeaves, garrisonOf, momentum, NEIGHBOURS, CAMP_NEXT, useZones, type NodeHold } from "./front";
+import { dueCounter, frontNodes, garrisonLeaves, groundNodes, garrisonOf, momentum, NEIGHBOURS, CAMP_NEXT, useZones, type NodeHold } from "./front";
 import { allyUp } from "./ally";
 import type { Enemy, GameEvent, Point, State } from "./state";
 import { hypot2 } from "./hypot";
@@ -488,7 +488,7 @@ function walkOn(s: State, q: BattleSquad): boolean {
 function rallyNode(s: State): number {
   if (s.phase !== "play") return -1;
   if (s.capture && s.nodes[s.capture.node] !== "own") return s.capture.node;
-  const front = frontNodes(s.nodes);
+  const front = frontNodes(s.nodes, s.rooting);
   let best = -1;
   let bestD: number = CONQUEST.rally.near;
   NODES.forEach((n, i) => {
@@ -631,8 +631,11 @@ function toNumbers(s: State, q: BattleSquad) {
 
 /* ---------- making squads ---------- */
 
-/** The player's nodes and the camp: where the factory's squads come out. */
-const playerGround = (s: State) => [-1, ...NODES.map((_, i) => i).filter((i) => s.nodes[i] === "own")];
+/** The camp and the player's ground (`groundNodes()`: with rooting, the nodes rooted and joined to the camp): where the factory's squads attack from. */
+const playerGround = (s: State) => {
+  const ground = groundNodes(s.nodes, s.rooting);
+  return [-1, ...NODES.map((_, i) => i).filter((i) => ground[i])];
+};
 
 /** The nodes next to node `i`, the camp -1 included for the supply depot. */
 const nextTo = (i: number): number[] => (i < 0 ? CAMP_NEXT : [...NEIGHBOURS[i], ...(CAMP_NEXT.includes(i) ? [-1] : [])]);
@@ -1016,6 +1019,8 @@ function seize(s: State, b: Battle, i: number, side: Side, hold: NodeHold) {
   const n = NODES[i];
   const was = sideOf(s.nodes[i]);
   s.nodes[i] = hold;
+  // Taken for the player in the battle, it takes root only after the raid, as one the player takes (`takeNode()`).
+  if (s.rooting) s.rooting[i] = side === 0 ? Infinity : 0;
   // A holding of the player's the enemy takes is lost to the AI player its squads went by.
   const by = side === 1 && was === 0 && b.raiders.length ? (b.squads.find((q) => q.side === 1 && q.to === i && q.by !== undefined)?.by ?? raiderOf(b, i)) : undefined;
   b.taken.push(by === undefined ? { node: n.id, side, t: Math.round(b.now) } : { node: n.id, side, t: Math.round(b.now), by });

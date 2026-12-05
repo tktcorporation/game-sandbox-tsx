@@ -24,9 +24,10 @@ import { sfx } from "./sfx";
 import { rarityText } from "./palette";
 import { islandDay } from "../meta/days";
 import { collect } from "../meta/income";
-import { NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
+import { NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, nextRooting, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { markBest } from "../meta/trophy-road";
+import { rootClock, rootLeft, rootsLeft } from "../meta/rooting";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
 const RARITY_CSS = ["var(--r0)", "var(--r1)", "var(--r2)", "var(--r3)"];
@@ -36,7 +37,7 @@ const ENEMY_NAME: Record<EnemyKind, string> = ROBOT_NAME;
 
 /** The front node nearest `from` (camp wake by default — same pick as the objective with no contract). */
 export function frontPickFor(p: Profile, from: { x: number; z: number } = CAMP.wake): { name: string; x: number; z: number } | null {
-  const front = frontNodes(islandHolds(p));
+  const front = frontNodes(islandHolds(p), rootsLeft(p, Date.now()));
   const near = NODES.map((n, i) => ({ n, i }))
     .filter(({ i }) => front[i])
     .sort((a, b) => Math.hypot(a.n.x - from.x, a.n.z - from.z) - Math.hypot(b.n.x - from.x, b.n.z - from.z))[0];
@@ -80,7 +81,11 @@ export function nextHandFor(p: Profile): string {
   const sortie = sortieTopFor(p);
   if (sortie) return nextAttack(sortie.hubName);
   const pick = frontPickFor(p);
-  return pick ? nextFront(pick.name) : PHRASE.nextGate;
+  if (pick) return nextFront(pick.name);
+  // The front waits on a node taking root: the one that roots soonest, and its time left.
+  const left = rootsLeft(p, Date.now());
+  const soon = left.reduce((a, l, i) => (l > 0 && (a < 0 || l < left[a]) ? i : a), -1);
+  return soon >= 0 ? nextRooting(NODES[soon].name, rootClock(left[soon])) : PHRASE.nextGate;
 }
 
 /** Whether the camp tip is an attack hand (one beat of juice, no new key). */
@@ -949,6 +954,9 @@ export class Hub {
     const d = at.id as PoiId;
     if (departDepots(p).includes(d)) return null;
     const node = POIS[poiIndex(d)].name;
+    // Held, but still taking root (docs/ringfall/rooting.md): its time left.
+    const left = p.poiState[d]?.state === "own" ? rootLeft(p, d as NodeId, Date.now()) : 0;
+    if (left > 0) return { name: relayOf(node), why: `根づくまで ${rootClock(left)}`, how: [`<span class="how">${coreIcon(SIDE.own)}${esc(node)}${ARROW}${clockIcon()}${rootClock(left)}</span>`] };
     return { name: relayOf(node), why: "未制圧", how: [`<span class="how">${coreIcon(SIDE.enemy)}${esc(node)}${ARROW}${coreIcon(SIDE.own)}</span>`] };
   }
 

@@ -21,6 +21,7 @@ import { SKILLS } from "../src/ringfall/sim/bot";
 import { newRun, strengthFor } from "../src/ringfall/sim/state";
 import { holds, islandHolds, unfreeable } from "../src/ringfall/meta/island";
 import { frontNodes, ownNodes } from "../src/ringfall/sim/front";
+import { rootingLeft, rootsLeft } from "../src/ringfall/meta/rooting";
 import { buildFactory, buy, buyPrice, emptyLoadout, factoryShortfall, newProfile, nextFactory, sell, sellRes, settle, takeKit, wares, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { shopRarity } from "../src/ringfall/meta/island";
 import { FACTORY, FACTORY_TOP, VALUABLES, type Rarity, type ValuableKind, type WeaponKind } from "../src/ringfall/sim/config";
@@ -47,7 +48,7 @@ export interface Campaign {
  * the better, then POIs the enemy holds there whose plates it pierces: where the bot has most to do.
  */
 const work = (p: Profile, r: RegionId, gun: number) => {
-  const front = frontNodes(islandHolds(p));
+  const front = frontNodes(islandHolds(p), rootsLeft(p, Infinity));
   const tierOf = (id: string) => TIER[id as NodeId] ?? 0;
   return NODES.reduce((sum, n, i) => sum + (front[i] && n.region === r && TIER[n.id] <= gun ? 100 + 50 * TIER[n.id] : 0), 0) + regionOf(r).pois.filter((id) => !unfreeable(id) && p.poiState[id].state === "foe" && tierOf(id) <= gun).length;
 };
@@ -72,7 +73,7 @@ function bestGear(p: Profile): { weapons: number[]; armor: number } {
  */
 function gearUp(p: Profile): Profile {
   const top = shopRarity(p);
-  const front = frontNodes(islandHolds(p));
+  const front = frontNodes(islandHolds(p), rootsLeft(p, Infinity));
   const need = Math.max(0, ...NODES.filter((n, i) => front[i] && TIER[n.id] <= top).map((n) => TIER[n.id]));
   const reserve = nextFactory(p)?.cash ?? 0;
   const have = bestGear(p);
@@ -151,12 +152,12 @@ export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
     p = { ...p, stores: made.stores, cash: p.cash + made.credits };
     const came = away.news.length > 0;
     const aiTook = away.news.filter((e) => e.t === "taken").length;
-    const s = newRun(p.seed, taken.kit, region, { depots: p.depots, seen: p.seen, island: holds(p), entry: ways[d % ways.length], battle: { factory: p.factory } });
+    const s = newRun(p.seed, taken.kit, region, { depots: p.depots, seen: p.seen, island: holds(p), rooting: rootingLeft(p, T0 + d * 86_400_000), entry: ways[d % ways.length], battle: { factory: p.factory } });
     const res = playState(s, skill, 500 + d);
     if (res.error) out.errors.push(`campaign ${skill} day ${d}: ${res.error}`);
     const worth = (q: Profile) => (Object.keys(VALUABLES) as ValuableKind[]).reduce((n, k) => n + q.res[k] * VALUABLES[k].value, 0);
     const before = p.cash + worth(p);
-    const settled = settle(p, s);
+    const settled = settle(p, s, undefined, T0 + d * 86_400_000 + s.time * 1000);
     // As a browser collects coming home: the holdings the raid took start making from now.
     const home = collect(settled.profile.stores, settled.profile.poiState, T0 + d * 86_400_000);
     p = spend({ ...settled.profile, stores: home.stores, cash: settled.profile.cash + home.credits });
@@ -174,7 +175,7 @@ export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
       launch: mine.filter((n) => n.region === "launch").length,
       tier: Math.max(-1, ...mine.map((n) => TIER[n.id])),
       strength: strengthFor(ownNodes(h)),
-      front: NODES.filter((_, i) => frontNodes(h)[i]).map((n) => n.id),
+      front: NODES.filter((_, i) => frontNodes(h, rootsLeft(p, T0 + (d + 1) * 86_400_000))[i]).map((n) => n.id),
       alive: s.outcome === "extracted",
       region,
       factory: p.factory,

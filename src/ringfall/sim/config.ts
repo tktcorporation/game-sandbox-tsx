@@ -481,6 +481,16 @@ export interface SiegeWave {
   guard?: true;
 }
 
+/**
+ * How long a node the player takes needs to take root (docs/ringfall/rooting.md), in hours by its
+ * tier (`TIER`): until then it holds, but no front grows from it and no raid starts from its depot.
+ * Counted by the clock from the settle that made it the player's (`Profile.roots`), so a raid
+ * takes one step of the front at a time and the island opens over days, not in one raid.
+ */
+export const ROOT = {
+  hours: [0, 1, 3, 8],
+} as const;
+
 export const FRONT = {
   capture: 45,
   radius: 12,

@@ -2,6 +2,7 @@ import { DEPOT, FACTION, FRONT, WORLD } from "../sim/config";
 import { ZIPS } from "../sim/map";
 import { zipUp } from "../sim/zips";
 import { frontNodes, NEIGHBOURS, nodeHolds, type NodeHold } from "../sim/front";
+import { rootClock, rootSpan, rootsLeft, type Roots } from "../meta/rooting";
 import { atRisk, battleMarks, meterOf, type Battle, type Side } from "../sim/battle";
 import { offshore } from "../sim/terrain";
 import { BOXES, CAMP, NODES, nodeIndex, poiIndex, poiRegion, TIER, UNLOCKS, DEPOTS, ENTRIES, EXTRACTS, HOME_REGION, LANDMARKS, OUTPOST_SITES, POIS, REGIONS, regionOf, regionHere, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
@@ -63,22 +64,46 @@ export const RIVAL_CSS = UI.rival;
 export const holdCss = (h: PoiHold) => (h === "foe" || h === "own" ? HOLD_CSS[h] : RIVAL_CSS);
 
 /**
- * What to take before node `node` can be captured, by name: a core is shielded until a node next
- * to it is the player's, so its neighbours on the front (else all its neighbours).
+ * What to take before node `node` can be captured, by name: the nodes on the front nearest it
+ * along the links (its neighbours on the front, else the front's nodes a step further, and so on);
+ * with none on the front anywhere near, its neighbours not the player's.
  */
-export function shieldedBy(holds: readonly NodeHold[], node: number): string {
-  const front = frontNodes(holds);
-  const near = NEIGHBOURS[node];
-  const take = near.filter((k) => front[k]);
-  return (take.length ? take : near).map((k) => NODES[k].name).join("・");
+export function shieldedBy(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null): string {
+  const front = frontNodes(holds, rooting);
+  const seen = new Set([node]);
+  let ring = [node];
+  while (ring.length) {
+    ring = [...new Set(ring.flatMap((k) => NEIGHBOURS[k]))].filter((k) => !seen.has(k) && holds[k] !== "own");
+    for (const k of ring) seen.add(k);
+    const take = ring.filter((k) => front[k]);
+    if (take.length) return take.map((k) => NODES[k].name).join("・");
+  }
+  return NEIGHBOURS[node].filter((k) => holds[k] !== "own").map((k) => NODES[k].name).join("・");
 }
 
-/** What a padlocked node's note on the map says: how to open its core to capture. */
-export const lockReason = (holds: readonly NodeHold[], node: number) => `先に${shieldedBy(holds, node)}を制圧する`;
+/**
+ * The node of the player's next to `node` still taking root that roots soonest, and the
+ * milliseconds it has left (`rooting` less `elapsed`, the real time since it was read); null when
+ * no neighbour of `node` is taking root (docs/ringfall/rooting.md).
+ */
+export function rootingNext(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null, elapsed = 0): { node: number; left: number } | null {
+  if (!rooting) return null;
+  const near = NEIGHBOURS[node].filter((k) => holds[k] === "own" && rooting[k] > 0);
+  if (!near.length) return null;
+  const k = near.reduce((a, b) => (rooting[b] < rooting[a] ? b : a));
+  return { node: k, left: Math.max(0, rooting[k] - elapsed) };
+}
+
+/** What a padlocked node's note on the map says: the neighbour taking root and its time left, else what to capture first. */
+export function lockReason(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null, elapsed = 0): string {
+  const r = rootingNext(holds, node, rooting, elapsed);
+  if (r) return `${NODES[r.node].name}が根づくまで ${Number.isFinite(r.left) ? rootClock(r.left) : "帰ったあと"}`;
+  return `先に${shieldedBy(holds, node, rooting)}を制圧する`;
+}
 
 /** The enemy's nodes off the front, whose cores refuse capture: the map puts a padlock on each. */
-export function lockedNodes(holds: readonly NodeHold[]): boolean[] {
-  const front = frontNodes(holds);
+export function lockedNodes(holds: readonly NodeHold[], rooting?: readonly number[] | null): boolean[] {
+  const front = frontNodes(holds, rooting);
   return NODES.map((_, i) => holds[i] !== "own" && !front[i]);
 }
 
@@ -281,6 +306,13 @@ export type MapScene = Pick<State, "seen" | "cleared" | "hold" | "depots" | "fou
   time?: number;
   /** Who holds each node of the front (`NODES` order): the map paints the territory and the front line from it. */
   nodes?: readonly NodeHold[];
+  /**
+   * The milliseconds each node of the player's had left to take root when read (`NODES` order, 0
+   * for rooted, Infinity for one taken this raid; docs/ringfall/rooting.md), less `time` seconds
+   * since: the front grows only from rooted ground, and the map draws each still taking root as
+   * its share of the time round its mark. Left out, every node of the player's is ground.
+   */
+  rooting?: readonly number[] | null;
   /** The core capture under way, drawn as its meter round the node. */
   capture?: { node: number; t: number } | null;
   /** The day's battle (sim/battle.ts): its squads, and the nodes the sides are taking. */
@@ -302,8 +334,9 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 export const SIDE_CSS: Record<Side, string> = { 0: UI.ownBright, 1: UI.alert, 2: ROGUE_CSS, 3: RIVAL_CSS };
 
 /** The camp's picture of the island between raids, from the profile's explored map, depots and POI standings. */
-export function islandScene(p: { seen: string; depots: readonly PoiId[]; poiState: Record<PoiId, { state: PoiHold }>; day?: number; seed?: number }): MapScene {
+export function islandScene(p: { seen: string; depots: readonly PoiId[]; poiState: Record<PoiId, { state: PoiHold }>; roots?: Roots; day?: number; seed?: number }, now = Date.now()): MapScene {
   return {
+    rooting: rootsLeft(p, now),
     seen: decodeSeen(p.seen),
     cleared: POIS.map(() => false),
     hold: POIS.map((o) => p.poiState[o.id].state),
@@ -1265,7 +1298,7 @@ export class IslandMap {
     // The nodes on the front: a white ring, where the player can strike next; the capture under
     // way as its meter round the ring, with its share.
     if (s.nodes) {
-      const front = frontNodes(s.nodes);
+      const front = frontNodes(s.nodes, s.rooting);
       NODES.forEach((n, i) => {
         if (!front[i] && s.capture?.node !== i) return;
         const p = at(n.x, n.z);
@@ -1297,7 +1330,7 @@ export class IslandMap {
     }
     // The enemy's nodes off the front: a padlock at the mark's lower left, since their cores refuse
     // capture until a node next to them is the player's.
-    const locked = this.locks && s.nodes ? lockedNodes(s.nodes) : [];
+    const locked = this.locks && s.nodes ? lockedNodes(s.nodes, s.rooting) : [];
     this.lockAt = [];
     NODES.forEach((n, i) => {
       if (!locked[i]) return;
@@ -1307,6 +1340,46 @@ export class IslandMap {
       this.lockAt.push({ node: i, x: q.x / dpr, y: q.y / dpr, cx: p.x / dpr, cy: p.y / dpr });
     });
     if (!locked[this.picked]) this.picked = -1;
+    // The nodes of the player's taking root (docs/ringfall/rooting.md): a ring round the mark that
+    // fills as its time passes, the share still to go dim, and the time left beside it.
+    if (s.nodes && s.rooting) {
+      const elapsed = (s.time ?? 0) * 1000;
+      const rooting: string[] = [];
+      NODES.forEach((n, i) => {
+        if (s.nodes![i] !== "own" || !(s.rooting![i] > elapsed)) return;
+        const left = s.rooting![i] - elapsed;
+        const share = Number.isFinite(left) ? Math.max(0, Math.min(1, 1 - left / rootSpan(n.id))) : 0;
+        const p = at(n.x, n.z);
+        const r = (this.mini ? 9 : 12) * dpr;
+        g.save();
+        g.lineCap = "round";
+        g.lineWidth = 3 * dpr;
+        g.strokeStyle = alpha(UI.own, 0.3);
+        g.beginPath();
+        g.arc(p.x, p.y, r, 0, Math.PI * 2);
+        g.stroke();
+        if (share > 0) {
+          g.strokeStyle = UI.ownBright;
+          g.beginPath();
+          g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+          g.stroke();
+        }
+        g.restore();
+        rooting.push(n.id);
+        if (this.mini || !Number.isFinite(left)) return;
+        const text = rootClock(left);
+        // Beside the mark, else under it, else to its left: the first place no label holds.
+        for (const [dx, dy] of [[r + 16 * dpr, 9 * dpr], [0, r + 14 * dpr], [-r - 16 * dpr, 9 * dpr]]) {
+          const spot = box(text, p.x + dx, p.y + dy, 9);
+          if (!free(spot)) continue;
+          taken.push(spot);
+          label(text, p.x + dx, p.y + dy, UI.ownBright, 9);
+          break;
+        }
+      });
+      const marks = rooting.join(",");
+      if (this.canvas.dataset.rooting !== marks) this.canvas.dataset.rooting = marks;
+    }
     if (s.battle && s.nodes) this.drawBattle(g, s, at, dpr, label);
     // The nodes that changed hands: a thick ring in the colour each turned (a node lost to another player, or passing between others, in theirs).
     const turned = (id: NodeId) => (s.nodes ? holdCss(s.nodes[nodeIndex(id)]) : HOLD_CSS.foe);
@@ -1391,7 +1464,7 @@ export class IslandMap {
       g.stroke();
       g.restore();
     }
-    const reason = this.picked >= 0 && s.nodes ? lockReason(s.nodes, this.picked) : "";
+    const reason = this.picked >= 0 && s.nodes ? lockReason(s.nodes, this.picked, s.rooting, (s.time ?? 0) * 1000) : "";
     if (reason) this.drawNote(g, at(NODES[this.picked].x, NODES[this.picked].z), reason, dpr);
     // Off-screen goals: an arrow at the canvas edge (Into the Breach / Pokémon GO style).
     // The minimap also gets these so a hunt target past its 180 m square still has a bearing.
@@ -1400,7 +1473,7 @@ export class IslandMap {
     const marks = JSON.stringify(this.lockAt.map((q) => [NODES[q.node].id, Math.round(q.x), Math.round(q.y)]));
     if (this.canvas.dataset.locks !== marks) this.canvas.dataset.locks = marks;
     if (this.canvas.dataset.reason !== reason) this.canvas.dataset.reason = reason;
-    const ringed = s.nodes ? frontNodes(s.nodes) : [];
+    const ringed = s.nodes ? frontNodes(s.nodes, s.rooting) : [];
     const front = NODES.filter((_, i) => ringed[i]).map((n) => n.id).join(",");
     if (this.canvas.dataset.front !== front) this.canvas.dataset.front = front;
   }
@@ -1416,7 +1489,7 @@ export class IslandMap {
     if (!this.mini && s.battle?.threat) s.battle.threat.forEach((hot, i) => hot && goals.push({ x: NODES[i].x, z: NODES[i].z, color: UI.alert }));
     // Front nodes once the map is closer than the whole world (as the raid map opens, round the player): off it, an arrow points to each.
     if (!this.mini && !this.whole && this.cam.zoom > 1 && s.nodes) {
-      const front = frontNodes(s.nodes);
+      const front = frontNodes(s.nodes, s.rooting);
       NODES.forEach((n, i) => front[i] && goals.push({ x: n.x, z: n.z, color: UI.paper }));
     }
     for (const id of this.goalPois) {

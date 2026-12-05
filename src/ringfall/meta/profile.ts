@@ -10,6 +10,7 @@ import { encodeSeen, type Kit, type State } from "../sim/state";
 import { emptyHideout, infirmaryHeals, MODULES, nextLevel, pouchSlots, stashCap, stillNeeded, type Hideout } from "./hideout";
 import { islandDay, sinceFor } from "./days";
 import { emptyStores, parseStores, type Stores } from "./income";
+import { parseRoots, settleRoots, type Roots } from "./rooting";
 import { applyRaid, blankIsland, contestedOwned, raidChange, departDepots, holdsOf, unlocked, type DayChange, type FrontChange, newIsland, parseIsland, raidDay, shopRarity, type Island } from "./island";
 import { rivalOf } from "../sim/holds";
 import { addRetaken, parseRetaken, retakenNodes } from "./island-sync";
@@ -57,7 +58,7 @@ export type Item = Gear | { t: "valuable"; kind: ValuableKind };
 
 /** What persists between raids. */
 export interface Profile {
-  v: 63;
+  v: 64;
   cash: number;
   stash: Gear[];
   /**
@@ -99,6 +100,12 @@ export interface Profile {
   since: number;
   /** Who holds each POI (meta/island.ts). */
   poiState: Island;
+  /**
+   * When each node of the player's still taking root was taken (ms), by id (meta/rooting.ts,
+   * docs/ringfall/rooting.md): until its tier's hours have passed no front grows from it and no
+   * raid starts from its depot. A node left out is rooted. v63 and older keep none: every node rooted.
+   */
+  roots: Roots;
   /** The mod kinds known (`MODS`), in `MOD_KINDS` order: the bins hold these; more are learned by analysis. */
   known: ModKind[];
   /** The camp's factory's level (`FACTORY`): 0 is the factory the camp starts with. */
@@ -183,13 +190,13 @@ export const FIRST_ENTRY: EntryId = HOME_REGION.entries[0];
 export const knownEntries = (ids: readonly string[]): EntryId[] => ENTRIES.filter((e) => e.id === FIRST_ENTRY || ids.includes(e.id)).map((e) => e.id);
 
 /** Where a raid may start in a region: its known ways in, and the depots on there that the nodes held open a start from (`departDepots()`). */
-export const startsIn = (p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId) => ({
+export const startsIn = (p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId) => ({
   entries: regionOf(region).entries.filter((e) => p.entries.includes(e)),
   depots: departDepots(p).filter((d) => regionOf(region).pois.includes(d)),
 });
 
 /** Whether a raid may start in a region at all: it needs a way in known there or a depot on. */
-export const canStartIn = (p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId) => {
+export const canStartIn = (p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId) => {
   const s = startsIn(p, region);
   return s.entries.length > 0 || s.depots.length > 0;
 };
@@ -246,7 +253,7 @@ export function newProfile(seed = 1): Profile {
   // Day-1 multiplayer surface: sea-route shores + AI footholds so 「攻める」 is not empty.
   const poiState = newIsland();
   return {
-    v: 63,
+    v: 64,
     cash: META.start.cash,
     stash,
     ammo: emptyAmmo(),
@@ -264,6 +271,7 @@ export function newProfile(seed = 1): Profile {
     seen: "",
     since: 0,
     poiState,
+    roots: {},
     known: [...MOD_START],
     factory: 0,
     lastKit: null,
@@ -736,7 +744,7 @@ export function keepParcels(before: Pick<Profile, "poiState" | "parcels">, after
  * off alive: a wipe forgets them. A manual hunt target (`Profile.goal`) is cleared on return so
  * it lasts only that one sortie.
  */
-export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => number): Settlement {
+export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => number, now = Date.now()): Settlement {
   const pl = s.player;
   const home: Item[] = s.sent.map((v): Item => ({ t: "valuable", kind: v }));
   if (s.outcome === "extracted") {
@@ -834,7 +842,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
   // (same line as 「取られた · 島の守りが{誰}の倉庫へ」).
   let nightParcels = night.parcels ?? parcels;
   let outerGuard = p.outerGuard ?? emptyOuterGuard();
-  const lostAt = Date.now();
+  const lostAt = now;
   for (const n of NODES) {
     const before = p.poiState[n.id]?.state;
     const after = night.poiState[n.id]?.state;
@@ -845,6 +853,8 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
     }
   }
   if (nightParcels !== (night.parcels ?? parcels)) Object.assign(night, { parcels: nightParcels });
+  // 根づく: a node the raid made the player's starts taking root now; one lost drops its time (meta/rooting.ts).
+  Object.assign(night, { roots: settleRoots(p.roots, p.poiState, night.poiState, lostAt) });
   if (outerGuard !== (p.outerGuard ?? emptyOuterGuard())) Object.assign(night, { outerGuard });
   // 拠点の収入 is made by the clock and collected at the camp (meta/income.ts), not paid per raid.
   const income = 0;
@@ -1083,7 +1093,7 @@ const REMOVED_ITEMS: Record<string, (i: Record<string, unknown>) => number> = { 
 export function parseProfile(raw: unknown, seed = 1): Profile | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
   const old = o.v === 1 || o.v === 2;
   const migrate = (i: unknown): unknown => {
     // v60: a valuable of a kind that is gone is the kind it became.
@@ -1114,7 +1124,8 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   const depots = Array.isArray(o.depots) ? [...new Set(o.depots.filter((d): d is PoiId => typeof d === "string" && poiIndex(d as PoiId) >= 0))] : [];
   const entries = typeof o.v === "number" && o.v < 11 ? ENTRIES.map((e) => e.id) : knownEntries(Array.isArray(o.entries) ? o.entries.filter((e): e is string => typeof e === "string") : []);
   const poiState = typeof o.v === "number" && o.v >= 13 ? parseIsland(o.poiState, false) : blankIsland();
-  const { region, entry } = allowedStart({ entries, depots, poiState }, REGIONS.find((r) => r.id === o.region)?.id ?? HOME_REGION.id, o.entry);
+  const roots = typeof o.v === "number" && o.v >= 64 ? parseRoots(o.roots) : {};
+  const { region, entry } = allowedStart({ entries, depots, poiState, roots }, REGIONS.find((r) => r.id === o.region)?.id ?? HOME_REGION.id, o.entry);
   const raids = num(o.raids);
   const day = (typeof o.v === "number" && o.v >= 13) && Number.isInteger(o.day) && (o.day as number) >= 1 ? (o.day as number) : raids + 1;
   // v52: the island's day is the calendar's (meta/days.ts); an older save's count of raids is kept as days since it started.
@@ -1182,7 +1193,7 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   // v63: 今日の星 and トロフィーの道; an older save starts today at none and with the milestones under its trophies counted paid.
   const v63 = typeof o.v === "number" && o.v >= 63;
   return {
-    v: 63,
+    v: 64,
     cash: Math.max(0, Math.floor(o.cash)) + refund,
     stash,
     ammo,
@@ -1200,6 +1211,8 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
     seen: (typeof o.v === "number" && o.v >= 25) && typeof o.seen === "string" && /^[0-9a-f]*$/.test(o.seen) ? o.seen : "",
     since,
     poiState,
+    // v64: the nodes still taking root (`roots`); an older save's nodes are all rooted.
+    roots,
     factory: v19 && Number.isInteger(o.factory) ? Math.max(0, Math.min(FACTORY_TOP, o.factory as number)) : 0,
     lastKit: v20 ? parseKitPicks(o.lastKit) : null,
     logSeq: v27 && Number.isInteger(o.logSeq) && (o.logSeq as number) >= 0 ? (o.logSeq as number) : 0,
@@ -1298,7 +1311,7 @@ export function goalProgress(p: Profile, kind: ValuableKind): { have: number; ne
  * region's first known way in; a region with neither a known way in nor a depot on gives way
  * to the reservoir, where `FIRST_ENTRY` is always known.
  */
-export function allowedStart(p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId, entry: unknown): { region: RegionId; entry: EntryId } {
+export function allowedStart(p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId, entry: unknown): { region: RegionId; entry: EntryId } {
   const known = (r: RegionId) => regionOf(r).entries.filter((e) => p.entries.includes(e));
   const reg = canStartIn(p, region) ? region : HOME_REGION.id;
   const ways = known(reg);

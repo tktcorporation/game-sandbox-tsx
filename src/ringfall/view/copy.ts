@@ -491,6 +491,11 @@ export function nextFront(name: string): string {
   return `${TERM.nextHand}${TERM.front} · ${name}`;
 }
 
+/** The next hand while the front waits on a node taking root (docs/ringfall/rooting.md): the node and its time left. */
+export function nextRooting(name: string, clock: string): string {
+  return `${TERM.nextHand}${name}が根づく · ${clock}`;
+}
+
 /** First sessions: the front's node with 核 · 制圧, so the line's middle is named. */
 export function nextFrontCapture(name: string): string {
   return `${TERM.nextHand}${name} · ${TERM.captureCore}`;
