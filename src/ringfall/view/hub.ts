@@ -26,6 +26,7 @@ import { islandDay } from "../meta/days";
 import { collect } from "../meta/income";
 import { NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
+import { markBest } from "../meta/trophy-road";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
 const RARITY_CSS = ["var(--r0)", "var(--r1)", "var(--r2)", "var(--r3)"];
@@ -594,7 +595,8 @@ export class Hub {
     if (!defended) return null;
     const after = clampTrophies(before + defended);
     if (after === before) return null;
-    this.profile = { ...this.profile, trophies: after };
+    // トロフィーの道: the peak is kept for the next settle to pay (meta/trophy-road.ts).
+    this.profile = { ...this.profile, trophies: after, road: markBest(this.profile.road, after) };
     this.recordNews([trophyLine(before, after, 0, 0, defended)]);
     saveProfile(this.profile);
     return { before, after, defended };
