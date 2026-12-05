@@ -15,6 +15,7 @@
  */
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
+import { WORLD } from "../src/ringfall/sim/config";
 
 const OUT = "docs/ringfall/img/greybox";
 /** Metres a cell of the height field. */
@@ -580,7 +581,7 @@ function mark(h: Float32Array, kind: Uint8Array, boxes: Bx[]) {
       for (let i = Math.floor((x0 - X0) / CELL); i <= Math.floor((x1 - X0) / CELL); i++) {
         if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
         const k = idx(i, j);
-        if (kind[k] === SEA || y1 < h[k] + 2) continue;
+        if (kind[k] === SEA || y1 < h[k] + WORLD.stepUp) continue;
         if (y0 > h[k] + 2.5) {
           const s = over.get(k);
           if (s) s.push(y0, y1);
@@ -718,7 +719,7 @@ function thinWalls(w: World) {
         if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
         const k = idx(i, j);
         const g = w.h[k];
-        if (y0 > g + 2.5 || y1 < g + 2) continue;
+        if (y0 > g + 2.5 || y1 < g + WORLD.stepUp) continue;
         const list = m.get(k);
         if (list) list.push(b);
         else m.set(k, [b]);
