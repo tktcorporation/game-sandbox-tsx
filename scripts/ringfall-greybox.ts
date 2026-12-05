@@ -165,6 +165,8 @@ export interface World {
   ground: Float32Array;
   boxes: Bx[];
   kind: Uint8Array;
+  /** Blocks standing clear of the ground (a girder overhead), walked under but seen against: each cell's spans, bottom then top. */
+  over: Map<number, number[]>;
   links: { a: string; b: string; cross: boolean }[];
   /** Where each node is walked to: its core, moved with the POI it stands in. */
   cores: Record<string, P>;
@@ -507,13 +509,13 @@ export function build(plan: Plan, src: World): World {
   const g = (x: number, z: number) => sample(ground, x, z);
   boxes.push(...(plan.structures?.(g) ?? []));
   for (const s of plan.spots) boxes.push(...ruins(s, g));
-  mark(h, kind, boxes);
+  const over = mark(h, kind, boxes);
   const cores: Record<string, P> = {};
   for (const id of Object.keys(plan.nodes)) {
     const from = src.plan.nodes[id], to = plan.nodes[id], c = src.cores[id] ?? from;
     cores[id] = { x: c.x + to.x - from.x, z: c.z + to.z - from.z };
   }
-  return { plan, h, ground, boxes, kind, links, cores };
+  return { plan, h, ground, boxes, kind, over, links, cores };
 }
 
 /** A spot's ruin: a few walls round a yard, now and then a lookout tower, from a hash of where it is. */
@@ -567,17 +569,25 @@ function transplant(h: Float32Array, kind: Uint8Array, boxes: Bx[], src: World, 
 
 /** Closes the cells a box stands on, as a wall to walk round and a top to see over. */
 function mark(h: Float32Array, kind: Uint8Array, boxes: Bx[]) {
+  const over = new Map<number, number[]>();
   for (const [x0, z0, x1, z1, y0, y1] of boxes) {
     if (x1 - x0 < 1.5 || z1 - z0 < 1.5) continue;
     for (let j = Math.floor((z0 - Z0) / CELL); j <= Math.floor((z1 - Z0) / CELL); j++)
       for (let i = Math.floor((x0 - X0) / CELL); i <= Math.floor((x1 - X0) / CELL); i++) {
         if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
         const k = idx(i, j);
-        if (kind[k] === SEA || y0 > h[k] + 2.5 || y1 < h[k] + 2) continue;
+        if (kind[k] === SEA || y1 < h[k] + 2) continue;
+        if (y0 > h[k] + 2.5) {
+          const s = over.get(k);
+          if (s) s.push(y0, y1);
+          else over.set(k, [y0, y1]);
+          continue;
+        }
         h[k] = Math.max(h[k], y1);
         kind[k] = BLOCK;
       }
   }
+  return over;
 }
 
 /** A POI's ground pressed flat round its middle. */
@@ -623,7 +633,7 @@ export async function nowWorld(): Promise<World> {
     }
   const ground = h.slice();
   const boxes: Bx[] = BOXES.filter((b) => b.kind !== "fence").map((b) => [b.x0, b.z0, b.x1, b.z1, b.y0, b.h]);
-  mark(h, kind, boxes);
+  const over = mark(h, kind, boxes);
   const nodes: Record<string, P> = {};
   for (const p of POIS) if (p.id in NAME) nodes[p.id] = { x: p.x, z: p.z };
   // A node is walked to at its core, which a raid takes; the middle of some (the assembly building's)
@@ -658,7 +668,7 @@ export async function nowWorld(): Promise<World> {
         kind[k] = 0;
         steep[k] = 0;
       }
-  return { plan, h, ground, boxes, kind, links, steep, cores };
+  return { plan, h, ground, boxes, kind, over, links, steep, cores };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
@@ -987,7 +997,11 @@ function sees(w: World, p: P, eye: number, t: { x: number; z: number; y: number 
   const top = t.y - 2;
   for (let s = 8; s < d - 40; s += 8) {
     const f = s / d;
-    if (w.h[cellAt(p.x + (t.x - p.x) * f, p.z + (t.z - p.z) * f)] > eye + (top - eye) * f) return false;
+    const k = cellAt(p.x + (t.x - p.x) * f, p.z + (t.z - p.z) * f);
+    const y = eye + (top - eye) * f;
+    if (w.h[k] > y) return false;
+    const o = w.over.get(k);
+    if (o) for (let m = 0; m < o.length; m += 2) if (o[m] <= y && y <= o[m + 1]) return false;
   }
   return true;
 }
@@ -1089,8 +1103,13 @@ function explore(w: World, paths: { path: P[] | null }[]) {
   let dry = 0;
   for (const { path } of paths) {
     if (!path || path.length < 2) continue;
+    // What the walker sees before the first step is not a reveal: near at hand, or in sight already.
     const shown = new Set<number>();
-    things.forEach((t, n) => Math.hypot(t.x - path[0].x, t.z - path[0].z) < 120 && shown.add(n));
+    const eye0 = sample(w.h, path[0].x, path[0].z) + EYE;
+    things.forEach((t, n) => {
+      const d = Math.hypot(t.x - path[0].x, t.z - path[0].z);
+      if (d < 120 || (d <= 450 && sees(w, path[0], eye0, { x: t.x, z: t.z, y: sample(w.ground, t.x, t.z) + 8 }))) shown.add(n);
+    });
     let len = 0, run = Infinity, count = 0, since = 0;
     for (let k = 1; k < path.length; k++) {
       const step = Math.hypot(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z);
