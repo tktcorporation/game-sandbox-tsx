@@ -166,7 +166,7 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const back = parseProfile(JSON.parse(JSON.stringify(p)));
     const old = parseProfile({ ...JSON.parse(JSON.stringify(p)), v: 61 });
     const err =
-      back?.v !== 62
+      back?.v !== 63
         ? `saved as v${back?.v}`
         : back.layout.powerplant?.join() !== "turret,,heavy,,,"
           ? `the layout came back as ${JSON.stringify(back.layout)}`

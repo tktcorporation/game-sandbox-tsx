@@ -5816,3 +5816,134 @@ body.touch #hub .ws-needs .need {
   font-size: 13px;
 }
 
+
+/* --- 今日の星とトロフィーの道 (view/goals.ts, docs/ringfall/daily-stars.md) */
+.pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-style: normal;
+}
+.pips i {
+  font-style: normal;
+  color: var(--muted);
+}
+.pips i.on {
+  color: var(--hot);
+}
+.pips .ico {
+  margin-left: 4px;
+  color: var(--good);
+}
+.rw {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.rw .chip.rw-cash {
+  --c: var(--hot);
+}
+#camp-head .camp-stars b {
+  font-size: 20px;
+}
+#home p.goal-line {
+  align-items: center;
+  gap: 4px 10px;
+}
+#home p.goal-line small {
+  color: var(--muted);
+  font-size: 14px;
+}
+#home p.goal-line .pips {
+  font-size: 20px;
+}
+#home p.goal-line .goal-box {
+  color: var(--hot);
+}
+#home p.goal-line .road-at,
+.road-card .road-at {
+  font-family: var(--num);
+  font-size: 18px;
+}
+#home p.goal-line .chip b {
+  margin-left: 6px;
+}
+#banner span.banner-goal {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+#banner span.banner-goal small {
+  color: var(--muted);
+}
+#banner span.banner-goal span {
+  display: inline-flex;
+  margin-top: 0;
+}
+#banner span.banner-goal .chip {
+  font-size: 14px;
+}
+#banner span.banner-goal b {
+  display: inline;
+  margin-left: 6px;
+  padding: 0;
+  font-size: 14px;
+  background: none;
+  border: 0;
+}
+.road-card .mod-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.road-head small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-family: var(--num);
+}
+.road-now {
+  font-family: var(--num);
+  font-size: 20px;
+}
+.road-bar {
+  height: 8px;
+  margin: 2px 0 10px;
+  background: rgb(var(--white-rgb) / 0.08);
+}
+.road-fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--f) * 100%);
+  background: var(--hot);
+}
+.road-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.road-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: rgb(var(--white-rgb) / 0.04);
+}
+.road-row.done {
+  opacity: 0.55;
+}
+.road-row.next {
+  box-shadow: inset 4px 0 0 var(--hot);
+}
+.road-row .road-at {
+  min-width: 52px;
+}
+.road-row > .ico {
+  margin-left: auto;
+  color: var(--good);
+}

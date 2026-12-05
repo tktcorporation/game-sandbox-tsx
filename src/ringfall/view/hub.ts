@@ -1,4 +1,5 @@
 import { PLAYER } from "../sim/config";
+import { roadCard } from "./goals";
 import { attacksHtml, playAttack } from "./attacks";
 import { aiSalt, cachedHoldings, neighboursFor, sendLayouts } from "../island-net";
 import { isContestedShore, neighbourNameByCode } from "../meta/neighbours";
@@ -1159,7 +1160,7 @@ export class Hub {
    * day's guard stand on the camp's own line.
    */
   private signalPanel(): string {
-    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
+    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-road">${roadCard(this.profile.road, this.profile.trophies ?? 0)}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
   }
 
   /** The factory's 守り drawn again, its small map with it. */
@@ -1426,6 +1427,7 @@ export class Hub {
           if (el) el.innerHTML = html;
         };
         part("hub-exped", this.exped.html());
+        part("hub-road", roadCard(p.road, p.trophies ?? 0));
         part("hub-attacks", this.attacksList());
         part("hub-signal-news", this.signalNews());
         this.league.paint();

@@ -5,6 +5,8 @@ import { TERM, trophyHead } from "./copy";
 import { cachedLeague } from "../island-net";
 import { periodOf } from "../meta/leagues";
 import type { World } from "./world";
+import type { DailyStars } from "../meta/daily-stars";
+import { campStars } from "./goals";
 
 /*
  * The camp's overlay (DOM): each station's name floating over it with its mark when it has
@@ -35,6 +37,7 @@ export class CampView {
     }
     // CoC-style: trophies + league sit with credits in the camp head from day 1.
     $("camp-head").querySelector(".camp-trop small")!.textContent = TERM.trophy;
+    $("camp-head").querySelector(".camp-stars small")!.textContent = TERM.dailyStars;
   }
 
   /** The use button's own label in a raid, given back when the camp is left. */
@@ -58,7 +61,7 @@ export class CampView {
    * `today`: the day's line and the island's row (`Hub.today()`); `panel`: a panel or the
    * departure's check is up, so the day's line steps aside.
    */
-  frame(s: State, world: World, w: number, h: number, o: { near: CampSpot | null; marks: Record<StationId, string>; cash: string; trophies: number; touch: boolean; today: { head: string; row: string }; panel: boolean; tip?: string }) {
+  frame(s: State, world: World, w: number, h: number, o: { near: CampSpot | null; marks: Record<StationId, string>; cash: string; trophies: number; touch: boolean; today: { head: string; row: string }; panel: boolean; tip?: string; daily?: DailyStars }) {
     const eye = { x: s.player.pos.x, z: s.player.pos.z };
     const shown: { el: HTMLElement; x: number; y: number; d: number }[] = [];
     for (const c of CAMP.spots) {
@@ -108,6 +111,12 @@ export class CampView {
     $("camp-trop").textContent = Math.max(0, Math.round(o.trophies)).toLocaleString("ja-JP");
     // League band beside the trophy label (開始 1000 → 銅).
     $("camp-head").querySelector(".camp-trop small")!.textContent = trophyHead(o.trophies, cachedLeague(periodOf(Date.now()).n));
+    const stars = campStars(o.daily);
+    const starsEl = $("camp-stars");
+    if (starsEl.dataset.html !== stars) {
+      starsEl.dataset.html = stars;
+      starsEl.innerHTML = stars;
+    }
     $("camp-hint").textContent = o.today.head;
     const row = $("camp-row");
     if (row.dataset.html !== o.today.row) {
