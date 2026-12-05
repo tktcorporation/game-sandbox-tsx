@@ -8,7 +8,7 @@ import { BOXES, CAMP, NODES, nodeIndex, poiIndex, poiRegion, TIER, UNLOCKS, DEPO
 import type { PoiHold } from "../sim/island";
 import { isAiOwner, rivalOf } from "../sim/holds";
 import { STREETS } from "../sim/streets";
-import { DAM_FACE, floorLevel, groundOf, highGround, LEVEL, steepAt, surfaceAt, terrainHeight, type Ground } from "../sim/terrain";
+import { DAM_FACE, floorLevel, groundOf, highGround, landformAt, LEVEL, steepAt, surfaceAt, terrainHeight, type Ground } from "../sim/terrain";
 import { cellOf, decodeSeen, exploreSize, type Ally, type Contact, type Enemy, type Player, type State } from "../sim/state";
 import { PAL, RARITY_CSS } from "./models";
 import { isContestedShore, NEIGHBOUR_SLOTS, neighbourNameByCode, type Neighbour } from "../meta/neighbours";
@@ -713,7 +713,12 @@ export class IslandMap {
       const g = groundOf(at);
       // East of the dried strait the open ground is the city's grey paving, and west of the dry
       // canyon the launch site's caliche, as the view paints them (ground.ts).
-      return g ? GROUND[g] : x > 620 ? lot : x < -605 ? GROUND.caliche : floor(lv);
+      if (g) return GROUND[g];
+      if (x > 620) return lot;
+      if (x >= -605) return floor(lv);
+      // The plateau's washes as gravel and its banks as scrub, as the view paints them.
+      const f = landformAt(x, z);
+      return f < -0.5 ? GROUND.gravel : f > 0.5 ? GROUND.scrub : GROUND.caliche;
     };
     for (let j = 0; j < this.height; j++)
       for (let i = 0; i < this.width; i++) {
