@@ -42,6 +42,13 @@ export function climbRoad(road: Road, trophies: number): { road: Road; paid: { a
   return { road: { best, claimed: Math.max(road.claimed, reach) }, paid };
 }
 
+/**
+ * The road with the trophies' peak kept, where trophies move outside a settle (a defence won, a sync):
+ * nothing is paid here, but a milestone reached and lost again before the next settle still pays then.
+ */
+export const markBest = <R extends Road | undefined>(road: R, trophies: number): R =>
+  road && Math.round(trophies) > road.best ? ({ ...road, best: Math.round(trophies) } as R) : road;
+
 /** The next milestone not yet reached, or null past the last. */
 export const nextMilestone = (road: Road) => TROPHY_ROAD[road.claimed] ?? null;
 

@@ -16,6 +16,7 @@ import { parseParcels, type Parcel } from "./parcels";
 import { clampTrophies, defenceWin, raidOdds, rivalTrophies, starGain, trophyDelta } from "./trophies";
 import { emptyOuterGuard, guardOn, mergeOuterGuard, OUTER_GUARD, recordOuterLoss, utcDay, type OuterGuard } from "./outer-guard";
 import { isContestedShore } from "./neighbours";
+import { markBest, type Road } from "./trophy-road";
 import { parseReplay, type Replay } from "../sim/replay-data";
 
 /** An island as anyone sees it (`GET /api/islands/:code`, `publicView()` in worker/island.ts). */
@@ -213,7 +214,7 @@ export function outerGuardFromView(view: Pick<IslandView, "shieldUntil" | "outer
  * report landed for leave the pending list; the holds are merged around those still pending. The
  * profile itself when nothing changes.
  */
-export function applySync<P extends { poiState: Island; logSeq: number; retaken: NodeId[]; parcels?: Parcel[]; trophies?: number; outerGuard?: OuterGuard }>(
+export function applySync<P extends { poiState: Island; logSeq: number; retaken: NodeId[]; parcels?: Parcel[]; trophies?: number; outerGuard?: OuterGuard; road?: Road }>(
   p: P,
   s: Synced,
   rivalTrop?: (owner: string) => number,
@@ -307,6 +308,8 @@ export function applySync<P extends { poiState: Island; logSeq: number; retaken:
       retaken,
       parcels,
       ...(trophies !== p.trophies ? { trophies } : {}),
+      // トロフィーの道: a peak reached here is kept for the next settle to pay (meta/trophy-road.ts).
+      ...(trophies !== p.trophies && p.road ? { road: markBest(p.road, trophies ?? 0) } : {}),
       ...(guardChanged ? { outerGuard } : {}),
     },
     news: told,
