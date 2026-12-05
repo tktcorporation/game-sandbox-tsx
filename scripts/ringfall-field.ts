@@ -73,7 +73,7 @@ const median = (v: number[]) => {
  * Whether a player could stand at (x, z) on the ground: no sea, high ground, cliff or box. A deck
  * (`DECKS`) is ground as path finding walks it, whatever the terrain under it is.
  */
-function walkable(x: number, z: number): number | null {
+export function walkable(x: number, z: number): number | null {
   if (!inWorld(x, z, 1)) return null;
   if (deckAt(x, z) === null && (offshore(x, z) > 0 || highGround(x, z) || steepAt(x, z))) return null;
   const g = groundLevel(x, z);
@@ -82,29 +82,35 @@ function walkable(x: number, z: number): number | null {
   return g;
 }
 
+/** One walkable point measured as `measureField` measures each of its grid's, or null where no one stands. */
+export function measurePoint(x: number, z: number): FieldPoint | null {
+  const g = walkable(x, z);
+  if (g === null) return null;
+  let cover = COVER_FAR;
+  for (const c of coversNear(x, z, COVER_FAR)) {
+    if (Math.abs(c.y - g) > COVER.level) continue;
+    const d = Math.hypot(c.x - x, c.z - z);
+    if (d < cover) cover = d;
+  }
+  const eye = { x, y: g + PLAYER.eye, z };
+  const looks: number[] = [];
+  for (let k = 0; k < DIRS; k++) {
+    const a = (k / DIRS) * Math.PI * 2;
+    looks.push(rayWorld(eye, { x: Math.sin(a), y: 0, z: -Math.cos(a) }, FAR));
+  }
+  return { x, z, cover, lanes: looks.filter((d) => d > LANE).length, sight: median(looks) };
+}
+
+/** Whether a measured point is exposed: no cover within NEAR and half its looks past LANE. */
+export const isExposed = (p: FieldPoint) => p.cover > NEAR && p.lanes >= DIRS / 2;
+
 export function measureField(centre: { x: number; z: number }, r: number): Field {
   const points: FieldPoint[] = [];
-  const eye = { x: 0, y: 0, z: 0 };
   for (let x = Math.ceil((centre.x - r) / STEP) * STEP; x <= centre.x + r; x += STEP)
     for (let z = Math.ceil((centre.z - r) / STEP) * STEP; z <= centre.z + r; z += STEP) {
       if (Math.hypot(x - centre.x, z - centre.z) > r) continue;
-      const g = walkable(x, z);
-      if (g === null) continue;
-      let cover = COVER_FAR;
-      for (const c of coversNear(x, z, COVER_FAR)) {
-        if (Math.abs(c.y - g) > COVER.level) continue;
-        const d = Math.hypot(c.x - x, c.z - z);
-        if (d < cover) cover = d;
-      }
-      eye.x = x;
-      eye.y = g + PLAYER.eye;
-      eye.z = z;
-      const looks: number[] = [];
-      for (let k = 0; k < DIRS; k++) {
-        const a = (k / DIRS) * Math.PI * 2;
-        looks.push(rayWorld(eye, { x: Math.sin(a), y: 0, z: -Math.cos(a) }, FAR));
-      }
-      points.push({ x, z, cover, lanes: looks.filter((d) => d > LANE).length, sight: median(looks) });
+      const p = measurePoint(x, z);
+      if (p) points.push(p);
     }
   const n = Math.max(1, points.length);
   const worst = points.reduce((w, p) => (p.cover > w.m ? { x: p.x, z: p.z, m: p.cover } : w), { x: centre.x, z: centre.z, m: 0 });
@@ -115,7 +121,7 @@ export function measureField(centre: { x: number; z: number }, r: number): Field
     coverWorst: worst,
     sightMedian: median(points.map((p) => p.sight)),
     laneShare: points.reduce((s, p) => s + p.lanes, 0) / (n * DIRS),
-    exposed: points.filter((p) => p.cover > NEAR && p.lanes >= DIRS / 2).length / n,
+    exposed: points.filter(isExposed).length / n,
   };
 }
 
@@ -176,7 +182,7 @@ export function drawField(path: string, centre: { x: number; z: number }, r: num
     const t = p.cover <= NEAR ? 0 : (p.cover - NEAR) / (COVER_FAR - NEAR);
     const coverC = p.cover <= NEAR ? [60, 170, 80] : t < 0.5 ? lerp([220, 200, 60], [230, 120, 40], t * 2) : lerp([230, 120, 40], [200, 40, 40], (t - 0.5) * 2);
     const sightC = lerp([30, 50, 110], [240, 240, 240], p.sight / LANE);
-    const exposed = p.cover > NEAR && p.lanes >= DIRS / 2;
+    const exposed = isExposed(p);
     block(i, j, 0, coverC, exposed);
     block(i, j, side * S + S, sightC, exposed);
   }

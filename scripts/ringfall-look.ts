@@ -15,7 +15,7 @@
  * what stands in each 4 m cell), compared at every later look of that place.
  * It also measures the place as ground to fight over (cover and sight, `ringfall-field.ts`), draws
  * that as field.png and compares its numbers with the baseline's.
- * Out: shots/ringfall/look/<place>/. Builds dist/client first; `--no-build` uses the last build
+ * Out: shots/ringfall/look/<place>/. Builds the client first (`SHOTS_ROOT`, or the Cloudflare plugin's output); `--no-build` uses the last build
  * and stops if it is older than src/ringfall.
  */
 import { spawnSync } from "node:child_process";
@@ -52,6 +52,8 @@ const out = `${LOOK}/${slug}`;
 const baseDir = `${out}/base`;
 mkdirSync(baseDir, { recursive: true });
 for (const f of readdirSync(out)) if (f.endsWith(".png")) rmSync(join(out, f));
+/** Where the build leaves the client, as the shots gate reads it. */
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const t0 = Date.now();
 const secs = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
 
@@ -64,9 +66,9 @@ if (!args.includes("--no-build")) {
   // older than the source would compare an old world's pictures with a new world's heights.
   const newest = (dir: string): number =>
     readdirSync(dir, { withFileTypes: true }).reduce((m, e) => Math.max(m, e.isDirectory() ? newest(join(dir, e.name)) : statSync(join(dir, e.name)).mtimeMs), 0);
-  const built = "dist/client/ringfall/index.html";
+  const built = join(root, "ringfall/index.html");
   if (!existsSync(built) || statSync(built).mtimeMs < Math.max(newest("src/ringfall"), statSync("ringfall/index.html").mtimeMs)) {
-    console.error("--no-build: dist/client is older than src/ringfall; build first, or leave out --no-build");
+    console.error("--no-build: the build is older than src/ringfall; build first, or leave out --no-build");
     process.exit(2);
   }
 }
@@ -238,7 +240,6 @@ for (const [i, a] of [Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, -Math.
   cams.push({ name: `above-${dir}`, x, y, z, yaw: Math.atan2(centre.x - x, -(centre.z - z)), pitch: Math.atan2(g0 - y, D), abs: true, spec: `above ${dir} of (${+centre.x.toFixed(3)}, ${+centre.z.toFixed(3)}) r ${R}` });
 }
 
-const root = "dist/client";
 const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => {
   let path = join(root, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));

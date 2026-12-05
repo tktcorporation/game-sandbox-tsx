@@ -10,7 +10,9 @@ between) follows `docs/ringfall/field-design.md`: the large pieces that are what
 come first and give its cover, high ground and ways (no two of the same shape in one place unless a
 row means something), loose cover is the place's own objects rather than the same crates and
 containers everywhere, and one silhouette stands out; `.claude/skills/ringfall-field` is the
-procedure and `npm run variety:ringfall` measures it. A new page needs an entry in
+procedure and `npm run variety:ringfall` measures it. The world as a whole (where the POIs stand,
+the regions, the ground between) is being rebuilt in stages toward `docs/ringfall/world-rebuild.md`,
+measured by `npm run world:ringfall`. A new page needs an entry in
 `environments.client.build.rolldownOptions.input` in `vite.config.ts`.
 
 ## RINGFALL
@@ -355,6 +357,11 @@ npm run variety:ringfall -- <place>|--all [--r 120]
                          # what a place is built of (docs/ringfall/field-design.md): cover against large
                          # pieces, the most used loose object, objects found at most POIs, pieces of the
                          # same shape, the landmark; one place lists what repeats and where
+npm run world:ringfall   # the world as a whole in about 30 s (docs/ringfall/world-rebuild.md): each link of
+                         # FRONT_LINKS walked by the bot's path finding and measured every 4 m on the ground
+                         # between (open share, longest open run, loot gaps, the way's width, a second way),
+                         # link lengths, the land's area and relief; a map in shots/ringfall/world/;
+                         # no pass or fail, compared with the targets in that doc at each stage
 npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir raid to the end, a harbor raid
                          # to its first fight, a tour of both); screenshots in shots/ringfall/;
                          # its seven parts run two at once in processes of their own (SHOTS_JOBS=n),
