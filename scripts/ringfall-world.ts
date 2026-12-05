@@ -118,7 +118,9 @@ export interface LinkLine {
 function secondWay(path: P[], a: P, b: P): P[] | null {
   const s = resample(path);
   const mid = s[s.length >> 1];
-  const alt = findPath(a.x, a.z, b.x, b.z, { x: mid.x, z: mid.z, r: DETOUR });
+  const way = findPath(a.x, a.z, b.x, b.z, { x: mid.x, z: mid.z, r: DETOUR });
+  // findPath() leaves out the start (and may stop short of the end), so both are added as for the first walk.
+  const alt = way && [a, ...way, b];
   if (!alt || walkLength(alt) > DETOUR_LONG * walkLength(path)) return null;
   const altS = resample(alt);
   const third = altS.slice(Math.floor(altS.length / 3), Math.ceil((2 * altS.length) / 3));
