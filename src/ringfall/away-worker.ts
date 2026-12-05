@@ -15,7 +15,15 @@ const send = (m: unknown) => (self as unknown as { postMessage(m: unknown): void
 
 self.onmessage = (e: MessageEvent<{ id: number; fight: AwayFightIn } | { warm: true }>) => {
   // Readied ahead (island-net.ts `warmAway()`): the bot's ways are built before the first fight asks for them.
-  if ("warm" in e.data) return void NODES.some((a, k) => k > 0 && !!findPath(NODES[k - 1].core.x, NODES[k - 1].core.z, a.core.x, a.core.z));
+  // A warm-up that fails costs nothing: the first fight builds the ways itself.
+  if ("warm" in e.data) {
+    try {
+      NODES.some((a, k) => k > 0 && !!findPath(NODES[k - 1].core.x, NODES[k - 1].core.z, a.core.x, a.core.z));
+    } catch {
+      /* the first fight builds them */
+    }
+    return;
+  }
   const { id, fight } = e.data;
   try {
     const g = awayFightSteps(fight);

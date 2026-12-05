@@ -247,7 +247,17 @@ let asked = 0;
 function fightsThread(): Worker | null {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL("./away-worker.ts", import.meta.url), { type: "module" });
+      const w = new Worker(new URL("./away-worker.ts", import.meta.url), { type: "module" });
+      // A thread that will not load or breaks, fight or none (the title's warm-up): dropped, so the next
+      // fight is played on the page's thread instead of waiting on it for ever.
+      w.addEventListener("error", (e) => {
+        e.preventDefault();
+        if (worker === w) {
+          w.terminate();
+          worker = null;
+        }
+      });
+      worker = w;
     } catch {
       worker = null;
     }
