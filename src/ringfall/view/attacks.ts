@@ -8,7 +8,7 @@ import type { Attack } from "../meta/attacks";
 import { ago } from "../meta/neighbours";
 import type { Profile } from "../meta/profile";
 import { NODES, nodeIndex } from "../sim/map";
-import type { ReplayMark } from "../sim/replay-data";
+import type { Replay, ReplayMark } from "../sim/replay-data";
 import { TERM } from "./copy";
 import { clockIcon, coinIcon, coreIcon, crossIcon, SIDE } from "./icons";
 import { IslandMap, islandScene } from "./map";
@@ -66,15 +66,14 @@ export function playAttack(root: ParentNode, p: Profile, seq: number) {
     // Under a browser driver the whole record at once, so a screenshot shows it the same on any run.
     const t = navigator.webdriver ? end : Math.min(end, ((now - t0) / 1000 / PLAY) * end);
     map.draw(scene);
-    track(canvas, map, a, t);
+    drawTrack(canvas, map, a.replay!, t);
     if (t < end) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
 
 /** The attacker's track to `t` seconds, its marks up to then, and where it stands then. */
-function track(canvas: HTMLCanvasElement, map: IslandMap, a: Attack, t: number) {
-  const r = a.replay!;
+export function drawTrack(canvas: HTMLCanvasElement, map: IslandMap, r: Replay, t: number) {
   const g = canvas.getContext("2d")!;
   const dpr = canvas.width / Math.max(1, canvas.clientWidth);
   const at = (x: number, z: number) => {

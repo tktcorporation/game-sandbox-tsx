@@ -45,14 +45,32 @@ export const attackerSkill = (attack: number): number => (attack < FACTORY_TOP /
 /** The ticks an attack plays at most: its time and a little over, so a stuck run still ends. */
 const LIMIT = (SORTIE.time + 30) * 60;
 
-/** The bot's sortie on the holding: `newRun()` with the owner's defence, stepped undrawn to its end. */
-export const awayFight: AwayFight = (o) => {
+/**
+ * Where a fight stands while it plays: a share that grows toward 1 as it goes on (half at `HALF` seconds,
+ * since most end well before `SORTIE.time`), and the track so far (`State.replay`).
+ */
+export interface AwayFightNow {
+  share: number;
+  replay?: Replay;
+}
+
+/** Ticks played between two looks at a fight (`awayFightSteps()`): about a second of the sortie. */
+const SLICE = 60;
+/** Seconds into a fight at which its share reads a half. */
+const HALF = 60;
+
+/**
+ * The bot's sortie on the holding, played `SLICE` ticks at a time: each `yield` tells how far it has gone,
+ * so a caller can let the page draw between slices or tell the player. It ends as `awayFight()` does.
+ */
+export function* awayFightSteps(o: AwayFightIn): Generator<AwayFightNow, AwayFightOut, void> {
   const s = newRun(o.seed, starterKit(), poiRegion(o.node).id, {
     sortie: { id: o.node, owner: "me", factory: o.factory, aid: o.aid, N: 1, M: 1, ...(o.layout ? { layout: o.layout } : {}) },
   });
   const bot = new Bot(SKILLS[attackerSkill(o.attack)]!, o.seed ^ 0x5bd1);
   let prev = false;
   for (let n = 0; s.phase !== "done" && n < LIMIT; n++) {
+    if (n && n % SLICE === 0) yield { share: n / (n + HALF * 60), ...(s.replay ? { replay: s.replay } : {}) };
     const inp = bot.input(s);
     step(s, inp, prev);
     prev = inp.crouch;
@@ -61,4 +79,13 @@ export const awayFight: AwayFight = (o) => {
   const captured = !!a && s.stats.captured.includes(a.id);
   const stars = a ? starsForRaid({ halfDefence: a.defenceDealt >= a.defenceMax / 2, captured, extracted: s.outcome === "extracted" }) : 0;
   return { captured, stars, ...(s.replay ? { replay: s.replay } : {}) };
+}
+
+/** The bot's sortie on the holding: `newRun()` with the owner's defence, stepped undrawn to its end. */
+export const awayFight: AwayFight = (o) => {
+  const g = awayFightSteps(o);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
 };

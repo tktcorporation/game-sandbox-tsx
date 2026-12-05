@@ -18,7 +18,7 @@ import { aiLabel } from "./neighbours";
 import { canLoseOuter, emptyOuterGuard, recordOuterLoss, type OuterGuard } from "./outer-guard";
 import type { Parcel } from "./parcels";
 import { clampTrophies, raidOdds, starGain, TROPHY } from "./trophies";
-import { awayFight, type AwayFight } from "./away-fight";
+import { awayFight, type AwayFight, type AwayFightIn, type AwayFightOut } from "./away-fight";
 import type { Layouts } from "./defence-layout";
 import { accrue, emptyStores, type Stores } from "./income";
 
@@ -65,6 +65,25 @@ export interface AwayResult<P> {
  * cost, its track; `seq` its time, which no log line of the server's reaches), so 攻められた記録 keeps it.
  */
 export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, taken: readonly number[] = [], held?: readonly NodeId[], fight: AwayFight = awayFight): AwayResult<P> {
+  const g = awayAttackSteps(p, salt, now, taken, held);
+  for (let n = g.next(); ; ) {
+    if (n.done) return n.value;
+    n = g.next(fight(n.value.fight));
+  }
+}
+
+/** An attack `awayAttackSteps()` asks to be fought: the fight, and who comes at which holding when. */
+export interface AwayAsk {
+  fight: AwayFightIn;
+  at: number;
+  by: { code: string; name: string };
+}
+
+/**
+ * `awayAttacks()` one fight at a time: each attack is handed out (`yield`) and its outcome taken back, so the
+ * fights may be played elsewhere (a worker, slices between frames) while the player watches them come in.
+ */
+export function* awayAttackSteps<P extends Seen>(p: P, salt: number, now: number, taken: readonly number[] = [], held?: readonly NodeId[]): Generator<AwayAsk, AwayResult<P>, AwayFightOut> {
   const news: IslandLogEntry[] = [];
   const first = Math.max(Math.floor(p.attackedAt / AWAY.hour) + 1, Math.floor(now / AWAY.hour) - AWAY.catchUp + 1);
   const last = Math.floor(now / AWAY.hour);
@@ -98,7 +117,7 @@ export function awayAttacks<P extends Seen>(p: P, salt: number, now: number, tak
     const attack = Math.min(FACTORY_TOP, Math.floor(own.length / AWAY.perLevel));
     const aid = Math.min(DEFENCE_AID, parcels.filter((q) => q.poi === node).length);
     const layout = p.layout?.[node];
-    const r = fight({ node, attack, factory: p.factory, aid, ...(layout ? { layout } : {}), seed: hash(salt, h, 17) });
+    const r: AwayFightOut = yield { fight: { node, attack, factory: p.factory, aid, ...(layout ? { layout } : {}), seed: hash(salt, h, 17) }, at, by };
     // What it costs: as another player's sortie does (meta/island-sync.ts `applySync()`), the stars' share of N.
     const won = r.stars ? starGain(raidOdds(trophies, trophies).N, r.stars) : 0;
     lost += won;

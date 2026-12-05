@@ -3818,6 +3818,137 @@ body.touch #camp-prompt {
 body.touch #jump kbd {
   display: none;
 }
+/* The AI players' attacks while away as they are fought (view/away-watch.ts): a sweep beside the heading, the
+   holding's small map with the track coming in, a row an attack whose bar fills, then its stars and mark. */
+#away-watch {
+  place-items: center;
+  padding: 12px;
+  background: rgb(var(--ink-rgb) / 0.82);
+}
+#away-watch .title-inner {
+  align-items: center;
+  width: min(420px, 100%);
+  max-width: none;
+  max-height: 100%;
+  padding: 0;
+  gap: 10px;
+}
+#away-watch .aw-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#away-watch h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#away-watch .aw-radar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--rival-light);
+  background: conic-gradient(from 0deg, rgb(var(--rival-light-rgb) / 0.9), rgb(var(--rival-light-rgb) / 0) 30%);
+  animation: aw-sweep 1.2s linear infinite;
+}
+@keyframes aw-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#away-watch-map {
+  display: block;
+  width: min(300px, 100%, 40vh);
+  aspect-ratio: 1;
+  background: var(--board);
+}
+#away-watch-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+#away-watch-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--plate);
+  font-size: 13px;
+  font-weight: 800;
+  --p: 0;
+}
+#away-watch-list .who {
+  color: var(--rival-light);
+}
+#away-watch-list .where {
+  color: var(--paper);
+}
+#away-watch-list .aw-bar {
+  flex: 1 1 auto;
+  height: 6px;
+  min-width: 48px;
+  background: rgb(var(--white-rgb) / 0.12);
+}
+#away-watch-list .aw-bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--p) * 100%);
+  background: var(--rival-light);
+  transition: width 0.12s linear;
+}
+#away-watch-list li.live .aw-bar i {
+  animation: aw-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes aw-pulse {
+  from {
+    opacity: 0.55;
+  }
+}
+#away-watch-list li.wait .aw-bar {
+  background: linear-gradient(90deg, rgb(var(--white-rgb) / 0.12) 0%, rgb(var(--rival-light-rgb) / 0.6) 50%, rgb(var(--white-rgb) / 0.12) 100%) 0 0 / 40% 100% no-repeat, rgb(var(--white-rgb) / 0.12);
+  animation: aw-wait 1.1s linear infinite;
+}
+@keyframes aw-wait {
+  from {
+    background-position: -40% 0, 0 0;
+  }
+  to {
+    background-position: 140% 0, 0 0;
+  }
+}
+#away-watch-list li.done .aw-bar {
+  flex: 0 1 48px;
+}
+#away-watch-list li.held .aw-bar i {
+  background: var(--own-light);
+}
+#away-watch-list li.taken .aw-bar i {
+  background: var(--foe-soft);
+}
+#away-watch-list .aw-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#away-watch-list .stars {
+  color: var(--hot);
+}
+#away-watch-list svg {
+  width: 14px;
+  height: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #away-watch .aw-radar,
+  #away-watch-list li.wait .aw-bar,
+  #away-watch-list li.live .aw-bar i {
+    animation: none;
+  }
+}
 /* The raid waits under the sheet: its HUD and the phone's buttons are put away. */
 body.jumping #hud,
 body.jumping #banner,
