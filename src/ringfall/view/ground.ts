@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cliffGround, DAM_FACE, floorLevel, groundOf, highGround, LEVEL, steepAt, surfaceAt, type Ground } from "../sim/terrain";
+import { cliffGround, DAM_FACE, floorLevel, groundOf, highGround, landformAt, LEVEL, steepAt, surfaceAt, type Ground } from "../sim/terrain";
 import { CITY_LANES } from "../sim/map";
 import { PAL } from "./models";
 
@@ -92,6 +92,8 @@ const LOT_DARK = new THREE.Color(PAL.cityLotDark);
 const PLATEAU_EAST = -605;
 
 /** The colour of a ground triangle centred on (x, z), spanning heights lo..hi. */
+/** Scratch colour for the plateau's landforms. */
+const GRAVEL = new THREE.Color();
 export function groundColour(c: THREE.Color, x: number, z: number, lo: number, hi: number) {
   const h = (lo + hi) / 2;
   const cliff = steepAt(x, z) || hi - lo > 2.2;
@@ -112,7 +114,14 @@ export function groundColour(c: THREE.Color, x: number, z: number, lo: number, h
       c.copy(GROUND[ground].base).lerp(GROUND[ground].dark, GROUND[ground].mix(x, z, k));
       if (ground === "asphalt") laneMark(c, x, z);
     } else if (x > CITY_WEST) c.copy(LOT).lerp(LOT_DARK, noise(x * 0.25, z * 0.25) > 0.6 ? 0.75 : k * 0.4);
-    else if (x < PLATEAU_EAST) c.copy(GROUND.caliche.base).lerp(GROUND.caliche.dark, GROUND.caliche.mix(x, z, k));
+    else if (x < PLATEAU_EAST) {
+      c.copy(GROUND.caliche.base).lerp(GROUND.caliche.dark, GROUND.caliche.mix(x, z, k));
+      // The plateau's washes floored with the gravel the runoff left, its banks grown over with
+      // scrub, so the ways the ground makes read from afar (terrain.ts, LANDFORMS).
+      const f = landformAt(x, z);
+      if (f < 0) c.lerp(GRAVEL.copy(GROUND.gravel.base).lerp(GROUND.gravel.dark, GROUND.gravel.mix(x, z, k)), -f * 0.7);
+      else if (f > 0) c.lerp(GRAVEL.copy(GROUND.scrub.base).lerp(GROUND.scrub.dark, GROUND.scrub.mix(x, z, k)), f * 0.5);
+    }
     else {
       c.copy(COL.sand).lerp(COL.dark, k > 0.62 ? 0.7 : k * 0.3);
       // The ground between the areas in broad patches of redder soil, so the basins read as clearings.

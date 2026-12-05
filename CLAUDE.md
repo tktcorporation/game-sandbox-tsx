@@ -475,7 +475,10 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   quarry's): the lowest shape at a point wins, so each sits inside the one above it. Shelves
   (`SHELVES`) can still run along a basin's wall, though none does now. Between them lies open walkable ground, the "ground between" (`betweenAt()`,
   surface `野`): a smooth surface relaxed to meet every basin and road at its level, with low
-  rolling hills. Shapes marked `walled` (the lakebed, the quarry pit and most ramps cut into them,
+  rolling hills. Landforms (`LANDFORMS` in `terrain.ts`: banks, washes and hollows, written in their area's
+  frame, slopes kept walkable) are added to it as the rolling is, so the ground itself closes
+  sightlines between the POIs (world-rebuild.md, stage 1; the launch site's plateau so far); the view
+  paints a wash's floor as gravel and a bank as scrub (`landformAt()`). Shapes marked `walled` (the lakebed, the quarry pit and most ramps cut into them,
   the railway's embankments, the channel, the headland) take no part in it and keep cliffs all
   round. Unclimbable high ground (capped near `HIGH`, 28 m) is left only in `CRAGS` (the mountain
   belt between the regions and rock outcrops) and beyond the coast; ground steeper than `STEEP` is
