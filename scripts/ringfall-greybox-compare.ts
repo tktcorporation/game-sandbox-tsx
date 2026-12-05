@@ -743,7 +743,16 @@ async function ourTiles(): Promise<Tile[]> {
         b.z0 < at.z + HALF,
     ).map(
       (b) =>
-        [b.x0 - at.x, b.z0 - at.z, b.x1 - at.x, b.z1 - at.z, b.y0, b.h, 0] as B,
+        [
+          b.x0 - at.x,
+          b.z0 - at.z,
+          b.x1 - at.x,
+          b.z1 - at.z,
+          b.y0,
+          b.h,
+          // Rocks are ground cover, as in the archetypes, not buildings.
+          b.kind === "rock" ? 2 : 0,
+        ] as B,
     ),
   });
   const poi = (id: string) => POIS.find((p) => p.id === id)!;
