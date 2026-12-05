@@ -26,7 +26,7 @@ import { newProfile, parseProfile, settle, type Profile } from "../src/ringfall/
 import { SORTIE_META, sortieStart, sortieTargets, type SortieTarget } from "../src/ringfall/meta/sortie";
 import { TROPHY } from "../src/ringfall/meta/trophies";
 import { DAILY_STARS, addDailyStars } from "../src/ringfall/meta/daily-stars";
-import { TROPHY_ROAD, climbRoad, roadAt } from "../src/ringfall/meta/trophy-road";
+import { TROPHY_ROAD, climbRoad, markBest, roadAt } from "../src/ringfall/meta/trophy-road";
 
 const SALT = 4242;
 const NOW = Date.UTC(2026, 10, 27, 3);
@@ -162,6 +162,8 @@ function parts(): { name: string; err: string | null; line: string }[] {
 
     const climb = climbRoad(roadAt(TROPHY.start), 1350);
     const again = climbRoad(climb.road, 1250);
+    // A peak reached outside a settle (a defence won) and lost again before it is still paid then.
+    const peak = climbRoad(markBest(roadAt(1090), 1120), 1090);
     const old = parseProfile({ ...JSON.parse(JSON.stringify(p0)), v: 62, trophies: 1720, road: undefined, daily: undefined });
     const won = (r1.profile.trophies ?? 0) >= TROPHY_ROAD[0].at;
     const err2 =
@@ -169,6 +171,8 @@ function parts(): { name: string; err: string | null; line: string }[] {
         ? `1000→1350 paid ${climb.paid.map((m) => m.at).join()}`
         : again.paid.length || again.road.best !== 1350
           ? "falling back paid again or lowered the best"
+          : peak.paid.map((m) => m.at).join() !== "1100"
+            ? `a peak of 1120 between settles, back at 1090, paid ${peak.paid.map((m) => m.at).join() || "nothing"}`
           : !old || old.road.claimed !== TROPHY_ROAD.filter((m) => m.at <= 1720).length || old.daily.stars
             ? "a v62 save is paid the milestones it already passed"
             : won && !r1.road?.length

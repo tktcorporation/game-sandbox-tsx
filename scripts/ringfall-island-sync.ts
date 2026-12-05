@@ -33,6 +33,7 @@ import { newProfile, parseProfile, settle, type Profile } from "../src/ringfall/
 import { API_ERRORS, ERROR_TEXT, errorText } from "../src/ringfall/meta/island-errors";
 import { applySync, logLine, mergeHolds, parseLog, parseView, reportedHolds, reportHolds, retakenNodes, type IslandLogEntry } from "../src/ringfall/meta/island-sync";
 import { islandOp, publicView, type IslandState } from "../worker/island";
+import { roadAt } from "../src/ringfall/meta/trophy-road";
 import { handleApi } from "../worker/api";
 import { readView, takeReport, takeSync } from "../src/ringfall/island-net";
 
@@ -148,6 +149,11 @@ function island(freed: string[], rival: string[] = []): Profile {
   console.log(`log: news ${first.news.map((e) => e.seq).join()} -> "${first.news.map(logLine).join(" / ")}"; seq ${first.profile.logSeq}; again ${again.news.length}`);
   check(first.news.map((e) => e.seq).join() === "2,3" && first.profile.logSeq === 3, "log: the new entries were not taken once");
   check(again.news.length === 0 && again.profile === first.profile, "log: entries already taken in came again");
+  // トロフィーの道: a defence won in a sync lifts the road's best, so a milestone passed here and lost again still pays at the next settle.
+  const near = { ...p, logSeq: 0, trophies: 1095, road: roadAt(1095) };
+  const won = applySync(near, { log: { entries: [entries[0]], next: 1 } });
+  console.log(`road: a defence won in a sync 1095 -> ${won.profile.trophies}, best ${won.profile.road?.best}`);
+  check((won.profile.trophies ?? 0) > 1095 && won.profile.road?.best === won.profile.trophies, "road: a defence won in a sync did not keep the trophies' peak");
   for (const t of ["taken", "wiped", "retaken"] as const) check(logLine({ seq: 1, at: 0, t, node: "relay", by }).includes(NODES.find((n) => n.id === "relay")!.name), `log: the line for ${t} does not name the node`);
   // A line of a kind the game no longer has (an expedition's) is left out; the number still moves on.
   const old = parseLog({ entries: [{ seq: 4, at: 4, t: "landed", node: "relay", by }, { seq: 5, at: 5, t: "wiped", node: "relay", by }], next: 5 });
