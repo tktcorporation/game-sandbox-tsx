@@ -144,6 +144,8 @@ interface Plan {
 type Bx = [number, number, number, number, number, number];
 interface World {
   plan: Plan;
+  /** Today's world: its cliffs exactly as the game's own `steepAt()` has them. */
+  steep?: Uint8Array;
   /** The ground with the blocks on it (walking and seeing), the ground alone (drawing), and the blocks. */
   h: Float32Array;
   ground: Float32Array;
@@ -510,8 +512,8 @@ function sample(h: Float32Array, x: number, z: number) {
 // ---- today's world, drawn the same way ----------------------------------------------------------
 
 async function nowWorld(): Promise<World> {
-  const { terrainHeight, offshore } = await import("../src/ringfall/sim/terrain");
-  const { POIS, BOXES, CAMP, FRONT_LINKS } = await import("../src/ringfall/sim/map");
+  const { terrainHeight, offshore, steepAt } = await import("../src/ringfall/sim/terrain");
+  const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS } = await import("../src/ringfall/sim/map");
   const h = new Float32Array(GW * GH);
   const kind = new Uint8Array(GW * GH);
   for (let j = 0; j < GH; j++)
@@ -543,14 +545,43 @@ async function nowWorld(): Promise<World> {
     order: "ダム湖から3地域へ同時に（地域をまたぐつながり6本）",
   };
   const links = FRONT_LINKS.map(([a, b]) => ({ a, b, cross: a !== "camp" && REGION_OF[a] !== REGION_OF[b] }));
-  return { plan, h, ground, boxes, kind, links, passes: [] };
+  const steep = new Uint8Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (steepAt(cx(i), cz(j))) steep[idx(i, j)] = 1;
+  // The bridges' decks are ground to the game's path finding, so they are here.
+  for (const d of DECKS)
+    for (let j = Math.ceil((d.z0 - Z0) / CELL - 0.5); cz(j) <= d.z1; j++)
+      for (let i = Math.ceil((d.x0 - X0) / CELL - 0.5); cx(i) <= d.x1; i++) {
+        if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
+        const k = idx(i, j);
+        h[k] = d.y;
+        kind[k] = 0;
+        steep[k] = 0;
+      }
+  return { plan, h, ground, boxes, kind, links, passes: [], steep };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
 
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** Cells whose ground, measured across both axes, is steeper than STEEP: cliffs, as `steepAt()` has them. */
+const STEEPS = new WeakMap<World, Uint8Array>();
+function steepCells(w: World) {
+  let s = w.steep ?? STEEPS.get(w);
+  if (s) return s;
+  s = new Uint8Array(GW * GH);
+  const g = w.ground;
+  for (let j = 1; j < GH - 1; j++)
+    for (let i = 1; i < GW - 1; i++) {
+      const k = idx(i, j);
+      const dx = (g[idx(i + 1, j)] - g[idx(i - 1, j)]) / (2 * CELL);
+      const dz = (g[idx(i, j + 1)] - g[idx(i, j - 1)]) / (2 * CELL);
+      if (Math.hypot(dx, dz) > STEEP) s[k] = 1;
+    }
+  STEEPS.set(w, s);
+  return s;
+}
 function walkable(w: World, k: number) {
-  return w.kind[k] !== SEA && w.kind[k] !== BLOCK;
+  return w.kind[k] !== SEA && w.kind[k] !== BLOCK && !steepCells(w)[k];
 }
 function nearestWalkable(w: World, p: P) {
   const ci = Math.round((p.x - X0) / CELL - 0.5), cj = Math.round((p.z - Z0) / CELL - 0.5);
