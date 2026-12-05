@@ -198,12 +198,28 @@ export async function awayShots({ browser, port, out, errors }) {
   // coming in (view/away-watch.ts): its rows fill as they are fought, the holding's small map with the track so far.
   const watched = await pg
     .waitForFunction(() => {
-      const live = !document.getElementById("away-watch").hidden && document.querySelector("#away-watch-list li.live");
-      return !!live && Number(getComputedStyle(live).getPropertyValue("--p")) > 0.3;
+      // One under way, or (on a slow machine, where the camp's fade outlasts the fights) one already fought.
+      if (document.getElementById("away-watch").hidden) return false;
+      const live = document.querySelector("#away-watch-list li.live");
+      return live ? Number(getComputedStyle(live).getPropertyValue("--p")) > 0.3 : !!document.querySelector("#away-watch-list li.done");
     }, null, { timeout: 60000, polling: 50 })
     .then(() => true, () => false);
   if (!watched) errors.push("away: no sheet showed the attacks coming in");
   else await pg.screenshot({ path: `${out}/152-away-watch.png` });
+  // Once all are fought the sheet stays with what came of each until OK is pressed; a row pressed plays its track.
+  const over = await pg
+    .waitForFunction(() => !document.getElementById("away-watch").hidden && !document.getElementById("away-watch-ok").hidden, null, { timeout: 60000, polling: 50 })
+    .then(() => true, () => false);
+  if (!over) errors.push("away: the sheet did not stay with OK once the attacks were fought");
+  else {
+    await pg.click("#away-watch-list li:first-child");
+    await pg.waitForTimeout(150);
+    await pg.screenshot({ path: `${out}/153-away-watch-done.png` });
+    const firstShown = await pg.evaluate(() => !!document.querySelector("#away-watch-list li:first-child.sel"));
+    if (!firstShown) errors.push("away: a row pressed did not show its attack");
+    await pg.click("#away-watch-ok");
+    if (await pg.evaluate(() => !document.getElementById("away-watch").hidden)) errors.push("away: OK did not close the sheet");
+  }
   // The first camp's sheet tells of the attacks; it is closed before the station is opened.
   const sheet = await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 60000 }).then(() => true, () => false);
   if (!sheet) errors.push("away: the first camp showed no sheet of the attacks");

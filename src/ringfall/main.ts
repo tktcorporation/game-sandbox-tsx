@@ -334,10 +334,10 @@ function onEvent(e: GameEvent, s: State) {
     awayWatch.begin(from);
     let waited = false;
     let fought = false;
+    // Once all are fought the results come, at once where the sheet never came up, else when the player closes it.
     const go = () => {
       if (!waited || !fought) return;
-      awayWatch.hide();
-      finish();
+      awayWatch.finish(finish, !!bot);
     };
     // A fight that failed ahead is fought again by awayFor() itself, so the results never wait on it for good.
     void awayAhead(from, now, before, awayLive(false)).catch(() => 0).then(() => {
@@ -896,19 +896,21 @@ function openCamp() {
     watching = awayWatch.open;
     if (watching && document.pointerLockElement) document.exitPointerLock();
     void ahead.catch(() => 0).then(() => {
-      awayWatch.hide();
       const away = hub.takeAway(awayFor(hub.profile, now));
-      // What the holdings made while the player was away (real time) is collected once the island's sync has
-      // brought in the holdings other players took meanwhile, so those pay nothing (deliverAwayNews()).
-      void deliverAwayNews(beforeSnap, away?.lines ?? []);
-      if (watching && camping && !running) arrive(true);
+      // The sheet stays until the player closes it (its OK, a press, so the camp's controls take hold at once).
+      awayWatch.finish(() => {
+        // What the holdings made while the player was away (real time) is collected once the island's sync has
+        // brought in the holdings other players took meanwhile, so those pay nothing (deliverAwayNews()).
+        void deliverAwayNews(beforeSnap, away?.lines ?? []);
+        if (watching && camping && !running) arrive();
+      });
     });
   }
-  if (!watching) arrive(false);
+  if (!watching) arrive();
 }
 
-/** The camp's first moment: 整理 if the stash overflows, the three cards on a first camp, else the controls; `late`, after the attacks' sheet, when the controls wait for a click. */
-function arrive(late: boolean) {
+/** The camp's first moment: 整理 if the stash overflows, the three cards on a first camp, else the controls. */
+function arrive() {
   // Reload with pending: open 整理 over the camp (not the title). Leave the pointer free so the buttons work.
   // Early-MP: show the three howto cards at first camp, before free roam (depart keeps a fallback).
   if (needsOrganize(hub.profile)) {
@@ -917,8 +919,7 @@ function arrive(late: boolean) {
   } else if (shouldShowMpHowto(hub.profile.poiState) && !mpHowto.open) {
     if (document.pointerLockElement) document.exitPointerLock();
     mpHowto.show(() => lock());
-  } else if (late && !touchMode && !bot && !manual && document.pointerLockElement !== stage) setPaused(true);
-  else lock();
+  } else lock();
 }
 
 /**
