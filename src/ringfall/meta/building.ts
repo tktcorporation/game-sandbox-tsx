@@ -16,7 +16,13 @@ export interface Building {
   done: number;
 }
 
-type Built = { hideout: Hideout; factory: number; building: Building | null; built?: Building | null };
+/** The factory's level `level` standing at `at` (ms): one entry a level, kept for the fights reckoned for the hours away (`factoryAt()`). */
+export interface FactoryRise {
+  level: number;
+  at: number;
+}
+
+type Built = { hideout: Hideout; factory: number; building: Building | null; factoryRose?: readonly FactoryRise[] };
 
 /** The milliseconds level `level` of `what` takes to build. */
 export function buildSpan(what: Building["what"], level: number): number {
@@ -51,21 +57,37 @@ export function buildShare(p: Pick<Built, "building">, now: number): number {
 export function finishBuild<P extends Built>(p: P, now: number): P {
   const b = p.building;
   if (!b || now < b.done) return p;
-  if (b.what === "factory") return { ...p, factory: Math.max(p.factory, b.level), building: null, built: b };
-  return { ...p, hideout: { ...p.hideout, [b.what]: Math.max(p.hideout[b.what], b.level) }, building: null, built: b };
+  if (b.what === "factory") {
+    const rose = [...(p.factoryRose ?? []).filter((r) => r.level !== b.level), { level: b.level, at: b.done }];
+    return { ...p, factory: Math.max(p.factory, b.level), building: null, factoryRose: rose };
+  }
+  return { ...p, hideout: { ...p.hideout, [b.what]: Math.max(p.hideout[b.what], b.level) }, building: null };
 }
 
 /**
- * The factory's level as it stood at `at` (ms): a level building counts from when it stands, and the
- * last one stood (`built`) not before. What fights reckoned for the hours the player was away read
- * (`awayAttackSteps()`), so a level that stood while they were away defends only after it stood,
- * whether or not the camp has looked since.
+ * The factory's level as it stood at `at` (ms): a level building counts from when it stands, and each
+ * level that stood (`factoryRose`, every one kept, whatever stood after it) not before. What fights
+ * reckoned for the hours the player was away read (`awayAttackSteps()`), so a level that stood while
+ * they were away defends only after it stood, whether or not the camp has looked or built since.
  */
-export function factoryAt(p: Pick<Built, "factory" | "building" | "built">, at: number): number {
+export function factoryAt(p: Pick<Built, "factory" | "building" | "factoryRose">, at: number): number {
   const b = p.building;
-  if (b?.what === "factory") return at >= b.done ? Math.max(p.factory, b.level) : p.factory;
-  const was = p.built;
-  return was?.what === "factory" && at < was.done ? Math.min(p.factory, was.level - 1) : p.factory;
+  let level = b?.what === "factory" && at >= b.done ? Math.max(p.factory, b.level) : p.factory;
+  for (const r of p.factoryRose ?? []) if (at < r.at) level = Math.min(level, r.level - 1);
+  return level;
+}
+
+/** A saved `factoryRose`: the factory's levels with finite times, one entry a level; anything else dropped. */
+export function parseFactoryRose(raw: unknown): FactoryRise[] {
+  if (!Array.isArray(raw)) return [];
+  const out: FactoryRise[] = [];
+  for (const e of raw) {
+    if (!e || typeof e !== "object") continue;
+    const { level, at } = e as Record<string, unknown>;
+    if (!Number.isInteger(level) || (level as number) < 1 || (level as number) > FACTORY.levels.length - 1 || typeof at !== "number" || !Number.isFinite(at)) continue;
+    if (!out.some((r) => r.level === level)) out.push({ level: level as number, at });
+  }
+  return out;
 }
 
 /** A saved `building`: a known module or the factory at a level it has, with finite times; anything else is none. */

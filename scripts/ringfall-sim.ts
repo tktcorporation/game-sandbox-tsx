@@ -3812,7 +3812,14 @@ function checkBuilding(): string | null {
   if (!pending.some(([at]) => at < A0 + 20 * H) || !pending.some(([at]) => at >= A0 + 20 * H)) return "building: no away attack fell either side of the factory's level standing";
   if (pending.some(([at, f]) => f !== (at >= A0 + 20 * H ? 3 : 2))) return `building: away attacks fought at the wrong factory level (${JSON.stringify(pending)})`;
   if (JSON.stringify(looked) !== JSON.stringify(pending)) return "building: away attacks fought differently once the camp had stood the level";
-  if (factoryAt(back, T) !== back.factory || parseProfile(JSON.parse(JSON.stringify(finishBuild(away, A0 + 40 * H))))?.built?.done !== A0 + 20 * H) return "building: a save lost when the last level stood";
+  // Another build after it (the factory's next level started, or a module's level standing) keeps when the factory's level stood.
+  const rose = finishBuild(away, A0 + 40 * H);
+  const next: Profile = { ...rose, building: { what: "factory", level: 4, at: A0 + 40 * H, done: A0 + 400 * H } };
+  const moduleStood = finishBuild({ ...rose, building: { what: "storage", level: 1, at: A0 + 30 * H, done: A0 + 35 * H } }, A0 + 40 * H);
+  if (JSON.stringify(asked(next)) !== JSON.stringify(pending)) return `building: starting the factory's next level changed the fights before the last rose (${JSON.stringify(asked(next))})`;
+  if (JSON.stringify(asked(moduleStood)) !== JSON.stringify(pending)) return "building: a module standing lost when the factory's level rose";
+  const saved = parseProfile(JSON.parse(JSON.stringify(next)));
+  if (factoryAt(back, T) !== back.factory || !saved || JSON.stringify(asked(saved)) !== JSON.stringify(pending)) return "building: a save lost when the factory's levels rose";
   return null;
 }
 
