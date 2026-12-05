@@ -1,12 +1,14 @@
 /**
  * Greybox layouts of the whole RINGFALL world (docs/ringfall/greybox.md): the land as one height
- * field, the POIs as flat pads with plain blocks on them, the regions' borders as ridges that only
- * the passes cross. Each plan is drawn from above and seen in first person at the same spots, next
- * to today's world drawn the same way, and measured with the same numbers, so the plans compare
- * at the level of terrain and layout before anything is built. No browser, under a minute.
+ * field, the POIs carried over from today's world with their buildings as plain blocks, and the
+ * ground between shaped for exploring (hills, washes, craters, tiers, the ring's wreck). Each plan
+ * is drawn from above and seen in first person at the same spots, next to today's world drawn the
+ * same way, and measured with the same numbers, so the plans compare at the level of terrain and
+ * layout before anything is built.
  *
- *   npx tsx scripts/ringfall-greybox.ts            every plan and today's world
- *   npx tsx scripts/ringfall-greybox.ts a now      only those named
+ *   npx tsx scripts/ringfall-greybox.ts             every plan and today's world
+ *   npx tsx scripts/ringfall-greybox.ts hills now   only those named
+ *   MEASURE_ONLY=1 npx tsx scripts/ringfall-greybox.ts   the numbers alone, in seconds
  *
  * Writes docs/ringfall/img/greybox/<plan>-top.jpg and <plan>-<view>.jpg, and prints the numbers.
  * It changes nothing in the game: the plans are sketches to choose between.
@@ -100,46 +102,58 @@ function lineDist(p: P, pts: P[]) {
   for (let k = 0; k + 1 < pts.length; k++) best = Math.min(best, segDist(p, pts[k], pts[k + 1]).d);
   return best;
 }
-/** Where segment ab crosses the polyline, if it does. */
-function crossing(a: P, b: P, pts: P[]): P | null {
-  for (let k = 0; k + 1 < pts.length; k++) {
-    const c = pts[k], d = pts[k + 1];
-    const den = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x);
-    if (Math.abs(den) < 1e-9) continue;
-    const t = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / den;
-    const u = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / den;
-    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-  }
-  return null;
-}
 const bearing = (deg: number) => ({ x: Math.sin((deg * Math.PI) / 180), z: -Math.cos((deg * Math.PI) / 180) });
 
 // ---- a plan ------------------------------------------------------------------------------------
 
-interface Ridge {
-  pts: P[];
-  /** Metres over the ground beside it. */
-  top: number;
-  /** Half its width at the foot. */
-  hw: number;
-}
 interface Plan {
   id: string;
   title: string;
   nodes: Record<string, P>;
   camp: P;
-  boss: P;
   /** The macro terrain: sea below 0. */
   base: (x: number, z: number) => number;
-  ridges: Ridge[];
   /** Region pairs and how many ways cross between them. */
   joins: [Region, Region, number][];
-  /** Extra carving after the ridges (the boss's arena, ramps). */
-  carve?: (x: number, z: number, h: number, pre: number) => number;
   /** Ramps down a cliff, as segments from top to foot. */
   ramps?: { a: P; b: P; w: number }[];
   regionLabel: Record<Region, P>;
   order: string;
+  /** Hills on the land, a cone each, cut to a cliff on one side where `scarp` names its bearing. */
+  hills?: Hill[];
+  /** Washes and canyons cut along a line. */
+  washes?: Wash[];
+  /** Bowls with a low rim. */
+  craters?: Crater[];
+  /** Today's ground and works carried to the plan beside the POIs (the anchor's shaft). */
+  extras?: { from: P; to: P; r: number }[];
+  /** Works the plan adds after the POIs are carried over, given the ground. */
+  structures?: (g: (x: number, z: number) => number) => Bx[];
+  /** Landmarks besides each region's tallest works, by where they stand. */
+  landmarks?: P[];
+  /** The places worth a detour off the ways, a small ruin each. */
+  spots: P[];
+}
+interface Hill {
+  at: P;
+  r: number;
+  h: number;
+  scarp?: number;
+}
+interface Wash {
+  pts: P[];
+  /** Half the floor's width. */
+  w: number;
+  /** How deep it cuts, or the level its floor is cut down to with `floor`. */
+  d: number;
+  floor?: number;
+  /** Rise over run of its sides: under 1 walked, over 1 a cliff. */
+  side: number;
+}
+interface Crater {
+  at: P;
+  r: number;
+  d: number;
 }
 type Bx = [number, number, number, number, number, number];
 interface World {
@@ -152,7 +166,6 @@ interface World {
   boxes: Bx[];
   kind: Uint8Array;
   links: { a: string; b: string; cross: boolean }[];
-  passes: P[];
 }
 
 const frame = (o: P, deg: number, scale = 1) => (u: number, v: number): P => {
@@ -173,134 +186,238 @@ const ellipse = (c: P, rx: number, rz: number, deg: number, rn: number): P => {
 const ellipseR = (x: number, z: number, c: P, rx: number, rz: number, s: number) =>
   Math.hypot((x - c.x) / rx, (z - c.z) / rz) * (1 + 0.06 * fbm(x, z, 260, s));
 
-// Plan A: a mountain in the middle of one island, the boss in its crater, four regions round its
-// foot parted by the spurs that run from it to the sea.
-const A_C = { x: 0, z: -120 };
-const planA: Plan = (() => {
-  const nodes = place({
-    reservoir: frame({ x: 0, z: 470 }, 0, 0.95),
-    launch: frame({ x: -480, z: -110 }, 270, 0.85),
-    city: frame({ x: 480, z: -130 }, 90, 0.85),
-    harbor: frame({ x: 0, z: -470 }, 0, 0.82),
-  });
-  const spur = (deg: number): Ridge => ({ pts: [ellipse(A_C, 1, 1, deg, 150), ellipse(A_C, 1020, 840, deg, 1.05)], top: 40, hw: 44 });
-  return {
-    id: "a",
-    title: "案A 山の島（真ん中の山にボス、すそに4地域）",
-    nodes,
-    camp: { x: 0, z: 640 },
-    boss: A_C,
-    base: (x, z) => {
-      const rn = ellipseR(x, z, A_C, 1000, 820, 3);
-      const d = Math.hypot(x - A_C.x, z - A_C.z);
-      const coast = 6 + 22 * (1 - sstep(0.55, 1, rn));
-      const mount = 92 * Math.exp(-((d / 360) ** 2));
-      const lake = -9 * Math.exp(-(((x - 0) / 170) ** 2 + ((z - 280) / 110) ** 2));
-      const plateau = 14 * sstep(380, 520, -x) * (1 - sstep(0.86, 0.95, rn));
-      return rn > 1 ? SEA_Y : coast + mount + lake + plateau + 7 * fbm(x, z, 230, 5) + 2.5 * fbm(x, z, 70, 6);
-    },
-    ridges: [spur(225), spur(135), spur(315), spur(45)],
-    joins: [["reservoir", "launch", 2], ["reservoir", "city", 2], ["launch", "harbor", 1], ["city", "harbor", 1]],
-    carve: (x, z, h) => {
-      // The crater: a rim 120 m out, its floor the boss's arena, four gorges through the rim.
-      const d = Math.hypot(x - A_C.x, z - A_C.z);
-      const floor = 78;
-      const rim = floor + 22 * sstep(70, 105, d) * (1 - sstep(125, 160, d));
-      let out = d < 160 ? Math.max(h * sstep(105, 160, d), rim) : h;
-      if (d < 105) out = floor;
-      for (const deg of [180, 270, 90, 0]) {
-        const b = bearing(deg);
-        const across = Math.abs(-(x - A_C.x) * b.z + (z - A_C.z) * b.x);
-        const along = (x - A_C.x) * b.x + (z - A_C.z) * b.z;
-        if (along > 60 && along < 260 && across < 14) out = Math.min(out, Math.max(floor, h - (1 - sstep(8, 14, across)) * 40));
+// The plans share one island and where its regions stand, so they differ in the ground alone: the
+// camp on the south shore, the reservoir round it, the launch site west and the city east of the
+// middle, the harbor far north. A region is opened by how far it lies from where the player can set
+// out (the camp, then rooted holdings), not by a narrow way: every border is wide open ground.
+const ISLE = { x: 0, z: -100 };
+const isleR = (x: number, z: number, s: number) => ellipseR(x, z, ISLE, 1140, 890, s);
+const FRAMES_ALL = {
+  reservoir: frame({ x: 0, z: 650 }, 0, 0.95),
+  launch: frame({ x: -560, z: 40 }, 270, 0.9),
+  city: frame({ x: 560, z: -20 }, 90, 0.9),
+  harbor: frame({ x: 0, z: -470 }, 0, 0.85),
+};
+const CAMP_AT = { x: 0, z: 760 };
+const LABELS: Record<Region, P> = { reservoir: { x: 0, z: 560 }, launch: { x: -860, z: -330 }, city: { x: 880, z: -330 }, harbor: { x: 0, z: -980 } };
+const JOINS: [Region, Region, number][] = [["reservoir", "launch", 2], ["reservoir", "city", 2], ["reservoir", "harbor", 2], ["launch", "harbor", 1], ["city", "harbor", 1]];
+/** Where today's anchor and the tether's shaft stand, carried to each plan as its middle's landmark. */
+const ANCHOR_FROM = { x: 0, z: -150 };
+
+/**
+ * The places worth a detour, besides the POIs: one on top of each tall hill, one in each crater,
+ * one every so often down each wash, and the gaps filled so that nothing on the land is far from
+ * the next one. Each is a small ruin (`ruins()`) with a bin's worth to find.
+ */
+function spotsFor(plan: Omit<Plan, "spots">, spacing: number, seed: number): P[] {
+  const out: P[] = [];
+  const taken = [...Object.values(plan.nodes), plan.camp, ...(plan.extras ?? []).map((e) => e.to)];
+  const free = (p: P, d: number) => taken.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 150) && out.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > d);
+  const land = (p: P) => plan.base(p.x, p.z) > 2 && isleR(p.x, p.z, 3) < 0.93;
+  for (const hl of plan.hills ?? []) if (hl.h >= 28 && free(hl.at, 120) && land(hl.at)) out.push(hl.at);
+  for (const c of plan.craters ?? []) if (free(c.at, 100) && land(c.at)) out.push(c.at);
+  for (const wsh of plan.washes ?? [])
+    for (let k = 0; k + 1 < wsh.pts.length; k++) {
+      const a = wsh.pts[k], b = wsh.pts[k + 1];
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let s = 0.5; s < 1; s += 0.5) {
+        const p = { x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s };
+        if (l > 120 && free(p, 140) && land(p)) out.push(p);
       }
-      return out;
-    },
-    regionLabel: { reservoir: { x: 0, z: 300 }, launch: { x: -660, z: 200 }, city: { x: 780, z: 240 }, harbor: { x: 0, z: -585 } },
-    order: "ダム湖 → 発射場・機械都市 → 港湾（山の向こう、最後）",
-  };
-})();
+    }
+  for (let z = Z0 + spacing / 2; z < Z1; z += spacing)
+    for (let x = X0 + spacing / 2; x < X1; x += spacing) {
+      const p = { x: x + (hash(Math.round(x), Math.round(z), seed) - 0.5) * spacing * 0.6, z: z + (hash(Math.round(z), Math.round(x), seed + 1) - 0.5) * spacing * 0.6 };
+      if (free(p, spacing * 0.85) && land(p)) out.push(p);
+    }
+  return out;
+}
 
-// Plan B: one long valley climbed from the sea, region after region, each parted from the next by
-// a ridge with a pass and a narrow way round; the boss holds the high saddle in the middle.
-const planB: Plan = (() => {
-  const nodes = place({
-    reservoir: frame({ x: -1080, z: -110 }, 90, 0.95),
-    launch: frame({ x: -560, z: -110 }, 90, 0.95),
-    city: frame({ x: 90, z: -110 }, 90, 0.95),
-    harbor: frame({ x: 660, z: -110 }, 90, 0.95),
-  });
-  const cross = (x: number, top: number): Ridge => ({ pts: [{ x: x - 30, z: -760 }, { x: x + 25, z: -110 }, { x: x - 20, z: 560 }], top, hw: 36 });
-  return {
-    id: "b",
-    title: "案B 谷をのぼる（地域が一列、峠を越えて順に）",
-    nodes,
-    camp: { x: -1230, z: -110 },
-    boss: { x: -60, z: 280 },
-    base: (x, z) => {
-      const c = { x: 0, z: -110 };
-      const rn = Math.max(Math.abs((x - c.x) / 1260), 0) ** 4 + ((z - c.z) / 560) ** 2;
-      const edge = rn * (1 + 0.08 * fbm(x, z, 240, 7));
-      // The floor climbs from the west coast to the high basin, then falls to the east bay.
-      const floor = x < 300 ? 4 + 46 * sstep(-1250, 300, x) : 50 - 48 * sstep(300, 1200, x);
-      const walls = 70 * sstep(0.55, 0.85, edge);
-      return edge > 1 ? SEA_Y : floor + walls * (1 - sstep(0.9, 1, edge)) + 7 * fbm(x, z, 220, 8) + 2.5 * fbm(x, z, 70, 9);
-    },
-    ridges: [cross(-700, 32), cross(-30, 40), cross(560, 34)],
-    joins: [["reservoir", "launch", 2], ["launch", "city", 2], ["city", "harbor", 2]],
-    regionLabel: { reservoir: { x: -980, z: 260 }, launch: { x: -380, z: 300 }, city: { x: 280, z: 300 }, harbor: { x: 900, z: 280 } },
-    order: "ダム湖 → 発射場 → 機械都市 → 港湾（一本道）",
-  };
-})();
+/** Hills strewn over the land as a jittered grid, clear of the POIs and the camp. */
+function hillsFor(nodes: Record<string, P>, avoid: P[], step: number, size: [number, number], height: [number, number], scarps: number, seed: number): Hill[] {
+  const out: Hill[] = [];
+  for (let z = Z0 + step / 2; z < Z1; z += step)
+    for (let x = X0 + step / 2; x < X1; x += step) {
+      const u = hash(Math.round(x), Math.round(z), seed);
+      const at = { x: x + (u - 0.5) * step * 0.7, z: z + (hash(Math.round(z), Math.round(x), seed + 1) - 0.5) * step * 0.7 };
+      const r = size[0] + (size[1] - size[0]) * hash(Math.round(x), Math.round(z), seed + 2);
+      if (isleR(at.x, at.z, 3) > 0.9) continue;
+      if ([...Object.values(nodes), ...avoid].some((n) => Math.hypot(n.x - at.x, n.z - at.z) < r + 110)) continue;
+      const h = height[0] + (height[1] - height[0]) * hash(Math.round(x), Math.round(z), seed + 3);
+      out.push({ at, r, h, scarp: hash(Math.round(x), Math.round(z), seed + 4) < scarps ? Math.floor(hash(Math.round(x), Math.round(z), seed + 5) * 360) : undefined });
+    }
+  return out;
+}
 
-// Plan C: a ring of high ground round a dry bowl; the regions on the ring, the boss on a mesa in
-// the bowl. Round the ring is high and covered; across the bowl is short and in the open.
-const C_C = { x: 0, z: -110 };
-const C_RX = 1040;
-const C_RZ = 830;
-const planC: Plan = (() => {
-  const at = (deg: number, rn: number) => ellipse(C_C, C_RX, C_RZ, deg, rn);
-  const nodes: Record<string, P> = {
-    supply: at(180, 0.84), station: at(204, 0.74), waterworks: at(156, 0.74), quarry: at(198, 0.6), relay: at(162, 0.6),
-    fuel: at(237, 0.8), control: at(246, 0.6), assembly: at(266, 0.74), launchpad: at(284, 0.88), radar: at(302, 0.64),
-    lodge: at(326, 0.62), yard: at(334, 0.82), cannery: at(356, 0.86), wreck: at(12, 0.93), smelter: at(18, 0.62), coldstore: at(34, 0.8),
-    robotworks: at(60, 0.7), terminal: at(88, 0.66), powerplant: at(96, 0.86), highrise: at(116, 0.8), carpark: at(126, 0.62),
-  };
-  const spur = (deg: number): Ridge => ({ pts: [at(deg, 0.5), at(deg, 1.02)], top: 30, hw: 34 });
-  const ramps: { a: P; b: P; w: number }[] = [];
-  for (const deg of [170, 192, 250, 280, 330, 6, 70, 110]) ramps.push({ a: at(deg, 0.56), b: at(deg + 4, 0.4), w: 12 });
-  return {
-    id: "c",
-    title: "案C すり鉢（縁に4地域、底の台地にボス）",
+const coast = (rn: number) => 4 + 14 * (1 - sstep(0.7, 1, rn));
+const lake = (x: number, z: number) => -10 * Math.exp(-((x / 160) ** 2 + ((z - 470) / 95) ** 2));
+
+// Plan "hills": rolling land strewn with hills, tilted mesas and washes, so that the next thing is
+// always just over a rise; one landmark in the middle (the anchor's broken shaft on a low dome)
+// and each region's own tallest works seen over the hills.
+const planHills: Plan = (() => {
+  const nodes = place(FRAMES_ALL);
+  const centre = { x: 0, z: -110 };
+  const p: Omit<Plan, "spots"> = {
+    id: "hills",
+    title: "案1 起伏の島（丘と涸れ川、真ん中に塔）",
     nodes,
-    camp: at(180, 0.97),
-    boss: C_C,
+    camp: CAMP_AT,
     base: (x, z) => {
-      const rn = ellipseR(x, z, C_C, C_RX, C_RZ, 11);
+      const rn = isleR(x, z, 3);
       if (rn > 1) return SEA_Y;
-      const rim = 44 * sstep(0.47, 0.5, rn) * (1 - sstep(0.7, 1.0, rn)) + 6 * (1 - sstep(0.9, 1, rn));
-      const bowl = -10 * (1 - sstep(0.4, 0.5, rn));
-      return rim + bowl + 6 * fbm(x, z, 210, 12) + 2.5 * fbm(x, z, 70, 13);
+      const dome = 30 * Math.exp(-((x / 560) ** 2 + ((z - centre.z) / 420) ** 2));
+      return coast(rn) + dome + lake(x, z) + 8 * fbm(x, z, 240, 5) + 2.5 * fbm(x, z, 70, 6);
     },
-    ridges: [spur(225), spur(315), spur(45), spur(135)],
-    joins: [["reservoir", "launch", 2], ["reservoir", "city", 2], ["launch", "harbor", 1], ["city", "harbor", 1]],
-    ramps,
-    carve: (x, z, h) => {
-      const d = Math.hypot(x - C_C.x, (z - C_C.z) * 1.2);
-      if (d < 120) return 20;
-      if (d < 126) return 20 - (d - 120) * 5;
-      for (const deg of [180, 0]) {
-        const b = bearing(deg);
-        const across = Math.abs(-(x - C_C.x) * b.z + (z - C_C.z) * b.x);
-        const along = (x - C_C.x) * b.x + (z - C_C.z) * b.z;
-        if (across < 8 && along > 100 && along < 190) return Math.min(h + 30, Math.max(h, 20 - (along - 120) * 0.42));
-      }
-      return h;
-    },
-    regionLabel: { reservoir: { x: 0, z: 560 }, launch: { x: -890, z: 120 }, city: { x: 900, z: 40 }, harbor: { x: -120, z: -560 } },
-    order: "ダム湖 → 発射場・機械都市 → 港湾（縁を回る）。底を突っ切れば港湾へ早いが、開けている",
+    hills: hillsFor(nodes, [CAMP_AT, centre], 175, [55, 120], [16, 52], 0.45, 61),
+    washes: [
+      { pts: [{ x: -90, z: -170 }, { x: -280, z: -300 }, { x: -430, z: -470 }, { x: -620, z: -620 }, { x: -800, z: -760 }], w: 12, d: 11, side: 0.8 },
+      { pts: [{ x: 110, z: -190 }, { x: 320, z: -320 }, { x: 500, z: -500 }, { x: 700, z: -660 }], w: 12, d: 11, side: 0.8 },
+      { pts: [{ x: -170, z: 20 }, { x: -340, z: 110 }, { x: -380, z: 300 }, { x: -340, z: 520 }, { x: -400, z: 720 }], w: 10, d: 9, side: 0.8 },
+      { pts: [{ x: 170, z: 10 }, { x: 330, z: 140 }, { x: 370, z: 380 }, { x: 330, z: 600 }, { x: 390, z: 760 }], w: 10, d: 9, side: 0.8 },
+    ],
+    craters: [{ at: { x: -560, z: -470 }, r: 55, d: 14 }, { at: { x: 560, z: -500 }, r: 55, d: 14 }, { at: { x: -330, z: -730 }, r: 45, d: 12 }],
+    extras: [{ from: ANCHOR_FROM, to: centre, r: 125 }],
+    joins: JOINS,
+    regionLabel: LABELS,
+    order: "ダム湖 → 発射場・機械都市（野営地から800 m）→ 港湾（1.3 km、根づいた拠点から）",
   };
+  return { ...p, spots: spotsFor(p, 190, 71) };
 })();
+
+// The fallen ring's arc, as a quadratic curve across the island from the south-west shore to the
+// north-east one, through the anchor it once stood on.
+const RING_A = { x: -1250, z: 420 }, RING_B = { x: -60, z: -160 }, RING_C = { x: 1250, z: -700 };
+const ringAt = (t: number): P => ({
+  x: (1 - t) ** 2 * RING_A.x + 2 * (1 - t) * t * RING_B.x + t * t * RING_C.x,
+  z: (1 - t) ** 2 * RING_A.z + 2 * (1 - t) * t * RING_B.z + t * t * RING_C.z,
+});
+const RING_PTS = Array.from({ length: 41 }, (_, k) => ringAt(k / 40));
+
+// Plan "ring": the ring's wreck lies across the whole island, high on its own legs over most of its
+// length and walked under anywhere; where it struck it left craters and a long scar, a lower land
+// of hollows under it. Its back, broken and leaning in places, is the high ground to climb.
+const planRing: Plan = (() => {
+  const nodes = place(FRAMES_ALL);
+  const centre = { x: 0, z: -170 };
+  const scar = RING_PTS.map((q, k) => {
+    const a = RING_PTS[Math.max(0, k - 1)], b = RING_PTS[Math.min(40, k + 1)];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    return { x: q.x - ((b.z - a.z) / l) * 75, z: q.z + ((b.x - a.x) / l) * 75 };
+  });
+  const craters: Crater[] = [];
+  for (const t of [0.16, 0.34, 0.62, 0.8]) {
+    const at = ringAt(t);
+    if (Object.values(nodes).every((n) => Math.hypot(n.x - at.x, n.z - at.z) > 200)) craters.push({ at, r: 85, d: 18 });
+  }
+  const p: Omit<Plan, "spots"> = {
+    id: "ring",
+    title: "案2 落ちた環（島を横切る環の残骸と、その傷あと）",
+    nodes,
+    camp: CAMP_AT,
+    base: (x, z) => {
+      const rn = isleR(x, z, 9);
+      if (rn > 1) return SEA_Y;
+      const dome = 24 * Math.exp(-((x / 620) ** 2 + ((z - centre.z) / 460) ** 2));
+      return coast(rn) + dome + lake(x, z) + 7 * fbm(x, z, 230, 15) + 2.5 * fbm(x, z, 70, 16);
+    },
+    hills: hillsFor(nodes, [CAMP_AT, centre, ...RING_PTS], 230, [50, 100], [12, 34], 0.35, 81),
+    washes: [{ pts: scar, w: 22, d: 10, side: 0.7 }],
+    craters,
+    extras: [{ from: ANCHOR_FROM, to: centre, r: 125 }],
+    structures: (g) => ringWreck(g, [...Object.values(nodes), centre]),
+    landmarks: [0.2, 0.4, 0.6, 0.8].map(ringAt),
+    joins: JOINS,
+    regionLabel: LABELS,
+    order: "ダム湖 → 発射場・機械都市 → 港湾（環の下をくぐってどこからでも）",
+  };
+  return { ...p, spots: spotsFor(p, 200, 91) };
+})();
+
+/**
+ * The ring's girder along its arc: 22 m across, its belly 18 to 30 m over the ground on legs, with
+ * pieces leaning down to the ground (walked up onto its back), lying on it, and gaps; broken off
+ * wherever it would cross a POI.
+ */
+function ringWreck(g: (x: number, z: number) => number, keep: P[]): Bx[] {
+  const out: Bx[] = [];
+  const N = 420;
+  let s = 0;
+  for (let k = 0; k < N; k++) {
+    const q = ringAt(k / N), n = ringAt((k + 1) / N);
+    s += Math.hypot(n.x - q.x, n.z - q.z);
+    if (isleR(q.x, q.z, 9) > 0.98) continue;
+    if (keep.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 125)) continue;
+    const phase = s % 420;
+    const ground = g(q.x, q.z);
+    const belly = ground + 20 + 8 * Math.sin(s / 170);
+    const half = 11;
+    if (phase > 380) continue; // a gap
+    if (phase > 300) {
+      // Lying on the ground: a wall to go round, its back a long low block.
+      out.push([q.x - half, q.z - half, q.x + half, q.z + half, ground - 2, ground + 12]);
+      continue;
+    }
+    if (phase > 250) {
+      // Leaning: from the ground up to the girder's height.
+      const t = (phase - 250) / 50;
+      out.push([q.x - half, q.z - half, q.x + half, q.z + half, ground - 2, ground + 2 + (belly + 12 - ground) * (1 - t)]);
+      continue;
+    }
+    out.push([q.x - half, q.z - half, q.x + half, q.z + half, belly, belly + 12]);
+    if (k % 18 === 0) out.push([q.x - 4, q.z - 4, q.x + 4, q.z + 4, ground - 1, belly]);
+  }
+  return out;
+}
+
+// Plan "steps": the land in tiers. The reservoir's basin and the harbor's shore low; the launch
+// site on a high plateau, the city on a terrace, an upland in the middle cut through by two
+// canyons. Every edge is a cliff broken by wide ramps every 200 m or so, so going up is a choice
+// made anywhere, and the top of each edge is a view over the tier below.
+const UPLAND = { c: { x: 0, z: -170 }, rx: 320, rz: 180, top: 34 };
+const MESA = { c: { x: -810, z: 40 }, rx: 360, rz: 360, top: 40 };
+const TERRACE = { c: { x: 800, z: 0 }, rx: 330, rz: 320, top: 22 };
+const TIERS = [UPLAND, MESA, TERRACE];
+const tierRn = (x: number, z: number, t: (typeof TIERS)[number], s: number) => ellipseR(x, z, t.c, t.rx, t.rz, s);
+const planSteps: Plan = (() => {
+  const nodes = place(FRAMES_ALL);
+  const ramps: { a: P; b: P; w: number }[] = [];
+  TIERS.forEach((t, n) => {
+    for (let deg = 15 + n * 10; deg < 375; deg += 34) {
+      const a = ellipse(t.c, t.rx, t.rz, deg, 0.74), b = ellipse(t.c, t.rx, t.rz, deg, 1.1);
+      const why = isleR(b.x, b.z, 21) > 0.9 ? "sea" : TIERS.some((o) => o !== t && tierRn(b.x, b.z, o, 31) < 1.0) ? "tier" : Object.values(nodes).some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 80) ? "node" : "";
+      if (why) continue;
+      ramps.push({ a, b, w: 24 });
+    }
+  });
+  const canyons: Wash[] = [
+    { pts: [{ x: -170, z: 60 }, { x: -140, z: -80 }, { x: -200, z: -230 }, { x: -150, z: -400 }], w: 26, d: 0, floor: 12, side: 2.4 },
+    { pts: [{ x: 190, z: 50 }, { x: 150, z: -120 }, { x: 210, z: -260 }, { x: 170, z: -400 }], w: 26, d: 0, floor: 12, side: 2.4 },
+    { pts: [{ x: -700, z: -260 }, { x: -760, z: -80 }, { x: -880, z: 60 }, { x: -1000, z: 200 }], w: 14, d: 0, floor: 30, side: 0.9 },
+  ];
+  const p: Omit<Plan, "spots"> = {
+    id: "steps",
+    title: "案3 段々の台地（高さの違う台地、切り込む峡谷）",
+    nodes,
+    camp: CAMP_AT,
+    base: (x, z) => {
+      const rn = isleR(x, z, 21);
+      if (rn > 1) return SEA_Y;
+      let v = coast(rn) * 0.8 + lake(x, z) + 6 * fbm(x, z, 230, 22) + 2 * fbm(x, z, 70, 23);
+      for (const t of TIERS) v = Math.max(v, coast(rn) * 0.8 + t.top * (1 - sstep(0.965, 1.0, tierRn(x, z, t, 31))) + 4 * fbm(x, z, 160, 24));
+      return v;
+    },
+    hills: hillsFor(nodes, [CAMP_AT, ...TIERS.map((t) => t.c)], 240, [45, 90], [10, 24], 0.3, 101).filter((hl) => TIERS.every((t) => tierRn(hl.at.x, hl.at.z, t, 31) > 1.15)),
+    washes: canyons,
+    ramps,
+    joins: JOINS,
+    regionLabel: LABELS,
+    order: "ダム湖 → 機械都市（段丘）→ 発射場（高い台地）→ 港湾（台地の向こう）",
+  };
+  return { ...p, spots: spotsFor(p, 200, 111) };
+})();
+
+const PLANS = [planHills, planRing, planSteps];
 
 // ---- building a plan's field -------------------------------------------------------------------
 
@@ -331,107 +448,79 @@ function crossLinks(plan: Plan): [string, string][] {
 
 function build(plan: Plan, src: World): World {
   const h = new Float32Array(GW * GH);
-  const pre = new Float32Array(GW * GH);
   const kind = new Uint8Array(GW * GH);
   const cross = crossLinks(plan);
   const links = [...INNER.map(([a, b]) => ({ a, b, cross: false })), { a: "camp", b: "supply", cross: false }, ...cross.map(([a, b]) => ({ a, b, cross: true }))];
-  const passes: { at: P; along: P }[] = [];
-  for (const [a, b] of cross)
-    for (const r of plan.ridges) {
-      const at = crossing(plan.nodes[a], plan.nodes[b], r.pts);
-      if (!at) continue;
-      // The ridge's direction at the crossing.
-      let best = 0;
-      for (let k = 0; k + 1 < r.pts.length; k++) if (segDist(at, r.pts[k], r.pts[k + 1]).d < segDist(at, r.pts[best], r.pts[best + 1]).d) best = k;
-      const dx = r.pts[best + 1].x - r.pts[best].x, dz = r.pts[best + 1].z - r.pts[best].z, l = Math.hypot(dx, dz);
-      passes.push({ at, along: { x: dx / l, z: dz / l } });
-    }
   for (let j = 0; j < GH; j++)
     for (let i = 0; i < GW; i++) {
       const x = cx(i), z = cz(j);
       const b = plan.base(x, z);
-      pre[idx(i, j)] = b;
       let v = b;
-      if (b > SEA_Y)
-        for (const r of plan.ridges) {
-          const d = lineDist({ x: x + 34 * fbm(x, z, 200, 41), z: z + 34 * fbm(x, z, 200, 42) }, r.pts);
-          if (d < r.hw) v = Math.max(v, b + r.top * (1 - (d / r.hw) ** 2) * (0.8 + 0.35 * fbm(x, z, 110, 21)) + 6 * noise(x / 22, z / 22, 23) * (1 - d / r.hw));
+      if (b > SEA_Y) {
+        let up = 0;
+        for (const hl of plan.hills ?? []) {
+          const dx = x - hl.at.x, dz = z - hl.at.z;
+          if (Math.abs(dx) > hl.r * 1.3 || Math.abs(dz) > hl.r * 1.3) continue;
+          const t = (Math.hypot(dx, dz) / hl.r) * (1 + 0.16 * fbm(x, z, 60, 33));
+          if (t >= 1) continue;
+          let top = hl.h * Math.min(1, (1 - t) * 1.25);
+          if (hl.scarp !== undefined) {
+            // The scarp: the cone cut off a third of the way out over a quarter of its round.
+            const a = ((Math.atan2(dx, -dz) * 180) / Math.PI - hl.scarp + 540) % 360 - 180;
+            const cut = 1 - sstep(40, 70, Math.abs(a));
+            top *= 1 - cut * sstep(0.3, 0.42, t);
+          }
+          up = Math.max(up, top);
         }
-      for (const p of passes) {
-        const rx = x - p.at.x, rz = z - p.at.z;
-        const along = Math.abs(rx * p.along.x + rz * p.along.z);
-        if (along > 80 || Math.abs(-rx * p.along.z + rz * p.along.x) > 60) continue;
-        v = Math.min(v, Math.max(b, b + 1 + Math.max(0, along - 16) * 1.8));
+        v += up;
+        for (const ws of plan.washes ?? []) {
+          const d = lineDist({ x: x + 14 * fbm(x, z, 90, 43), z: z + 14 * fbm(x, z, 90, 44) }, ws.pts);
+          const reach = ws.w + (ws.floor !== undefined ? 80 : ws.d) / ws.side;
+          if (d > reach) continue;
+          const wall = Math.max(0, d - ws.w) * ws.side;
+          v = ws.floor !== undefined ? Math.min(v, ws.floor + wall) : v - Math.max(0, ws.d - wall);
+        }
+        for (const c of plan.craters ?? []) {
+          const d = Math.hypot(x - c.at.x, z - c.at.z) / c.r;
+          if (d < 1) v -= c.d * (1 - d * d);
+          else if (d < 1.5) v += c.d * 0.3 * (1 - Math.abs(d - 1.2) / 0.3) * (d < 1.2 ? (d - 1) / 0.2 : 1);
+        }
       }
-      if (plan.carve) v = plan.carve(x, z, v, b);
       for (const r of plan.ramps ?? []) {
         const { d, t } = segDist({ x, z }, r.a, r.b);
-        if (d < r.w && t > 0 && t < 1) v = Math.min(v, Math.max(plan.base(r.b.x, r.b.z), plan.base(r.a.x, r.a.z) + (plan.base(r.b.x, r.b.z) - plan.base(r.a.x, r.a.z)) * t) + 1);
+        // The ramp is laid as a road is: cut down into the cliff's top and built up over its foot,
+        // so its slope is even all the way down.
+        if (d < r.w && t > 0 && t < 1) v = plan.base(r.a.x, r.a.z) + (plan.base(r.b.x, r.b.z) - plan.base(r.a.x, r.a.z)) * t;
       }
       h[idx(i, j)] = v;
       kind[idx(i, j)] = b <= SEA_Y ? SEA : 0;
     }
-  // The ways inside a region bend round the ground: a rock band across the middle of each long
-  // link with a way round one end, and a cliff-sided mesa beside it a third of the way along,
-  // climbed by one ramp from the way (high ground over the way, as field-design.md asks).
-  let side = 1;
-  for (const l of links) {
-    if (l.cross || l.a === "camp") continue;
-    const a = plan.nodes[l.a], b = plan.nodes[l.b];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    if (len < 180) continue;
-    const ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
-    const nx = -uz, nz = ux;
-    side = -side;
-    const mid = { x: (a.x + b.x) / 2 + nx * 50 * side, z: (a.z + b.z) / 2 + nz * 50 * side };
-    band(h, kind, { x: mid.x - nx * 90, z: mid.z - nz * 90 }, { x: mid.x + nx * 90, z: mid.z + nz * 90 }, 12);
-    const m = { x: a.x + ux * len * 0.3 - nx * 75 * side, z: a.z + uz * len * 0.3 - nz * 75 * side };
-    stamp(h, kind, m, 30, 11, { x: nx * side, z: nz * side });
-  }
   // Today's POIs carried over whole, ground and buildings, each moved to its place in the plan and
-  // lifted to the plan's ground there (as an area's frame is moved in areas.ts), the boss's pad too.
+  // lifted to the plan's ground there (as an area's frame is moved in areas.ts), and the extras.
   const boxes: Bx[] = [];
   flatten(h, kind, plan.camp, 30);
   for (const id of Object.keys(plan.nodes)) transplant(h, kind, boxes, src, src.plan.nodes[id], plan.nodes[id], id === "supply" ? 130 : 105);
-  transplant(h, kind, boxes, src, src.plan.boss, plan.boss, 120);
+  for (const e of plan.extras ?? []) transplant(h, kind, boxes, src, e.from, e.to, e.r);
   const ground = h.slice();
+  const g = (x: number, z: number) => sample(ground, x, z);
+  boxes.push(...(plan.structures?.(g) ?? []));
+  for (const s of plan.spots) boxes.push(...ruins(s, g));
   mark(h, kind, boxes);
-  return { plan, h, ground, boxes, kind, links, passes: passes.map((p) => p.at) };
+  return { plan, h, ground, boxes, kind, links };
 }
 
-/** A mesa: cliffs `rise` metres high round a disc, one ramp down toward `dir`. */
-function stamp(h: Float32Array, kind: Uint8Array, c: P, r: number, rise: number, dir: P) {
-  const ci = Math.round((c.x - X0) / CELL), cj = Math.round((c.z - Z0) / CELL);
-  const g = sample(h, c.x, c.z);
-  if (g < 1) return;
-  const span = Math.ceil((r + rise / 0.35 + 10) / CELL);
-  for (let j = cj - span; j <= cj + span; j++)
-    for (let i = ci - span; i <= ci + span; i++) {
-      if (i < 0 || j < 0 || i >= GW || j >= GH || kind[idx(i, j)] === SEA) continue;
-      const x = cx(i) - c.x, z = cz(j) - c.z;
-      const d = Math.hypot(x, z) * (1 + 0.12 * noise(cx(i) / 25, cz(j) / 25, 31));
-      let top = d < r ? g + rise : -Infinity;
-      const along = x * dir.x + z * dir.z;
-      const across = Math.abs(-x * dir.z + z * dir.x);
-      if (across < 5 && along > 0) top = Math.max(top, g + rise - Math.max(0, along - r * 0.7) * 0.35);
-      if (top > h[idx(i, j)]) h[idx(i, j)] = top;
-    }
-}
-
-/** A rock band: a wall of rock `rise` metres high from a to b, too steep to climb. */
-function band(h: Float32Array, kind: Uint8Array, a: P, b: P, rise: number) {
-  for (let j = 0; j < GH; j++) {
-    const z = cz(j);
-    if (z < Math.min(a.z, b.z) - 30 || z > Math.max(a.z, b.z) + 30) continue;
-    for (let i = 0; i < GW; i++) {
-      const x = cx(i);
-      if (x < Math.min(a.x, b.x) - 30 || x > Math.max(a.x, b.x) + 30 || kind[idx(i, j)] === SEA) continue;
-      const { d, t } = segDist({ x, z }, a, b);
-      const taper = Math.min(1, t * 6, (1 - t) * 6);
-      const top = rise * taper * (1 - sstep(5, 8, d)) * (0.8 + 0.2 * noise(x / 18, z / 18, 51));
-      if (top > 0) h[idx(i, j)] += top;
-    }
-  }
+/** A spot's ruin: a few walls round a yard, now and then a lookout tower, from a hash of where it is. */
+function ruins(at: P, g: (x: number, z: number) => number): Bx[] {
+  const u = hash(Math.round(at.x), Math.round(at.z), 7);
+  const y = g(at.x, at.z) - 0.5;
+  const out: Bx[] = [];
+  const wall = (x0: number, z0: number, x1: number, z1: number, hgt: number) => out.push([at.x + x0, at.z + z0, at.x + x1, at.z + z1, y, y + hgt]);
+  wall(-9, -9, 9, -8.4, 3.2 + 2 * u);
+  wall(-9, -9, -8.4, 4, 2.6 + 2 * u);
+  if (u > 0.3) wall(4, 8.4, 9, 9, 2.2);
+  if (u > 0.55) out.push([at.x + 2, at.z - 6, at.x + 7, at.z - 1, y, y + 9 + 9 * u]);
+  else out.push([at.x - 3, at.z - 2, at.x + 3, at.z + 2.4, y, y + 2.6]);
+  return out;
 }
 
 /** Carries the ground within `r` of `from` in today's world, and the boxes standing on it, to `to`. */
@@ -513,7 +602,7 @@ function sample(h: Float32Array, x: number, z: number) {
 
 async function nowWorld(): Promise<World> {
   const { terrainHeight, offshore, steepAt } = await import("../src/ringfall/sim/terrain");
-  const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS } = await import("../src/ringfall/sim/map");
+  const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS, FRAMES } = await import("../src/ringfall/sim/map");
   const h = new Float32Array(GW * GH);
   const kind = new Uint8Array(GW * GH);
   for (let j = 0; j < GH; j++)
@@ -530,17 +619,18 @@ async function nowWorld(): Promise<World> {
   mark(h, kind, boxes);
   const nodes: Record<string, P> = {};
   for (const p of POIS) if (p.id in NAME) nodes[p.id] = { x: p.x, z: p.z };
-  const pad = POIS.find((p) => p.id === "pad")!;
+  // Today's places off the POIs: the hamlets, outposts and towns.
+  const ids = new Set<string>(POIS.map((p) => p.id));
+  const spots = Object.entries(FRAMES).filter(([k]) => !ids.has(k) && !k.startsWith("area:")).map(([, v]) => ({ x: v.x, z: v.z }));
   const regions: Record<Region, P> = { reservoir: { x: -60, z: 260 }, harbor: { x: 0, z: -620 }, city: { x: 880, z: -40 }, launch: { x: -980, z: -40 } };
   const plan: Plan = {
     id: "now",
     title: "今のマップ",
     nodes,
     camp: { x: (CAMP.gate.x0 + CAMP.gate.x1) / 2, z: CAMP.gate.z - 10 },
-    boss: { x: pad.x, z: pad.z },
     base: () => 0,
-    ridges: [],
     joins: [],
+    spots,
     regionLabel: regions,
     order: "ダム湖から3地域へ同時に（地域をまたぐつながり6本）",
   };
@@ -557,7 +647,7 @@ async function nowWorld(): Promise<World> {
         kind[k] = 0;
         steep[k] = 0;
       }
-  return { plan, h, ground, boxes, kind, links, passes: [], steep };
+  return { plan, h, ground, boxes, kind, links, steep };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
@@ -740,9 +830,239 @@ function measure(w: World) {
     ratioMid: q(ratios, 0.5),
     ratioMax: ratios[ratios.length - 1],
     unreached: paths.filter((p) => !p.path).length,
+    unreachedNames: paths.filter((p) => !p.path).map((p) => `${NAME[p.a] ?? p.a}→${NAME[p.b] ?? p.b}`),
     cross: cross.map((p) => `${NAME[p.a]}→${NAME[p.b]} ${Math.round(p.straight)} m`),
     crossMid: q(cross.map((p) => p.straight).sort((a, b) => a - b), 0.5),
     paths,
+    ex: explore(w, paths),
+  };
+}
+
+// ---- exploring ---------------------------------------------------------------------------------
+
+const cellAt = (x: number, z: number) => idx(clamp(Math.floor((x - X0) / CELL), 0, GW - 1), clamp(Math.floor((z - Z0) / CELL), 0, GH - 1));
+
+/** The cells walked to from the camp's gate. */
+function reached(w: World) {
+  const out = new Uint8Array(GW * GH);
+  const s = nearestWalkable(w, w.plan.camp);
+  const queue = new Int32Array(GW * GH);
+  let head = 0, tail = 0;
+  out[s] = 1;
+  queue[tail++] = s;
+  while (head < tail) {
+    const k = queue[head++];
+    const i = k % GW, j = Math.floor(k / GW);
+    for (const [di, dj] of NB) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
+      const n = idx(ni, nj);
+      if (out[n] || !walkable(w, n)) continue;
+      if (di && dj && (!walkable(w, idx(i + di, j)) || !walkable(w, idx(i, j + dj)))) continue;
+      if (Math.abs(w.h[n] - w.h[k]) / ((di && dj ? Math.SQRT2 : 1) * CELL) > STEEP) continue;
+      out[n] = 1;
+      queue[tail++] = n;
+    }
+  }
+  return out;
+}
+
+/** Marks every cell seen from `p` within `range`, by rays over the ground and the blocks. */
+function viewshed(w: World, p: P, range: number, into: Uint8Array, near: Uint8Array) {
+  const eye = sample(w.h, p.x, p.z) + EYE;
+  const rays = 320;
+  for (let r = 0; r < rays; r++) {
+    const a = (r / rays) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    let maxSlope = -Infinity;
+    for (let d = 4; d <= range; d += 4) {
+      const x = p.x + ca * d, z = p.z + sa * d;
+      if (x < X0 || z < Z0 || x >= X1 || z >= Z1) break;
+      const k = cellAt(x, z);
+      const top = w.h[k];
+      near[k] = 1;
+      if ((top + (w.kind[k] === BLOCK ? 0 : 1) - eye) / d >= maxSlope) into[k] = 1;
+      maxSlope = Math.max(maxSlope, (top - eye) / d);
+    }
+  }
+}
+
+/** Each region's tallest works, and the plan's own landmarks, as the points seen from afar. */
+function landmarkTops(w: World) {
+  const ids = Object.keys(w.plan.nodes);
+  const regionAt = (x: number, z: number) => REGION_OF[ids.reduce((b, id) => (Math.hypot(w.plan.nodes[id].x - x, w.plan.nodes[id].z - z) < Math.hypot(w.plan.nodes[b].x - x, w.plan.nodes[b].z - z) ? id : b))];
+  const best = new Map<string, { x: number; z: number; y: number }>();
+  for (const [x0, z0, x1, z1, , y1] of w.boxes) {
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    if ((w.plan.extras ?? []).some((e) => Math.hypot(e.to.x - x, e.to.z - z) < e.r)) continue;
+    const r = regionAt(x, z);
+    if (!best.has(r) || best.get(r)!.y < y1) best.set(r, { x, z, y: y1 });
+  }
+  const out = [...best.values()];
+  for (const p of w.plan.landmarks ?? []) {
+    let y = sample(w.ground, p.x, p.z) + 20;
+    for (const [x0, z0, x1, z1, , y1] of w.boxes) if (Math.hypot((x0 + x1) / 2 - p.x, (z0 + z1) / 2 - p.z) < 25) y = Math.max(y, y1);
+    out.push({ x: p.x, z: p.z, y });
+  }
+  // The middle's landmark, where a plan carries one: the tallest works off every region's POIs.
+  for (const e of w.plan.extras ?? []) {
+    let top = { x: e.to.x, z: e.to.z, y: -Infinity };
+    for (const [x0, z0, x1, z1, , y1] of w.boxes) if (Math.hypot((x0 + x1) / 2 - e.to.x, (z0 + z1) / 2 - e.to.z) < e.r && y1 > top.y) top = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: y1 };
+    if (top.y > -Infinity && !out.some((o) => Math.hypot(o.x - top.x, o.z - top.z) < 30)) out.push(top);
+  }
+  return out;
+}
+
+/** Whether the top of a landmark shows over the ground and blocks from an eye at `p`. */
+function sees(w: World, p: P, eye: number, t: { x: number; z: number; y: number }) {
+  const d = Math.hypot(t.x - p.x, t.z - p.z);
+  if (d > 1600) return false;
+  const top = t.y - 2;
+  for (let s = 8; s < d - 40; s += 8) {
+    const f = s / d;
+    if (w.h[cellAt(p.x + (t.x - p.x) * f, p.z + (t.z - p.z) * f)] > eye + (top - eye) * f) return false;
+  }
+  return true;
+}
+
+/**
+ * What makes the land worth exploring, measured: how much of it is walked to from the camp, how
+ * much of that no way between the POIs sees (the hidden places), how far any point is from the
+ * next thing to find, where a landmark shows, the lookouts (high ground with a drop round it), and
+ * how wide each border between two regions is open to walk across.
+ */
+function explore(w: World, paths: { path: P[] | null }[]) {
+  const reach = reached(w);
+  const seenFromWays = new Uint8Array(GW * GH);
+  const nearWays = new Uint8Array(GW * GH);
+  for (const { path } of paths) {
+    if (!path) continue;
+    let run = Infinity;
+    for (let k = 0; k < path.length; k++) {
+      run += k ? Math.hypot(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z) : 0;
+      if (run < 32) continue;
+      run = 0;
+      viewshed(w, path[k], 250, seenFromWays, nearWays);
+    }
+  }
+  let land = 0, walked = 0, hidden = 0, nearCount = 0;
+  for (let k = 0; k < GW * GH; k++) {
+    if (w.kind[k] === SEA) continue;
+    land++;
+    if (!reach[k] || w.kind[k] === BLOCK) continue;
+    walked++;
+    if (!nearWays[k]) continue;
+    nearCount++;
+    if (!seenFromWays[k]) hidden++;
+  }
+  // The rest on a 20 m grid of the ground walked to.
+  const things = [...Object.values(w.plan.nodes), ...w.plan.spots, w.plan.camp];
+  const tops = landmarkTops(w);
+  const nearest: number[] = [];
+  const marks: number[] = [];
+  let anyMark = 0, n = 0;
+  const cands: { p: P; prom: number }[] = [];
+  for (let z = Z0 + 10; z < Z1; z += 20)
+    for (let x = X0 + 10; x < X1; x += 20) {
+      const k = cellAt(x, z);
+      if (!reach[k] || w.kind[k] === BLOCK) continue;
+      const p = { x, z };
+      nearest.push(Math.min(...things.map((t) => Math.hypot(t.x - x, t.z - z))));
+      if (Math.round((x - X0 - 10) / 20) % 2 === 0 && Math.round((z - Z0 - 10) / 20) % 2 === 0) {
+        const eye = w.h[k] + EYE;
+        const c = tops.filter((t) => sees(w, p, eye, t)).length;
+        marks.push(c);
+        if (c) anyMark++;
+        n++;
+      }
+      // A lookout: no ground higher within 60 m, and 18 m and more over the lowest within 250 m.
+      // Measured on the ground between, not on roofs or in a POI's own yard.
+      const hk = w.ground[k];
+      let top = w.kind[k] === 0 && Object.values(w.plan.nodes).every((q) => Math.hypot(q.x - x, q.z - z) > 110), low = Infinity;
+      for (let a = 0; a < 16 && top; a++) {
+        const ca = Math.cos((a / 16) * Math.PI * 2), sa = Math.sin((a / 16) * Math.PI * 2);
+        for (const d of [30, 60]) if (w.ground[cellAt(x + ca * d, z + sa * d)] > hk + 0.5) top = false;
+        for (const d of [150, 250]) {
+          const q = cellAt(x + ca * d, z + sa * d);
+          if (w.kind[q] !== SEA) low = Math.min(low, w.ground[q]);
+        }
+      }
+      if (top && hk - low >= 18) cands.push({ p, prom: hk - low });
+    }
+  cands.sort((a, b) => b.prom - a.prom);
+  const lookouts: { p: P; prom: number }[] = [];
+  for (const c of cands) if (lookouts.every((l) => Math.hypot(l.p.x - c.p.x, l.p.z - c.p.z) > 200)) lookouts.push(c);
+  // The borders: cells walked to whose neighbour, also walked to, is nearest a POI of another region.
+  const ids = Object.keys(w.plan.nodes);
+  const reg = new Int8Array(GW * GH).fill(-1);
+  const order: Region[] = ["reservoir", "harbor", "city", "launch"];
+  for (let k = 0; k < GW * GH; k++) {
+    if (!reach[k] || w.kind[k] === BLOCK) continue;
+    const x = cx(k % GW), z = cz(Math.floor(k / GW));
+    let best = ids[0], bd = Infinity;
+    for (const id of ids) {
+      const d = Math.hypot(w.plan.nodes[id].x - x, w.plan.nodes[id].z - z);
+      if (d < bd) [best, bd] = [id, d];
+    }
+    reg[k] = order.indexOf(REGION_OF[best]);
+  }
+  const border = new Map<string, number>();
+  for (let j = 0; j + 1 < GH; j++)
+    for (let i = 0; i + 1 < GW; i++) {
+      const k = idx(i, j);
+      if (reg[k] < 0) continue;
+      for (const n of [idx(i + 1, j), idx(i, j + 1)]) {
+        if (reg[n] < 0 || reg[n] === reg[k]) continue;
+        const key = [order[reg[k]], order[reg[n]]].sort().join("|");
+        border.set(key, (border.get(key) ?? 0) + CELL);
+      }
+    }
+  // Reveals: walking each way, the POIs and spots that come into sight for the first time.
+  const reveals: number[] = [];
+  let dry = 0;
+  for (const { path } of paths) {
+    if (!path || path.length < 2) continue;
+    const shown = new Set<number>();
+    things.forEach((t, n) => Math.hypot(t.x - path[0].x, t.z - path[0].z) < 120 && shown.add(n));
+    let len = 0, run = Infinity, count = 0, since = 0;
+    for (let k = 1; k < path.length; k++) {
+      const step = Math.hypot(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z);
+      len += step;
+      since += step;
+      run += step;
+      if (run < 16) continue;
+      run = 0;
+      const p = path[k], eye = sample(w.h, p.x, p.z) + EYE;
+      things.forEach((t, n) => {
+        if (shown.has(n) || Math.hypot(t.x - p.x, t.z - p.z) > 450) return;
+        if (!sees(w, p, eye, { x: t.x, z: t.z, y: sample(w.ground, t.x, t.z) + 8 })) return;
+        shown.add(n);
+        count++;
+        dry = Math.max(dry, since);
+        since = 0;
+      });
+    }
+    dry = Math.max(dry, since);
+    if (len > 150) reveals.push((count / len) * 1000);
+  }
+  reveals.sort((a, b) => a - b);
+  nearest.sort((a, b) => a - b);
+  marks.sort((a, b) => a - b);
+  const q = (a: number[], t: number) => a[Math.min(a.length - 1, Math.floor(a.length * t))];
+  return {
+    walked: walked / land,
+    hidden: hidden / (nearCount || 1),
+    hiddenMask: (k: number) => reach[k] && w.kind[k] !== BLOCK && nearWays[k] && !seenFromWays[k],
+    spots: w.plan.spots.length,
+    spotsPerKm2: w.plan.spots.length / ((land * CELL * CELL) / 1e6),
+    nextMid: q(nearest, 0.5),
+    nextFar: q(nearest, 0.9),
+    tops,
+    markShare: anyMark / (n || 1),
+    marksMid: q(marks, 0.5),
+    lookouts,
+    revealsPerKm: q(reveals, 0.5),
+    dry,
+    border: [...border.entries()].map(([k, v]) => ({ pair: k.split("|") as Region[], m: v })).sort((a, b) => b.m - a.m),
   };
 }
 
@@ -763,9 +1083,21 @@ async function overlay(w: World, m: ReturnType<typeof measure>, base: Buffer) {
     svg.push(`<polyline points="${pts}" fill="none" stroke="#222" stroke-opacity="0.35" stroke-width="${p.cross ? 7 : 6}" stroke-linejoin="round"/>`);
     svg.push(`<polyline points="${pts}" fill="none" stroke="${p.cross ? "#ff7a1a" : "#ffd84a"}" stroke-width="${p.cross ? 4 : 3}" stroke-linejoin="round"/>`);
   }
-  for (const p of w.passes) {
-    const [x, y] = px(p);
-    svg.push(`<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#222" stroke-width="2.5"/>`);
+  for (const l of m.ex.lookouts) {
+    const [x, y] = px(l.p);
+    svg.push(`<path d="M${x} ${y - 11} L${x + 10} ${y + 7} L${x - 10} ${y + 7} Z" fill="#fff" stroke="#222" stroke-width="2"/>`);
+  }
+  for (const sp of w.plan.spots) {
+    const [x, y] = px(sp);
+    svg.push(`<rect x="${x - 6}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${x} ${y})" fill="#17c3b2" stroke="#fff" stroke-width="2"/>`);
+  }
+  for (const t of m.ex.tops) {
+    const [x, y] = px(t);
+    const star = Array.from({ length: 10 }, (_, k) => {
+      const a = (k / 10) * Math.PI * 2 - Math.PI / 2, r = k % 2 ? 7 : 16;
+      return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`;
+    }).join(" ");
+    svg.push(`<polygon points="${star}" fill="#ff5ab4" stroke="#fff" stroke-width="2"/>`);
   }
   for (const [region, at] of Object.entries(w.plan.regionLabel)) {
     const [x, y] = px(at);
@@ -776,16 +1108,13 @@ async function overlay(w: World, m: ReturnType<typeof measure>, base: Buffer) {
     svg.push(`<circle cx="${x}" cy="${y}" r="9" fill="${TIER_COLOUR[TIER[id]]}" stroke="#fff" stroke-width="2.5"/>`);
     svg.push(`<text x="${x + 13}" y="${y + 6}" font-size="17" font-weight="700" fill="#111" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(NAME[id])}</text>`);
   }
-  const [bx, by] = px(w.plan.boss);
-  svg.push(`<circle cx="${bx}" cy="${by}" r="13" fill="#9b3fc0" stroke="#fff" stroke-width="3"/>`);
-  svg.push(`<text x="${bx + 17}" y="${by + 6}" font-size="17" font-weight="700" fill="#111" stroke="#fff" stroke-width="4" paint-order="stroke">ボス</text>`);
   const [cxp, cyp] = px(w.plan.camp);
   svg.push(`<circle cx="${cxp}" cy="${cyp}" r="11" fill="#fff" stroke="#1f6fd1" stroke-width="5"/>`);
   svg.push(`<text x="${cxp + 16}" y="${cyp + 6}" font-size="17" font-weight="700" fill="#111" stroke="#fff" stroke-width="4" paint-order="stroke">野営地</text>`);
   const Wp = GW * S, Hp = GH * S;
   svg.push(`<rect x="16" y="16" width="${36 + w.plan.title.length * 24}" height="44" rx="6" fill="#fff" fill-opacity="0.9"/><text x="30" y="47" font-size="24" font-weight="700" fill="#111">${esc(w.plan.title)}</text>`);
-  const legend: [string, string][] = [["#3cb371", "段0"], ["#4aa3df", "段1"], ["#f0a030", "段2"], ["#e04848", "段3"], ["#ffd84a", "地域の中の道（歩ける道を探した線）"], ["#ff7a1a", "地域をまたぐ道"], ["#fff", "峠"], ["#7a6e62", "越えられない崖（45°より急）"], ["#ececf0", "建物の箱（グレーボックス）"]];
-  svg.push(`<rect x="16" y="${Hp - 24 - legend.length * 24}" width="330" height="${legend.length * 24 + 12}" rx="6" fill="#fff" fill-opacity="0.9"/>`);
+  const legend: [string, string][] = [["#3cb371", "段0"], ["#4aa3df", "段1"], ["#f0a030", "段2"], ["#e04848", "段3"], ["#ffd84a", "地域の中の道（歩ける道を探した線）"], ["#ff7a1a", "地域をまたぐ道"], ["#ff5ab4", "遠くから見える目印（地域でいちばん高い建物など）"], ["#17c3b2", "寄り道の見つけ物（小さな廃墟）"], ["#fff", "見晴らし（周りより18 m 以上高い）"], ["#b45cff", "道から250 m 以内なのに、どの道からも見えない地面"], ["#7a6e62", "越えられない崖（45°より急）"], ["#ececf0", "建物の箱（グレーボックス）"]];
+  svg.push(`<rect x="16" y="${Hp - 24 - legend.length * 24}" width="420" height="${legend.length * 24 + 12}" rx="6" fill="#fff" fill-opacity="0.9"/>`);
   legend.forEach(([c, t], n) => {
     const y = Hp - 18 - (legend.length - n) * 24 + 12;
     svg.push(`<rect x="28" y="${y - 12}" width="16" height="14" fill="${c}" stroke="#333" stroke-width="1"/><text x="54" y="${y}" font-size="15" fill="#111">${t}</text>`);
@@ -794,7 +1123,11 @@ async function overlay(w: World, m: ReturnType<typeof measure>, base: Buffer) {
   svg.push(`<rect x="${Wp - bar - 40}" y="${Hp - 52}" width="${bar + 24}" height="36" rx="6" fill="#fff" fill-opacity="0.9"/><line x1="${Wp - bar - 28}" y1="${Hp - 26}" x2="${Wp - 28}" y2="${Hp - 26}" stroke="#111" stroke-width="3"/><text x="${Wp - bar / 2 - 28}" y="${Hp - 32}" font-size="14" text-anchor="middle" fill="#111">250 m</text>`);
   svg.push(`<text x="${Wp - 40}" y="54" font-size="26" font-weight="700" text-anchor="middle" fill="#111" stroke="#fff" stroke-width="4" paint-order="stroke">北↑</text>`);
   const over = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Wp}" height="${Hp}" font-family="Noto Sans CJK JP">${svg.join("")}</svg>`);
-  await sharp(base).resize(Wp, Hp).composite([{ input: over }]).jpeg({ quality: 84 }).toFile(`${OUT}/${w.plan.id}-top.jpg`);
+  // The ground no way sees, tinted over the ground before the marks.
+  const tint = Buffer.alloc(GW * GH * 4);
+  for (let k = 0; k < GW * GH; k++) if (m.ex.hiddenMask(k)) tint.set([180, 92, 255, 110], k * 4);
+  const hid = await sharp(tint, { raw: { width: GW, height: GH, channels: 4 } }).resize(Wp, Hp, { kernel: "nearest" }).png().toBuffer();
+  await sharp(base).resize(Wp, Hp).composite([{ input: hid }, { input: over }]).jpeg({ quality: 84 }).toFile(`${OUT}/${w.plan.id}-top.jpg`);
 }
 
 /**
@@ -953,7 +1286,7 @@ async function renderer() {
       const order: Region[] = ["reservoir", "harbor", "city", "launch"];
       for (let j = 0; j < GH; j += 1)
         for (let i = 0; i < GW; i++) {
-          let best = 0, bd = Math.hypot(w.plan.boss.x - cx(i), w.plan.boss.z - cz(j)) - 60;
+          let best = 0, bd = Infinity;
           let reg = 4;
           for (let n = 0; n < ids.length; n++) {
             const d = Math.hypot(w.plan.nodes[ids[n]].x - cx(i), w.plan.nodes[ids[n]].z - cz(j));
@@ -993,23 +1326,57 @@ function views(w: World, m: ReturnType<typeof measure>) {
   };
   const out: { name: string; at: P; to: P; label: string; up?: number; pitch: number }[] = [];
   out.push({ name: "camp", at: toward(w.plan.camp, n.supply, 40), to: n.supply, label: "野営地の門から補給所へ", pitch: 1 });
-  const first = m.paths.find((p) => p.cross && REGION_OF[p.a] === "reservoir" && p.path) ?? m.paths.find((p) => p.cross && p.path);
+  // On the way out of the reservoir toward the harbor (or the first way out of it), at the border
+  // between the two regions, looking along the way.
+  const first = m.paths.find((p) => p.cross && REGION_OF[p.a] === "reservoir" && REGION_OF[p.b] === "harbor" && p.path) ?? m.paths.find((p) => p.cross && REGION_OF[p.a] === "reservoir" && p.path) ?? m.paths.find((p) => p.cross && p.path);
   if (first?.path) {
     const path = first.path;
-    let k = Math.floor(path.length * 0.5);
-    if (w.passes.length) {
-      const pass = w.passes.reduce((b, p) => (lineDist(p, path) < lineDist(b, path) ? p : b));
-      for (let q = 0; q < path.length; q++) if (Math.hypot(path[q].x - pass.x, path[q].z - pass.z) < Math.hypot(path[k].x - pass.x, path[k].z - pass.z)) k = q;
+    const a = n[first.a], b = n[first.b];
+    let k = 0;
+    for (let q = 0; q < path.length; q++) {
+      const da = Math.hypot(path[q].x - a.x, path[q].z - a.z), db = Math.hypot(path[q].x - b.x, path[q].z - b.z);
+      const dk = Math.abs(Math.hypot(path[k].x - a.x, path[k].z - a.z) - Math.hypot(path[k].x - b.x, path[k].z - b.z));
+      if (Math.abs(da - db) < dk) k = q;
     }
-    let back = k;
-    while (back > 0 && pathLen(path.slice(back, k + 1)) < 120) back--;
-    out.push({ name: "pass", at: path[back], to: path[Math.min(path.length - 1, k + 4)], label: `${NAME[first.a]}から${NAME[first.b]}へ、${w.passes.length ? "峠" : "地域の境"}の手前`, pitch: 2 });
+    let ahead = k;
+    while (ahead < path.length - 1 && pathLen(path.slice(k, ahead + 1)) < 160) ahead++;
+    out.push({ name: "cross", at: path[k], to: path[ahead], label: `${NAME[first.a]}から${NAME[first.b]}へ、地域の境で`, pitch: 0 });
   }
+  // From above the reservoir, toward the middle of the island.
   const home = ["supply", "quarry", "relay", "station", "waterworks"].map((id) => n[id]);
   const mid = { x: home.reduce((s, p) => s + p.x, 0) / 5, z: home.reduce((s, p) => s + p.z, 0) / 5 };
   const centre = { x: Object.values(n).reduce((s, p) => s + p.x, 0) / 21, z: Object.values(n).reduce((s, p) => s + p.z, 0) / 21 };
   const from = toward(mid, centre, -330);
   out.push({ name: "air", at: from, to: centre, label: "ダム湖の上空 180 m から島の真ん中へ", up: 180, pitch: -16 });
+  // From a lookout, over the drop: of the five highest, the way whose ground 70 to 110 m off lies lowest,
+  // with nothing built in the first 90 m of it.
+  const clear = (p: P, to: P) => {
+    const near = w.boxes.filter(([x0, z0, x1, z1]) => x1 > p.x - 100 && x0 < p.x + 100 && z1 > p.z - 100 && z0 < p.z + 100);
+    for (let d = 0; d <= 90; d += 2) {
+      const q = toward(p, to, d);
+      const y = sample(w.ground, q.x, q.z) + EYE;
+      if (near.some(([x0, z0, x1, z1, y0, y1]) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1 && y1 > y && y0 < y + 40)) return false;
+    }
+    return true;
+  };
+  let best: { at: P; to: P; prom: number; drop: number } | null = null;
+  for (const l of m.ex.lookouts.slice(0, 5))
+    for (let a = 0; a < 16; a++) {
+      const dir = { x: Math.cos((a / 16) * Math.PI * 2), z: Math.sin((a / 16) * Math.PI * 2) };
+      // Stand at the brink: the last spot before the ground falls away.
+      const top = sample(w.ground, l.p.x, l.p.z);
+      let edge = 16;
+      while (edge < 100 && sample(w.ground, l.p.x + dir.x * (edge + 8), l.p.z + dir.z * (edge + 8)) > top - 4) edge += 4;
+      const at = { x: l.p.x + dir.x * edge, z: l.p.z + dir.z * edge };
+      const to = { x: l.p.x + dir.x * 400, z: l.p.z + dir.z * 400 };
+      const far = [70, 110].map((d) => cellAt(l.p.x + dir.x * d, l.p.z + dir.z * d));
+      // Over the land, not out to sea.
+      const inland = [200, 300, 400].every((d) => w.kind[cellAt(l.p.x + dir.x * d, l.p.z + dir.z * d)] !== SEA);
+      if (!inland || far.some((c) => w.kind[c] === SEA) || !clear(at, to)) continue;
+      const drop = sample(w.ground, l.p.x, l.p.z) - Math.min(...far.map((c) => w.ground[c]));
+      if (!best || drop > best.drop) best = { at, to, prom: l.prom, drop };
+    }
+  if (best) out.push({ name: "look", at: best.at, to: best.to, label: `見晴らし（周りより${Math.round(best.prom)} m 高い）から`, pitch: -5 });
   return out;
 }
 
@@ -1019,33 +1386,41 @@ async function main() {
   const now = await nowWorld();
   const plans: (() => Promise<World>)[] = [];
   if (!want.length || want.includes("now")) plans.push(async () => now);
-  for (const p of [planA, planB, planC]) if (!want.length || want.includes(p.id)) plans.push(async () => build(p, now));
-  const r = await renderer();
+  for (const p of PLANS) if (!want.length || want.includes(p.id)) plans.push(async () => build(p, now));
+  // MEASURE_ONLY=1 prints the numbers without drawing (seconds instead of a minute).
+  const draw = !process.env.MEASURE_ONLY;
+  const r = draw ? await renderer() : null;
   for (const make of plans) {
     const w = await make();
     const m = measure(w);
-    await r.load(w);
-    await overlay(w, m, await r.shot({ top: true, w: GW * TOP_SCALE * 2, h: GH * TOP_SCALE * 2 }));
-    for (const { name, at, to, label, up, pitch } of views(w, m)) {
+    if (r) await r.load(w);
+    if (r) await overlay(w, m, await r.shot({ top: true, w: GW * TOP_SCALE * 2, h: GH * TOP_SCALE * 2 }));
+    for (const { name, at, to, label, up, pitch } of r ? views(w, m) : []) {
       const eye = up ? Math.max(0, sample(w.ground, at.x, at.z)) + up : sample(w.ground, at.x, at.z) + EYE;
       const d = Math.hypot(to.x - at.x, to.z - at.z);
-      const png = await r.shot({ w: 1920, h: 1080, x: at.x, y: eye, z: at.z, tx: to.x, ty: eye + Math.tan((pitch * Math.PI) / 180) * d, tz: to.z });
+      const png = await r!.shot({ w: 1920, h: 1080, x: at.x, y: eye, z: at.z, tx: to.x, ty: eye + Math.tan((pitch * Math.PI) / 180) * d, tz: to.z });
       const tag = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" font-family="Noto Sans CJK JP"><rect x="12" y="12" width="${16 + label.length * 19}" height="36" rx="5" fill="#000" fill-opacity="0.55"/><text x="22" y="37" font-size="19" fill="#fff">${label}</text><line x1="474" y1="270" x2="486" y2="270" stroke="#fff" stroke-width="2"/><line x1="480" y1="264" x2="480" y2="276" stroke="#fff" stroke-width="2"/></svg>`);
       await sharp(png).resize(960, 540).composite([{ input: tag }]).jpeg({ quality: 86 }).toFile(`${OUT}/${w.plan.id}-${name}.jpg`);
     }
     console.log(`\n== ${w.plan.title}`);
     console.log(`陸 ${m.area.toFixed(2)} km² / 高さ ${m.range[0].toFixed(0)}〜${m.range[1].toFixed(0)} m / 拠点の間の地面の起伏（120 m 四方、真ん中）${m.relief.toFixed(1)} m`);
     console.log(`見通し（拠点の間の地面に立って、250 m 以内で見える地面の割合、真ん中）${(m.sight * 100).toFixed(0)}%`);
-    console.log(`拠点の間（直線、真ん中）${m.linkMid.toFixed(0)} m / 歩いて 400 m を超える道 ${m.long} 本 / ${m.links} / 歩く道÷直線 真ん中 ${m.ratioMid.toFixed(2)}・最大 ${m.ratioMax.toFixed(2)} / 歩けない道 ${m.unreached}`);
+    console.log(`拠点の間（直線、真ん中）${m.linkMid.toFixed(0)} m / 歩いて 400 m を超える道 ${m.long} 本 / ${m.links} / 歩く道÷直線 真ん中 ${m.ratioMid.toFixed(2)}・最大 ${m.ratioMax.toFixed(2)} / 歩けない道 ${m.unreached}${m.unreached ? `（${m.unreachedNames.join("、")}）` : ""}`);
     console.log(`地域をまたぐ道 ${m.cross.length} 本（真ん中 ${m.crossMid.toFixed(0)} m）: ${m.cross.join("、")}`);
+    const ex = m.ex;
+    console.log(`歩いて行ける陸 ${(ex.walked * 100).toFixed(0)}% / 道から250 m 以内で、どの道からも見えない地面 ${(ex.hidden * 100).toFixed(0)}%`);
+    console.log(`寄り道の見つけ物 ${ex.spots} か所（${ex.spotsPerKm2.toFixed(1)} / km²）/ 次の見つけ物まで 真ん中 ${ex.nextMid.toFixed(0)} m・遠い1割 ${ex.nextFar.toFixed(0)} m`);
+    console.log(`道を歩いて新しく見えてくる物 1 km あたり ${ex.revealsPerKm.toFixed(1)} / 何も見えてこない最長 ${ex.dry.toFixed(0)} m`);
+    console.log(`目印 ${ex.tops.length} / 目印が1つ以上見える地面 ${(ex.markShare * 100).toFixed(0)}%（見える数 真ん中 ${ex.marksMid}）/ 見晴らし ${ex.lookouts.length} か所`);
+    console.log(`地域の境の歩いて渡れる幅: ${ex.border.map((b) => `${REGION_NAME[b.pair[0]]}↔${REGION_NAME[b.pair[1]]} ${Math.round(b.m)} m`).join("、")}`);
     console.log(`開く順: ${w.plan.order}`);
   }
-  await r.close();
+  await r?.close();
   // The four side by side for each shot, as the doc shows them.
   if (want.length) return;
-  for (const v of ["top", "camp", "pass", "air"]) {
+  for (const v of ["top", "camp", "cross", "air", "look"]) {
     const [w, hgt] = v === "top" ? [GW, GH] : [960, 540];
-    const tiles = await Promise.all(["now", "a", "b", "c"].map((id) => sharp(`${OUT}/${id}-${v}.jpg`).resize(w, hgt).toBuffer()));
+    const tiles = await Promise.all(["now", ...PLANS.map((p) => p.id)].map((id) => sharp(`${OUT}/${id}-${v}.jpg`).resize(w, hgt).toBuffer()));
     await sharp({ create: { width: w * 2, height: hgt * 2, channels: 3, background: "#000" } })
       .composite(tiles.map((input, n) => ({ input, left: (n % 2) * w, top: Math.floor(n / 2) * hgt })))
       .jpeg({ quality: 82 })
