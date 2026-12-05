@@ -1,16 +1,14 @@
 /*
- * 信号所（Signal Station）パネルの上の部分（`#hub-exped`）: トロフィーと、その日の島の守り。
- * 開くたびに自分の島をサーバーと同期し、届いた知らせを hub へ渡す。攻める相手はここでは探さない:
+ * 信号所（Signal Station）パネルの上の部分（`#hub-exped`）: 自分の島とサーバーの同期。
+ * 開くたびに同期し、届いた知らせを hub へ渡す。見えるのは同期に失敗したときの一行だけ
+ * （トロフィーとその日の島の守りは野営地の帯に出る）。攻める相手はここでは探さない:
  * 出撃地図の輪とレイド中の核（sim/jump.ts）、攻められた記録の「やり返す」から行く。
  */
-import { cachedLeague, syncOwn, takeReport, takeSync } from "../island-net";
-import { periodOf } from "../meta/leagues";
+import { syncOwn, takeReport, takeSync } from "../island-net";
 import type { IslandLogEntry } from "../meta/island-sync";
 import { errorText } from "../meta/island-errors";
 import { type Profile } from "../meta/profile";
-import { lostTodayLine, shieldLine, trophyHead } from "./copy";
 import { lockIcon } from "./icons";
-import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -77,32 +75,9 @@ export class SignalPanel {
     if (el) el.innerHTML = this.html();
   }
 
-  /** The section as HTML. */
+  /** The section as HTML: only a failed sync shows (with a retry), since the league under it says when there is no server or it is asking, and the camp's own line carries the trophies and the day's guard. */
   html(): string {
-    const p = this.get();
     const c = this.conn;
-    // Trophy is the signal station's primary ranking readout: large number first.
-    const tropN = p.trophies ?? 0;
-    const trop = `<div class="exp-trophy"><small>${trophyHead(tropN, cachedLeague(periodOf(Date.now()).n))}</small><b>${tropN}</b></div>`;
-    // 作り順③: island shield / loss cap under the trophy (protected state + remaining time).
-    const now = Date.now();
-    const remain = shieldRemainingMs(p.outerGuard, now);
-    const guard = guardOn(p.outerGuard, now);
-    const shield =
-      remain > 0
-        ? `<p class="exp-shield">${esc(shieldLine(remain))}</p>`
-        : guard.lost > 0
-          ? `<p class="exp-shield">${esc(lostTodayLine(guard.lost, OUTER_GUARD.lossCap))}</p>`
-          : "";
-    // With no island server, or a failure, one line says so; connected, nothing more is needed here.
-    const line =
-      c.t === "wait"
-        ? `<p class="exp-wait">…</p>`
-        : c.t === "none"
-          ? `<p class="lock-note">${lockIcon()}${errorText("no-island-server")}</p>`
-          : c.t === "error"
-            ? `<p class="lock-note">${lockIcon()}${esc(errorText(c.error))}<button type="button" data-act="exp-retry">もう一度</button></p>`
-            : "";
-    return `<div class="mod open up-card exp-card">${trop}${shield}${line ? `<div class="mod-body"><div class="exp-foot">${line}</div></div>` : ""}</div>`;
+    return c.t === "error" ? `<p class="lock-note">${lockIcon()}${esc(errorText(c.error))}<button type="button" data-act="exp-retry">もう一度</button></p>` : "";
   }
 }

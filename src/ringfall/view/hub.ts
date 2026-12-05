@@ -429,6 +429,8 @@ export class Hub {
   private sellConfirm = "";
   /** Whether the factory's ladder of every level is unfolded. */
   private factoryLadder = false;
+  /** The factory's tab: its level (what it makes, the next level) or 守り (where its pieces stand on each holding). */
+  private factoryTab: "level" | "defence" = "level";
   /** Valuable whose どこで取れる guide is open in a cost row (null = none). */
   private sourceKind: ValuableKind | null = null;
   /** The workshop's chip pressed for where its valuable is found: the module's card it stands on, and the kind. */
@@ -449,7 +451,7 @@ export class Hub {
   private exped: SignalPanel;
   /** The signal station's league (`#hub-league`). */
   private league: LeaguePanel;
-  /** The signal station's 守り: how each holding's defence is laid out (`#hub-defence`). */
+  /** The factory's 守り: how each holding's defence is laid out (`#hub-defence`). */
   private defence: DefencePanel;
   /** The island's news from the server (its log), as lines for the signal station, and whether it has shown them. */
   private news: IslandLogEntry[] = [];
@@ -789,6 +791,9 @@ export class Hub {
         this.keepPicks(next);
         sfx.deliver();
       }
+    } else if (act === "fac-tab") {
+      this.factoryTab = arg === "defence" ? "defence" : "level";
+      sfx.tab();
     } else if (act === "factory-ladder") {
       this.factoryLadder = !this.factoryLadder;
       sfx.click();
@@ -1122,6 +1127,10 @@ export class Hub {
    */
   private factoryPanel(): string {
     const p = this.profile;
+    // Two tabs: the factory's level, and 守り (the pieces it makes, laid out on each holding).
+    const tab = (id: "level" | "defence", label: string) => `<button type="button" role="tab" data-act="fac-tab" data-arg="${id}" class="${this.factoryTab === id ? "on" : ""}">${label}</button>`;
+    const tabs = `<div class="fac-tabs" role="tablist">${tab("level", `${factoryIcon("currentColor")}${TERM.factory} Lv${p.factory}`)}${tab("defence", TERM.defence)}</div>`;
+    if (this.factoryTab === "defence") return `${tabs}<div id="hub-defence">${this.defence.html()}</div>`;
     const lv = p.factory;
     const next = nextFactory(p);
     const levels = FACTORY.levels.map((_, n) => this.factoryGauges(n));
@@ -1136,6 +1145,7 @@ export class Hub {
     const cost = next ? this.cost(next.items, next.cash, `<button type="button" data-act="factory" ${canBuildFactory(p) ? "" : "disabled"}>Lv${lv + 1} · ${TERM.raiseLevel}</button>`) : "";
     const fold = `<button type="button" class="fac-fold${this.factoryLadder ? " open" : ""}" data-act="factory-ladder">${this.factoryLadder ? TERM.closeLevels : TERM.allLevels}</button>`;
     return (
+      tabs +
       `<div class="mod open up-card factory-card"><div class="mod-head"><strong>${factoryIcon()}${TERM.factory}</strong><span class="pips">${pips}</span><b>Lv${lv}${next ? "" : " MAX"}</b></div>` +
       `<div class="mod-body"><h4 class="fac-sub">今の${TERM.factory}</h4>${now}${nodes}` +
       `<h4 class="fac-sub">${next ? TERM.nextLevel : TERM.lastLevel}</h4>${gain}${cost}` +
@@ -1144,16 +1154,17 @@ export class Hub {
   }
 
   /**
-   * The signal station's panel (信号所): トロフィーとその日の守り、リーグ、攻められた記録、島の知らせの控え.
-   * The top section draws itself (`#hub-exped`); under it the records and one 島の知らせ list.
+   * The signal station's panel (信号所): the other players. The league, 攻められた記録 and the 島の知らせ kept.
+   * The top section (`#hub-exped`) is the island's sync, and shows only when it failed; the trophies and the
+   * day's guard stand on the camp's own line.
    */
   private signalPanel(): string {
-    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-defence">${this.defence.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
+    return `<div id="hub-exped">${this.exped.html()}</div><div id="hub-league">${this.league.html()}</div><div id="hub-attacks">${this.attacksList()}</div><div id="hub-signal-news">${this.signalNews()}</div>`;
   }
 
-  /** The signal station's 守り drawn again, its small map with it. */
+  /** The factory's 守り drawn again, its small map with it. */
   private paintDefence() {
-    const el = this.station === "signal" ? document.getElementById("hub-defence") : null;
+    const el = this.station === "factory" && this.factoryTab === "defence" ? document.getElementById("hub-defence") : null;
     if (!el) return;
     el.innerHTML = this.defence.html();
     this.defence.draw(el);
@@ -1392,8 +1403,8 @@ export class Hub {
             ? TERM.otherPlayers
             : TERM.loadout;
     $("hub-side-title").textContent = sideTitle;
-    // The workshop is one column under its own name: the side's heading would say it twice.
-    $("hub-side-title").hidden = st === "workshop";
+    // The workshop is one column under its own name, and the factory's tabs head its column: the side's heading would say it twice.
+    $("hub-side-title").hidden = st === "workshop" || st === "factory";
     // Narrow tabs: 倉庫 / 右列の見出し。One-column stations hide the tab bar.
     const twoCol = panel.stash;
     $("hub-tabs").hidden = !twoCol;
@@ -1403,8 +1414,11 @@ export class Hub {
     $("hub-stash-title").textContent = stashTitle;
     $("hub-stash-title").hidden = !shop;
     $("hub-tab-side").textContent = sideTitle;
-    if (st === "factory") $("hub-side").innerHTML = this.factoryPanel();
-    else if (st === "signal") {
+    if (st === "factory") {
+      $("hub-side").innerHTML = this.factoryPanel();
+      const el = document.getElementById("hub-defence");
+      if (el) this.defence.draw(el);
+    } else if (st === "signal") {
       // A name being typed in the league is never redrawn (an input method's conversion would end): the rest is, part by part.
       if (this.league.typing()) {
         const part = (id: string, html: string) => {
@@ -1415,12 +1429,7 @@ export class Hub {
         part("hub-attacks", this.attacksList());
         part("hub-signal-news", this.signalNews());
         this.league.paint();
-        this.paintDefence();
-      } else {
-        $("hub-side").innerHTML = this.signalPanel();
-        const el = document.getElementById("hub-defence");
-        if (el) this.defence.draw(el);
-      }
+      } else $("hub-side").innerHTML = this.signalPanel();
     }
     else if (st === "workshop") {
       // 倉庫を含む隠れ家設備は作業場の一覧で上げる.

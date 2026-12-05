@@ -1,5 +1,5 @@
 /*
- * 守り on the signal station (docs/ringfall/defence-layout.md): the owner lays out a holding's
+ * 守り, the factory's second tab (docs/ringfall/defence-layout.md), where its pieces stand: the owner lays out a holding's
  * defence. A chip for each holding that can be attacked (those not held shut), a small map of the
  * chosen one with its places as numbered rings, a row of the places (what each is and what stands
  * there), and the factory's pieces with how many are left to place. A press on a place picks it; a
@@ -105,7 +105,8 @@ export class DefencePanel {
 
   /** The section as HTML. */
   html(): string {
-    const head = `<h3 class="hub-sub">${TERM.defence}</h3>`;
+    // The factory's 守り tab heads it: no heading of its own.
+    const head = "";
     const id = this.shown();
     const held = new Set(this.held());
     // Every holding that can be attacked: held ones to pick, the rest shut.
