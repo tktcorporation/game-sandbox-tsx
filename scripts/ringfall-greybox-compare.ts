@@ -801,6 +801,7 @@ interface Grid {
   g: Float32Array;
   top: Float32Array;
   hard: Float32Array;
+  tall: Float32Array;
   sea: Uint8Array;
   roof: Uint8Array;
   built: Uint8Array;
@@ -822,7 +823,9 @@ function grid(t: Tile): Grid {
       } else g[k] = t.ground(wx(i), wx(j));
     }
   const top = g.slice(),
-    hard = g.slice();
+    hard = g.slice(),
+    // The top of what is built here, floors and roofs above the ground included: a building's height.
+    tall = g.slice();
   const roof = new Uint8Array(N * N),
     built = new Uint8Array(N * N);
   for (const [x0, z0, x1, z1, y0, y1, what] of t.boxes) {
@@ -846,6 +849,7 @@ function grid(t: Tile): Grid {
         } else if (thick && centre && what === 0 && y0 > g[k] + EYE)
           roof[k] = 1;
         if (thick && centre && what === 0 && y1 > g[k] + 3) built[k] = 1;
+        if (what === 0) tall[k] = Math.max(tall[k], y1);
       }
   }
   const slope = new Float32Array(N * N);
@@ -861,7 +865,7 @@ function grid(t: Tile): Grid {
       open[k] =
         !sea[k] && top[k] <= g[k] + 0.6 && !roof[k] && slope[k] <= 1 ? 1 : 0;
     }
-  return { t, g, top, hard, sea, roof, built, open, slope };
+  return { t, g, top, hard, tall, sea, roof, built, open, slope };
 }
 
 /** How far a person standing at `k` sees a person standing, along one bearing, before one is hidden. */
@@ -952,7 +956,7 @@ function measure(G: Grid) {
     while (stack.length) {
       const q = stack.pop()!;
       cells++;
-      top = Math.max(top, G.top[q] - G.g[q]);
+      top = Math.max(top, G.tall[q] - G.g[q]);
       const qi = q % N,
         qj = (q - qi) / N;
       for (let b = -1; b <= 1; b++)
