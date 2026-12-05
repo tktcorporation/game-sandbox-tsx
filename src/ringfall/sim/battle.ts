@@ -915,10 +915,12 @@ function march(s: State, b: Battle, dt: number) {
     if (plan) Object.assign(q, { from: q.to, to: plan.to, d: 0, task: "attack" });
   }
   // One squad holds a node nobody comes at; the others there go on to take the next.
+  // The player's go on only from their ground (`groundNodes()`): a node not rooted, or cut off from the camp, grows no front.
+  const ground = groundNodes(s.nodes, s.rooting);
   NODES.forEach((_, i) => {
     const side = sideOf(s.nodes[i]);
     // Another player's squads came for this node only: they all stay.
-    if (side === 3 || b.squads.some((q) => q.side !== side && attacking(q, i))) return;
+    if (side === 3 || (side === 0 && !ground[i]) || b.squads.some((q) => q.side !== side && attacking(q, i))) return;
     const spare = b.squads.filter((q) => q.squad < 0 && q.side === side && q.to === i && q.task === "hold").slice(1);
     for (const q of spare) {
       const plan = attackFrom(s, b, side, [i]);
