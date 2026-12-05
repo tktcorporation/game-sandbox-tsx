@@ -167,6 +167,8 @@ export interface World {
   kind: Uint8Array;
   /** Blocks standing clear of the ground (a girder overhead), walked under but seen against: each cell's spans, bottom then top. */
   over: Map<number, number[]>;
+  /** Fences: they stop a walker (a way crosses one only at a gate) but neither cover nor sight. */
+  fences: Bx[];
   links: { a: string; b: string; cross: boolean }[];
   /** Where each node is walked to: its core, moved with the POI it stands in. */
   cores: Record<string, P>;
@@ -502,9 +504,10 @@ export function build(plan: Plan, src: World): World {
   // Today's POIs carried over whole, ground and buildings, each moved to its place in the plan and
   // lifted to the plan's ground there (as an area's frame is moved in areas.ts), and the extras.
   const boxes: Bx[] = [];
+  const fences: Bx[] = [];
   flatten(h, kind, plan.camp, 30);
-  for (const id of Object.keys(plan.nodes)) transplant(h, kind, boxes, src, src.plan.nodes[id], plan.nodes[id], id === "supply" ? 130 : 105);
-  for (const e of plan.extras ?? []) transplant(h, kind, boxes, src, e.from, e.to, e.r);
+  for (const id of Object.keys(plan.nodes)) transplant(h, kind, boxes, fences, src, src.plan.nodes[id], plan.nodes[id], id === "supply" ? 130 : 105);
+  for (const e of plan.extras ?? []) transplant(h, kind, boxes, fences, src, e.from, e.to, e.r);
   const ground = h.slice();
   const g = (x: number, z: number) => sample(ground, x, z);
   boxes.push(...(plan.structures?.(g) ?? []));
@@ -515,7 +518,7 @@ export function build(plan: Plan, src: World): World {
     const from = src.plan.nodes[id], to = plan.nodes[id], c = src.cores[id] ?? from;
     cores[id] = { x: c.x + to.x - from.x, z: c.z + to.z - from.z };
   }
-  return { plan, h, ground, boxes, kind, over, links, cores };
+  return { plan, h, ground, boxes, kind, over, fences, links, cores };
 }
 
 /** A spot's ruin: a few walls round a yard, now and then a lookout tower, from a hash of where it is. */
@@ -533,7 +536,7 @@ function ruins(at: P, g: (x: number, z: number) => number): Bx[] {
 }
 
 /** Carries the ground within `r` of `from` in today's world, and the boxes standing on it, to `to`. */
-function transplant(h: Float32Array, kind: Uint8Array, boxes: Bx[], src: World, from: P, to: P, r: number) {
+function transplant(h: Float32Array, kind: Uint8Array, boxes: Bx[], fences: Bx[], src: World, from: P, to: P, r: number) {
   let rim = 0, nr = 0;
   for (let a = 0; a < 48; a++) {
     const p = { x: from.x + Math.cos((a / 48) * Math.PI * 2) * r, z: from.z + Math.sin((a / 48) * Math.PI * 2) * r };
@@ -563,8 +566,9 @@ function transplant(h: Float32Array, kind: Uint8Array, boxes: Bx[], src: World, 
       if (d < r) kind[k] = PAD;
     }
   const ox = to.x - from.x, oz = to.z - from.z;
-  for (const [x0, z0, x1, z1, y0, y1] of src.boxes)
-    if (Math.hypot((x0 + x1) / 2 - from.x, (z0 + z1) / 2 - from.z) < r) boxes.push([x0 + ox, z0 + oz, x1 + ox, z1 + oz, y0 + dy, y1 + dy]);
+  for (const [list, into] of [[src.boxes, boxes], [src.fences, fences]] as const)
+    for (const [x0, z0, x1, z1, y0, y1] of list)
+      if (Math.hypot((x0 + x1) / 2 - from.x, (z0 + z1) / 2 - from.z) < r) into.push([x0 + ox, z0 + oz, x1 + ox, z1 + oz, y0 + dy, y1 + dy]);
 }
 
 /** Closes the cells a box stands on, as a wall to walk round and a top to see over. */
@@ -633,6 +637,7 @@ export async function nowWorld(): Promise<World> {
     }
   const ground = h.slice();
   const boxes: Bx[] = BOXES.filter((b) => b.kind !== "fence").map((b) => [b.x0, b.z0, b.x1, b.z1, b.y0, b.h]);
+  const fences: Bx[] = BOXES.filter((b) => b.kind === "fence").map((b) => [b.x0, b.z0, b.x1, b.z1, b.y0, b.h]);
   const over = mark(h, kind, boxes);
   const nodes: Record<string, P> = {};
   for (const p of POIS) if (p.id in NAME) nodes[p.id] = { x: p.x, z: p.z };
@@ -668,7 +673,7 @@ export async function nowWorld(): Promise<World> {
         kind[k] = 0;
         steep[k] = 0;
       }
-  return { plan, h, ground, boxes, kind, over, links, steep, cores };
+  return { plan, h, ground, boxes, kind, over, fences, links, steep, cores };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
@@ -704,7 +709,7 @@ function thinWalls(w: World) {
   let m = THIN.get(w);
   if (m) return m;
   m = new Map();
-  for (const b of w.boxes) {
+  for (const b of [...w.boxes, ...w.fences]) {
     const [x0, z0, x1, z1, y0, y1] = b;
     const thin = x1 - x0 < 1.5 || z1 - z0 < 1.5;
     if (!thin || (x1 - x0 < 1.5 && z1 - z0 < 1.5)) continue;
@@ -995,10 +1000,14 @@ function sees(w: World, p: P, eye: number, t: { x: number; z: number; y: number 
   const d = Math.hypot(t.x - p.x, t.z - p.z);
   if (d > 1600) return false;
   const top = t.y - 2;
-  for (let s = 8; s < d - 40; s += 8) {
+  // The ground is tested all the way to the target; the blocks stop 40 m short, so a landmark's
+  // own walls do not hide its top.
+  for (let s = 8; s < d - 4; s += 8) {
     const f = s / d;
     const k = cellAt(p.x + (t.x - p.x) * f, p.z + (t.z - p.z) * f);
     const y = eye + (top - eye) * f;
+    if (w.ground[k] > y) return false;
+    if (s >= d - 40) continue;
     if (w.h[k] > y) return false;
     const o = w.over.get(k);
     if (o) for (let m = 0; m < o.length; m += 2) if (o[m] <= y && y <= o[m + 1]) return false;
