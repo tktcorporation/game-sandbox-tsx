@@ -12,7 +12,7 @@
 - 地域の境を越える道は2、3本に絞る。World's Edge の割れ目は渡れる所がちょうど2か所。[EA: Season 4 map update](https://ea.com/games/apex-legends/news/season-4-map-update)
 - 近道を削って、計画して回ることに報いる。[EA: Kings Canyon 改修](https://www.ea.com/news/reforged-kings-canyon-map-update)
 - 長い見通しは大きな物で切る。Olympus は長い視線を船で塞いだ。[EA: Olympus map update](https://ea.com/games/apex-legends/news/olympus-map-update)
-- 真ん中に全員が通る一点を作らない。Kings Canyon は真ん中に人が寄り、端の拠点が空いた。Storm Point はそれを避けた。[Dot Esports](https://dotesports.com/apex-legends)
+- 真ん中に全員が通る一点を作らない。Kings Canyon は真ん中に人が寄り、端の拠点が空いた。Storm Point はそれを避けた。（Dot Esports の記事より）
 - 拠点ごとに「どう攻めるか、どう漁るか、どう守るか」が答えられること。[Game Developer: Skull Town](https://gamedeveloper.com/design/q-a-why-i-apex-legends-i-players-are-so-in-love-with-skull-town)
 - 高さは屋根と通り、尾根と谷の差で作る。[EA: E-District](https://www.ea.com/news/apex-edistrict-deep-dive)
 - 地域を順に開く前例は Arc Raiders（地図ごとに地形の種類が違い、遊んだ回数で開く）。[allthings.how](https://allthings.how/arc-raiders-maps-unlocks-timers-events-and-best-loot-spots)
