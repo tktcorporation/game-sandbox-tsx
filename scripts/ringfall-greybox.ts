@@ -880,7 +880,7 @@ function measure(w: World) {
       let lo = Infinity, hi = -Infinity;
       for (let dz = -60; dz <= 60; dz += 8)
         for (let dx = -60; dx <= 60; dx += 8) {
-          const v = sample(w.h, x + dx, z + dz);
+          const v = sample(w.ground, x + dx, z + dz);
           lo = Math.min(lo, v);
           hi = Math.max(hi, v);
         }
@@ -1515,7 +1515,7 @@ async function main() {
   }
   await r?.close();
   // The four side by side for each shot, as the doc shows them.
-  if (want.length) return;
+  if (want.length || !draw) return;
   for (const v of ["top", "camp", "cross", "air", "look"]) {
     const [w, hgt] = v === "top" ? [GW, GH] : [960, 540];
     const tiles = await Promise.all(["now", ...PLANS.map((p) => p.id)].map((id) => sharp(`${OUT}/${id}-${v}.jpg`).resize(w, hgt).toBuffer()));
