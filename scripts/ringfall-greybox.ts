@@ -29,7 +29,7 @@ const GH = (Z1 - Z0) / CELL;
 const STEEP = 1.0;
 const EYE = 1.7;
 
-type P = { x: number; z: number };
+export type P = { x: number; z: number };
 type Region = "reservoir" | "harbor" | "city" | "launch";
 const SEA = 1;
 const BLOCK = 2;
@@ -106,7 +106,7 @@ const bearing = (deg: number) => ({ x: Math.sin((deg * Math.PI) / 180), z: -Math
 
 // ---- a plan ------------------------------------------------------------------------------------
 
-interface Plan {
+export interface Plan {
   id: string;
   title: string;
   nodes: Record<string, P>;
@@ -155,8 +155,8 @@ interface Crater {
   r: number;
   d: number;
 }
-type Bx = [number, number, number, number, number, number];
-interface World {
+export type Bx = [number, number, number, number, number, number];
+export interface World {
   plan: Plan;
   /** Today's world: its cliffs exactly as the game's own `steepAt()` has them. */
   steep?: Uint8Array;
@@ -419,7 +419,7 @@ const planSteps: Plan = (() => {
   return { ...p, spots: spotsFor(p, 200, 111) };
 })();
 
-const PLANS = [planHills, planRing, planSteps];
+export const PLANS = [planHills, planRing, planSteps];
 
 // ---- building a plan's field -------------------------------------------------------------------
 
@@ -448,7 +448,7 @@ function crossLinks(plan: Plan): [string, string][] {
   return out;
 }
 
-function build(plan: Plan, src: World): World {
+export function build(plan: Plan, src: World): World {
   const h = new Float32Array(GW * GH);
   const kind = new Uint8Array(GW * GH);
   const cross = crossLinks(plan);
@@ -597,7 +597,7 @@ function flatten(h: Float32Array, kind: Uint8Array, c: P, r: number) {
     }
 }
 
-function sample(h: Float32Array, x: number, z: number) {
+export function sample(h: Float32Array, x: number, z: number) {
   const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
   const i = clamp(Math.floor(fx), 0, GW - 2), j = clamp(Math.floor(fz), 0, GH - 2);
   const tx = clamp(fx - i, 0, 1), tz = clamp(fz - j, 0, 1);
@@ -607,7 +607,7 @@ function sample(h: Float32Array, x: number, z: number) {
 
 // ---- today's world, drawn the same way ----------------------------------------------------------
 
-async function nowWorld(): Promise<World> {
+export async function nowWorld(): Promise<World> {
   const { terrainHeight, offshore, steepAt } = await import("../src/ringfall/sim/terrain");
   const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS, FRAMES, NODES } = await import("../src/ringfall/sim/map");
   const h = new Float32Array(GW * GH);
@@ -1496,4 +1496,5 @@ async function main() {
       .toFile(`${OUT}/sheet-${v}.jpg`);
   }
 }
-main();
+// Run as a script, not when another script imports its worlds (scripts/ringfall-greybox-compare.ts).
+if (process.argv[1]?.endsWith("ringfall-greybox.ts")) main();
