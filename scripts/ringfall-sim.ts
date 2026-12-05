@@ -3794,6 +3794,16 @@ function checkRooting(): string | null {
   const back = parseProfile(JSON.parse(JSON.stringify(done)));
   if (back?.roots.quarry !== T) return "rooting: a save lost its roots";
   if (Object.keys(settleRoots(done.roots, done.poiState, { ...done.poiState, quarry: { state: "foe" } }, T)).length) return "rooting: a node lost kept its roots";
+  // Lost and taken back in one raid: its time starts again at the settle.
+  const p1: Profile = { ...p0, poiState: { ...p0.poiState, quarry: { state: "own" } }, roots: { quarry: T } };
+  const again = NODES.map((n) => (n.id === "quarry" ? Infinity : 0));
+  if (settleRoots({}, p1.poiState, p1.poiState, T + hour, again).quarry !== T + hour) return "rooting: a node lost and taken back in one raid kept its old roots";
+  // A node taking root since before the raid roots during it, with the raid's clock: the front opens past it.
+  const r1 = newRun(31, starterKit(), "reservoir", { island: holds(p1), rooting: rootingLeft(p1, T + hour - 2000) });
+  if (frontNodes(r1.nodes, r1.rooting)[LO]) return "rooting: the quarry two seconds from its roots put the lodge on the front at once";
+  r1.reinforceT = 1e9;
+  for (let k = 0; k < 3 / TICK; k++) step(r1, idleInput(), false);
+  if (!frontNodes(r1.nodes, r1.rooting)[LO]) return "rooting: the quarry's roots did not come during the raid";
   const old = parseProfile({ ...JSON.parse(JSON.stringify(done)), v: 63 });
   if (!old || Object.keys(old.roots).length) return "rooting: a v63 save loaded with nodes taking root";
   return null;
