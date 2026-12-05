@@ -1442,6 +1442,7 @@ declare global {
     ringfallMove: {
       quiet: () => void;
       look: (pitch: number) => void;
+      face: (yaw: number) => void;
       hold: () => void;
       zips: () => { i: number; a: string; b: string; fixed: boolean; length: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number } }[];
       zip: (i: number, at: number) => boolean;
@@ -1802,6 +1803,9 @@ window.ringfallMove = {
   },
   look: (pitch) => {
     state.player.pitch = pitch;
+  },
+  face: (yaw) => {
+    state.player.yaw = yaw;
   },
   hold: () => {
     state.nodes = state.nodes.map(() => "own");

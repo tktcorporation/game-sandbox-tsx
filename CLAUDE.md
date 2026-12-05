@@ -10,7 +10,9 @@ between) follows `docs/ringfall/field-design.md`: the large pieces that are what
 come first and give its cover, high ground and ways (no two of the same shape in one place unless a
 row means something), loose cover is the place's own objects rather than the same crates and
 containers everywhere, and one silhouette stands out; `.claude/skills/ringfall-field` is the
-procedure and `npm run variety:ringfall` measures it. A new page needs an entry in
+procedure and `npm run variety:ringfall` measures it. The world as a whole (where the POIs stand,
+the regions, the ground between) is being rebuilt in stages toward `docs/ringfall/world-rebuild.md`,
+measured by `npm run world:ringfall`. A new page needs an entry in
 `environments.client.build.rolldownOptions.input` in `vite.config.ts`.
 
 ## RINGFALL
@@ -57,7 +59,14 @@ over the plateau, `追跡レーダーの尾根`, the west one low on a plinth, t
 four-storey tower climbed inside, the east one on a room's roof; climbed by one road, `レーダーの坂`,
 by rock steps up its west end and by the stepped face of the phased-array building against its south
 cliff; on the plateau below the cooling plant, the boresight mast, the optical tracker's shelter, a
-spare radome by a mobile crane, the generator hall and the guard post). Control, assembly and pad
+spare radome by a mobile crane, the generator hall and the guard post). Between the control centre
+and the assembly building runs a sandstone spine east to west (`背骨の尾根` in `BASINS`, at `LEVEL.spine`, 9 m
+over the plateau; its works `spine()`, placed by `SPINE`, every group loose so the cliffs stay sharp): its
+south side climbs in two steps by a terrace (`背骨の段`, `LEVEL.spineStep`, each step within `CLIMB.reach`),
+its north face is a cliff climbed only through the observation post, whose roof meets the crest, under a
+rock ledge that overhangs the face; the wash cuts a gorge through it (`涸れ川の峡谷`) under a footbridge, a
+mast stands on the crest, and ramps climb onto its west end from the north (`背骨の西の坂`) and onto the
+terrace's east end (`背骨の東の坂`). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
@@ -356,6 +365,11 @@ npm run variety:ringfall -- <place>|--all [--r 120]
                          # what a place is built of (docs/ringfall/field-design.md): cover against large
                          # pieces, the most used loose object, objects found at most POIs, pieces of the
                          # same shape, the landmark; one place lists what repeats and where
+npm run world:ringfall   # the world as a whole in about 30 s (docs/ringfall/world-rebuild.md): each link of
+                         # FRONT_LINKS walked by the bot's path finding and measured every 4 m on the ground
+                         # between (open share, longest open run, loot gaps, the way's width, a second way),
+                         # link lengths, the land's area and relief; a map in shots/ringfall/world/;
+                         # no pass or fail, compared with the targets in that doc at each stage
 npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir raid to the end, a harbor raid
                          # to its first fight, a tour of both); screenshots in shots/ringfall/;
                          # its seven parts run two at once in processes of their own (SHOTS_JOBS=n),
@@ -469,7 +483,10 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   quarry's): the lowest shape at a point wins, so each sits inside the one above it. Shelves
   (`SHELVES`) can still run along a basin's wall, though none does now. Between them lies open walkable ground, the "ground between" (`betweenAt()`,
   surface `野`): a smooth surface relaxed to meet every basin and road at its level, with low
-  rolling hills. Shapes marked `walled` (the lakebed, the quarry pit and most ramps cut into them,
+  rolling hills. Landforms (`LANDFORMS` in `terrain.ts`: banks, washes and hollows, written in their area's
+  frame, slopes kept walkable) are added to it as the rolling is, so the ground itself closes
+  sightlines between the POIs (world-rebuild.md, stage 1; the launch site's plateau so far); the view
+  paints a wash's floor as gravel and a bank as scrub (`landformAt()`). Shapes marked `walled` (the lakebed, the quarry pit and most ramps cut into them,
   the railway's embankments, the channel, the headland) take no part in it and keep cliffs all
   round. Unclimbable high ground (capped near `HIGH`, 28 m) is left only in `CRAGS` (the mountain
   belt between the regions and rock outcrops) and beyond the coast; ground steeper than `STEEP` is

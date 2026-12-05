@@ -242,6 +242,12 @@ export const LEVEL = {
   radarRidge: 22,
   /** The island's ground at the east ends of the two crossings over the canyon. */
   canyonEast: 4,
+  /**
+   * The spine: a rock ridge across the launch site's plateau between the control centre and the
+   * assembly building, its crest 9 m over the plateau, and the terrace half way up its south side.
+   */
+  spine: 17,
+  spineStep: 12.5,
 } as const;
 
 /** The dam's face: the cliff from the crest down to the lakebed, drawn as concrete. */
@@ -354,6 +360,15 @@ const BASINS: Open[] = [
   { name: "尾根の北の麓", line: inPoi("radar", [[-70, -38], [70, -38]]), half: 13, level: LEVEL.plateau },
   { name: "尾根の西の麓", line: inPoi("radar", [[-106, -14], [-106, 14]]), half: 13, level: LEVEL.plateau },
   { name: "尾根の東の麓", line: inPoi("radar", [[104, -14], [104, 14]]), half: 13, level: LEVEL.plateau },
+  // The spine (背骨): a rock ridge across the plateau from the radar's wash east toward the canyon,
+  // between the control centre and the assembly building, so the walk between them is a fight for
+  // its crest (docs/ringfall/world-rebuild.md, stage 2). Its north face is a cliff too high to climb;
+  // its south side climbs in two steps by the terrace; the wash cuts a gorge through it, a choke
+  // with cliffs either side; a ramp climbs onto its west end and another onto the terrace's east end.
+  // Its west end stands clear of the radar's wash, whose floor would fade out near it.
+  { name: "背骨の尾根", line: inArea("launch", [[45, -13.29], [200, -6]]), half: 11, level: LEVEL.spine, walled: true, ground: "sandstone" },
+  { name: "背骨の段", line: inArea("launch", [[60, 3.41], [190, 9.53]]), half: 5, level: LEVEL.spineStep, walled: true, ground: "sandstone" },
+  { name: "涸れ川の峡谷", line: inArea("launch", [[97, -40], [95, 30]]), half: 5, level: LEVEL.plateau, walled: true, ground: "gravel" },
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's
   // side) and the road cut's (from the terraced fields' side).
   { name: "引き込み線の東口", line: [[-470, 30], [-470, 30]], half: 9, level: LEVEL.canyonEast },
@@ -429,6 +444,10 @@ const ROADS: Open[] = [
   // and up the west bank onto the plateau.
   { name: "引き込み線の土手", line: [[-478, 30], [-548, 30], [-568, 30]], half: 5, level: [LEVEL.canyonEast, LEVEL.plateau, LEVEL.plateau], atPoints: true, walled: true },
   { name: "切り通し", line: [[-505, -90], [-586, -90], [-628, -90], [-708, -90]], half: 5, level: [LEVEL.canyonEast, LEVEL.canyon, LEVEL.canyon, LEVEL.plateau], atPoints: true, walled: true, ground: "caliche" },
+  // Up onto the spine: a ramp onto the crest's west end from its north side, beside the gorge's
+  // north mouth (kept clear of the radar's wash west of the crest), and one onto the terrace's east end.
+  { name: "背骨の西の坂", line: inArea("launch", [[76, -40], [48, -19]]), half: 4, level: [LEVEL.plateau, LEVEL.spine], atPoints: true, walled: true, ground: "caliche" },
+  { name: "背骨の東の坂", line: inArea("launch", [[222, 16], [188, 12]]), half: 4, level: [LEVEL.plateau, LEVEL.spineStep], atPoints: true, walled: true, ground: "caliche" },
   // Down into the control centre's sunk yard from the plateau, on its south side.
   { name: "管制室の坂", line: inPoi("control", [[6, 42], [6, 13]]), half: 4, level: [LEVEL.plateau, LEVEL.controlPit], atPoints: true, walled: true, ground: "concrete" },
   // The crawlerway (運搬路) from the assembly building's open door west to the launch pad: a road
@@ -688,8 +707,65 @@ const CRAGS: { name: string; line: readonly P[]; half: number }[] = [
   { name: "東の岩塔", line: [[296, -996], [304, -1006]], half: 12 },
   // Cliffs over the far side of the channel: the water stays a waterfront along the quay.
   { name: "水路の崖", line: inArea("bay", [[76, -598], [92, -614], [190, -614]]), half: 13 },
+  // The launch site: caliche knobs along the straight walks from the control centre and the radar
+  // to the assembly building, the wash at their foot; and west of the runway, by the hollow.
+  { name: "涸れ川の間の岩", line: inArea("launch", [[52, -150], [58, -128]]), half: 8 },
+  { name: "涸れ川の間の小岩", line: inArea("launch", [[56, -72], [58, -58]]), half: 6 },
+  { name: "管制の南の岩", line: inArea("launch", [[140, -125], [150, -100]]), half: 9 },
+  { name: "台地の岩", line: inArea("launch", [[-165, -175], [-150, -150]]), half: 8 },
+  { name: "台地の小岩", line: inArea("launch", [[-182, -40], [-176, -48]]), half: 6 },
 ];
 const CRAG_LINES = CRAGS.map((c) => ({ c, poly: polyline(c.line) }));
+
+/**
+ * Landforms shaped into the ground between, which make the ways between the POIs out of the ground
+ * itself (docs/ringfall/world-rebuild.md, stage 1): a bank (土手) rises `rise` metres along its line,
+ * a wash (涸れ川) or a hollow sinks by `-rise`. Each is flat for `flat` metres either side of its line
+ * (the bank's top, the wash's floor) and meets the ground round it `half` metres out, rounded at its
+ * ends; its sides stay walkable (well under STEEP), so it closes sightlines and not ways. They are
+ * added to the ground between as the rolling is (`lowest()`), fading out near the open shapes, and
+ * written in their area's frame so that they move with it. A rock that must not be walked over is
+ * one of the `CRAGS`.
+ */
+interface Landform {
+  name: string;
+  line: readonly P[];
+  half: number;
+  flat: number;
+  rise: number;
+}
+
+export const LANDFORMS: readonly Landform[] = [
+  // The launch site's plateau. A wash drains it south to the assembly building: one arm from under
+  // the control centre, one from the foot of the radar's ridge, joining north of the building. Its
+  // floor is the covered way between the three; the open runway beside it is the quick one.
+  { name: "台地の涸れ川", line: inArea("launch", [[98, -185], [93, -140], [100, -90], [94, -40], [99, 10], [93, 60], [97, 105]]), half: 17, flat: 6, rise: -4.5 },
+  { name: "レーダーの涸れ沢", line: inArea("launch", [[-58, -330], [-35, -280], [-12, -230], [6, -185], [12, -120], [13, -60], [11, 0], [14, 60], [13, 112]]), half: 15, flat: 5, rise: -4 },
+  // East of the wash toward the canyon's rim: blast berms laid aslant, so the ground there is a
+  // second way of short open stretches between them.
+  { name: "管制の南の土手", line: inArea("launch", [[150, -185], [215, -165]]), half: 12, flat: 2.5, rise: 4 },
+  { name: "東の土手", line: inArea("launch", [[170, -100], [235, -75]]), half: 12, flat: 2.5, rise: 4 },
+  { name: "組立棟の北東の土手", line: inArea("launch", [[150, 60], [215, 80]]), half: 12, flat: 2.5, rise: 4 },
+  // West of the runway: a broad hollow from the radar's ridge south toward the launch pad, banks across it.
+  { name: "西の窪地", line: inArea("launch", [[-280, -240], [-300, -120], [-270, 0], [-300, 110]]), half: 45, flat: 18, rise: -5 },
+  { name: "窪地の土手（北）", line: inArea("launch", [[-330, -170], [-250, -150]]), half: 12, flat: 2.5, rise: 4 },
+  { name: "窪地の土手（南）", line: inArea("launch", [[-320, 40], [-240, 60]]), half: 12, flat: 2.5, rise: 4 },
+];
+/** Metres out from an open shape's edge over which a landform comes up to its full rise. */
+const FORM_FADE = 12;
+const FORM_LINES = LANDFORMS.map((f) => ({ f, poly: polyline(f.line) }));
+
+/** The landforms' rise at (x, z) over the ground between, from the forms the square lists. */
+function landform(x: number, z: number, forms: readonly number[]): number {
+  let out = 0;
+  for (const n of forms) {
+    const { f, poly } = FORM_LINES[n];
+    if (nearBox(x, z, poly) >= f.half) continue;
+    const d = toPolyline(x, z, poly).d;
+    if (d < f.half) out += f.rise * (1 - smooth(f.flat, f.half, d));
+  }
+  return out;
+}
 
 /** Metres inside the coast where the ground between turns into the coast's cliff. */
 const COAST = 8;
@@ -984,6 +1060,7 @@ interface Bucket {
   open: number[];
   cuts: number[];
   crags: number[];
+  forms: number[];
   shelves: number[];
 }
 
@@ -998,11 +1075,12 @@ function squaresNear(l: { x0: number; z0: number; x1: number; z1: number }, reac
 }
 
 const BUCKETS: Bucket[] = (() => {
-  const out: Bucket[] = Array.from({ length: BX * BZ }, () => ({ open: [], cuts: [], crags: [], shelves: [] }));
+  const out: Bucket[] = Array.from({ length: BX * BZ }, () => ({ open: [], cuts: [], crags: [], forms: [], shelves: [] }));
   // Shapes go in in their own order, so ties between equal cones fall the same way as a full scan.
   OPEN.forEach(({ o, poly }, n) => squaresNear(poly, o.half + FAR, (b) => out[b].open.push(n)));
   CUT_LINES.forEach(({ c, poly }, n) => squaresNear(poly, c.floor + FAR, (b) => out[b].cuts.push(n)));
   CRAG_LINES.forEach(({ c, poly }, n) => squaresNear(poly, c.half, (b) => out[b].crags.push(n)));
+  FORM_LINES.forEach(({ f, poly }, n) => squaresNear(poly, f.half, (b) => out[b].forms.push(n)));
   SHELVES.forEach((_, n) => {
     const { o, poly } = SHELF_BASINS[n];
     squaresNear(poly, o.half + SHELF_OUT, (b) => out[b].shelves.push(n));
@@ -1011,12 +1089,28 @@ const BUCKETS: Bucket[] = (() => {
 })();
 
 /** Every shape, for points outside the world's bounds: there `lowest()` scans them all. */
-const EVERY: Bucket = { open: OPEN.map((_, n) => n), cuts: CUT_LINES.map((_, n) => n), crags: CRAG_LINES.map((_, n) => n), shelves: SHELVES.map((_, n) => n) };
+const EVERY: Bucket = { open: OPEN.map((_, n) => n), cuts: CUT_LINES.map((_, n) => n), crags: CRAG_LINES.map((_, n) => n), forms: FORM_LINES.map((_, n) => n), shelves: SHELVES.map((_, n) => n) };
 
 function bucketAt(x: number, z: number): Bucket {
   const i = Math.floor((x - WORLD.x0) / BUCKET);
   const j = Math.floor((z - WORLD.z0) / BUCKET);
   return i < 0 || j < 0 || i >= BX || j >= BZ ? EVERY : BUCKETS[j * BX + i];
+}
+
+/**
+ * How far into a landform (x, z) lies, for the view to colour it: toward -1 on a wash's or a
+ * hollow's floor, toward 1 on a bank's top, 0 off them. No rule reads it.
+ */
+export function landformAt(x: number, z: number): number {
+  const near = bucketAt(x, z);
+  let out = 0;
+  for (const n of near.forms) {
+    const { f, poly } = FORM_LINES[n];
+    if (nearBox(x, z, poly) >= f.half) continue;
+    const d = toPolyline(x, z, poly).d;
+    if (d < f.half) out += Math.sign(f.rise) * (1 - smooth(f.flat, f.half, d));
+  }
+  return Math.max(-1, Math.min(1, out));
 }
 
 function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level: number; shape: number } {
@@ -1060,7 +1154,7 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     }
   }
   if (edge > 0) {
-    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge);
+    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge) + (near.forms.length ? landform(x, z, near.forms) * smooth(2, FORM_FADE, edge) : 0);
     let crag = 0;
     for (const n of near.crags) {
       const { c, poly } = CRAG_LINES[n];
