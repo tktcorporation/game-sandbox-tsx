@@ -728,6 +728,8 @@ export class Bot {
    * is time to leave.
    */
   private nextPoi(s: State): number {
+    // A sortie (攻め) is the holding alone: its defence is the POI to take, and once that is done, out.
+    if (s.sortie) return s.cleared[s.sortie.poi] || this.left.has(s.sortie.poi) || this.sortieDone(s) ? -1 : s.sortie.poi;
     if (s.time > LONG_RAID || s.stats.cleared.length >= this.skill.raid) return -1;
     // The cores it meant to take are taken: home with them, as a wipe now would lose them.
     if (s.stats.captured.length >= this.cores(s)) return -1;
@@ -768,6 +770,8 @@ export class Bot {
       this.coreLeft.add(c.node);
     }
     const p = s.player;
+    // A sortie's core is the one it came for, wherever its defence stands, until it is taken or given up.
+    if (s.sortie) return this.sortieDone(s) || this.coreLeft.has(s.sortie.node) ? -1 : this.coreOnWay(s, s.sortie.node);
     const front = frontNodes(s.nodes);
     const left = (p.hp + p.shield) / (PLAYER.hp + PLAYER.shieldByTier[p.armor]);
     const spent = (left < 0.6 && !pickHeal(s)) || p.selfRevive <= 0 || this.raidersIn;
@@ -776,9 +780,13 @@ export class Bot {
     // Only a node whose garrison's plates its best gun pierces: holding the core against more of them takes that.
     const open = NODES.map((n, i) => ({ n, i })).filter(({ n, i }) => front[i] && n.region === s.region && !this.coreLeft.has(i) && s.cleared[poiIndex(n.id)] && TIER[n.id] <= pierce(s));
     open.sort((a, b) => dist2d(a.n.core, p.pos) - dist2d(b.n.core, p.pos));
-    const pick = open[0]?.i ?? -1;
+    return this.coreOnWay(s, open[0]?.i ?? -1);
+  }
+
+  /** `pick`, or -1 once it has been on its way there too long: a core it cannot get to is given up as one it cannot hold. */
+  private coreOnWay(s: State, pick: number): number {
     if (pick >= 0) {
-      // Time on the way there counts too: a core it cannot get to is given up as one it cannot hold.
+      // Time on the way there counts too.
       const was = this.coreT.get(pick);
       if (!was) this.coreT.set(pick, { t: -1, at: s.time });
       else if (s.time - was.at > CORE_GIVE_UP * 2) {
@@ -787,6 +795,15 @@ export class Bot {
       }
     }
     return pick;
+  }
+
+  /** A sortie's work is over: its core taken, or it too hurt to fight on (as `nextCore()` reckons it). */
+  private sortieDone(s: State): boolean {
+    if (!s.sortie) return false;
+    if (s.stats.captured.length) return true;
+    const p = s.player;
+    const left = (p.hp + p.shield) / (PLAYER.hp + PLAYER.shieldByTier[p.armor]);
+    return (left < 0.35 && !pickHeal(s)) || p.selfRevive <= 0;
   }
 
   /** The cores it means to capture this raid: more in the island's battle (`Skill.battle`). */

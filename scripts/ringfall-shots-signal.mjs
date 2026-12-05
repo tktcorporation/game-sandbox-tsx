@@ -28,10 +28,11 @@ const NEAR = [
   { code: "H4N8WD", name: "砂丘の人", held: 11, total: 21, day: 22, slot: 3, last: { at: Date.now() - 26 * 3600_000, captured: 0, home: false } },
 ];
 
-/** A page at the camp on `save`, the first camp's cards about the other players already read. */
-async function camp(browser, port, save, errors, tag) {
+/** A page at the camp on `save`, the first camp's cards about the other players already read; `now` fixes the page's clock. */
+async function camp(browser, port, save, errors, tag, now) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const pg = await ctx.newPage();
+  if (now) await pg.clock.setFixedTime(now);
   pg.on("pageerror", (e) => errors.push(`${tag} pageerror: ${e.message}`));
   pg.on("console", (m) => m.type() === "error" && !/fonts\.g|ERR_TUNNEL|net::/.test(m.text()) && errors.push(`${tag} console: ${m.text()}`));
   await pg.addInitScript(([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v), [KEY, JSON.stringify(save)]);
@@ -171,7 +172,53 @@ export async function signalShots({ browser, port, out, errors }) {
   await close();
   await ctx.close();
   await attackShots({ browser, port, out, errors });
+  await awayShots({ browser, port, out, errors });
   await defenceShots({ browser, port, out, errors });
+}
+
+/** An hour on whose last 47 hours the AI player next door attacks the station first (salt 0 under a browser driver, slots 0, 2 and 3 the server's). */
+const AWAY_AT = Date.UTC(2026, 11, 9, 10, 30);
+
+/**
+ * The AI players' attacks while away, played by the bot against the layout (meta/away-fight.ts): a
+ * save last looked at 47 hours before the page's clock, the station's core fortified. The first camp
+ * plays the attacks; each is in 攻められた記録 with its stars and its track, which 見る plays.
+ */
+export async function awayShots({ browser, port, out, errors }) {
+  const save = {
+    ...SAVE,
+    v: 62,
+    factory: 6,
+    attackedAt: AWAY_AT - 47 * 3600_000,
+    since: AWAY_AT - 20 * 86_400_000,
+    layout: { station: ["turret", "turret", "heavy", "grunt", "grunt", "charger"] },
+  };
+  const { ctx, pg } = await camp(browser, port, save, errors, "away", AWAY_AT);
+  // The first camp's sheet tells of the attacks; it is closed before the station is opened.
+  const sheet = await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 15000 }).then(() => true, () => false);
+  if (!sheet) errors.push("away: the first camp showed no sheet of the attacks");
+  else {
+    await pg.screenshot({ path: `${out}/159-away-sheet.png` });
+    await pg.click("#restart");
+    await pg.evaluate(() => window.advanceTime(300));
+  }
+  const kept = await pg.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? "{}").attacks ?? []).map((a) => ({ node: a.node, stars: a.stars, taken: a.taken, track: a.replay?.path?.length ?? 0 })), KEY);
+  console.log(`away: ${JSON.stringify(kept)}`);
+  if (!kept.length || kept[0].node !== "station" || kept.some((a) => a.track < 4)) errors.push(`away: the attacks kept ${JSON.stringify(kept)}`);
+  if (!(await pg.evaluate(() => window.ringfallCamp.open("signal")))) errors.push("away: the signal station did not open");
+  await pg.evaluate(() => window.advanceTime(400));
+  const rows = await pg.evaluate(() => [...document.querySelectorAll("#hub-attacks .attack-records li")].map((li) => ({ text: li.textContent, watch: !!li.querySelector(".watch") })));
+  if (rows.length !== kept.length || !rows.every((r) => r.watch)) errors.push(`away: the records read ${JSON.stringify(rows)}`);
+  if (!rows.length) {
+    await ctx.close();
+    return;
+  }
+  await pg.click("#hub-attacks li:last-child .watch");
+  await pg.waitForTimeout(300);
+  await pg.evaluate(() => document.querySelector("#hub-attacks li:last-child canvas.attack-map")?.scrollIntoView({ block: "center" }));
+  await pg.waitForTimeout(200);
+  await pg.screenshot({ path: `${out}/160-away-attack.png` });
+  await ctx.close();
 }
 
 /**
