@@ -98,6 +98,25 @@ for (const phone of [false, true]) {
   const clock = await pg.evaluate(() => document.querySelector("#island-row .sortie-clock")?.textContent ?? "");
   if (!/\d:\d\d/.test(clock) || !/攻めの残り/.test(clock)) fail(`the sortie's clock reads "${clock}"`);
   await shot("05-sortie");
+  if (!phone) {
+    // The core taken: a minute left on the clock at most, and the use key at the core goes back at once.
+    await pg.evaluate(() => window.ringfallJump.takeCore());
+    // In real time (not stepped: the way back after a sortie is the frame loop's).
+    await pg.waitForFunction(() => window.ringfallJump.taken(), null, { timeout: 300000 }).catch(() => fail("the sortie's core was not taken"));
+    await pg.waitForTimeout(600);
+    const after = await pg.evaluate(() => document.querySelector("#island-row")?.textContent ?? "");
+    const left = /(\d+):(\d\d)/.exec(after);
+    if (!left || +left[1] * 60 + +left[2] > 60) fail(`the core taken, the clock reads "${after}"`);
+    const prompt = await pg.evaluate(() => document.getElementById("prompt")?.textContent ?? "");
+    if (!/今すぐ戻る/.test(prompt)) fail(`the core taken, the prompt reads "${prompt}"`);
+    await shot("05a-taken");
+    await pg.keyboard.press("KeyE");
+    await pg.waitForFunction(() => !window.ringfallJump.away(), null, { timeout: 8000 }).catch(() => fail("the use key at the core taken did not go back"));
+    await pg.waitForTimeout(1000);
+    await shot("05c-back-at-once");
+    await ctx.close();
+    continue;
+  }
   // Off the ground the sortie ends only after the grace (`SORTIE.grace`), counted down in the clock's place.
   await pg.evaluate(() => window.ringfallJump.walkOff());
   await pg.waitForTimeout(1500);

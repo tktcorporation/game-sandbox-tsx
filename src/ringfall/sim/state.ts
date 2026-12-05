@@ -527,6 +527,8 @@ export type GameEvent =
   | { t: "sortieUp" }
   /** The player walked off a sortie's holding (`stepSortie()`): it ends alive. */
   | { t: "sortieLeft" }
+  /** The player went back from the core a sortie took, with the use key (`stepLoot()`): it ends alive. */
+  | { t: "sortieBack" }
   /** The use key at a core of the player's that other players hold too (`State.jumps`): the view offers the sortie from it (sim/jump.ts). */
   | { t: "sortieOut"; node: number }
   | { t: "done" };
