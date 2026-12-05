@@ -21,7 +21,7 @@ const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",
 const music = !args.includes("--no-music");
 const musicOnly = args.includes("--music-only");
 
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
   let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));

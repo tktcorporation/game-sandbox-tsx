@@ -20,7 +20,7 @@ const only = arg("--only")?.split(",");
 const out = arg("--out") ?? "shots/ringfall/models";
 
 // Where the build leaves the client: dist/client, or the Cloudflare plugin's own output.
-const root = ["dist/client", ".cloudflare/output/v0/workers/default/assets"].find((d) => existsSync(join(d, "ringfall/index.html")));
+const root = ["dist/client", ".cloudflare/output/v1/workers/default/assets"].find((d) => existsSync(join(d, "ringfall/index.html")));
 if (!root) {
   console.error("no build found: run `npm run build` first");
   process.exit(1);

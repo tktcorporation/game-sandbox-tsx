@@ -14,7 +14,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
 
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
   let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));

@@ -237,7 +237,7 @@ export async function movementShots({ browser, port, out, errors }) {
 
 // Alone: serve the build and run the movement's shots.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+  const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
   const server = createServer(async (req, res) => {
     let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
