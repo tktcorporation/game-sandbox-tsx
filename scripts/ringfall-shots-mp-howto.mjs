@@ -64,7 +64,7 @@ const NEAR = [
   { code: "ASB811", name: "アラシヤマ", held: 9, total: 21, day: 19, slot: 3, trophies: 1155, factory: 2, ai: true },
 ];
 
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const outRoot = `shots/ringfall/mp-howto/${tag}`;
 const docRoot = `docs/ringfall/img/mp-howto`;
 const artRoot = `/opt/cursor/artifacts/mp-howto/${tag}`;

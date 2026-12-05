@@ -28,7 +28,7 @@ const build = spawnSync(process.execPath, [resolve(cfRoot, "bin/cf"), "build", "
 });
 assert.equal(build.status, 0, build.stderr || build.error?.message);
 
-const readOutput = (name) => JSON.parse(readFileSync(resolve(repo, ".cloudflare/output/v0", name), "utf8"));
+const readOutput = (name) => JSON.parse(readFileSync(resolve(repo, ".cloudflare/output/v1", name), "utf8"));
 const root = readOutput("config.json");
 const worker = readOutput("workers/default/worker.config.json");
 assert.deepEqual(root.buildContext, { isPreview: true, mode: "production" });
@@ -37,7 +37,7 @@ assert.deepEqual(worker.env.DB, { type: "d1", id: previewId });
 assert.deepEqual(worker.env.ISLAND, { type: "unsafe:durable_object_namespace", class_name: "IslandDO" });
 assert.deepEqual(worker.exports.IslandDO, { type: "durable-object", storage: "sqlite" });
 assert.ok(!JSON.stringify(worker).includes(productionId));
-assert.match(readFileSync(resolve(repo, ".cloudflare/output/v0/workers/default/bundle/index.js"), "utf8"), /export\s*\{[^}]*\bIslandDO\b[^}]*\}/s);
+assert.match(readFileSync(resolve(repo, ".cloudflare/output/v1/workers/default/bundle/index.js"), "utf8"), /export\s*\{[^}]*\bIslandDO\b[^}]*\}/s);
 
 // Resolve from cf, not the test: npm can hoist a shared copy or keep one under cf.
 const configManifest = createRequire(cfPackage).resolve.paths("@cloudflare/config")

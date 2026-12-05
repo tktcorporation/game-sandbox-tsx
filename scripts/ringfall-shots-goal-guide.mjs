@@ -43,7 +43,7 @@ const BASE = {
   stash: [{ t: "weapon", kind: "pike", rarity: 0 }, { t: "weapon", kind: "talon", rarity: 0 }, ...valuables([["board", 4], ["drive", 3], ["gyro", 3]])],
 };
 
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
   let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));

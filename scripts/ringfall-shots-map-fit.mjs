@@ -47,7 +47,7 @@ const SIZES = [
 ];
 
 const tag = (process.argv[2] ?? "AFTER").toUpperCase() === "BEFORE" ? "before" : "after";
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const outRoot = `shots/ringfall/map-compare/${tag}`;
 const artRoot = `/opt/cursor/artifacts/map-compare/${tag}`;
 await mkdir(outRoot, { recursive: true });

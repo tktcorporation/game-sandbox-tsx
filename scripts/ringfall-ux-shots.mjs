@@ -10,7 +10,7 @@ import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
 
 const tag = process.argv.includes("--tag") ? process.argv[process.argv.indexOf("--tag") + 1] : "shot";
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const out = "docs/ringfall/img";
 const art = "/opt/cursor/artifacts";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };

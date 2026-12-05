@@ -23,7 +23,7 @@ import { signalShots } from "./ringfall-shots-signal.mjs";
 import { HARBOR_TOUR, TOUR, place } from "./ringfall-tour.mjs";
 import { audited, clearAudit, judge } from "./ringfall-ui-audit.mjs";
 
-const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v0/workers/default/assets";
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => {
   let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
