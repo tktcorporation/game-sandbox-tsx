@@ -76,6 +76,33 @@
 - 道は今のゲームと同じく、壁を通らず、戸口や門は通る（薄い壁も道探しが止める）。拠点へは核まで歩く。
 - ダム湖↔港湾の境が 290 m と短いのは、二つの地域が触れ合う所が短いだけ（間に発射場と機械都市が入る）。どこでも歩いて渡れる。
 
+## 他のゲームと並べる
+
+同じ縮尺で並べた。他のゲームは形を写さず、測られた大きさの四角に名のある場所の数だけ点を置いた（並びは模式）。描いたのは `scripts/ringfall-map-compare.mjs`。
+
+![撃ち合いの地図と同じ縮尺で](img/greybox/compare-near.jpg)
+
+![広い地図と同じ縮尺で](img/greybox/compare-far.jpg)
+
+| | 広さ | 名のある場所 | 1か所あたり | 間の目安 √(広さ÷数) | 全力で走って |
+|---|---|---|---|---|---|
+| 今 | 2.76 km² | 21 | 0.13 km² | 360 m | 48 秒（7.6 m/s） |
+| 案1〜3 | 3.1〜3.2 | 21、小さな見つけ物 27〜35 | 0.15 | 390 m | 51 秒 |
+| Kings Canyon | 約3.2 | 19 | 0.17 | 410 m | 72 秒（5.7 m/s） |
+| World's Edge | 約3.7 | 15 | 0.25 | 500 m | 87 秒 |
+| Storm Point | 約4.2 | 17 | 0.25 | 500 m | 88 秒 |
+| Hunt の各マップ | 1.0 | 敷地 16 | 0.06 | 250 m | 不明 |
+| Erangel（PUBG） | 64 | 25 | 2.6 | 1600 m | 250 秒（6.3 m/s） |
+| BotW | 約75 | 祠と塔 135、コログ 約900 | 0.55（コログ 0.08） | 740 m（コログ 290 m） | 不明 |
+
+出典：[Kings Canyon と World's Edge の広さ](https://www.dexerto.com/apex-legends/apex-legends-comparison-worlds-edge-kings-canyon-1103550)（有志の測定）、[Storm Point](https://www.ea.com/news/stormpoint-map-blog)（公式：World's Edge より15%広い、名のある場所17）、[Apex の走る速さ](https://apexlegends.fandom.com/wiki/Movement)、[Hunt](https://huntshowdown.fandom.com/wiki/Maps)、[Erangel](https://pubg.com/game-info/maps)（公式）、[PUBG の走る速さ](https://samurai-gamers.com/playerunknowns-battlegrounds-pubg/movement-speed/)、[BotW の広さ](https://twinfinite.net/ps4/this-console-generations-8-largest-open-world-maps/17/)（有志）、[祠の数の決め方](https://www.famitsu.com/news/201708/31140870.html)、[Gray Zone Warfare](https://twinfinite.net/guides/gray-zone-warfare-map-all-poi-size/)、[Ghost of Tsushima](https://twinfinite.net/features/how-big-ghost-of-tsushimas-map-is-measured/)、[Elden Ring](https://www.pcgamer.com/games/rpg/elden-ring-geographer-tests-rigorous-calculation-against-weed-fueled-horse-math-to-determine-the-exact-size-of-the-lands-between)（いずれも有志）。Tarkov と Arc Raiders の広さ、どのゲームの起伏・見通し・目印の数も、公開された数字は見つからなかった。
+
+- **広さと拠点の密度は Kings Canyon とほぼ同じ。** 3案とも同じ（違うのは拠点の間の地面）。
+- **ただし走る速さが Apex の1.3倍。** 拠点の間は 51 秒で、Apex の 72〜88 秒より短い。秒で数えると、今の島は Apex の速さなら 1.8 km² ほどの地図で、Kings Canyon の半分ほど。Kings Canyon と同じ秒にするには約 5.7 km²、今の1.8倍の広さがいる。
+- **小さな見つけ物は足りている。** 案1は拠点と合わせて 1 km² あたり 17 か所で、Hunt の敷地（16）や BotW のコログ（12）と同じくらい。
+- **目印は多い方。** 案1〜2は 3 km² に 5〜9 本。BotW の塔は 5 km² に 1 本。
+- 起伏と見通しは比べられる数字がない。比べるなら遊んだ画面で。
+
 ## 開く順（根づく時間との関係）
 
 境を絞らないので、地域は距離で開く。野営地から歩いて届く所から始め、根づいた拠点が次の出撃点になって先へ伸びる。
@@ -95,5 +122,6 @@
 
 1. どの形で組み直すか：案1／案2／案1に環を足す（おすすめ）／案3
 2. 拠点の中身：今の建物ごと運ぶ（早い）か、拠点も箱から作り直す（遅いが形が揃う）か
+3. 島の広さ：今の 3.2 km² のままか、Apex と同じ秒になる 5〜6 km² に広げるか（おすすめ。間は見つけ物で埋め、40秒ごとに何か見える目安は保つ）
 
 決まったら、地形の面を入れ替える → 拠点を運ぶ → 根づく順を距離で合わせる → 見つけ物と見晴らしを置く → 拠点の間に土手と遮蔽、の順で段ごとに PR にする。各段で `npm run world:ringfall` を測る。
