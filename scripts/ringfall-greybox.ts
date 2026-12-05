@@ -703,7 +703,8 @@ function measure(w: World) {
     relief: q(rel, 0.5),
     sight: q(sight, 0.5),
     linkMid: q(straights, 0.5),
-    long: straights.filter((s) => s > 400).length,
+    // Walked, not straight: a long way round is what the player feels.
+    long: paths.filter((p) => p.a !== "camp" && p.walk > 400).length,
     links: straights.length,
     ratioMid: q(ratios, 0.5),
     ratioMax: ratios[ratios.length - 1],
@@ -1004,7 +1005,7 @@ async function main() {
     console.log(`\n== ${w.plan.title}`);
     console.log(`陸 ${m.area.toFixed(2)} km² / 高さ ${m.range[0].toFixed(0)}〜${m.range[1].toFixed(0)} m / 拠点の間の地面の起伏（120 m 四方、真ん中）${m.relief.toFixed(1)} m`);
     console.log(`見通し（拠点の間の地面に立って、250 m 以内で見える地面の割合、真ん中）${(m.sight * 100).toFixed(0)}%`);
-    console.log(`拠点の間（直線、真ん中）${m.linkMid.toFixed(0)} m / 400 m を超える道 ${m.long} 本 / ${m.links} / 歩く道÷直線 真ん中 ${m.ratioMid.toFixed(2)}・最大 ${m.ratioMax.toFixed(2)} / 歩けない道 ${m.unreached}`);
+    console.log(`拠点の間（直線、真ん中）${m.linkMid.toFixed(0)} m / 歩いて 400 m を超える道 ${m.long} 本 / ${m.links} / 歩く道÷直線 真ん中 ${m.ratioMid.toFixed(2)}・最大 ${m.ratioMax.toFixed(2)} / 歩けない道 ${m.unreached}`);
     console.log(`地域をまたぐ道 ${m.cross.length} 本（真ん中 ${m.crossMid.toFixed(0)} m）: ${m.cross.join("、")}`);
     console.log(`開く順: ${w.plan.order}`);
   }
