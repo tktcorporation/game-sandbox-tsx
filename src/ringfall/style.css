@@ -3942,6 +3942,20 @@ body.touch #jump kbd {
   width: 14px;
   height: 14px;
 }
+/* All fought: the sweep stops, OK comes up, and a row pressed shows its track (the one shown is edged). */
+#away-watch.over .aw-radar {
+  animation: none;
+  background: var(--rival-light);
+}
+#away-watch-list li.done {
+  cursor: pointer;
+}
+#away-watch-list li.sel {
+  box-shadow: inset 3px 0 0 var(--rival-light);
+}
+#away-watch #away-watch-ok {
+  min-width: 140px;
+}
 @media (prefers-reduced-motion: reduce) {
   #away-watch .aw-radar,
   #away-watch-list li.wait .aw-bar,
