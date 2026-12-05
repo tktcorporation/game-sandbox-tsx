@@ -614,6 +614,8 @@ function walk(w: World, a: P, b: P): P[] | null {
       if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
       const n = idx(ni, nj);
       if (!walkable(w, n)) continue;
+      // A diagonal step needs both cells beside it open, or it slips between two blocked corners.
+      if (di && dj && (!walkable(w, idx(i + di, j)) || !walkable(w, idx(i, j + dj)))) continue;
       const run = (di && dj ? Math.SQRT2 : 1) * CELL;
       const rise = Math.abs(w.h[n] - w.h[k]);
       if (rise / run > STEEP) continue;
