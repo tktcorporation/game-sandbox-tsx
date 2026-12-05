@@ -45,13 +45,15 @@ export const rootsLeft = (p: Held, now: number): number[] => NODES.map((n) => ro
 
 /**
  * The roots after a settle: a node that turned the player's (not theirs in `before`, theirs in
- * `after`) starts at `now`, one still theirs keeps its time, and one no longer theirs drops.
+ * `after`) starts at `now`, one still theirs keeps its time, and one no longer theirs drops. A
+ * node the raid took (`taken`, the raid's `State.rooting`, Infinity for each node taken in it, in
+ * `NODES` order) starts at `now` too, though it was theirs before: lost and taken back in one raid.
  */
-export function settleRoots(roots: Roots | undefined, before: Held["poiState"], after: Held["poiState"], now: number): Roots {
+export function settleRoots(roots: Roots | undefined, before: Held["poiState"], after: Held["poiState"], now: number, taken?: readonly number[] | null): Roots {
   const out: Roots = {};
-  for (const n of NODES) {
+  for (const [i, n] of NODES.entries()) {
     if (after[n.id]?.state !== "own") continue;
-    const was = before[n.id]?.state === "own";
+    const was = before[n.id]?.state === "own" && taken?.[i] !== Infinity;
     const at = was ? roots?.[n.id] : now;
     // A node that roots at once needs no entry.
     if (at !== undefined && rootSpan(n.id) > 0 && at + rootSpan(n.id) > now - 1) out[n.id] = at;

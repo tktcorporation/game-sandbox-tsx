@@ -577,7 +577,7 @@ export class Hud {
         break;
       }
       case "coreShielded":
-        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">${esc(lockReason(s.nodes, e.node, s.rooting, s.time * 1000))}</span>`, 0, 4000);
+        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">${esc(lockReason(s.nodes, e.node, s.rooting))}</span>`, 0, 4000);
         break;
       case "momentum":
         // The raid's momentum rose: that many marks, and what the next node pays.
@@ -1272,7 +1272,7 @@ export class Hud {
       const n = NODES[t.node];
       const c = foeSide(s.nodes[t.node]);
       const whoHub = rivalWhoHub(s.nodes[t.node], n.name, this.rivalNames);
-      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ ${esc(lockReason(s.nodes, t.node, s.rooting, s.time * 1000))}</small>`);
+      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ ${esc(lockReason(s.nodes, t.node, s.rooting))}</small>`);
       if (s.capture?.node === t.node) {
         const label = whoHub ? attackCapturing(whoHub) : `${TERM.captureCore} ${n.name}`;
         return tip(`${coreIcon(c)}${esc(label)} <b>${Math.floor((s.capture.t / FRONT.capture) * 100)}%</b>`);

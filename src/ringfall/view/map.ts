@@ -83,20 +83,20 @@ export function shieldedBy(holds: readonly NodeHold[], node: number, rooting?: r
 
 /**
  * The node of the player's next to `node` still taking root that roots soonest, and the
- * milliseconds it has left (`rooting` less `elapsed`, the real time since it was read); null when
+ * milliseconds it has left (a raid's `rooting` counts down with its clock); null when
  * no neighbour of `node` is taking root (docs/ringfall/rooting.md).
  */
-export function rootingNext(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null, elapsed = 0): { node: number; left: number } | null {
+export function rootingNext(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null): { node: number; left: number } | null {
   if (!rooting) return null;
   const near = NEIGHBOURS[node].filter((k) => holds[k] === "own" && rooting[k] > 0);
   if (!near.length) return null;
   const k = near.reduce((a, b) => (rooting[b] < rooting[a] ? b : a));
-  return { node: k, left: Math.max(0, rooting[k] - elapsed) };
+  return { node: k, left: rooting[k] };
 }
 
 /** What a padlocked node's note on the map says: the neighbour taking root and its time left, else what to capture first. */
-export function lockReason(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null, elapsed = 0): string {
-  const r = rootingNext(holds, node, rooting, elapsed);
+export function lockReason(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null): string {
+  const r = rootingNext(holds, node, rooting);
   if (r) return `${NODES[r.node].name}が根づくまで ${Number.isFinite(r.left) ? rootClock(r.left) : "帰ったあと"}`;
   return `先に${shieldedBy(holds, node, rooting)}を制圧する`;
 }
@@ -1343,11 +1343,11 @@ export class IslandMap {
     // The nodes of the player's taking root (docs/ringfall/rooting.md): a ring round the mark that
     // fills as its time passes, the share still to go dim, and the time left beside it.
     if (s.nodes && s.rooting) {
-      const elapsed = (s.time ?? 0) * 1000;
+      // A raid's `State.rooting` counts down with its clock (sim/step.ts): what it holds is the time left.
       const rooting: string[] = [];
       NODES.forEach((n, i) => {
-        if (s.nodes![i] !== "own" || !(s.rooting![i] > elapsed)) return;
-        const left = s.rooting![i] - elapsed;
+        if (s.nodes![i] !== "own" || !(s.rooting![i] > 0)) return;
+        const left = s.rooting![i];
         const share = Number.isFinite(left) ? Math.max(0, Math.min(1, 1 - left / rootSpan(n.id))) : 0;
         const p = at(n.x, n.z);
         const r = (this.mini ? 9 : 12) * dpr;
@@ -1464,7 +1464,7 @@ export class IslandMap {
       g.stroke();
       g.restore();
     }
-    const reason = this.picked >= 0 && s.nodes ? lockReason(s.nodes, this.picked, s.rooting, (s.time ?? 0) * 1000) : "";
+    const reason = this.picked >= 0 && s.nodes ? lockReason(s.nodes, this.picked, s.rooting) : "";
     if (reason) this.drawNote(g, at(NODES[this.picked].x, NODES[this.picked].z), reason, dpr);
     // Off-screen goals: an arrow at the canvas edge (Into the Breach / Pokémon GO style).
     // The minimap also gets these so a hunt target past its 180 m square still has a bearing.

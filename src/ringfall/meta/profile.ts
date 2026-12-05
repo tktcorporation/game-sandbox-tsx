@@ -863,7 +863,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
   }
   if (nightParcels !== (night.parcels ?? parcels)) Object.assign(night, { parcels: nightParcels });
   // 根づく: a node the raid made the player's starts taking root now; one lost drops its time (meta/rooting.ts).
-  Object.assign(night, { roots: settleRoots(p.roots, p.poiState, night.poiState, lostAt) });
+  Object.assign(night, { roots: settleRoots(p.roots, p.poiState, night.poiState, lostAt, s.rooting) });
   if (outerGuard !== (p.outerGuard ?? emptyOuterGuard())) Object.assign(night, { outerGuard });
   // 拠点の収入 is made by the clock and collected at the camp (meta/income.ts), not paid per raid.
   const income = 0;
