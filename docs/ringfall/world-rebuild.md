@@ -133,6 +133,17 @@ Apex のマップの寸法（km）や拠点の間の距離は公式には出て�
 | 高所の取り合い | 町の真ん中の高い背と見張り場が取り合いになる（[Game Developer、Skull Town](https://www.gamedeveloper.com/design/q-a-why-i-apex-legends-i-players-are-so-in-love-with-skull-town)） | 高い所は建物の屋根だけ | 9 m の尾根。南からは 2 回のよじ登り、北からは観測所の中だけ。マストの上、張り出しの下 | 高所へ一気に上がるジップラインがない。張り出しが箱一つ |
 | 建物のまわり | 背の高い壁には上がる道を付ける、屋上と橋をつなぐ（[EA、E-District](https://www.ea.com/news/apex-edistrict-deep-dive)、[Game Rant、Broken Moon](https://gamerant.com/apex-legends-devs-talk-broken-moons-locations-design/)） | 建物が台地にぽつんと立つ | 観測所の屋根が尾根の上とつながり、峡谷の上に歩道橋 | 建物の形が箱のまま。光と影、物の密度 |
 
+- **崖の造形（見た目）**: 崖は地面の 2 m の格子の三角形一枚で、9 m の崖も足元から縁まで一色の板だった。地面の材質（`view/ground.ts` の `CLIFF`）が、崖の面にだけ画素ごとに岩の層を描く。
+  - 厚さ 1.7 m の層が面に沿って波打ち、3 層ずつの組で色が揃う。層の下に暗い継ぎ目、上の縁に光が当たる（光の向きだけ曲げる、凹凸は描かない）。
+  - 縦の割れ目が、組によって入る。足元は暗く、縁の下に明るい帽岩と、その下の継ぎ目。
+  - 遠くでは層が数画素の細さになるので、継ぎ目と割れ目を薄めてちらつかせない。
+  - 形も、歩ける所も、撃てる所も変わらない（シミュレーションは触っていない）。ダムのコンクリートの面には描かない。
+  - 前（左）と後（右）。上から、峡谷の底、採掘場、背骨の尾根の北の崖、中継塔の台地:
+
+![崖の前（左）と後（右）](img/world-rebuild/cliff-before-after.jpg)
+
+  - Apex との差: Broken Moon の崖は、風に削られた崖、割れたばかりの崖、遮蔽になる岩柱の 3 組を、彫った形と細かな地の質感を重ねて作っている（[作り手の解説、ArtStation](https://dbentley3d.artstation.com/projects/B3qR94)）。今回足したのは地の質感の側だけ。崖の形（張り出し、岩の塊、縁の輪郭）は格子のままの平らな面で、まだ差が大きい。
+
 3 段目から先は POI が動くので、一緒に作り直すものがある。
 
 - 生成した表: 通り（`scripts/ringfall-roads.ts`）、守りの場所（`meta/defence-spots-table.ts`）、外側の陣地（`meta/contested-outer-table.ts`、攻められる陣地が変わる）、島の表（`meta/island-table.ts`）。ジップラインは読み込み時に引き直される。

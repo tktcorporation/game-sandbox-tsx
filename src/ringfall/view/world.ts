@@ -851,7 +851,27 @@ export class World {
     const flatGeo = geo.toNonIndexed();
     const p = flatGeo.attributes.position;
     const colors = new Float32Array(p.count * 3);
+    // On a face of rock, whose beds the material draws (`CLIFF` in ground.ts): 1 at its foot to 2 at its lip; else 0.
+    const rock = new Float32Array(p.count);
     const c = new THREE.Color();
+    // How far up its cliff a grid point stands, 0 at the foot to 1 at the lip: from the lowest and
+    // highest ground round it, so a face spanning several rows of the grid shades as one.
+    const ups = new Map<number, number>();
+    const upFace = (g: number, x: number, y: number, z: number) => {
+      let u = ups.get(g);
+      if (u === undefined) {
+        let lo = y;
+        let hi = y;
+        for (const r of [2.5, 5, 8])
+          for (let a = 0; a < 8; a++) {
+            const h = terrainHeight(x + Math.cos((a * Math.PI) / 4) * r, z + Math.sin((a * Math.PI) / 4) * r);
+            lo = Math.min(lo, h);
+            hi = Math.max(hi, h);
+          }
+        ups.set(g, (u = hi - lo > 0.5 ? (y - lo) / (hi - lo) : 1));
+      }
+      return u;
+    };
     // Colour each triangle as a whole: rock where it is a cliff, the ground's own colour elsewhere.
     for (let t = 0; t < p.count; t += 3) {
       let x = 0;
@@ -864,14 +884,17 @@ export class World {
         lo = Math.min(lo, p.getY(t + k));
         hi = Math.max(hi, p.getY(t + k));
       }
-      groundColour(c, x, z, lo, hi);
+      const isRock = groundColour(c, x, z, lo, hi);
       // toNonIndexed lays the vertices out in the index's order, so idx[t + k] is the grid point.
       for (let k = 0; k < 3; k++) {
         const l = light[idx[t + k]];
+        // How far up the face, foot to lip: the material shades by it (`CLIFF`).
+        if (isRock) rock[t + k] = 1 + upFace(idx[t + k], p.getX(t + k), p.getY(t + k), p.getZ(t + k));
         colors.set([c.r * l, c.g * l, c.b * l], (t + k) * 3);
       }
     }
     flatGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    flatGeo.setAttribute("rock", new THREE.BufferAttribute(rock, 1));
     flatGeo.computeVertexNormals();
     const m = new THREE.Mesh(flatGeo, groundMat);
     m.receiveShadow = true;

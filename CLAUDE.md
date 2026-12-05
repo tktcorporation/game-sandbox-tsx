@@ -737,6 +737,9 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   of architectural trim (`trim.ts`: storey bands, panel joints, lintels, sills, coping, cladding
   ribs, fittings placed from each box's own numbers), and `scatter.ts` lays stones, stains, cracks
   and tufts on the ground out to `scatterFar` in two instanced meshes, from a hash of each cell.
+  A cliff's rock is drawn per pixel by the ground's material (`CLIFF` in `ground.ts`): beds that
+  wave along the face with dark seams and lit lips, upright joints, a shaded foot and a paler cap
+  (the ground mesh marks a face of rock and how far up it each vertex stands); light only, no shape.
   Chunks are built only near the camera (`streamChunks()`: at once
   inside the fog, nearest first for the tier's `streamMs` a frame out to a chunk past it) and let
   go past `DROP_AT` times that, and `prebuild()` builds round where a raid starts before its first
