@@ -166,6 +166,8 @@ interface World {
   boxes: Bx[];
   kind: Uint8Array;
   links: { a: string; b: string; cross: boolean }[];
+  /** Where each node is walked to: its core, moved with the POI it stands in. */
+  cores: Record<string, P>;
 }
 
 const frame = (o: P, deg: number, scale = 1) => (u: number, v: number): P => {
@@ -506,7 +508,12 @@ function build(plan: Plan, src: World): World {
   boxes.push(...(plan.structures?.(g) ?? []));
   for (const s of plan.spots) boxes.push(...ruins(s, g));
   mark(h, kind, boxes);
-  return { plan, h, ground, boxes, kind, links };
+  const cores: Record<string, P> = {};
+  for (const id of Object.keys(plan.nodes)) {
+    const from = src.plan.nodes[id], to = plan.nodes[id], c = src.cores[id] ?? from;
+    cores[id] = { x: c.x + to.x - from.x, z: c.z + to.z - from.z };
+  }
+  return { plan, h, ground, boxes, kind, links, cores };
 }
 
 /** A spot's ruin: a few walls round a yard, now and then a lookout tower, from a hash of where it is. */
@@ -602,7 +609,7 @@ function sample(h: Float32Array, x: number, z: number) {
 
 async function nowWorld(): Promise<World> {
   const { terrainHeight, offshore, steepAt } = await import("../src/ringfall/sim/terrain");
-  const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS, FRAMES } = await import("../src/ringfall/sim/map");
+  const { POIS, BOXES, CAMP, FRONT_LINKS, DECKS, FRAMES, NODES } = await import("../src/ringfall/sim/map");
   const h = new Float32Array(GW * GH);
   const kind = new Uint8Array(GW * GH);
   for (let j = 0; j < GH; j++)
@@ -619,6 +626,10 @@ async function nowWorld(): Promise<World> {
   mark(h, kind, boxes);
   const nodes: Record<string, P> = {};
   for (const p of POIS) if (p.id in NAME) nodes[p.id] = { x: p.x, z: p.z };
+  // A node is walked to at its core, which a raid takes; the middle of some (the assembly building's)
+  // is inside a hall with no door on that side.
+  const cores: Record<string, P> = {};
+  for (const n of NODES) if (n.id in nodes) cores[n.id] = { x: n.core.x, z: n.core.z };
   // Today's places off the POIs: the hamlets, outposts and towns.
   const ids = new Set<string>(POIS.map((p) => p.id));
   const spots = Object.entries(FRAMES).filter(([k]) => !ids.has(k) && !k.startsWith("area:")).map(([, v]) => ({ x: v.x, z: v.z }));
@@ -647,7 +658,7 @@ async function nowWorld(): Promise<World> {
         kind[k] = 0;
         steep[k] = 0;
       }
-  return { plan, h, ground, boxes, kind, links, steep };
+  return { plan, h, ground, boxes, kind, links, steep, cores };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
@@ -672,6 +683,59 @@ function steepCells(w: World) {
 }
 function walkable(w: World, k: number) {
   return w.kind[k] !== SEA && w.kind[k] !== BLOCK && !steepCells(w)[k];
+}
+/**
+ * Walls too thin to close a 4 m cell (thinner than 1.5 m across, but longer than that) by the cells
+ * they run through, those that stop a standing person there: a step between two cells may not cross
+ * one, so a way never passes through a wall but still goes through a door or a gate in it.
+ */
+const THIN = new WeakMap<World, Map<number, Bx[]>>();
+function thinWalls(w: World) {
+  let m = THIN.get(w);
+  if (m) return m;
+  m = new Map();
+  for (const b of w.boxes) {
+    const [x0, z0, x1, z1, y0, y1] = b;
+    const thin = x1 - x0 < 1.5 || z1 - z0 < 1.5;
+    if (!thin || (x1 - x0 < 1.5 && z1 - z0 < 1.5)) continue;
+    for (let j = Math.floor((z0 - Z0) / CELL); j <= Math.floor((z1 - Z0) / CELL); j++)
+      for (let i = Math.floor((x0 - X0) / CELL); i <= Math.floor((x1 - X0) / CELL); i++) {
+        if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
+        const k = idx(i, j);
+        const g = w.h[k];
+        if (y0 > g + 2.5 || y1 < g + 2) continue;
+        const list = m.get(k);
+        if (list) list.push(b);
+        else m.set(k, [b]);
+      }
+  }
+  THIN.set(w, m);
+  return m;
+}
+/** Whether the step from cell `k` to cell `n` (centre to centre) passes through a thin wall. */
+function throughWall(w: World, k: number, n: number) {
+  const m = thinWalls(w);
+  const a = m.get(k), b = m.get(n);
+  if (!a && !b) return false;
+  const ax = cx(k % GW), az = cz(Math.floor(k / GW));
+  const dx = cx(n % GW) - ax, dz = cz(Math.floor(n / GW)) - az;
+  for (const list of [a, b])
+    for (const [x0, z0, x1, z1] of list ?? []) {
+      // The segment against the box's footprint, slab by slab.
+      let t0 = 0, t1 = 1;
+      for (const [o, d, lo, hi] of [[ax, dx, x0, x1], [az, dz, z0, z1]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (o < lo || o > hi) t0 = 2;
+        } else {
+          let u = (lo - o) / d, v = (hi - o) / d;
+          if (u > v) [u, v] = [v, u];
+          t0 = Math.max(t0, u);
+          t1 = Math.min(t1, v);
+        }
+      }
+      if (t0 <= t1) return true;
+    }
+  return false;
 }
 function nearestWalkable(w: World, p: P) {
   const ci = Math.round((p.x - X0) / CELL - 0.5), cj = Math.round((p.z - Z0) / CELL - 0.5);
@@ -737,6 +801,7 @@ function walk(w: World, a: P, b: P): P[] | null {
       if (!walkable(w, n)) continue;
       // A diagonal step needs both cells beside it open, or it slips between two blocked corners.
       if (di && dj && (!walkable(w, idx(i + di, j)) || !walkable(w, idx(i, j + dj)))) continue;
+      if (throughWall(w, k, n)) continue;
       const run = (di && dj ? Math.SQRT2 : 1) * CELL;
       const rise = Math.abs(w.h[n] - w.h[k]);
       if (rise / run > STEEP) continue;
@@ -812,7 +877,7 @@ function measure(w: World) {
   for (const l of w.links) {
     const a = l.a === "camp" ? w.plan.camp : w.plan.nodes[l.a];
     const b = w.plan.nodes[l.b];
-    const path = walk(w, a, b);
+    const path = walk(w, l.a === "camp" ? a : w.cores[l.a], w.cores[l.b]);
     paths.push({ ...l, straight: Math.hypot(a.x - b.x, a.z - b.z), walk: path ? pathLen(path) : NaN, path });
   }
   const straights = paths.filter((p) => p.a !== "camp").map((p) => p.straight).sort((a, b) => a - b);
@@ -859,6 +924,7 @@ function reached(w: World) {
       const n = idx(ni, nj);
       if (out[n] || !walkable(w, n)) continue;
       if (di && dj && (!walkable(w, idx(i + di, j)) || !walkable(w, idx(i, j + dj)))) continue;
+      if (throughWall(w, k, n)) continue;
       if (Math.abs(w.h[n] - w.h[k]) / ((di && dj ? Math.SQRT2 : 1) * CELL) > STEEP) continue;
       out[n] = 1;
       queue[tail++] = n;
