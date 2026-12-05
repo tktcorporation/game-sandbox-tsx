@@ -748,7 +748,7 @@ export class Bot {
     const reach = pierce(s) + 1;
     const open = POIS.map((poi, i) => ({ poi, i })).filter(({ poi, i }) => mine.includes(poi.id) && !s.cleared[i] && !this.left.has(i) && (TIER[poi.id as NodeId] ?? 0) <= reach && (!poi.boss || s.stats.cleared.length >= others));
     // A POI on the front first, which it can free by its core once cleared; then the nearest.
-    const front = frontNodes(s.nodes);
+    const front = frontNodes(s.nodes, s.rooting);
     const onFront = (i: number) => (NODES.findIndex((n) => n.id === POIS[i].id) >= 0 && front[NODES.findIndex((n) => n.id === POIS[i].id)] ? 0 : 1);
     open.sort((a, b) => onFront(a.i) - onFront(b.i) || dist2d(a.poi, p.pos) - dist2d(b.poi, p.pos));
     return open[0]?.i ?? -1;
@@ -772,7 +772,7 @@ export class Bot {
     const p = s.player;
     // A sortie's core is the one it came for, wherever its defence stands, until it is taken or given up.
     if (s.sortie) return this.sortieDone(s) || this.coreLeft.has(s.sortie.node) ? -1 : this.coreOnWay(s, s.sortie.node);
-    const front = frontNodes(s.nodes);
+    const front = frontNodes(s.nodes, s.rooting);
     const left = (p.hp + p.shield) / (PLAYER.hp + PLAYER.shieldByTier[p.armor]);
     const spent = (left < 0.6 && !pickHeal(s)) || p.selfRevive <= 0 || this.raidersIn;
     // As many cores a raid as its skill dares (`Skill.capture`), and none once it is spent.
