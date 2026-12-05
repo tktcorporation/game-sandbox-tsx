@@ -651,6 +651,18 @@ export const FACTORY = {
   ] as FactoryLevel[],
 };
 
+/**
+ * Building takes time (docs/ringfall/build-time.md): a level of a hideout module or of the factory
+ * is paid when it is started and stands once its minutes have passed by the clock. One builds at a
+ * time. Nothing runs on a timer: the camp finishes a build it finds done when it next looks.
+ */
+export const BUILD = {
+  /** Minutes a hideout module's level N takes (index N - 1). */
+  hideout: [5, 30, 120, 360, 720, 1080],
+  /** Minutes the factory's level N takes (index N - 1). */
+  factory: [5, 20, 60, 180, 360, 600, 900, 1440],
+} as const;
+
 /** The factory's top level. */
 export const FACTORY_TOP = FACTORY.levels.length - 1;
 

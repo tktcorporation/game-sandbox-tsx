@@ -20,7 +20,7 @@
  *   --compare / RINGFALL_SIM_COMPARE=1 — CRN A/B with optional --patch PATH=VALUE
  */
 import "./ringfall-terrain-store";
-import { FRONT, ROOT, STRENGTH, ALLY, BAG, DEPOT, ELITE, HOME, ENEMIES, HEALS, NOISE, PACK, PARTY, PLATE, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, SIGHT, STAGGER, TACTICAL, TICK, VALUABLES, VAULT, WEAPONS, WORLD } from "../src/ringfall/sim/config";
+import { BUILD, FRONT, ROOT, STRENGTH, ALLY, BAG, DEPOT, ELITE, HOME, ENEMIES, HEALS, NOISE, PACK, PARTY, PLATE, PLAYER, RAIDERS, REINFORCE, SEARCH, SHIP_WAVES, SIGHT, STAGGER, TACTICAL, TICK, VALUABLES, VAULT, WEAPONS, WORLD } from "../src/ringfall/sim/config";
 import { engageSquad, makeNoise } from "../src/ringfall/sim/awareness";
 import { spawnEnemy } from "../src/ringfall/sim/enemies";
 import { COVERS } from "../src/ringfall/sim/cover";
@@ -42,7 +42,8 @@ import { SHIP_SQUAD, bagLoad, bagUsed, makeRoom, useTarget } from "../src/ringfa
 import { bodyCenter, damageEnemy, eyePos, fireRay, magSize, robotGear, weakPoint } from "../src/ringfall/sim/combat";
 import { lookAngles } from "../src/ringfall/sim/geom";
 import { forward } from "../src/ringfall/sim/state";
-import { ammoShort, buyAmmo, fillAmmo, settleSortie, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
+import { finishBuild } from "../src/ringfall/meta/building";
+import { ammoShort, buyAmmo, fillAmmo, settleSortie, shortfall, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { rivalHold } from "../src/ringfall/sim/holds";
 import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashCap } from "../src/ringfall/meta/hideout";
 import { BIN_VALUABLES, CONQUEST, CORE, COUNTER, FACTORY, MOMENTUM, FACTORY_TOP, HIDEOUT, VAULT, type ValuableKind } from "../src/ringfall/sim/config";
@@ -1878,13 +1879,13 @@ function checkHideout(): string | null {
   if (canBuild(p, "infirmary") || build(p, "infirmary")) return "hideout scenario: the infirmary was built a part short";
   p = give(p, [["parts", 1], ["circuit", 2]]);
   const before = p.stash.length;
-  const built = build(p, "infirmary");
+  const built = done(build(p, "infirmary"));
   if (!built || built.hideout.infirmary !== 1 || built.cash !== p.cash - first.cash || built.stash.length !== before || built.res.parts !== 0 || built.res.circuit !== 2)
     return `hideout scenario: building the infirmary took ${p.cash - (built?.cash ?? p.cash)} credits and left ${JSON.stringify(built?.res)}`;
   // The level is also built buying what it lacks: a part short, the trader's price for a part goes with the level's credits and the base's own parts; with nothing lacking, or the credits short of both, it is not.
   const partShort = give({ ...bareProfile(), cash: 5000 }, lacking);
   const part = buyPrice({ t: "valuable", kind: "parts" });
-  const bought = buildBuying(partShort, "infirmary");
+  const bought = done(buildBuying(partShort, "infirmary"));
   if (shortPrice(partShort, "infirmary") !== part || bought?.hideout.infirmary !== 1 || bought.cash !== 5000 - part - first.cash || bought.res.parts !== 0)
     return `hideout scenario: a part short, buying built Lv${bought?.hideout.infirmary} for ${5000 - (bought?.cash ?? 5000)} credits (a part is ${part})`;
   if (buildBuying(p, "infirmary") || shortPrice(p, "infirmary") !== 0 || buildBuying({ ...partShort, cash: first.cash + part - 1 }, "infirmary") || build(partShort, "infirmary"))
@@ -1896,7 +1897,7 @@ function checkHideout(): string | null {
     return `hideout scenario: buying a core into a full stash gave ${JSON.stringify(more?.res)}, or selling it paid ${more ? sellRes(more, "core").cash - more.cash : 0}`;
   // A module's level waits only for its own level before it: the second level is built on the first alone.
   const second = HIDEOUT.storage.levels[1];
-  const up = build(give({ ...bareProfile(), cash: second.cash, hideout: { ...emptyHideout(), storage: 1 } }, second.items), "storage");
+  const up = done(build(give({ ...bareProfile(), cash: second.cash, hideout: { ...emptyHideout(), storage: 1 } }, second.items), "storage"));
   if (up?.hideout.storage !== 2 || MODULES.some((m) => m !== "storage" && up.hideout[m] !== 0)) return `hideout scenario: the storage's second level on the first alone left ${JSON.stringify(up?.hideout)}`;
   // Every module's top level asks for cores, so the rarest valuable keeps a use.
   for (const m of MODULES) if (!HIDEOUT[m].levels.at(-1)!.items.some(([k]) => k === "core")) return `hideout scenario: ${m}'s top level asks for no core`;
@@ -3757,6 +3758,47 @@ function checkFront(): string | null {
  * rooted and joined to the camp; a node taken roots after its tier's hours by the clock, opens no
  * start from its depot until then, and one taken in a raid grows no front in that raid.
  */
+/** A level started and stood at once, as the camp finds it once its time is up (meta/building.ts). */
+const done = (q: Profile | null): Profile | null => q && finishBuild(q, Infinity);
+
+/** 時間のかかるレベル上げ (docs/ringfall/build-time.md): paid at the start, standing once its time is up, one at a time. */
+function checkBuilding(): string | null {
+  const T = 1_000_000;
+  const give = (q: Profile, list: [ValuableKind, number][]): Profile => ({ ...q, res: addRes(q.res, list.flatMap(([k, n]) => Array.from({ length: n }, () => k))) });
+  const rich = (lv = 0): Profile => give({ ...bareProfile(), cash: 1e6, hideout: { ...emptyHideout(), storage: lv } }, HIDEOUT.storage.levels.flatMap((l) => l.items));
+  const p = rich();
+  const started = build(p, "storage", T);
+  if (!started || started.hideout.storage !== 0 || started.building?.what !== "storage" || started.building.level !== 1) return `building: starting the storage left ${JSON.stringify(started && { hideout: started.hideout, building: started.building })}`;
+  const first = HIDEOUT.storage.levels[0];
+  if (started.cash !== p.cash - first.cash) return "building: a build was not paid at its start";
+  // Its effect waits for the level: the stash's room is the level before until it stands.
+  if (stashCap(started.hideout) !== stashCap(p.hideout)) return "building: the stash grew before its level stood";
+  // One at a time: nothing else starts, the factory included, and the same module not twice.
+  if (build(started, "storage", T) || build(started, "pouch", T) || buildFactory(started, T) || buildBuying(started, "pouch", T) || canBuild(started, "pouch")) return "building: a second build started while one was building";
+  // What comes next is read past the level building: the storage's second level.
+  if (JSON.stringify(shortfall(started, "storage")?.items.map(([k, , n]) => [k, n])) !== JSON.stringify(HIDEOUT.storage.levels[1].items.filter(([k, n]) => started.res[k] < n))) return "building: the next level's needs were not read past the one building";
+  const span = BUILD.hideout[0] * 60_000;
+  if (finishBuild(started, T + span - 1) !== started) return "building: a build stood before its time";
+  const stood = finishBuild(started, T + span);
+  if (stood.hideout.storage !== 1 || stood.building !== null || stashCap(stood.hideout) !== stashCap({ ...p.hideout, storage: 1 })) return `building: a build at its time stood as ${JSON.stringify(stood.hideout)}`;
+  // The factory too, and the longest build of each is under a day (the campaign's raid a day finds it stood).
+  const fac = buildFactory(give({ ...bareProfile(), cash: 1e6 }, FACTORY.levels[1].cost!.items), T);
+  if (!fac || fac.factory !== 0 || fac.building?.what !== "factory" || finishBuild(fac, T + BUILD.factory[0] * 60_000).factory !== 1) return "building: the factory's level did not build in its time";
+  if (Math.max(...BUILD.hideout, ...BUILD.factory) > 24 * 60) return "building: a build takes more than a day";
+  if (BUILD.hideout.length < Math.max(...MODULES.map(maxLevel)) || BUILD.factory.length < FACTORY_TOP) return "building: a level has no time";
+  // A settle stands a build whose time is up before the raid's things come home.
+  const home = settle(started, newRun(started.seed), undefined, T + span).profile;
+  if (home.hideout.storage !== 1 || home.building) return "building: a settle did not stand a build whose time was up";
+  // Saves: a build is kept; v64 builds none; a broken one is none.
+  const back = parseProfile(JSON.parse(JSON.stringify(started)));
+  if (!back || JSON.stringify(back.building) !== JSON.stringify(started.building)) return `building: a save lost its build (${JSON.stringify(back?.building)})`;
+  const old = parseProfile(JSON.parse(JSON.stringify({ ...started, v: 64 })));
+  if (!old || old.building !== null) return "building: a v64 save took a build";
+  const bad = parseProfile(JSON.parse(JSON.stringify({ ...started, building: { what: "storage", level: 99, at: T, done: T + 1 } })));
+  if (!bad || bad.building !== null) return "building: a save's build past the top level was kept";
+  return null;
+}
+
 function checkRooting(): string | null {
   const ids = (h: NodeHold[], r?: readonly number[] | null) => NODES.filter((_, i) => frontNodes(h, r)[i]).map((n) => n.id).join();
   const none = NODES.map(() => 0);
@@ -3800,7 +3842,7 @@ function checkRooting(): string | null {
 }
 
 /** The profile's version (`Profile.v`): what a new profile is, and what every older save loads as. Raised here with each migration. */
-const SAVE_V = 64;
+const SAVE_V = 65;
 
 /** A new profile on an island all the enemy's: a new island starts with the four shores (`ROUTE_SHORES`) the player's, which the scenarios about one node's taking leave out. */
 const bareProfile = (seed?: number): Profile => ({ ...newProfile(seed), poiState: blankIsland() });
@@ -4060,7 +4102,7 @@ function checkBattle(): string | null {
   // The factory: built from the stash and the credits, its turrets at the nodes the player holds.
   const rich = { ...p, cash: 1e6, stash: [], res: addRes(p.res, FACTORY.levels.flatMap((l) => (l.cost?.items ?? []).flatMap(([k, n]) => Array.from({ length: n }, () => k)))) };
   let built: Profile | null = rich;
-  for (let k = 0; k < FACTORY_TOP; k++) built = built && buildFactory(built);
+  for (let k = 0; k < FACTORY_TOP; k++) built = built && done(buildFactory(built));
   if (!built || built.factory !== FACTORY_TOP || JSON.stringify(built.res) !== JSON.stringify(p.res) || buildFactory(built)) return `battle: building the factory to its top left ${built?.factory}`;
   const top = mk(21, FACTORY_TOP);
   if (top.battle!.squads.filter((x) => x.task === "post" && x.to === SUP).length !== FACTORY.levels[FACTORY_TOP].turrets) return "battle: the factory's top level stood no turret at the supply depot";
@@ -4086,7 +4128,7 @@ function checkBattle(): string | null {
 // `RINGFALL_SIM_CHECK=checkFront,checkIsland` runs only the checks named and stops after them: for mending one.
 const onlyChecks = process.env.RINGFALL_SIM_CHECK?.split(",") ?? null;
 const broken: string[] = [];
-for (const check of [checkFront, checkRooting, checkPushPull, checkBattle, checkSupport, checkSortie, checkDefenceLayout, checkAwayFight, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkAmmo, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
+for (const check of [checkFront, checkRooting, checkBuilding, checkPushPull, checkBattle, checkSupport, checkSortie, checkDefenceLayout, checkAwayFight, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkAmmo, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
   let err: string | null | undefined;
   if (onlyChecks && !onlyChecks.includes(check.name)) continue;
   try {

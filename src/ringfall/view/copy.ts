@@ -696,6 +696,13 @@ export const leagueTitle = (name: string) => `${name}${TERM.league}`;
 /** A place in a league: 12位 / 48. */
 export const rankLine = (rank: number, size: number) => `${rank}位 / ${size}`;
 
+/** The time a build has left: 2時間5分 from an hour up, 4分30秒 under it (docs/ringfall/build-time.md). */
+export function buildClock(ms: number): string {
+  const s = Math.max(1, Math.ceil(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 3600)}時間${Math.floor((s % 3600) / 60)}分`;
+  return s >= 60 ? `${Math.floor(s / 60)}分${String(s % 60).padStart(2, "0")}秒` : `${s}秒`;
+}
+
 /** The time left in the period: 残り 3日 5時間, or 残り 5時間 on its last day. */
 export function periodLeft(ms: number): string {
   const h = Math.max(0, Math.floor(ms / 3600000));

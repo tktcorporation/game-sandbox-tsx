@@ -24,10 +24,11 @@ import { sfx } from "./sfx";
 import { rarityText } from "./palette";
 import { islandDay } from "../meta/days";
 import { collect } from "../meta/income";
-import { NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, nextRooting, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
+import { buildClock, NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, nextRooting, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { markBest } from "../meta/trophy-road";
 import { rootClock, rootLeft, rootsLeft } from "../meta/rooting";
+import { buildLeft, buildShare, finishBuild, plannedHideout, type Building } from "../meta/building";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
 const RARITY_CSS = ["var(--r0)", "var(--r1)", "var(--r2)", "var(--r3)"];
@@ -436,6 +437,8 @@ export class Hub {
   private sellConfirm = "";
   /** Whether the factory's ladder of every level is unfolded. */
   private factoryLadder = false;
+  /** The second's tick that moves a build's time left while its panel is open (`watchBuild()`); 0 with none. */
+  private buildTick = 0;
   /** The factory's tab: its level (what it makes, the next level) or 守り (where its pieces stand on each holding). */
   private factoryTab: "level" | "defence" = "level";
   /** Valuable whose どこで取れる guide is open in a cost row (null = none). */
@@ -625,6 +628,35 @@ export class Hub {
     return { lines, before, after: this.profile.trophies ?? TROPHY.start, lost: r.lost, defended: def?.defended ?? 0 };
   }
 
+  /**
+   * A level whose time is up stands (meta/building.ts): looked at whenever the camp draws its marks,
+   * with no timer of its own. True when one stood.
+   */
+  standBuilt(now = Date.now()): boolean {
+    if (!this.profile.building || buildLeft(this.profile, now) > 0) return false;
+    this.update(this.profile);
+    sfx.deliver();
+    if (this.station === "workshop" || this.station === "factory") this.render();
+    return true;
+  }
+
+  /** While the workshop or the factory is open on a build, its time left and bar move each second; the panel is drawn again when it stands. */
+  private watchBuild() {
+    const on = !!this.profile.building && (this.station === "workshop" || this.station === "factory");
+    if (!on) {
+      if (this.buildTick) clearInterval(this.buildTick);
+      this.buildTick = 0;
+      return;
+    }
+    if (this.buildTick) return;
+    this.buildTick = window.setInterval(() => {
+      if (this.standBuilt()) return;
+      const now = Date.now();
+      for (const el of document.querySelectorAll<HTMLElement>("#hub [data-build-left]")) el.textContent = buildClock(buildLeft(this.profile, now));
+      for (const el of document.querySelectorAll<HTMLElement>("#hub .build-meter")) el.style.setProperty("--p", buildShare(this.profile, now).toFixed(3));
+    }, 1000);
+  }
+
   /** Collects 拠点の収入 the holdings made up to `now` into the cash (meta/income.ts): the credits collected. */
   collectIncome(now = Date.now()): number {
     const { credits, stores } = collect(this.profile.stores, this.profile.poiState, now);
@@ -644,6 +676,7 @@ export class Hub {
   close(tell = true) {
     if (this.station === null) return;
     this.station = null;
+    this.watchBuild();
     this.module = null;
     this.factoryLadder = false;
     this.sourceKind = null;
@@ -658,7 +691,7 @@ export class Hub {
   }
 
   private set(given: Profile) {
-    this.profile = this.parcelsBack(given);
+    this.profile = this.parcelsBack(finishBuild(given, Date.now()));
     saveProfile(this.profile);
     this.load = this.fit(this.load);
   }
@@ -671,7 +704,7 @@ export class Hub {
 
   /** Takes a profile settled after a raid: the last loadout picked again from the stash, the start kept where the profile allows it. */
   reload(given: Profile) {
-    this.profile = this.parcelsBack(given);
+    this.profile = this.parcelsBack(finishBuild(given, Date.now()));
     this.load = recallLoadout(this.profile);
     this.fixStart();
   }
@@ -788,7 +821,6 @@ export class Hub {
       const m = arg as ModuleId;
       const next = build(this.profile, m);
       if (next) {
-        if (!nextLevel(next.hideout, m)) this.module = null;
         // Building takes stash entries: the loadout's picks are found again by what they are.
         this.keepPicks(next);
         sfx.deliver();
@@ -1065,6 +1097,7 @@ export class Hub {
 
   /** What each station has to act on, as its mark's text ("" for none): modules to build. */
   marks(): Record<StationId, string> {
+    this.standBuilt();
     const p = this.profile;
     // 倉庫を含む隠れ家設備は作業場の ▲ に数える.
     const buildable = MODULES.filter((m) => canBuild(p, m)).length;
@@ -1073,7 +1106,10 @@ export class Hub {
     // 未読はセッション中の新規だけ（Profile.news の控えは印に数えない）。
     const unread = this.news.length;
     const signal = !this.newsSeen && unread ? `知らせ ${unread}` : "";
-    return { stash: "", shop: "", workshop: buildable ? `▲ ${buildable}` : "", factory: canBuildFactory(p) ? `▲ Lv${p.factory + 1}` : "", signal };
+    // A station building shows the level coming and its time left.
+    const b = p.building;
+    const on = b ? `Lv${b.level} · ${buildClock(buildLeft(p, Date.now()))}` : "";
+    return { stash: "", shop: "", workshop: b && b.what !== "factory" ? on : buildable ? `▲ ${buildable}` : "", factory: b?.what === "factory" ? on : canBuildFactory(p) ? `▲ Lv${p.factory + 1}` : "", signal };
   }
 
   private item(item: Item, body: { act?: string; arg?: string; on?: boolean; right?: string; count?: number; need?: Needs; warn?: boolean }) {
@@ -1145,21 +1181,27 @@ export class Hub {
     const lv = p.factory;
     const next = nextFactory(p);
     const levels = FACTORY.levels.map((_, n) => this.factoryGauges(n));
-    const pips = Array.from({ length: FACTORY_TOP }, (_, n) => `<i class="${n < lv ? "on" : ""}"></i>`).join("");
+    const pips = Array.from({ length: FACTORY_TOP }, (_, n) => `<i class="${n < lv ? "on" : p.building?.what === "factory" && n === lv ? "building" : ""}"></i>`).join("");
     const u = unlocked(p);
     const arms = Math.max(PLATE.robots, u.shop);
     // What it makes now, each with its word.
     const now = `<div class="fac-now">${levels[lv].map((g) => gaugeHtml(g)).join("")}</div>`;
     // What the nodes held add: their squads' flags and the gun's colour (the trader's shelf), under the node's core.
     const nodes = `<div class="from-nodes"><small>拠点から</small>${coreIcon(SIDE.own)}${u.squad ? `<span>${flagIcon()}<b>+${u.squad}</b></span>` : ""}<span style="color:${RARITY_CSS[arms]}">${gunIcon()}<small>${RARITY.names[arms]}</small></span></div>`;
-    const gain = next ? `<div class="gain-row">${upIcon()}<b>Lv${lv + 1}</b>${deltaHtml(levels[lv], levels[lv + 1])}</div>` : `<div class="gain-row max"><b>MAX</b></div>`;
-    const cost = next ? this.cost(next.items, next.cash, `<button type="button" data-act="factory" ${canBuildFactory(p) ? "" : "disabled"}>Lv${lv + 1} · ${TERM.raiseLevel}</button>`) : "";
+    // The level building stands in for the next: what it brings, and its time running.
+    const busy = p.building?.what === "factory" ? p.building : null;
+    const gain = busy
+      ? `<div class="gain-row">${upIcon()}<b>Lv${busy.level}</b>${deltaHtml(levels[lv], levels[busy.level])}</div>`
+      : next
+        ? `<div class="gain-row">${upIcon()}<b>Lv${lv + 1}</b>${deltaHtml(levels[lv], levels[lv + 1])}</div>`
+        : `<div class="gain-row max"><b>MAX</b></div>`;
+    const cost = busy ? this.buildRow(busy) : next ? this.busyChip() + this.cost(next.items, next.cash, `<button type="button" data-act="factory" ${canBuildFactory(p) ? "" : "disabled"}>Lv${lv + 1} · ${TERM.raiseLevel}</button>`) : "";
     const fold = `<button type="button" class="fac-fold${this.factoryLadder ? " open" : ""}" data-act="factory-ladder">${this.factoryLadder ? TERM.closeLevels : TERM.allLevels}</button>`;
     return (
       tabs +
       `<div class="mod open up-card factory-card"><div class="mod-head"><strong>${factoryIcon()}${TERM.factory}</strong><span class="pips">${pips}</span><b>Lv${lv}${next ? "" : " MAX"}</b></div>` +
       `<div class="mod-body"><h4 class="fac-sub">今の${TERM.factory}</h4>${now}${nodes}` +
-      `<h4 class="fac-sub">${next ? TERM.nextLevel : TERM.lastLevel}</h4>${gain}${cost}` +
+      `<h4 class="fac-sub">${busy || next ? TERM.nextLevel : TERM.lastLevel}</h4>${gain}${cost}` +
       `${fold}${this.factoryLadder ? ladder(levels, lv) : ""}</div></div>`
     );
   }
@@ -1202,6 +1244,21 @@ export class Hub {
     return items.length ? `<h3 class="hub-sub">${TERM.islandNews}</h3><ul class="island-news signal-news">${items.join("")}</ul>` : "";
   }
 
+  /** A level building: the clock, the bar of its time run, and the time left (moved each second by `watchBuild()`). */
+  private buildRow(b: Building): string {
+    const now = Date.now();
+    return `<div class="build-row">${clockIcon()}<span class="build-meter" style="--p:${buildShare({ building: b }, now).toFixed(3)}" aria-hidden="true"><i></i></span><b data-build-left>${buildClock(buildLeft({ building: b }, now))}</b></div>`;
+  }
+
+  /** On another card while something builds: what is building and its time left, the reason the way up is shut. */
+  private busyChip(): string {
+    const b = this.profile.building;
+    if (!b) return "";
+    const mark = b.what === "factory" ? factoryIcon() : MODULE_ICON[b.what]();
+    const name = b.what === "factory" ? TERM.factory : HIDEOUT[b.what].name;
+    return `<div class="build-busy">${mark}<span>${esc(name)} Lv${b.level}</span>${clockIcon()}<b data-build-left>${buildClock(buildLeft(this.profile, Date.now()))}</b></div>`;
+  }
+
   /**
    * What a module's level `lv` sets, as gauges: the heals issued to every raid, the trader's
    * the stash's room, the pouch's slots.
@@ -1230,11 +1287,13 @@ export class Hub {
   private moduleCard(m: ModuleId) {
     const p = this.profile;
     const lv = p.hideout[m];
-    const next = nextLevel(p.hideout, m);
-    const pips = Array.from({ length: maxLevel(m) }, (_, n) => `<i class="${n < lv ? "on" : ""}"></i>`).join("");
+    const busy = p.building?.what === m ? p.building : null;
+    // While its level builds, the card shows that level's gain and its time running, and no way up.
+    const next = busy ? null : nextLevel(p.hideout, m);
+    const pips = Array.from({ length: maxLevel(m) }, (_, n) => `<i class="${n < lv ? "on" : busy && n === lv ? "building" : ""}"></i>`).join("");
     const ready = canBuild(p, m);
     const levels = Array.from({ length: maxLevel(m) + 1 }, (_, n) => this.moduleGauges(m, n));
-    const gain = next ? `<div class="gain-row">${upIcon()}<b>Lv${lv + 1}</b>${deltaHtml(levels[lv], levels[lv + 1])}</div>` : `<div class="gain-row max">${levels[lv].map((g) => gaugeHtml(g)).join("")}<b>MAX</b></div>`;
+    const gain = busy ? `<div class="gain-row">${upIcon()}<b>Lv${busy.level}</b>${deltaHtml(levels[lv], levels[busy.level])}</div>` : next ? `<div class="gain-row">${upIcon()}<b>Lv${lv + 1}</b>${deltaHtml(levels[lv], levels[lv + 1])}</div>` : `<div class="gain-row max">${levels[lv].map((g) => gaugeHtml(g)).join("")}<b>MAX</b></div>`;
     // 倉庫 card: current used / cap with the same bar as the shelves.
     const room = m === "storage" ? `<div class="mod-cap">${capMeter(stashUsed(p), stashCap(p.hideout), warehouseFullNote(p))}</div>` : "";
     const have = (k: ValuableKind) => p.res[k];
@@ -1253,9 +1312,9 @@ export class Hub {
     const buying = next && price ? `<button type="button" class="ws-buy" data-act="build-buy" data-arg="${m}" ${p.cash >= price + next.cash ? "" : "disabled"}>${TERM.buyAndRaise}<b>${coinIcon()}${yen(price + next.cash)}</b></button>` : "";
     const open = this.module === m;
     const fold = `<button type="button" class="fac-fold${open ? " open" : ""}" data-act="mod" data-arg="${m}">${open ? TERM.closeLevels : TERM.allLevels}</button>`;
-    const acts = next ? `<div class="ws-acts"><button type="button" class="ws-go" data-act="build" data-arg="${m}" ${ready ? "" : "disabled"}>Lv${lv + 1} · ${TERM.raiseLevel}</button>${buying}</div>` : "";
+    const acts = busy ? this.buildRow(busy) : next ? `${this.busyChip()}<div class="ws-acts"><button type="button" class="ws-go" data-act="build" data-arg="${m}" ${ready ? "" : "disabled"}>Lv${lv + 1} · ${TERM.raiseLevel}</button>${buying}</div>` : "";
     return (
-      `<section class="ws-card up-card${ready ? " ready" : ""}${next ? "" : " done"}" data-mod="${m}">` +
+      `<section class="ws-card up-card${ready ? " ready" : ""}${busy ? " building" : next ? "" : " done"}" data-mod="${m}">` +
       `<header><strong>${MODULE_ICON[m]()}${esc(HIDEOUT[m].name)}</strong><span class="pips">${pips}</span><b>Lv${lv}</b></header>` +
       `${gain}${room}${needs}${guide}${acts}${fold}${open ? ladder(levels, lv) : ""}</section>`
     );
@@ -1383,7 +1442,7 @@ export class Hub {
     $("hub-stash-col").hidden = !panel.stash;
     $("hub-cols").classList.toggle("one", !panel.stash);
     const want = wanted(p);
-    const need: Needs = { hideout: stillNeeded(p.hideout), factory: factoryNeeded(p) };
+    const need: Needs = { hideout: stillNeeded(plannedHideout(p)), factory: factoryNeeded(p) };
     const shop = st === "shop";
     const kit = st === "stash";
     // A start chosen in an earlier visit may not be allowed by a profile loaded since.
@@ -1471,5 +1530,6 @@ export class Hub {
     if (kit) {
       $("hub-foot-note").innerHTML = this.kitMarks();
     }
+    this.watchBuild();
   }
 }

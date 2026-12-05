@@ -1,4 +1,5 @@
 import { canBuild, canBuildFactory, factoryNeeded, nextFactory, pouchKeep, stashUsed, wanted, type Profile, type Settlement } from "../meta/profile";
+import { plannedFactory, plannedHideout } from "../meta/building";
 import { dailyLine, roadLines } from "./goals";
 import { MODULES, nextLevel, stashCap, stillNeeded } from "../meta/hideout";
 import { neighboursNowOnMap } from "../island-net";
@@ -1739,12 +1740,12 @@ export class Hud {
       if (wantB[k] <= 0 && k !== goal) continue;
       const uses: string[] = [];
       for (const m of MODULES) {
-        const need = nextLevel(before.hideout, m)?.items.find(([x]) => x === k)?.[1] ?? 0;
+        const need = nextLevel(plannedHideout(before), m)?.items.find(([x]) => x === k)?.[1] ?? 0;
         if (need > 0) uses.push(`${hideoutIcon()}${esc(HIDEOUT[m].name)}<b>${need}</b>`);
       }
-      if (!uses.length && stillNeeded(before.hideout)[k] > 0) uses.push(`${hideoutIcon()}<b>${stillNeeded(before.hideout)[k]}</b>`);
+      if (!uses.length && stillNeeded(plannedHideout(before))[k] > 0) uses.push(`${hideoutIcon()}<b>${stillNeeded(plannedHideout(before))[k]}</b>`);
       const fac = nextFactory(before)?.items.find(([x]) => x === k)?.[1] ?? 0;
-      if (fac) uses.push(`${factoryIcon()}工場 Lv${before.factory + 1}<b>${fac}</b>`);
+      if (fac) uses.push(`${factoryIcon()}工場 Lv${plannedFactory(before) + 1}<b>${fac}</b>`);
       else if (factoryNeeded(before)[k] > 0) uses.push(`${factoryIcon()}工場<b>${factoryNeeded(before)[k]}</b>`);
       if (!uses.length && k !== goal) continue;
       const done = wanted(after)[k] <= 0;

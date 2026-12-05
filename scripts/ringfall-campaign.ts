@@ -22,6 +22,7 @@ import { newRun, strengthFor } from "../src/ringfall/sim/state";
 import { holds, islandHolds, unfreeable } from "../src/ringfall/meta/island";
 import { frontNodes, ownNodes } from "../src/ringfall/sim/front";
 import { rootingLeft, rootsLeft } from "../src/ringfall/meta/rooting";
+import { finishBuild, plannedFactory } from "../src/ringfall/meta/building";
 import { buildFactory, buy, buyPrice, emptyLoadout, factoryShortfall, newProfile, nextFactory, sell, sellRes, settle, takeKit, wares, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { shopRarity } from "../src/ringfall/meta/island";
 import { FACTORY, FACTORY_TOP, VALUABLES, type Rarity, type ValuableKind, type WeaponKind } from "../src/ringfall/sim/config";
@@ -101,9 +102,9 @@ function gearUp(p: Profile): Profile {
  * the kit and that the factory's levels still to build do not ask for is sold, then the factory is
  * raised as far as the stash and the credits allow.
  */
-function spend(p: Profile): Profile {
+function spend(p: Profile, now: number): Profile {
   const want = new Map<ValuableKind, number>();
-  for (const l of FACTORY.levels.slice(p.factory + 1)) for (const [k, n] of l.cost?.items ?? []) want.set(k, (want.get(k) ?? 0) + n);
+  for (const l of FACTORY.levels.slice(plannedFactory(p) + 1)) for (const [k, n] of l.cost?.items ?? []) want.set(k, (want.get(k) ?? 0) + n);
   const kit = bestGear(p);
   const keep = new Set([...kit.weapons, kit.armor].filter((n) => n >= 0).map((n) => p.stash[n]));
   for (let i = p.stash.length - 1; i >= 0; i--) if (!keep.has(p.stash[i])) p = sell(p, i);
@@ -118,7 +119,8 @@ function spend(p: Profile): Profile {
       if (!wares(p).some((w) => w.t === "valuable" && w.kind === kind)) continue;
       for (let n = have; n < need && p.cash >= buyPrice(item) + l.cash; n++) p = buy(p, item) ?? p;
     }
-    const next = buildFactory(p);
+    // A level takes its time (docs/ringfall/build-time.md): one starts, and stands by the next day's raid.
+    const next = buildFactory(p, now);
     if (!next) break;
     p = next;
   }
@@ -130,14 +132,16 @@ function spend(p: Profile): Profile {
  * `seed` is the profile's, from which every raid's seed follows; the gate's month is 17.
  */
 export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
-  let p: Profile = spend({ ...newProfile(seed), entries: ENTRIES.map((e) => e.id) });
-  const out: Campaign = { skill, days: [], errors: [] };
   // The game's own islands attack the holdings by the clock as in a browser with no island server
   // (meta/away-attacks.ts): a day of the month is a day of real time before each raid.
   const T0 = Date.UTC(2026, 10, 1);
+  let p: Profile = spend({ ...newProfile(seed), entries: ENTRIES.map((e) => e.id) }, T0);
+  const out: Campaign = { skill, days: [], errors: [] };
   // The starting holdings make from the first day on, as a browser's first camp starts them.
   p = { ...p, attackedAt: T0, since: T0, stores: accrue(emptyStores(), p.poiState, T0) };
   for (let d = 1; d <= days; d++) {
+    // The level started after yesterday's raid stands by today's, when its time is up (meta/building.ts).
+    p = finishBuild(p, T0 + d * 86_400_000);
     // The kit: the stash's best guns and armour; the starter PIKE and TALON while it holds none better.
     const gear = bestGear(p);
     const gun = Math.max(0, ...gear.weapons.map((n) => { const i = p.stash[n]; return i?.t === "weapon" ? i.rarity : 0; }));
@@ -160,7 +164,7 @@ export function playCampaign(skill: string, days = DAYS, seed = 17): Campaign {
     const settled = settle(p, s, undefined, T0 + d * 86_400_000 + s.time * 1000);
     // As a browser collects coming home: the holdings the raid took start making from now.
     const home = collect(settled.profile.stores, settled.profile.poiState, T0 + d * 86_400_000);
-    p = spend({ ...settled.profile, stores: home.stores, cash: settled.profile.cash + home.credits });
+    p = spend({ ...settled.profile, stores: home.stores, cash: settled.profile.cash + home.credits }, T0 + d * 86_400_000 + s.time * 1000);
     const h = islandHolds(p);
     const mine = NODES.filter((_, i) => h[i] === "own");
     out.days.push({
