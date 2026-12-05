@@ -23,7 +23,7 @@ import { nodeRow } from "./view/row";
 import { bodyCenter, eyePos, fireRay } from "./sim/combat";
 import { loadProfile, saveProfile } from "./meta/storage";
 import { postRaidSummary } from "./post-raid-summary";
-import { aiSalt, awayFor, lossesFor, raidersFor, reportRaid, neighboursFor, neighboursOnMap, syncOwn, takeReport, takeSync, useAi } from "./island-net";
+import { aiSalt, awayAhead, awayFor, warmAway, lossesFor, type AwayLive, raidersFor, reportRaid, neighboursFor, neighboursOnMap, syncOwn, takeReport, takeSync, useAi } from "./island-net";
 import { loadIdentity } from "./meta/identity";
 import { isIslandProtected } from "./meta/outer-guard";
 import { logLine, type IslandLogEntry } from "./meta/island-sync";
@@ -43,6 +43,7 @@ import { Soundscape } from "./view/soundscape";
 import { setupSoundCheck } from "./view/soundcheck";
 import { aiLabel, attackGoal, awaySheetParts, goalIsAt, incomeLine, jumpHome, landedIn, newsIncursion, PHRASE, raidStarsLine, TERM } from "./view/copy";
 import { JumpSheet } from "./view/jump";
+import { AwayWatch } from "./view/away-watch";
 import { jumpBack, jumpOut } from "./sim/jump";
 import { sortieStart, type SortieTarget } from "./meta/sortie";
 import { Hud, setRevenge } from "./view/hud";
@@ -325,36 +326,78 @@ function onEvent(e: GameEvent, s: State) {
     syncIsland(settled.profile, s);
     // The AI players' attacks on the holdings while the raid ran (real time): on the results and the signal station.
     // The holdings the raid's battle lost went to AI players (決定 B), then their attacks while the raid ran (real time).
-    const inRaid = s.battle ? lossesFor(hub.profile, lostToRaiders(s.battle, s.nodes)) : null;
-    const meanwhile = awayFor(inRaid?.profile ?? hub.profile, Date.now(), before);
-    const away = hub.takeAway({ ...meanwhile, news: [...(inRaid?.news ?? []), ...meanwhile.news], lost: (inRaid?.lost ?? 0) + meanwhile.lost });
-    if (away && settlement) {
-      const t = settlement.trophies;
-      const beforeTrop = t?.before ?? away.before;
-      const league = leagueChanged(beforeTrop, away.after);
-      settlement = {
-        ...settlement,
-        profile: hub.profile,
-        trophies: {
-          before: beforeTrop,
-          after: away.after,
-          gained: t?.gained ?? 0,
-          lost: (t?.lost ?? 0) + away.lost,
-          ...(t?.failed ? { failed: t.failed } : {}),
-          defended: (t?.defended ?? 0) + away.defended,
-          ...(t?.stars !== undefined ? { stars: t.stars } : {}),
-        },
-        ...(league ? { league } : { league: undefined }),
-      };
-    }
-    // 拠点の収入 the holdings made by the clock, collected as the player comes home (meta/income.ts).
-    const made = hub.collectIncome();
-    if (settlement) settlement = { ...settlement, profile: hub.profile, income: (settlement.income ?? 0) + made };
-    aiNews = away?.lines ?? [];
-    islandNews = [...aiNews];
-    setTimeout(finish, s.outcome === "extracted" ? 1400 : 2400);
+    // They are fought first (island-net.ts `awayAhead()`), off the page's thread, while the raid's end plays out;
+    // the results wait for them, and a sheet shows them coming in should they take longer.
+    const now = Date.now();
+    const lost = s.battle ? lostToRaiders(s.battle, s.nodes) : null;
+    const from = lost ? lossesFor(hub.profile, lost, now).profile : hub.profile;
+    awayWatch.begin(from);
+    let waited = false;
+    let fought = false;
+    const go = () => {
+      if (!waited || !fought) return;
+      awayWatch.hide();
+      finish();
+    };
+    // A fight that failed ahead is fought again by awayFor() itself, so the results never wait on it for good.
+    void awayAhead(from, now, before, awayLive(false)).catch(() => 0).then(() => {
+      // Read again as the profile now stands: the island's sync may have answered meanwhile.
+      const inRaid = lost ? lossesFor(hub.profile, lost, now) : null;
+      settleAway(inRaid, awayFor(inRaid?.profile ?? hub.profile, now, before));
+      fought = true;
+      go();
+    });
+    setTimeout(
+      () => {
+        waited = true;
+        if (!fought) awayWatch.show();
+        go();
+      },
+      s.outcome === "extracted" ? 1400 : 2400,
+    );
   }
 }
+
+/** The AI players' attacks while the raid ran, taken into the profile and the raid's results. */
+function settleAway(inRaid: ReturnType<typeof lossesFor> | null, meanwhile: ReturnType<typeof awayFor>) {
+  const away = hub.takeAway({ ...meanwhile, news: [...(inRaid?.news ?? []), ...meanwhile.news], lost: (inRaid?.lost ?? 0) + meanwhile.lost });
+  if (away && settlement) {
+    const t = settlement.trophies;
+    const beforeTrop = t?.before ?? away.before;
+    const league = leagueChanged(beforeTrop, away.after);
+    settlement = {
+      ...settlement,
+      profile: hub.profile,
+      trophies: {
+        before: beforeTrop,
+        after: away.after,
+        gained: t?.gained ?? 0,
+        lost: (t?.lost ?? 0) + away.lost,
+        ...(t?.failed ? { failed: t.failed } : {}),
+        defended: (t?.defended ?? 0) + away.defended,
+        ...(t?.stars !== undefined ? { stars: t.stars } : {}),
+      },
+      ...(league ? { league } : { league: undefined }),
+    };
+  }
+  // 拠点の収入 the holdings made by the clock, collected as the player comes home (meta/income.ts).
+  const made = hub.collectIncome();
+  if (settlement) settlement = { ...settlement, profile: hub.profile, income: (settlement.income ?? 0) + made };
+  aiNews = away?.lines ?? [];
+  // Whatever the island's sync brought in meanwhile stays after them.
+  islandNews = [...aiNews, ...islandNews];
+}
+
+/** The sheet of the attacks as they are fought; `show`, put it up as the first sets off. */
+const awayWatch = new AwayWatch();
+const awayLive = (show: boolean): AwayLive => ({
+  start: (k, a) => {
+    awayWatch.start(k, a);
+    if (show) awayWatch.show();
+  },
+  now: (k, x) => awayWatch.now(k, x),
+  done: (k, o) => awayWatch.done(k, o),
+});
 
 /** The raid of the island, waiting as it stands while a sortie from one of its cores is played (sim/jump.ts). */
 let parked: State | null = null;
@@ -732,6 +775,8 @@ organize.bind((p) => {
 // title is left (openCamp). Opening it here would cover the title chrome.
 // The game's own islands answer from the profile the page plays (island-net.ts, AI の島).
 useAi(() => hub.profile);
+// The attacks while away are fought on a thread of their own: readied while the title is up, when one may have come.
+warmAway(hub.profile);
 const campView = new CampView();
 const picker = new DepartPicker(hub, () => answerDepart(true));
 // The title's one line on the goal: the island's six nodes, filled blue as far as this save has taken them.
@@ -755,7 +800,7 @@ let awaySheetOpen = false;
 let awayBooted = false;
 const mpHowto = new MpHowto();
 
-const campFrozen = () => hub.station !== null || departing !== null || fading || awaySheetOpen || organize.open || mpHowto.open;
+const campFrozen = () => hub.station !== null || departing !== null || fading || awaySheetOpen || awayWatch.open || organize.open || mpHowto.open;
 
 /** Fades the screen to the camp's dark and back: `on` covers it at once when `now`, else over its transition. */
 function fade(on: boolean, now = false) {
@@ -840,14 +885,30 @@ function openCamp() {
   fade(true, true);
   requestAnimationFrame(() => fade(false));
   // タイトルから野営に立ったときだけ、留守中の対人を一度同期して一枚で出す。
+  let watching = false;
   if (!awayBooted) {
     awayBooted = true;
-    // The AI players' attacks on the holdings since the last session (real time).
-    const away = hub.takeAway(awayFor(hub.profile));
-    // What the holdings made while the player was away (real time) is collected once the island's sync has
-    // brought in the holdings other players took meanwhile, so those pay nothing (deliverAwayNews()).
-    void deliverAwayNews(beforeSnap, away?.lines ?? []);
+    // The AI players' attacks on the holdings since the last session (real time), fought first
+    // (island-net.ts `awayAhead()`): with any, a sheet shows them coming in and the camp waits under it.
+    const now = Date.now();
+    awayWatch.begin(hub.profile);
+    const ahead = awayAhead(hub.profile, now, undefined, awayLive(true));
+    watching = awayWatch.open;
+    if (watching && document.pointerLockElement) document.exitPointerLock();
+    void ahead.catch(() => 0).then(() => {
+      awayWatch.hide();
+      const away = hub.takeAway(awayFor(hub.profile, now));
+      // What the holdings made while the player was away (real time) is collected once the island's sync has
+      // brought in the holdings other players took meanwhile, so those pay nothing (deliverAwayNews()).
+      void deliverAwayNews(beforeSnap, away?.lines ?? []);
+      if (watching && camping && !running) arrive(true);
+    });
   }
+  if (!watching) arrive(false);
+}
+
+/** The camp's first moment: 整理 if the stash overflows, the three cards on a first camp, else the controls; `late`, after the attacks' sheet, when the controls wait for a click. */
+function arrive(late: boolean) {
   // Reload with pending: open 整理 over the camp (not the title). Leave the pointer free so the buttons work.
   // Early-MP: show the three howto cards at first camp, before free roam (depart keeps a fallback).
   if (needsOrganize(hub.profile)) {
@@ -856,7 +917,8 @@ function openCamp() {
   } else if (shouldShowMpHowto(hub.profile.poiState) && !mpHowto.open) {
     if (document.pointerLockElement) document.exitPointerLock();
     mpHowto.show(() => lock());
-  } else lock();
+  } else if (late && !touchMode && !bot && !manual && document.pointerLockElement !== stage) setPaused(true);
+  else lock();
 }
 
 /**
@@ -891,6 +953,8 @@ function deliverAwayNews(before: Profile, awayLines: readonly string[] = []) {
     // 同期のあいだに出撃やリザルトが開いていたら重ねない。
     if (!camping || running || departing || !$("results").hidden || hub.station !== null || organize.open) return;
     awaySheetOpen = true;
+    paused = false;
+    $("pause").hidden = true;
     hud.awayResults(before, hub.profile, parts.lines, parts.trop, hub.nextHand());
     $("results").hidden = false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1171,7 +1235,7 @@ document.addEventListener("pointerlockchange", () => {
   // The raid map unlocks the pointer so wheel/drag work; do not treat that as a pause.
   if ($("hud").classList.contains("map-open")) return;
   // 起動時の一枚: ポインタを外しても pause にしない（campFrozen にも awaySheetOpen を含めている）。
-  if (awaySheetOpen) return;
+  if (awaySheetOpen || awayWatch.open) return;
   // The core's sortie sheet frees the pointer itself; the raid already waits under it.
   if (jumpSheet.open) return;
   if (document.pointerLockElement !== stage && ((running && state.phase !== "done") || camping)) setPaused(true);

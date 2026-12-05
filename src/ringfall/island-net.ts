@@ -11,7 +11,8 @@ import { isApiError, type ApiError, type NetError } from "./meta/island-errors";
 import { isIslandCode } from "./meta/island-code";
 import { parseNeighbours, type Neighbour } from "./meta/neighbours";
 import { aiByCode, aiIslands, aiView, withAi } from "./meta/ai-islands";
-import { awayAttacks, battleLosses } from "./meta/away-attacks";
+import { AWAY, awayAttacks, awayAttackSteps, battleLosses, type AwayAsk } from "./meta/away-attacks";
+import { awayFight, awayFightSteps, type AwayFightIn, type AwayFightNow, type AwayFightOut } from "./meta/away-fight";
 import { aiLabel } from "./meta/neighbours";
 import { islandDay } from "./meta/days";
 import { playerNodes } from "./meta/island";
@@ -200,10 +201,122 @@ export const neighboursNowOnMap = (): Neighbour[] => (aiSource ? neighboursOnMap
 /** The AI players' attacks on the holdings since the profile last looked, up to `now` (meta/away-attacks.ts). */
 /** The AI players' attacks since `p.attackedAt`; `before`, the profile as those hours began, when `p` has settled a raid since. */
 export function awayFor(p: Profile, now = Date.now(), before?: Profile) {
-  const r = awayAttacks(p, aiSalt(), now, serverSlots(), before && playerNodes(before));
+  const r = awayAttacks(p, aiSalt(), now, serverSlots(), before && playerNodes(before), (f) => fought.get(JSON.stringify(f)) ?? awayFight(f));
+  fought.clear();
   // Each attack is a sortie on the holding (meta/away-fight.ts): kept in 攻められた記録 with its stars and track.
   const attacks = addAttacks(r.profile.attacks, r.news, r.credits);
   return attacks === r.profile.attacks ? r : { ...r, profile: { ...r.profile, attacks } };
+}
+
+/** The fights `awayAhead()` played, by what each was asked, for `awayFor()` to read instead of playing them again. */
+const fought = new Map<string, AwayFightOut>();
+
+/** What the page shows while the attacks are fought (view/away-watch.ts): an attack set off, how far it has gone, how it ended. */
+export interface AwayLive {
+  start(k: number, ask: AwayAsk): void;
+  now(k: number, now: AwayFightNow): void;
+  done(k: number, out: AwayFightOut): void;
+}
+
+/**
+ * Plays ahead the fights `awayFor(p, now, before)` will ask for, off the page's thread where it can
+ * (away-worker.ts) and else a few milliseconds at a time, telling `live` how each goes; resolves once
+ * all are fought, with how many there were. The same steps either way, so `awayFor()` then comes to
+ * what it would have alone, at once.
+ */
+export async function awayAhead(p: Profile, now: number, before?: Profile, live?: AwayLive): Promise<number> {
+  const g = awayAttackSteps(p, aiSalt(), now, serverSlots(), before && playerNodes(before));
+  let k = 0;
+  for (let n = g.next(); !n.done; k++) {
+    const ask = n.value;
+    live?.start(k, ask);
+    const at = k;
+    const out = await fightAhead(ask.fight, (x) => live?.now(at, x));
+    fought.set(JSON.stringify(ask.fight), out);
+    live?.done(k, out);
+    n = g.next(out);
+  }
+  return k;
+}
+
+/** The fights' own thread, made at the first fight; null where a worker cannot be had, or once one failed. */
+let worker: Worker | null | undefined;
+let asked = 0;
+
+/** The fights' thread, made once. */
+function fightsThread(): Worker | null {
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL("./away-worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      worker = null;
+    }
+  }
+  return worker;
+}
+
+/**
+ * Readies the fights' thread while the title is up, when an attack may have come since `p` last looked
+ * (an hour gone and a holding held): the world and the bot's ways are built there before the first fight.
+ */
+export function warmAway(p: Profile, now = Date.now()) {
+  if (!p.attackedAt || now - p.attackedAt < AWAY.hour || !Object.values(p.poiState).some((h) => h.state === "own")) return;
+  fightsThread()?.postMessage({ warm: true });
+}
+
+/** One fight, on the fights' thread if there is one, else on the page's. */
+function fightAhead(f: AwayFightIn, now: (x: AwayFightNow) => void): Promise<AwayFightOut> {
+  const w = fightsThread();
+  if (!w) return fightHere(f, now);
+  const id = ++asked;
+  return new Promise((done) => {
+    const off = () => {
+      w.removeEventListener("message", on);
+      w.removeEventListener("error", fail);
+    };
+    const on = (e: MessageEvent<{ id: number; now?: AwayFightNow; out?: AwayFightOut; error?: string }>) => {
+      if (e.data.id !== id) return;
+      if (e.data.now) return now(e.data.now);
+      off();
+      if (e.data.out) done(e.data.out);
+      else fall();
+    };
+    // A thread that would not load or broke: this fight and the rest on the page's.
+    const fall = () => {
+      off();
+      if (worker === w) {
+        w.terminate();
+        worker = null;
+      }
+      void fightHere(f, now).then(done);
+    };
+    const fail = (e: Event) => {
+      e.preventDefault();
+      fall();
+    };
+    w.addEventListener("message", on);
+    w.addEventListener("error", fail);
+    w.postMessage({ id, fight: f });
+  });
+}
+
+/** One fight on the page's thread, a few milliseconds of it at a time. */
+function fightHere(f: AwayFightIn, now: (x: AwayFightNow) => void): Promise<AwayFightOut> {
+  const g = awayFightSteps(f);
+  return new Promise((done) => {
+    const slice = () => {
+      const t0 = performance.now();
+      for (;;) {
+        const n = g.next();
+        if (n.done) return done(n.value);
+        if (performance.now() - t0 > 8) {
+          now(n.value);
+          return void setTimeout(slice, 0);
+        }
+      }
+    };
+    setTimeout(slice, 0);
+  });
 }
 /**
  * The AI players next door, whose names the enemy's squads at the player's holdings go by in a raid
