@@ -45,7 +45,10 @@ export const attackerSkill = (attack: number): number => (attack < FACTORY_TOP /
 /** The ticks an attack plays at most: its time and a little over, so a stuck run still ends. */
 const LIMIT = (SORTIE.time + 30) * 60;
 
-/** Where a fight stands while it plays: the share of its time gone, and the track so far (`State.replay`). */
+/**
+ * Where a fight stands while it plays: a share that grows toward 1 as it goes on (half at `HALF` seconds,
+ * since most end well before `SORTIE.time`), and the track so far (`State.replay`).
+ */
 export interface AwayFightNow {
   share: number;
   replay?: Replay;
@@ -53,6 +56,8 @@ export interface AwayFightNow {
 
 /** Ticks played between two looks at a fight (`awayFightSteps()`): about a second of the sortie. */
 const SLICE = 60;
+/** Seconds into a fight at which its share reads a half. */
+const HALF = 60;
 
 /**
  * The bot's sortie on the holding, played `SLICE` ticks at a time: each `yield` tells how far it has gone,
@@ -65,7 +70,7 @@ export function* awayFightSteps(o: AwayFightIn): Generator<AwayFightNow, AwayFig
   const bot = new Bot(SKILLS[attackerSkill(o.attack)]!, o.seed ^ 0x5bd1);
   let prev = false;
   for (let n = 0; s.phase !== "done" && n < LIMIT; n++) {
-    if (n && n % SLICE === 0) yield { share: Math.min(1, n / (SORTIE.time * 60)), ...(s.replay ? { replay: s.replay } : {}) };
+    if (n && n % SLICE === 0) yield { share: n / (n + HALF * 60), ...(s.replay ? { replay: s.replay } : {}) };
     const inp = bot.input(s);
     step(s, inp, prev);
     prev = inp.crouch;

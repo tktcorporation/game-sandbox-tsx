@@ -197,13 +197,13 @@ export async function awayShots({ browser, port, out, errors }) {
   // The attacks are fought off the page's thread (island-net.ts `awayAhead()`), the camp waiting under a sheet of them
   // coming in (view/away-watch.ts): its rows fill as they are fought, the holding's small map with the track so far.
   const watched = await pg
-    .waitForFunction(() => !document.getElementById("away-watch").hidden && document.querySelector("#away-watch-list li.done") && document.querySelector("#away-watch-list li.live"), null, { timeout: 60000 })
+    .waitForFunction(() => {
+      const live = !document.getElementById("away-watch").hidden && document.querySelector("#away-watch-list li.live");
+      return !!live && Number(getComputedStyle(live).getPropertyValue("--p")) > 0.3;
+    }, null, { timeout: 60000, polling: 50 })
     .then(() => true, () => false);
   if (!watched) errors.push("away: no sheet showed the attacks coming in");
-  else {
-    await pg.waitForFunction(() => Number(getComputedStyle(document.querySelector("#away-watch-list li.live")).getPropertyValue("--p")) > 0.3, null, { timeout: 30000 }).catch(() => {});
-    await pg.screenshot({ path: `${out}/152-away-watch.png` });
-  }
+  else await pg.screenshot({ path: `${out}/152-away-watch.png` });
   // The first camp's sheet tells of the attacks; it is closed before the station is opened.
   const sheet = await pg.waitForFunction(() => !document.getElementById("results").hidden, null, { timeout: 60000 }).then(() => true, () => false);
   if (!sheet) errors.push("away: the first camp showed no sheet of the attacks");
