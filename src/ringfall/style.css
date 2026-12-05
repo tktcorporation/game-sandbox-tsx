@@ -1692,6 +1692,35 @@ body.camp #pause .keys .raid {
   color: var(--ink);
   box-shadow: none;
 }
+/* The factory's tabs (view/hub.ts factoryPanel): its level, and 守り. Shown on every layout. */
+#hub .fac-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+#hub .fac-tabs button {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  padding: 6px 12px;
+  background: rgb(var(--paper-rgb) / 0.08);
+  color: var(--mist);
+  box-shadow: inset 0 0 0 1px rgb(var(--white-rgb) / 0.14);
+  transform: none;
+}
+#hub .fac-tabs button.on {
+  background: var(--hot);
+  color: var(--ink);
+  box-shadow: none;
+}
+#hub .fac-tabs button svg {
+  width: 16px;
+  height: 16px;
+}
 /* A station with one list of its own (the workshop): a narrower panel. */
 #hub[data-station="workshop"] .hub-inner {
   width: min(720px, 100%);
@@ -2011,27 +2040,6 @@ body.touch #hub-close kbd {
   color: var(--ring);
   font-weight: 800;
 }
-/* The signal station's trophy: primary ranking readout (map table removed). */
-.exp-trophy {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  background: var(--plate);
-  box-shadow: inset 3px 0 0 var(--sky);
-}
-.exp-trophy small {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-}
-.exp-trophy b {
-  font-family: var(--num);
-  font-size: 30px;
-  line-height: 1;
-  color: var(--white);
-}
 /* The signal station's league (view/league.ts): the league and place, the leagues' tabs, the board. */
 .lg-head {
   display: flex;
@@ -2177,14 +2185,6 @@ body.touch #hub-close kbd {
   color: var(--white);
   border: 2px solid var(--own-bright);
   font-size: 16px;
-}
-/* 作り順③: island shield / loss cap under the trophy. */
-.exp-shield {
-  margin: -4px 0 10px;
-  padding: 0 10px;
-  color: var(--sky);
-  font-size: 13px;
-  font-weight: 800;
 }
 /* The hideout: a card per module, opened to show what its next level takes. */
 .hub-list .mod {
@@ -4999,30 +4999,11 @@ body.touch .bag-card:nth-last-child(n + 3) {
 #hub .factory-card .mod-head {
   cursor: default;
 }
-/* The signal station's top section (view/signal.ts): the trophies, the other players' islands, this island's code. */
-.exp-card {
-  margin-top: 10px;
-  background: var(--plate);
+/* The signal station's top section (view/signal.ts): the island's sync, shown only when it failed. */
+#hub-exped .lock-note {
+  margin: 10px 0 0;
 }
-#hub .exp-card .mod-head {
-  cursor: default;
-}
-.exp-card .mod-head > b {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: var(--num);
-  font-size: 16px;
-  color: var(--white);
-}
-.exp-card .mod-head strong .ico {
-  margin-right: 4px;
-  vertical-align: -2px;
-}
-#hub .exp-card .lock-note {
-  margin: 0;
-}
-#hub .exp-card .lock-note button {
+#hub-exped .lock-note button {
   margin: 0 0 0 auto;
   padding: 3px 12px;
   font-size: 13px;
@@ -5030,11 +5011,6 @@ body.touch .bag-card:nth-last-child(n + 3) {
 .exp-wait {
   margin: 0;
   color: var(--muted);
-}
-.exp-foot {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgb(var(--white-rgb) / 0.12);
 }
 /* 攻められた記録 on the signal station (view/attacks.ts): who, where, stars, cost, when; its track on a small map. */
 #hub ul.attack-records {
@@ -5099,7 +5075,7 @@ body.touch .bag-card:nth-last-child(n + 3) {
 #hub canvas.attack-map[hidden] {
   display: none;
 }
-/* 守り on the signal station (view/defence.ts): the holdings as chips, the chosen one's places on a small map and in a row, the factory's pieces. */
+/* 守り, the factory's tab (view/defence.ts): the holdings as chips, the chosen one's places on a small map and in a row, the factory's pieces. */
 #hub-defence .def-nodes {
   display: flex;
   flex-wrap: wrap;

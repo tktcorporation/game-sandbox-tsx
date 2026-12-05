@@ -238,7 +238,7 @@ export const TERM = {
    * 【元】（なし） 【案】に着いた 【理由】着地で今いる地域を言う
    */
   landed: "に着いた",
-  /** The signal station's section where the owner lays out a holding's defence (glossary.md 守り, docs/ringfall/defence-layout.md). */
+  /** The factory's tab where the owner lays out a holding's defence (glossary.md 守り, docs/ringfall/defence-layout.md). */
   defence: "守り",
   /** The factory's piece that never leaves its place (`turrets`). */
   turret: "砲台",

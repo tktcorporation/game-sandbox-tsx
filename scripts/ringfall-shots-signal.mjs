@@ -2,8 +2,9 @@
  * The signal station's screenshots for the shots gate (scripts/ringfall-shots.mjs runs them;
  * `node scripts/ringfall-shots-signal.mjs` runs them alone against the build). The other players
  * are the signal station's (信号所): its mark tells of the island's news until it is opened, and
- * its panel lists the other players' islands (one of the game's own, marked AI), the sorties on
- * the player's holdings (攻められた記録), how each holding's defence is laid out (守り) and the news. The factory's panel is the factory's alone.
+ * its panel holds the league, the sorties on the player's holdings (攻められた記録) and the news; the
+ * trophies and the day's guard are the camp's own line's, not the panel's. How each holding's defence is
+ * laid out (守り) is the factory's second tab, by the pieces the factory makes.
  * No island server answers under a browser driver, so the profile is the save's.
  */
 import { createServer } from "node:http";
@@ -80,6 +81,9 @@ export async function signalShots({ browser, port, out, errors }) {
   if (more !== 3) errors.push(`signal: news that came with the station open shows ${more} items, not 3`);
   // No other players' islands are listed, and no code is typed: those to attack are found from the departure and the cores.
   if (await pg.evaluate(() => !!document.querySelector("#hub-exped .exp-near, #exp-code"))) errors.push("signal: the station still lists other players' islands or a code to type");
+  // The station is the other players' alone: the trophies stand on the camp's line, 守り in the factory.
+  const left = await pg.evaluate(() => [...document.querySelectorAll("#hub-side .exp-trophy, #hub-side .exp-shield, #hub-defence")].map((e) => e.className || e.id));
+  if (left.length) errors.push(`signal: the station still holds ${left.join(", ")}`);
   await pg.screenshot({ path: `${out}/150-signal-news.png` });
   // The league (docs/ringfall/leagues.md): the player 55th of 60 in 銀, their trophies already pointing to 金, 3rd in 銅 the period before.
   const end = Date.now() + (2 * 24 + 5) * 3600_000;
@@ -165,9 +169,11 @@ export async function signalShots({ browser, port, out, errors }) {
   await pg.evaluate(() => document.getElementById("hub-league")?.scrollIntoView());
   await pg.screenshot({ path: `${out}/151-signal-league.png` });
   await close();
-  // The factory's panel is the factory's alone.
+  // The factory's panel holds no section of the signal station's; it opens on its level, 守り a tab beside it.
   await open("factory");
   if (await pg.evaluate(() => !!document.querySelector("#hub-exped"))) errors.push("signal: the factory's panel holds the signal station's section");
+  const tabs = await pg.evaluate(() => [...document.querySelectorAll("#hub-side .fac-tabs button")].map((b) => `${b.dataset.arg}${b.classList.contains("on") ? "*" : ""}`));
+  if (tabs.join() !== "level*,defence") errors.push(`signal: the factory's tabs read ${JSON.stringify(tabs)}`);
   await pg.screenshot({ path: `${out}/155-factory-only.png` });
   await close();
   await ctx.close();
@@ -248,14 +254,15 @@ export async function awayShots({ browser, port, out, errors }) {
 }
 
 /**
- * 守り on the signal station (view/defence.ts, docs/ringfall/defence-layout.md): a save holding three of
+ * 守り, the factory's tab (view/defence.ts, docs/ringfall/defence-layout.md): a save holding three of
  * the holdings that can be attacked, the waterworks laid out with a turret and a heavy; the holding is
  * picked by its chip, a place by its number, a piece put on it, and the layout is kept in the save.
  */
 export async function defenceShots({ browser, port, out, errors }) {
   const save = { ...SAVE, v: 62, factory: 6, layout: { waterworks: ["turret", "heavy", null, null, null, null] } };
   const { ctx, pg } = await camp(browser, port, save, errors, "defence");
-  if (!(await pg.evaluate(() => window.ringfallCamp.open("signal")))) errors.push("defence: the signal station did not open");
+  if (!(await pg.evaluate(() => window.ringfallCamp.open("factory")))) errors.push("defence: the factory did not open");
+  await pg.click('#hub-side .fac-tabs button[data-arg="defence"]');
   await pg.evaluate(() => window.advanceTime(400));
   const chips = await pg.evaluate(() => ({
     held: [...document.querySelectorAll("#hub-defence button.def-node")].map((b) => b.dataset.arg),
@@ -279,7 +286,7 @@ export async function defenceShots({ browser, port, out, errors }) {
   if (after.saved?.join() !== "turret,heavy,drone,,," || after.on !== "3" || after.map < 100) errors.push(`defence: after a drone on the high place ${JSON.stringify(after)}`);
   await pg.evaluate(() => document.getElementById("hub-defence")?.scrollIntoView());
   await pg.waitForTimeout(200);
-  await pg.screenshot({ path: `${out}/158-signal-defence.png` });
+  await pg.screenshot({ path: `${out}/158-factory-defence.png` });
   await ctx.close();
 }
 
