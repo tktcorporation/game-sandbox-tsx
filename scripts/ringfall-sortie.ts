@@ -22,6 +22,13 @@ import { parseReplay, REPLAY } from "../src/ringfall/sim/replay-data";
 import { step } from "../src/ringfall/sim/step";
 import { objectiveSteps } from "../src/ringfall/sim/objective";
 import { dist2d } from "../src/ringfall/sim/geom";
+import { islandOp, NODE_IDS } from "../worker/island";
+import { holdingsOf, parseView } from "../src/ringfall/meta/island-sync";
+import { sortieStart, sortieTargets } from "../src/ringfall/meta/sortie";
+import { DEFENCE_SPOT_TABLE } from "../src/ringfall/meta/defence-spots-table";
+import type { DefenceLayout } from "../src/ringfall/meta/defence-layout";
+import type { Neighbour } from "../src/ringfall/meta/neighbours";
+import type { PoiHold } from "../src/ringfall/sim/holds";
 
 const OWNER = "ai-TEST1";
 const TARGET: NodeId = "waterworks";
@@ -193,6 +200,41 @@ function parts(): { name: string; err: string | null; line: string }[] {
     const left = run(w, SORTIE.grace + 1);
     const err2 = !stayed ? "a step out of its ground ended it at once" : !reset ? "coming back in did not call the count off" : w.outcome !== "extracted" || !left.includes("sortieLeft") ? `walking off: outcome ${w.outcome}` : null;
     out.push({ name: "leave", err: err2, line: `leave line ${Math.round(w.sortie!.leave)} m from the core, ${SORTIE.grace} s out of it to end` });
+  }
+
+  // owner: the owner's layout goes to their island, comes back in its view, and the sortie stands it (defence-layout.md 作る順 2)
+  {
+    const id: NodeId = "powerplant";
+    const owner = { id: "0f8fad5b-d9cb-469f-a165-70867728950e", name: "ねこ" };
+    const code = "K7M2QX";
+    const t0 = Date.UTC(2026, 10, 1);
+    const st = islandOp(null, { t: "claim", player: owner, code }, t0).state!;
+    const layout: DefenceLayout = ["turret", "grunt", null, null, null, "heavy"];
+    const holds: PoiHold[] = NODE_IDS.map((n) => (n === id ? "own" : "foe"));
+    islandOp(st, { t: "report", player: owner, holds, retaken: [], factory: 6, day: 3 }, t0);
+    islandOp(st, { t: "layout", player: owner, layouts: { [id]: layout } }, t0);
+    const view = parseView(JSON.parse(JSON.stringify(islandOp(st, { t: "view" }, t0 + 5 * 86_400_000).body)));
+    const n: Neighbour = { code, name: owner.name, held: 1, total: NODES.length, day: 3, slot: 1, trophies: 1000, factory: 6 };
+    const target = view ? sortieTargets([n], 0, 3, 1000, [], { [code]: holdingsOf(view) }).find((t) => t.id === id) : undefined;
+    const s = target ? newRun(5, starterKit(), poiRegion(id).id, { sortie: sortieStart(target) }) : null;
+    const plain = target ? newRun(5, starterKit(), poiRegion(id).id, { sortie: { ...sortieStart(target), layout: undefined } }) : null;
+    const spot = DEFENCE_SPOT_TABLE[id]?.[0];
+    const turret = s?.enemies.find((e) => e.post);
+    const off = turret && spot ? dist2d(turret.pos, spot) : NaN;
+    const err = !view
+      ? "the island's view does not read"
+      : view.nodes.find((x) => x.id === id)?.layout?.join() !== layout.join()
+        ? "the view does not carry the owner's layout"
+        : !target?.layout
+          ? "the 攻める list lost the owner's layout"
+          : !turret
+            ? "no turret stands where the owner put one"
+            : !(off < 3)
+              ? `the turret stands ${off.toFixed(1)} m from its place`
+              : plain?.enemies.some((e) => e.post)
+                ? "a turret stands with no layout"
+                : null;
+    out.push({ name: "owner", err, line: `${id}: layout ${target?.layout?.map((p) => p ?? "-").join(",") ?? "-"}, turret ${Number.isFinite(off) ? off.toFixed(1) : "-"} m from its place` });
   }
 
   // none

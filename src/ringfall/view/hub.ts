@@ -1,6 +1,6 @@
 import { PLAYER } from "../sim/config";
 import { attacksHtml, playAttack } from "./attacks";
-import { aiSalt, cachedHoldings, neighboursFor } from "../island-net";
+import { aiSalt, cachedHoldings, neighboursFor, sendLayouts } from "../island-net";
 import { isContestedShore, neighbourNameByCode } from "../meta/neighbours";
 import { jumpNodes, jumpTargets, sortieTargets, type SortieTarget } from "../meta/sortie";
 import { ammoIcon, armorIcon, entryIcon, coinIcon, dmgIcon, magIcon, rateIcon, checkIcon, coreIcon, factoryIcon, flagIcon, hideoutIcon, clockIcon, depotIcon, gunIcon, healIcon, issueIcon, lockIcon, pinIcon, pouchIcon, robotIcon, SIDE, stashIcon, turretIcon, upIcon } from "./icons";
@@ -476,7 +476,10 @@ export class Hub {
     this.league = new LeaguePanel(() => this.profile);
     this.defence = new DefencePanel(
       () => this.profile,
-      (p) => this.set(p),
+      (p) => {
+        this.set(p);
+        this.sendLayouts();
+      },
     );
     $("hub").addEventListener("keydown", (e) => this.league.key(e));
     $("hub").addEventListener("click", (e) => {
@@ -506,6 +509,18 @@ export class Hub {
 
   /** Narrow layout: which column is shown (stash | side). Wide layout ignores this. */
   private hubTab: "stash" | "side" = "side";
+
+  /** The pending send of the layouts: a few presses in a row go as one request. */
+  private layoutsTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Tells the player's island how its holdings' defence is now laid out, once the presses settle (docs/ringfall/defence-layout.md). */
+  private sendLayouts() {
+    if (this.layoutsTimer) clearTimeout(this.layoutsTimer);
+    this.layoutsTimer = setTimeout(() => {
+      this.layoutsTimer = null;
+      void sendLayouts(this.profile.layout);
+    }, 1500);
+  }
 
   private setTab(tab: "stash" | "side", sound = true) {
     this.hubTab = tab;

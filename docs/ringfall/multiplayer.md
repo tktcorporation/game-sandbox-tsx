@@ -67,8 +67,9 @@
 | 要求 | 誰が | 中身 | 答え |
 | --- | --- | --- | --- |
 | `POST /api/islands` | 島を持つ人 | `{ player: { id, name } }` | 201 と島の番号 |
-| `PUT /api/islands/:code` | 持ち主 | レイドの後の報告：`{ player, holds, retaken, factory, day, parcels?, takenParcels? }`。変わるのは報告した島だけ | 200 と島の陣地の持ち主。違う ID は 403、取られていない番号は 404 |
-| `GET /api/islands/:code` | 誰でも | | 200。持ち主の表示名、拠点の持ち主と攻められるか（`open`）、守りの残り、島の守り。プレイヤーの ID は含めない |
+| `PUT /api/islands/:code` | 持ち主 | レイドの後の報告：`{ player, holds, retaken, factory, day, parcels?, takenParcels?, layouts? }`。変わるのは報告した島だけ。`layouts` が無ければ守りの置き方はそのまま | 200 と島の陣地の持ち主。違う ID は 403、取られていない番号は 404 |
+| `PUT /api/islands/:code/layout` | 持ち主 | 守りの置き方（docs/ringfall/defence-layout.md）：`{ player, layouts: { 陣地の id: 場所ごとの駒 } }`。信号所で置き直すたびに送る。攻められる陣地の分だけ残る | 200。違う ID は 403、読めない形は 400 |
+| `GET /api/islands/:code` | 誰でも | | 200。持ち主の表示名、拠点の持ち主と攻められるか（`open`）、守りの置き方（持っている陣地の `layout`）、守りの残り、島の守り。プレイヤーの ID は含めない |
 | `GET /api/islands/:code/log?after=<n>`（`Authorization: Bearer <id>`） | 持ち主 | | 200 と、番号 `n` より後の記録（取られた・守りきった・取り返した）。ヘッダーが無ければ 401、持ち主でなければ 403 |
 | `POST /api/islands/:code/raids` | 攻めた人 | `{ from: { id, name, code }, target, captured, stars?, won?, replay? }` | 200 と `taken`。攻めた人は自分の島を ID で示す。相手に見える名前は、攻めた人の島が持つ名前 |
 | `GET /api/neighbours`（`Authorization: Bearer <id>`） | 島を持つ人 | | 200 と最大 4 つの島 |

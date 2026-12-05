@@ -56,6 +56,8 @@
 - **①-a 場所と置き方の仕組み**（この PR）: `computeDefenceSpots()`（`sim/defence.ts`）が場所を選び、`meta/defence-spots-table.ts` に固めて持つ（`npx tsx scripts/ringfall-defence-layout.ts --write`、シミュレーションのゲートの `checkDefenceLayout` が表と計算の食い違いを止める）。高所は 40 m 以内に核を見下ろせる床が無ければ 60 m まで探す（ハイライズは 57 m 先、発電所は 21 m 先）。置ける駒は `defencePieces()`（`meta/defence-layout.ts`、ワーカーも読める軽い形）、置き方は `Profile.layout`（v62）。`Start.sortie.layout` を渡すと `defenceMembers()` が駒を場所に立て、砲台は持ち場から動かない（`moveBody()` と押し合いの `nudge()` が `Enemy.post` を動かさない）。置いていない砲台は今と同じく立たない（置くと立つ。置かないで今より弱くはならない）。
 - **①-b 信号所の「守り」の欄**（同じ PR）: `view/defence.ts`。攻められる陣地を札で並べ（取っていない陣地は錠前で閉じる）、選んだ陣地の小さな地図に場所を番号の輪で描く（置いた場所は青、選んでいる場所は黄の縁、輪から出る線が見張る向き）。場所の列（番号・何の場所か・置いた駒）で場所を選び、駒の列（残り/持っている数）を押すとそこへ置き、次の空いた場所へ移る。「外す」で空ける。撮影ゲートの `158-signal-defence.png`（`defenceShots()`、`scripts/ringfall-shots-signal.mjs`）が、札・場所・置いたあとのセーブを確かめる。画面: [`img/defence-layout/signal-defence.png`](img/defence-layout/signal-defence.png)。
 
+- **② サーバーへ**: 島が持ち主の置き方を持つ（`IslandState.layouts`、`worker/island.ts`）。信号所で置き直すと、押し終わって少しして `PUT /api/islands/:code/layout`（op `layout`）で送り（`sendLayouts()`、`island-net.ts`）、レイドの後の報告にも入れる（`layouts`。無い報告は前のまま）。島の見え方は、持っている陣地にだけ `layout` を付ける（取られた陣地には出ない）。別のプレイヤーは見え方から読んだ置き方を攻め先に持ち（`holdingsOf()`、`meta/island-sync.ts`）、`sortieStart()` が `Start.sortie.layout` に渡す。`ringfall-island-server.ts`（受け取り・持ち主以外は 403・読めない形は 400・報告で置き換え）と `ringfall-sortie.ts` の `owner`（持ち主の置き方が見え方を通って、攻めで砲台がその場所に立つ）が確かめる。
+
 ## まだ決めていないこと
 
 - 場所の数（6）と、場所の選び方が陣地ごとに妥当かは、1 の撮影を見て直す。

@@ -4,6 +4,7 @@ import type { ApiError } from "../src/ringfall/meta/island-errors";
 import { CONTESTED_SHORES as CLIENT_CONTESTED, isContestedShore as clientContested } from "../src/ringfall/meta/neighbours";
 import { DAY_MS, OUTER_GUARD, utcDay, utcDayEnd } from "../src/ringfall/meta/outer-guard";
 import type { Replay } from "../src/ringfall/sim/replay-data";
+import { isEmptyLayout, parseLayouts, type Layouts } from "../src/ringfall/meta/defence-layout";
 
 /*
  * One island on the server (docs/ringfall/multiplayer.md): its owner, the nodes' holds as the owner
@@ -130,6 +131,12 @@ export interface IslandState {
    * Optional on older islands.
    */
   raided?: number[];
+  /**
+   * How the owner laid out each holding's defence (docs/ringfall/defence-layout.md), by node id: what
+   * another player's sortie on that holding meets. Only the holdings that can be attacked, only where
+   * something is placed. Optional on older islands (none: round the core).
+   */
+  layouts?: Layouts;
 }
 
 /** A parcel at a depot POI: one valuable, who left it, and when. */
@@ -144,7 +151,10 @@ export interface IslandParcel {
 /** What one request asks of an island. */
 export type IslandOp =
   | { t: "claim"; player: { id: string; name: string }; code: string }
-  | { t: "report"; player: { id: string; name: string }; holds: PoiHold[]; retaken: string[]; factory: number; day: number; parcels?: IslandParcel[]; takenParcels?: number[] }
+  /** `layouts`: the owner's layouts as they stand (left out by an older client: kept as they were). */
+  | { t: "report"; player: { id: string; name: string }; holds: PoiHold[]; retaken: string[]; factory: number; day: number; parcels?: IslandParcel[]; takenParcels?: number[]; layouts?: Layouts }
+  /** The owner laid out their holdings' defence at the camp: the layouts as they now stand, nothing else. */
+  | { t: "layout"; player: { id: string; name: string }; layouts: Layouts }
   | { t: "view" }
   | { t: "log"; player: string; after: number }
   | { t: "whois"; player: string }
@@ -252,7 +262,11 @@ export function publicView(s: IslandState, now: number) {
     outerLost: outerTakenOn(s, now),
     outerLossCap: OUTER_GUARD.lossCap,
     // `shielded`: no sortie takes it today (its own day's shield, `raid`'s check).
-    nodes: NODE_IDS.map((id, i) => ({ id, hold: s.holds[i], open: attackable(s, i, now), ...(isShielded(s, i, now) ? { shielded: true } : {}) })),
+    // `layout`: how a holding's defence is laid out, what a sortie on it meets (only on a holding).
+    nodes: NODE_IDS.map((id, i) => {
+      const layout = s.holds[i] === "own" ? s.layouts?.[id] : undefined;
+      return { id, hold: s.holds[i], open: attackable(s, i, now), ...(isShielded(s, i, now) ? { shielded: true } : {}), ...(layout && !isEmptyLayout(layout) ? { layout } : {}) };
+    }),
     // Holdings sorties took that the owner's reports have not shown lost yet, outliving the bounded log.
     raided: (s.raided ?? []).map((i) => NODE_IDS[i]),
     parcels: (s.parcels ?? []).map((p) => ({ id: p.id, poi: p.poi, kind: p.kind, from: { ...p.from }, at: p.at })),
@@ -305,7 +319,18 @@ function report(s: IslandState, op: Extract<IslandOp, { t: "report" }>, now: num
   // A node the owner reports lost (an AI player's attack while away) holds no 島の守り: the owner's copy sent them back to the stash.
   if (s.parcels?.length) s.parcels = s.parcels.filter((p) => { const k = NODE_IDS.indexOf(p.poi); return k < 0 || s.holds[k] === "own"; });
   if (s.parcels && s.parcels.length > ISLAND_RULES.parcelMax) s.parcels = s.parcels.slice(s.parcels.length - ISLAND_RULES.parcelMax);
+  if (op.layouts) setLayouts(s, op.layouts);
 }
+
+/** The island keeps the owner's layouts as they now stand: only the holdings that can be attacked, only where something is placed. */
+function setLayouts(s: IslandState, layouts: Layouts) {
+  const kept = parseLayouts(layouts, CONTESTED_SHORES);
+  if (Object.keys(kept).length) s.layouts = kept;
+  else delete s.layouts;
+}
+
+/** Whether two sets of layouts place the same pieces on the same places. */
+const sameLayouts = (a: Layouts | undefined, b: Layouts) => JSON.stringify(parseLayouts(a ?? {}, CONTESTED_SHORES)) === JSON.stringify(parseLayouts(b, CONTESTED_SHORES));
 
 /** Applies `op` to the island at `now`. The state passed in is changed in place. */
 export function islandOp(state: IslandState | null, op: IslandOp, now: number): OpResult {
@@ -319,6 +344,12 @@ export function islandOp(state: IslandState | null, op: IslandOp, now: number): 
     op.holds = op.holds.map(normalizeHold);
     report(s, op, now);
     return done(200, { ok: true, holds: s.holds }, true);
+  }
+  if (op.t === "layout") {
+    if (s.owner.id !== op.player.id) return done(403, fail("not-owner"));
+    if (sameLayouts(s.layouts, op.layouts)) return done(200, { ok: true });
+    setLayouts(s, op.layouts);
+    return done(200, { ok: true }, true);
   }
   if (op.t === "rename") {
     if (s.owner.id !== op.player.id) return done(403, fail("not-owner"));
@@ -397,6 +428,18 @@ export function parseParcels(raw: unknown): IslandParcel[] | null {
     out.push({ id: 0, poi: o.poi, kind: o.kind, from: { code: from.code, name: from.name }, at: 0 });
   }
   return out;
+}
+
+/**
+ * The layouts of a report or a layout op, or null when unreadable: an object of node ids, each a
+ * list of `DEFENCE_SPOTS` pieces or nulls. Left out, `missing` (a report from an older client keeps
+ * the island's as they were). Unknown nodes and pieces are dropped, as the profile drops them.
+ */
+export function parseLayoutsBody(raw: unknown, missing: Layouts | undefined): Layouts | undefined | null {
+  if (raw === undefined) return missing;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.keys(raw).length > NODE_IDS.length) return null;
+  for (const v of Object.values(raw as Record<string, unknown>)) if (!Array.isArray(v) || v.length > 16) return null;
+  return parseLayouts(raw, CONTESTED_SHORES);
 }
 
 /** Parcel ids taken in a raid report, or null. Left out, none. */
