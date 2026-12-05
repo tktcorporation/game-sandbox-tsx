@@ -116,6 +116,8 @@ export interface Profile {
    * docs/ringfall/build-time.md); null with none. One at a time. v64 and older build none.
    */
   building: Building | null;
+  /** The last build that stood (`finishBuild()`): when the factory's level rose, for the fights reckoned for the hours away (`factoryAt()`). Null with none. */
+  built: Building | null;
   /** What the last raid took out of the stash, so the shelves pick it again while the stash still holds it (`recallLoadout()`). */
   lastKit: KitPicks | null;
   /** The last entry of this island's log on the server taken in: the next sync reads the ones after it. */
@@ -281,6 +283,7 @@ export function newProfile(seed = 1): Profile {
     known: [...MOD_START],
     factory: 0,
     building: null,
+    built: null,
     lastKit: null,
     logSeq: 0,
     retaken: [],
@@ -1226,6 +1229,7 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
     factory: v19 && Number.isInteger(o.factory) ? Math.max(0, Math.min(FACTORY_TOP, o.factory as number)) : 0,
     // v65: the level building (`building`); an older save builds none.
     building: typeof o.v === "number" && o.v >= 65 ? parseBuilding(o.building) : null,
+    built: typeof o.v === "number" && o.v >= 65 ? parseBuilding(o.built) : null,
     lastKit: v20 ? parseKitPicks(o.lastKit) : null,
     logSeq: v27 && Number.isInteger(o.logSeq) && (o.logSeq as number) >= 0 ? (o.logSeq as number) : 0,
     retaken: v27 ? parseRetaken(o.retaken) : [],

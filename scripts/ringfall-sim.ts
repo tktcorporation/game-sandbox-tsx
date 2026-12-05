@@ -42,7 +42,8 @@ import { SHIP_SQUAD, bagLoad, bagUsed, makeRoom, useTarget } from "../src/ringfa
 import { bodyCenter, damageEnemy, eyePos, fireRay, magSize, robotGear, weakPoint } from "../src/ringfall/sim/combat";
 import { lookAngles } from "../src/ringfall/sim/geom";
 import { forward } from "../src/ringfall/sim/state";
-import { finishBuild } from "../src/ringfall/meta/building";
+import { factoryAt, finishBuild } from "../src/ringfall/meta/building";
+import { awayAttackSteps } from "../src/ringfall/meta/away-attacks";
 import { ammoShort, buyAmmo, fillAmmo, settleSortie, shortfall, build, buildBuying, buildFactory, buy, canBuild, emptyLoadout, fitsStart, healRoom, isStarter, issuedHeals, FIRST_ENTRY, newProfile, parseProfile, bestFitValuables, price, sell, sellPrice, sellRes, addRes, settle, shortPrice, buyPrice, stashUsed, takeKit, wares, withStarters, type Gear, type Item, type Profile } from "../src/ringfall/meta/profile";
 import { rivalHold } from "../src/ringfall/sim/holds";
 import { emptyHideout, hideoutDone, maxLevel, MODULES, poisWith, sources, stashCap } from "../src/ringfall/meta/hideout";
@@ -3796,6 +3797,22 @@ function checkBuilding(): string | null {
   if (!old || old.building !== null) return "building: a v64 save took a build";
   const bad = parseProfile(JSON.parse(JSON.stringify({ ...started, building: { what: "storage", level: 99, at: T, done: T + 1 } })));
   if (!bad || bad.building !== null) return "building: a save's build past the top level was kept";
+  // The hours away: a factory level that stood while the player was away defends from when it stood, whether the camp has looked since or not.
+  const H = 3_600_000;
+  const A0 = Date.UTC(2026, 10, 1);
+  const away: Profile = { ...newProfile(5), factory: 2, attackedAt: A0, building: { what: "factory", level: 3, at: A0, done: A0 + 20 * H } };
+  const asked = (q: Profile) => {
+    const out: [number, number][] = [];
+    const g = awayAttackSteps(q, 2, A0 + 40 * H);
+    for (let n = g.next(); !n.done; n = g.next({ captured: false, stars: 0 })) out.push([n.value.at, n.value.fight.factory]);
+    return out;
+  };
+  const pending = asked(away);
+  const looked = asked(finishBuild(away, A0 + 40 * H));
+  if (!pending.some(([at]) => at < A0 + 20 * H) || !pending.some(([at]) => at >= A0 + 20 * H)) return "building: no away attack fell either side of the factory's level standing";
+  if (pending.some(([at, f]) => f !== (at >= A0 + 20 * H ? 3 : 2))) return `building: away attacks fought at the wrong factory level (${JSON.stringify(pending)})`;
+  if (JSON.stringify(looked) !== JSON.stringify(pending)) return "building: away attacks fought differently once the camp had stood the level";
+  if (factoryAt(back, T) !== back.factory || parseProfile(JSON.parse(JSON.stringify(finishBuild(away, A0 + 40 * H))))?.built?.done !== A0 + 20 * H) return "building: a save lost when the last level stood";
   return null;
 }
 
