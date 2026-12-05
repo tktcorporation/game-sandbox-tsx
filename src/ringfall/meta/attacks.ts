@@ -1,7 +1,8 @@
 /*
  * 攻められた記録 (docs/ringfall/glossary.md 攻めの記録): the sorties other players made on this
- * player's holdings, as the island's log told them (`IslandLogEntry` with stars), kept on the profile
- * for the signal station to show. Pure.
+ * player's holdings, as the island's log told them (`IslandLogEntry` with stars), and the AI players'
+ * attacks played while away (meta/away-attacks.ts, the same lines), kept on the profile for the signal
+ * station to show. Pure.
  */
 import type { IslandLogEntry } from "./island-sync";
 import { ISLAND_TABLE } from "./island-table";
@@ -28,7 +29,7 @@ export interface Attack {
 
 const NODE_IDS: readonly string[] = ISLAND_TABLE.nodes.map((n) => n.id);
 
-/** Whether a log line is a sortie's (the `raid` op's, which alone carries stars). */
+/** Whether a log line is a sortie's (the `raid` op's, or an AI player's attack while away: those alone carry stars). */
 export const isSortieLine = (e: IslandLogEntry) => (e.t === "taken" || e.t === "wiped") && e.stars !== undefined;
 
 /** The records kept with the sorties among `news`, each holding's income taken back by `credits` (by seq), the newest `ATTACKS_KEPT`. */
@@ -48,7 +49,8 @@ export function addAttacks(kept: readonly Attack[], news: readonly IslandLogEntr
       ...(e.replay ? { replay: e.replay } : {}),
     }),
   );
-  return [...kept, ...add].sort((a, b) => a.seq - b.seq).slice(-ATTACKS_KEPT);
+  // By time: the AI players' attacks (meta/away-attacks.ts) number their lines by it, the server's by its log.
+  return [...kept, ...add].sort((a, b) => a.at - b.at || a.seq - b.seq).slice(-ATTACKS_KEPT);
 }
 
 /** Records read back from a save; anything that does not read is left out. */

@@ -199,7 +199,12 @@ export const neighboursNowOnMap = (): Neighbour[] => (aiSource ? neighboursOnMap
 
 /** The AI players' attacks on the holdings since the profile last looked, up to `now` (meta/away-attacks.ts). */
 /** The AI players' attacks since `p.attackedAt`; `before`, the profile as those hours began, when `p` has settled a raid since. */
-export const awayFor = (p: Profile, now = Date.now(), before?: Profile) => awayAttacks(p, aiSalt(), now, serverSlots(), before && playerNodes(before));
+export function awayFor(p: Profile, now = Date.now(), before?: Profile) {
+  const r = awayAttacks(p, aiSalt(), now, serverSlots(), before && playerNodes(before));
+  // Each attack is a sortie on the holding (meta/away-fight.ts): kept in 攻められた記録 with its stars and track.
+  const attacks = addAttacks(r.profile.attacks, r.news, r.credits);
+  return attacks === r.profile.attacks ? r : { ...r, profile: { ...r.profile, attacks } };
+}
 /**
  * The AI players next door, whose names the enemy's squads at the player's holdings go by in a raid
  * (決定 B). With every slot at sea taken by real players, the game's own islands still lend their

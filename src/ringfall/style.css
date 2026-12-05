@@ -5162,13 +5162,15 @@ body.touch #hub .def-piece {
 /* On a phone the small buttons in a line of text take a finger. */
 body.touch .island-news .revenge,
 body.touch #hub .attack-line .watch,
+body.touch #hub .attack-line .revenge,
 body.touch #hub .ws-card .src-map,
 body.touch #hub .ws-card .src-goal {
   min-height: 40px;
 }
-/* やり返す (TKT-204 案 F): 島の知らせ / 起動時の一枚 */
+/* やり返す (TKT-204 案 F): 島の知らせ / 起動時の一枚 / 攻められた記録 */
 .island-news .revenge,
 #hub .island-news .revenge,
+#hub .attack-line .revenge,
 #results .island-news .revenge {
   margin: 0 0 0 8px;
   padding: 4px 10px;
@@ -5182,7 +5184,8 @@ body.touch #hub .ws-card .src-goal {
   transform: none;
   vertical-align: middle;
 }
-.screen .island-news .revenge:hover {
+.screen .island-news .revenge:hover,
+#hub .attack-line .revenge:hover {
   transform: none;
   box-shadow: none;
   filter: brightness(1.08);
