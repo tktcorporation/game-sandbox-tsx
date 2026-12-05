@@ -59,7 +59,14 @@ over the plateau, `追跡レーダーの尾根`, the west one low on a plinth, t
 four-storey tower climbed inside, the east one on a room's roof; climbed by one road, `レーダーの坂`,
 by rock steps up its west end and by the stepped face of the phased-array building against its south
 cliff; on the plateau below the cooling plant, the boresight mast, the optical tracker's shelter, a
-spare radome by a mobile crane, the generator hall and the guard post). Control, assembly and pad
+spare radome by a mobile crane, the generator hall and the guard post). Between the control centre
+and the assembly building runs a sandstone spine east to west (`背骨の尾根` in `BASINS`, at `LEVEL.spine`, 9 m
+over the plateau; its works `spine()`, placed by `SPINE`, every group loose so the cliffs stay sharp): its
+south side climbs in two steps by a terrace (`背骨の段`, `LEVEL.spineStep`, each step within `CLIMB.reach`),
+its north face is a cliff climbed only through the observation post, whose roof meets the crest, under a
+rock ledge that overhangs the face; the wash cuts a gorge through it (`涸れ川の峡谷`) under a footbridge, a
+mast stands on the crest, and ramps climb onto its west end from the north (`背骨の西の坂`) and onto the
+terrace's east end (`背骨の東の坂`). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon

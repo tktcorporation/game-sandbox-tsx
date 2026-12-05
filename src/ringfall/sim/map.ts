@@ -2364,6 +2364,60 @@ function radar(): Floors {
 }
 
 /**
+ * The spine (背骨), the rock ridge across the launch site's plateau between the control centre and
+ * the assembly building (`背骨の尾根` in terrain.ts; docs/ringfall/world-rebuild.md, stage 2), in
+ * the launch site's frame: the x of the survey mast at the crest's west end, of the footbridge over
+ * the gorge, of the observation post against the north face, and the run of the rock ledge that
+ * juts from the north face over the plateau.
+ */
+const SPINE = { mast: 55, bridge: 96, post: 150, ledge: [108, 128] as const };
+/** The crest's middle line at x (its line in terrain.ts), and its half width. */
+const spineZ = (x: number) => -14 + ((x - 30) * 8) / 170;
+const SPINE_HALF = 11;
+
+/**
+ * The spine's works, every group loose (the crest is narrow, and pressing the ground near its
+ * edges would round its cliffs off). On the crest: the survey mast, an open tower climbed inside to
+ * a platform over the crest, the plateau's landmark from either POI, its hut, rocks to fight from
+ * and the footbridge over the gorge at the crest's level. Against the north face, which is too high
+ * to climb: the observation post, two storeys whose roof runs out onto the crest, so the one way up
+ * from the north is through it; and the ledge jutting out over the plateau, walked on from the crest
+ * and stood under from below. Up the terrace's step to the crest, iron stairs by the post; at the
+ * gorge's mouths and the north face's foot, cable drums.
+ */
+function spine(): Floors {
+  const crest: Box[] = [];
+  const mz = spineZ(SPINE.mast);
+  crest.push(...lattice(SPINE.mast, mz, 5, 5, 4, 34), ...building(SPINE.mast + 12, spineZ(SPINE.mast + 12), 8, 6, WORKS.storey, { doors: ["e", "w"], windows: ["n", "s"], scale: WORKS }));
+  const bx = SPINE.bridge;
+  const bz = spineZ(bx);
+  crest.push(rect(bx - 13, bz - 1.6, bx + 13, bz + 1.6, -0.5, 0, "steel", 2), rect(bx - 13, bz - 1.6, bx + 13, bz - 1.45, 0, 1, "steel", 2), rect(bx - 13, bz + 1.45, bx + 13, bz + 1.6, 0, 1, "steel", 2));
+  for (const [x, dz, w, d, h] of [[48, 4, 4, 2, 1.3], [80, -5, 3, 2.2, 1.4], [122, 4, 4, 2.4, 1.6], [168, -4, 3, 3, 1.3], [186, 5, 2.6, 2, 1.2]]) crest.push(box(x, spineZ(x) + dz, w, d, h, "rock", 0));
+  crest.push(box(SPINE.post + 6, spineZ(SPINE.post) - 4, 4, 0.9, 1.1, "prop", PROP.sandbags));
+  const step: Box[] = [];
+  const pz = spineZ(SPINE.post);
+  step.push(...stairs(SPINE.post - 8, pz + SPINE_HALF - 1.6, "s", 2.4, LEVEL.spine - LEVEL.spineStep, 2));
+  const below: Box[] = [];
+  const H = LEVEL.spine - LEVEL.plateau;
+  const face = pz - SPINE_HALF;
+  below.push(
+    ...tower(SPINE.post, face - 6.2, 16, 10, 2, { doors: [["e", "w"], []], windows: [["e", "w"], ["n", "e", "w"]], open: ["s"], scale: WORKS }),
+    rect(SPINE.post - 8, face - 1.2, SPINE.post + 8, face + 2.5, H - 0.3, H, "slab"),
+  );
+  const [l0, l1] = SPINE.ledge;
+  const ledgeFace = Math.min(spineZ(l0), spineZ(l1)) - SPINE_HALF;
+  below.push(rect(l0, ledgeFace - 6, l1, ledgeFace + 2.5, H - 4.4, H + 0.15, "rock", 0));
+  // Rocks fallen into the gorge, the cover on its floor.
+  for (const [x, z, w, d, h] of [[96.6, -26, 3, 2, 1.5], [95.3, 18, 2.6, 2.4, 1.3]]) below.push(box(x, z, w, d, h, "rock", 0));
+  for (const [x, z] of [[89, -34], [91.6, -32], [102, 22], [104.4, 24.4], [136, -30], [178, -27], [180.4, -25.4]]) below.push(...cableDrum(x, z));
+  return [
+    [LEVEL.spine, crest, "loose"],
+    [LEVEL.spineStep, step, "loose"],
+    [LEVEL.plateau, below, "loose"],
+  ];
+}
+
+/**
  * The POIs by id, the boss's (`BossId`) written as one and every other as a node. Their order is
  * the order of `POIS` and `NODES`, which a raid's per-POI state is indexed by (saves name POIs by
  * id): a new POI goes at the end, so the others keep their places and a raid's draws for them hold.
@@ -6195,6 +6249,7 @@ const AUTHORED: Box[] = [
   ...onLevel(LEVEL.plateau, crawler(POI_AT.assembly[0] - VAB.w / 2 - 120, POI_AT.assembly[1] + VAB.door.z)),
   ...onLevel(LEVEL.plateau, place(POI_AT.fuel[0], POI_AT.fuel[1], fuelDepot())),
   ...onFloors(POI_AT.radar[0], POI_AT.radar[1], radar()),
+  ...onFloors(AREA.launch[0], AREA.launch[1], spine()),
 ];
 
 
@@ -6216,7 +6271,7 @@ interface Keep {
  * Cover is kept off them, and they are pressed to their own floor along their middle, so no
  * rock or building nearby can close them.
  */
-const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂"];
+const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂"];
 
 /**
  * The quarry's wider iron stairs, in its frame: each from (x, z) on its floor toward the wall it

@@ -242,6 +242,12 @@ export const LEVEL = {
   radarRidge: 22,
   /** The island's ground at the east ends of the two crossings over the canyon. */
   canyonEast: 4,
+  /**
+   * The spine: a rock ridge across the launch site's plateau between the control centre and the
+   * assembly building, its crest 9 m over the plateau, and the terrace half way up its south side.
+   */
+  spine: 17,
+  spineStep: 12.5,
 } as const;
 
 /** The dam's face: the cliff from the crest down to the lakebed, drawn as concrete. */
@@ -354,6 +360,15 @@ const BASINS: Open[] = [
   { name: "尾根の北の麓", line: inPoi("radar", [[-70, -38], [70, -38]]), half: 13, level: LEVEL.plateau },
   { name: "尾根の西の麓", line: inPoi("radar", [[-106, -14], [-106, 14]]), half: 13, level: LEVEL.plateau },
   { name: "尾根の東の麓", line: inPoi("radar", [[104, -14], [104, 14]]), half: 13, level: LEVEL.plateau },
+  // The spine (背骨): a rock ridge across the plateau from the radar's wash east toward the canyon,
+  // between the control centre and the assembly building, so the walk between them is a fight for
+  // its crest (docs/ringfall/world-rebuild.md, stage 2). Its north face is a cliff too high to climb;
+  // its south side climbs in two steps by the terrace; the wash cuts a gorge through it, a choke
+  // with cliffs either side; a ramp climbs onto its west end and another onto the terrace's east end.
+  // Its west end stands clear of the radar's wash, whose floor would fade out near it.
+  { name: "背骨の尾根", line: inArea("launch", [[45, -13.29], [200, -6]]), half: 11, level: LEVEL.spine, walled: true, ground: "sandstone" },
+  { name: "背骨の段", line: inArea("launch", [[60, 3.41], [190, 9.53]]), half: 5, level: LEVEL.spineStep, walled: true, ground: "sandstone" },
+  { name: "涸れ川の峡谷", line: inArea("launch", [[97, -40], [95, 30]]), half: 5, level: LEVEL.plateau, walled: true, ground: "gravel" },
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's
   // side) and the road cut's (from the terraced fields' side).
   { name: "引き込み線の東口", line: [[-470, 30], [-470, 30]], half: 9, level: LEVEL.canyonEast },
@@ -429,6 +444,10 @@ const ROADS: Open[] = [
   // and up the west bank onto the plateau.
   { name: "引き込み線の土手", line: [[-478, 30], [-548, 30], [-568, 30]], half: 5, level: [LEVEL.canyonEast, LEVEL.plateau, LEVEL.plateau], atPoints: true, walled: true },
   { name: "切り通し", line: [[-505, -90], [-586, -90], [-628, -90], [-708, -90]], half: 5, level: [LEVEL.canyonEast, LEVEL.canyon, LEVEL.canyon, LEVEL.plateau], atPoints: true, walled: true, ground: "caliche" },
+  // Up onto the spine: a ramp onto the crest's west end from its north side, beside the gorge's
+  // north mouth (kept clear of the radar's wash west of the crest), and one onto the terrace's east end.
+  { name: "背骨の西の坂", line: inArea("launch", [[76, -40], [48, -19]]), half: 4, level: [LEVEL.plateau, LEVEL.spine], atPoints: true, walled: true, ground: "caliche" },
+  { name: "背骨の東の坂", line: inArea("launch", [[222, 16], [188, 12]]), half: 4, level: [LEVEL.plateau, LEVEL.spineStep], atPoints: true, walled: true, ground: "caliche" },
   // Down into the control centre's sunk yard from the plateau, on its south side.
   { name: "管制室の坂", line: inPoi("control", [[6, 42], [6, 13]]), half: 4, level: [LEVEL.plateau, LEVEL.controlPit], atPoints: true, walled: true, ground: "concrete" },
   // The crawlerway (運搬路) from the assembly building's open door west to the launch pad: a road
@@ -692,9 +711,7 @@ const CRAGS: { name: string; line: readonly P[]; half: number }[] = [
   // to the assembly building, the wash at their foot; and west of the runway, by the hollow.
   { name: "涸れ川の間の岩", line: inArea("launch", [[52, -150], [58, -128]]), half: 8 },
   { name: "涸れ川の間の小岩", line: inArea("launch", [[56, -72], [58, -58]]), half: 6 },
-  { name: "涸れ川の合わさる岩", line: inArea("launch", [[58, -8], [60, 4]]), half: 6 },
   { name: "管制の南の岩", line: inArea("launch", [[140, -125], [150, -100]]), half: 9 },
-  { name: "涸れ川の東の岩", line: inArea("launch", [[128, -30], [120, -8]]), half: 8 },
   { name: "台地の岩", line: inArea("launch", [[-165, -175], [-150, -150]]), half: 8 },
   { name: "台地の小岩", line: inArea("launch", [[-182, -40], [-176, -48]]), half: 6 },
 ];
@@ -728,7 +745,6 @@ export const LANDFORMS: readonly Landform[] = [
   // second way of short open stretches between them.
   { name: "管制の南の土手", line: inArea("launch", [[150, -185], [215, -165]]), half: 12, flat: 2.5, rise: 4 },
   { name: "東の土手", line: inArea("launch", [[170, -100], [235, -75]]), half: 12, flat: 2.5, rise: 4 },
-  { name: "鉄道橋の北の土手", line: inArea("launch", [[130, -40], [190, -25]]), half: 12, flat: 2.5, rise: 4 },
   { name: "組立棟の北東の土手", line: inArea("launch", [[150, 60], [215, 80]]), half: 12, flat: 2.5, rise: 4 },
   // West of the runway: a broad hollow from the radar's ridge south toward the launch pad, banks across it.
   { name: "西の窪地", line: inArea("launch", [[-280, -240], [-300, -120], [-270, 0], [-300, 110]]), half: 45, flat: 18, rise: -5 },
