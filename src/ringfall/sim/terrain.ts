@@ -445,7 +445,7 @@ const BASINS: Open[] = [
   { name: "岩の柱2", line: inArea("launch", [[-172, -231], [-170, -228]]), half: 9, level: 38, walled: true, ground: "sandstone", rough: 3 },
   { name: "岩の柱3", line: inArea("launch", [[-211, -227], [-209, -224]]), half: 7, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 2 },
   // Steps of rock up the west table's south end, each a climb (no ramp: the bot keeps to the ramps).
-  ...LEVEL.rockSteps.map((level, k): Open => ({ name: `西の岩台の段${k + 1}`, line: inArea("launch", [[-240, 58 - 12 * k], [-240, 58 - 12 * k]]), half: 6.5, level, walled: true, ground: "sandstone" })),
+  ...LEVEL.rockSteps.map((level, k): Open => ({ name: `西の岩台の段${k + 1}`, line: inArea("launch", [[-240, 58 - 12 * k], [-240, k === LEVEL.rockSteps.length - 1 ? 5 : 58 - 12 * k]]), half: 6.5, level, walled: true, ground: "sandstone" })),
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's
   // side) and the road cut's (from the terraced fields' side).
   { name: "引き込み線の東口", line: [[-470, 30], [-470, 30]], half: 9, level: LEVEL.canyonEast },
