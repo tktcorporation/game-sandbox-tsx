@@ -1976,7 +1976,7 @@ function asmApron(): Box[] {
  * plateau: dug for a second building and left, after the hollow beside Apex's Launch Site hangar
  * (its sizes read off play shots: a hollow 6 to 10 m deep, walkways 4 to 6 m over its floor on
  * single columns, crates on them). Two walkways cross it north to south 5 m over the floor, 2 m
- * under the rim, short stairs up to the rim at both ends and a platform in the middle of each with
+ * under the rim, short stairs up to the rim at both ends with a landing over the pit's sloped side, and a platform in the middle of each with
  * stairs down to the floor; on the floor, the pile caps with their starter bars, a length of
  * retaining wall poured, bundles of bar and the digger that dug it. The walkways are loose: they
  * stand against the pit's sides without pressing the rim.
@@ -1988,6 +1988,8 @@ function asmPit(): Floors {
   for (const [x, down] of [[18, "w"], [38, "e"]] as const) {
     const n = stepsFor(rim - deck) * STEP_DEPTH;
     walks.push(...stairs(x, zn, "s", 3, rim, 1, deck), ...stairs(x, zs, "n", 3, rim, 1, deck));
+    // A landing at the rim's level from each stair's head across the pit's sloped side to the plateau.
+    for (const [a, b] of [[zn - 3.5, zn], [zs, zs + 3.5]]) walks.push(rect(x - 1.5, a, x + 1.5, b, rim - 0.3, rim, "slab", 1), rect(x - 1.55, a, x - 1.35, b, rim, rim + 0.5, "steel", 2), rect(x + 1.35, a, x + 1.55, b, rim, rim + 0.5, "steel", 2));
     // The deck in two lengths either side of the middle platform, each on single columns.
     for (const [a, b] of [[zn + n, 104], [112, zs - n]]) {
       walks.push(rect(x - 1.5, a, x + 1.5, b, deck - 0.3, deck, "slab", 1), rect(x - 1.55, a, x - 1.35, b, deck, deck + 0.5, "steel", 2), rect(x + 1.35, a, x + 1.55, b, deck, deck + 0.5, "steel", 2));
