@@ -1,7 +1,7 @@
-import { CONQUEST, FRONT, type ValuableKind } from "./config";
+import { CONQUEST, FRONT, SORTIE, type ValuableKind } from "./config";
 import { attacking, battleFocus, meterOf } from "./battle";
 import { dist2d } from "./geom";
-import { CAMP, DEPOTS, EXTRACTS, NODES, POIS, depotIndex, nodeIndex, poiIndex, poiRegion, regionHere, type PoiId } from "./map";
+import { CAMP, DEPOTS, EXTRACTS, NODES, POIS, nodeIndex, poiIndex, poiRegion, regionHere, type PoiId } from "./map";
 import { capturable, frontNodes } from "./front";
 import { rivalOf } from "./holds";
 import { binHolds } from "./island";
@@ -117,12 +117,13 @@ function captureSteps(s: State, i: number, title: string): Objective {
 function sortieSteps(s: State): Objective {
   const q = s.sortie!;
   const o = captureSteps(s, q.node, `${NODES[q.node].name}を攻める`);
-  const d = DEPOTS[depotIndex(NODES[q.node].id)];
+  // Once the core is taken, the way back is at that core (`backInReach()` in world.ts), or the clock's end.
+  const c = NODES[q.node].core;
   o.steps[o.steps.length - 1] = {
     kind: "extract",
-    label: "中継ボックスで帰る",
-    until: "中継ボックスで切り上げる（時間切れでもそのまま帰る）",
-    at: s.phase === "play" ? ground(d.x, d.z, d.y) : null,
+    label: "核ですぐ戻る",
+    until: `制圧した核で戻る（${SORTIE.after} 秒たつとそのまま戻る）`,
+    at: s.phase === "play" ? ground(c.x, c.z, c.y) : null,
     done: s.outcome === "extracted",
   };
   return buildObjective(o.title, o.steps);

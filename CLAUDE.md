@@ -248,7 +248,7 @@ only the owner's defence round its core (`rivalDefenceSquad()`: their factory's 
 `DEFENCE_AID` grunts of 島の守り), with no beat, walk, pack, roamer, party, reinforcement, raider or
 battle, and only the node's own bins. Its core is capturable though it is not on the
 player's front (`capturable()`), no siege comes to it, and its stars are scored as a rival hub's
-(`State.attack`). It ends alive when `SORTIE.time` runs out (`sortieUp`) or the player has stayed
+(`State.attack`). Once its core is taken the time left is cut to `SORTIE.after` (a minute), and the use key at that core (`UseTarget` kind `back`, `backInReach()`) goes back at once while no robot fighting the player is within `DEPOT.safe` (`sortieBack`). It ends alive when its time runs out (`sortieUp`) or the player has stayed
 `SORTIE.grace` seconds more than `SORTIE.leave` metres past the depot's distance from the core
 (`sortieLeft`, `stepSortie()` in `world.ts`; coming back in before then calls it off, and the HUD
 counts those seconds down in its clock's place), or by the depot; a tick runs only the sortie's systems (`SORTIE_AFTER` in `step.ts`), and
