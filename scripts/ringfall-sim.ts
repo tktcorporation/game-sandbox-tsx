@@ -697,6 +697,9 @@ function checkControlRing(): string | null {
     }
     return d;
   };
+  // A face is out of reach if a climb from the top of a jump (feet `jump² / 2g` over the sand) does
+  // not reach it, with half a metre to spare.
+  const reach = CLIMB.reach + PLAYER.jump ** 2 / (2 * WORLD.gravity) + 0.5;
   for (const [k, r] of CONTROL_RING.entries()) {
     if (k === 1 || k === 4) continue;
     const xs = r.line.map((p) => p[0]), zs = r.line.map((p) => p[1]);
@@ -707,7 +710,7 @@ function checkControlRing(): string | null {
         for (let a = -3; a <= 3; a++)
           for (let b = -3; b <= 3; b++) {
             const g = a * a + b * b <= 9 ? level(x + a, z + b) : NaN;
-            if (g < LEVEL.plateau + 7 && top - g < CLIMB.reach + 0.5) return `control ring: table ${k + 1}'s face at ${x},${z} stands ${(top - g).toFixed(1)} m over the sand at its foot, within a climb`;
+            if (g < LEVEL.plateau + 7 && top - g < reach) return `control ring: table ${k + 1}'s face at ${x},${z} stands ${(top - g).toFixed(1)} m over the sand at its foot, within a climb`;
           }
       }
   }
