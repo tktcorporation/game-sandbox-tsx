@@ -1334,24 +1334,42 @@ function walk(p: Place) {
   const yOf = (n: number) => (n < N ? gw[n] : deckY[n - N]);
   const cellOf = (n: number) => (n < N ? n : deckCell[n - N]);
   const seen = new Uint8Array(total);
+  const cellAt = (x: number, z: number) => clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1);
+  // A link's end is the node at its own height: the nearest within 18 m whose floor is within a
+  // step and a half of it (a roof's middle may be under a tier built on it), or none.
   const near = (x: number, z: number, y: number) => {
-    const k = clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1);
-    let best = k,
-      e = Math.abs(gw[k] - y);
-    for (const n of decksAt.get(k) ?? []) if (Math.abs(deckY[n - N] - y) < e) [best, e] = [n, Math.abs(deckY[n - N] - y)];
+    const i0 = Math.round((x - X0) / C),
+      j0 = Math.round((z - Z0) / C);
+    let best = -1,
+      e = Infinity;
+    for (let dj = -12; dj <= 12; dj++)
+      for (let di = -12; di <= 12; di++) {
+        const i = i0 + di,
+          j = j0 + dj,
+          r = Math.hypot(di, dj);
+        if (i < 0 || j < 0 || i >= NX || j >= NZ || r > 12 || r >= e) continue;
+        const k = j * NX + i;
+        for (const n of [k, ...(decksAt.get(k) ?? [])]) if (Math.abs(yOf(n) - y) <= 1.5 && r + Math.abs(yOf(n) - y) * 0.01 < e) [best, e] = [n, r + Math.abs(yOf(n) - y) * 0.01];
+      }
     return best;
   };
   const links = new Map<number, number[]>();
+  let lost = 0;
   for (const [x0, z0, y0, x1, z1, y1] of p.links) {
     const a = near(x0, z0, y0),
       b = near(x1, z1, y1);
+    if (a < 0 || b < 0) {
+      lost++;
+      continue;
+    }
     links.set(a, [...(links.get(a) ?? []), b]);
     links.set(b, [...(links.get(b) ?? []), a]);
   }
+  if (lost) console.log(`  ${p.id}: ${lost} link(s) with no floor at their height, left out`);
   const queue = new Int32Array(total);
   let head = 0,
     tail = 0;
-  const start = near(p.start[0], p.start[1], -Infinity);
+  const start = cellAt(p.start[0], p.start[1]);
   seen[start] = 1;
   queue[tail++] = start;
   while (head < tail) {
