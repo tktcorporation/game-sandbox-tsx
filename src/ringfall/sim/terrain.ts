@@ -314,12 +314,12 @@ export interface RingRock {
  * corner broken in two by a slot (6, 7). Only 2 and 5 are climbed, each by a step of rock.
  */
 export const CONTROL_RING: readonly RingRock[] = [
-  { line: [[-86, -30], [-85, -60], [-76, -75], [-40, -77]], half: 5.5, up: 10, rough: 3.5, tiers: [{ line: [[-85, -64], [-74, -77]], half: 3, up: 13, rough: 1.5 }] },
+  { line: [[-86, -30], [-85, -60], [-76, -75], [-40, -77]], half: 5.5, up: 11, rough: 3.5, tiers: [{ line: [[-85, -64], [-74, -77]], half: 3, up: 14, rough: 1.5 }] },
   { line: [[-18, -80], [14, -80]], half: 8, up: 8.5, rough: 3 },
-  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 12.5, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 17, rough: 1.5 }] },
-  { line: [[88, 18], [85, 44]], half: 3.5, up: 12.5, rough: 1.5 },
+  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 13.5, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 18, rough: 1.5 }] },
+  { line: [[88, 18], [85, 44]], half: 3.5, up: 13.5, rough: 1.5 },
   { line: [[-4, 84], [-48, 81]], half: 7, up: 9, rough: 3 },
-  { line: [[-60, 86], [-74, 80]], half: 6, up: 12, rough: 2.5 },
+  { line: [[-60, 86], [-74, 80]], half: 6, up: 13, rough: 2.5 },
   { line: [[-86, 68], [-89, 44]], half: 5.5, up: 9.5, rough: 3 },
 ];
 
@@ -921,8 +921,8 @@ export const LANDFORMS: readonly Landform[] = [
   { name: "西の窪地", line: inArea("launch", [[-215, 90], [-300, 120]]), half: 30, flat: 10, rise: -4 },
   // The control centre's ring (`CONTROL_RING`), after Skull Town's sand read off its play shots
   // (docs/ringfall/world-rebuild.md, 輪の中と周りの起伏): sand leans on the tables that are not
-  // climbed, inside and out, up to its full rise at their foot, each face left more than
-  // `CLIMB.reach` high (`checkControlRing()`): 3 to 6 m deep, as Skull Town's against its rim, the
+  // climbed, inside and out, up to its full rise at their foot, each face left out of a climb
+  // from the top of a jump (`checkControlRing()`): 3 to 6 m deep, as Skull Town's against its rim, the
   // tables raised so the faces stay unclimbed over it. Outside, dunes 7 and 8 m high stand across the
   // ways up to the north and the north-west; inside, the floor keeps Skull Town's small relief, a
   // hollow 3 m deep in the north of the yard and a mound 2 m high on its west, and in the yard's open
