@@ -2418,6 +2418,32 @@ function spine(): Floors {
 }
 
 /**
+ * The caps of the pillars over the launch site's plateau (岩の柱 in `BASINS`, terrain.ts): flat slabs
+ * of rock wider than the column under them, two crossing, so each pillar reads as stacked and
+ * overhung as the pillars of the reference aerial do (the ground's height field cannot overhang).
+ * Each is `[x, z, the column's half width, its top over the plateau, how far the cap reaches out]`, in
+ * the launch area's frame, with a ledge partway down on the two taller.
+ */
+const PILLARS = [
+  { x: -193, z: -259, half: 6, top: 50, out: 5, ledge: { half: 11, top: 42, out: 4 } },
+  { x: -171, z: -229.5, half: 9, top: 30, out: 5, ledge: { half: 9, top: 18, out: 5 } },
+  { x: -210, z: -225.5, half: 7, top: 22, out: 4 },
+] as const;
+
+function pillarCaps(): Floors {
+  const caps: Box[] = [];
+  const cap = (x: number, z: number, half: number, top: number, out: number, thick: number) => {
+    caps.push(rect(x - half - out, z - half + 1, x + half + out * 0.6, z + half - 1, top - thick, top + 0.2, "rock", 0));
+    caps.push(rect(x - half + 1, z - half - out * 0.7, x + half - 1, z + half + out, top - thick * 0.8, top + 0.4, "rock", 0));
+  };
+  for (const p of PILLARS) {
+    cap(p.x, p.z, p.half, p.top, p.out, 3);
+    if ("ledge" in p) cap(p.x, p.z, p.ledge.half, p.ledge.top, p.ledge.out, 2.4);
+  }
+  return [[LEVEL.plateau, caps, "loose"]];
+}
+
+/**
  * The POIs by id, the boss's (`BossId`) written as one and every other as a node. Their order is
  * the order of `POIS` and `NODES`, which a raid's per-POI state is indexed by (saves name POIs by
  * id): a new POI goes at the end, so the others keep their places and a raid's draws for them hold.
@@ -6250,6 +6276,7 @@ const AUTHORED: Box[] = [
   ...onLevel(LEVEL.plateau, place(POI_AT.fuel[0], POI_AT.fuel[1], fuelDepot())),
   ...onFloors(POI_AT.radar[0], POI_AT.radar[1], radar()),
   ...onFloors(AREA.launch[0], AREA.launch[1], spine()),
+  ...onFloors(AREA.launch[0], AREA.launch[1], pillarCaps()),
 ];
 
 
@@ -6271,7 +6298,7 @@ interface Keep {
  * Cover is kept off them, and they are pressed to their own floor along their middle, so no
  * rock or building nearby can close them.
  */
-const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂", "西の岩台の坂", "西の岩台の上の坂", "滑走路の西の岩台の坂", "管制の東の岩台の坂", "切り通しの南の岩台の坂", "北東の岩台の坂", "組立棟の東の岩台の坂", "組立棟の南東の岩台の坂", "南東の岩台の坂"];
+const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂", "西の岩台の坂", "西の岩台の上の坂", "見張り岩の坂"];
 
 /**
  * The quarry's wider iron stairs, in its frame: each from (x, z) on its floor toward the wall it

@@ -268,11 +268,16 @@ export const LEVEL = {
   spine: 17,
   spineStep: 12.5,
   /**
-   * The rock tables standing over the launch site's plateau (岩台, docs/ringfall/apexbox.md): the
-   * lower ones 22 m over it, the west one's south half 26 m, its north half 36 m, and the steps of
-   * rock up its south end, each within `CLIMB.reach` of the one below.
+   * The rock standing over the launch site's plateau (docs/ringfall/apexbox.md), each kind its own
+   * height: the west table 26 m over it and its top 36 m; the east rim's broken band of cliffs, its
+   * pieces 10 to 26 m (each a face over `CLIMB.reach`); the lookout rock 12 m with a lip of rock along its edge; the
+   * pillars 22 to 50 m; and the steps of rock up the west table's south end, each within
+   * `CLIMB.reach` of the one below.
    */
   rock: 30,
+  rimStep: 22,
+  lookout: 20,
+  lookoutLip: 21.3,
   rockWest: 34,
   rockTop: 44,
   rockSteps: [13, 18, 23, 28] as readonly number[],
@@ -397,22 +402,48 @@ const BASINS: Open[] = [
   { name: "背骨の尾根", line: inArea("launch", [[45, -13.29], [200, -6]]), half: 11, level: LEVEL.spine, walled: true, ground: "sandstone" },
   { name: "背骨の段", line: inArea("launch", [[60, 3.41], [190, 9.53]]), half: 5, level: LEVEL.spineStep, walled: true, ground: "sandstone" },
   { name: "涸れ川の峡谷", line: inArea("launch", [[97, -40], [95, 30]]), half: 5, level: LEVEL.plateau, walled: true, ground: "gravel" },
-  // The rock tables (岩台): mesas with sheer sides standing over the plateau's open ground, as the
-  // ground round Apex's places is built (docs/ringfall/apexbox.md). Each POI has rock facing it
-  // across open ground: the control centre the east tables and the north-east one, the assembly
-  // building the east one beyond its apron, the launch pad the west table over it. The ways
-  // between the POIs run in the valleys between them; ramps are cut into their sides.
+  // The rock over the plateau (岩, docs/ringfall/apexbox.md), each piece for one thing and shaped
+  // for it, after places in Apex's maps:
+  // - the west table (西の岩台), the big flat-topped block between POIs that Kings Canyon's middle
+  //   is built round: climbed by its ramps and steps, it looks down on the launch pad and the runway;
+  // - the east rim (東の岩壁), the band of stepped cliffs along Kings Canyon's west edge that its
+  //   POIs stand against: never climbed, broken where the two crossings come in over the canyon;
+  // - the lookout rock (見張り岩), the protected rock vantage point over a POI (Kings Canyon's
+  //   Wetlands): low, climbed from behind, a lip of rock along the edge that faces the control centre;
+  // - the pillars (岩の柱), a cluster of stacked rock pillars of three heights: never climbed, they
+  //   mark the plateau's north-west and close the long look down the runway from the radar.
   { name: "西の岩台", line: inArea("launch", [[-292, -250], [-288, -150], [-280, -80], [-265, -15]]), half: 32, level: LEVEL.rockWest, walled: true, ground: "sandstone", rough: 9, tiers: [
     { line: inArea("launch", [[-298, -262], [-286, -200]]), half: 24, level: LEVEL.rockTop, rough: 6 },
     { line: inArea("launch", [[-300, -95], [-292, -55]]), half: 14, level: LEVEL.rockWest + 6, rough: 4 },
   ] },
-  { name: "滑走路の西の岩台", line: inArea("launch", [[-205, -285], [-172, -210]]), half: 26, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7, tiers: [{ line: inArea("launch", [[-210, -290], [-196, -262]]), half: 15, level: LEVEL.rock + 6, rough: 4 }] },
-  { name: "管制の東の岩台", line: inArea("launch", [[205, -190], [262, -160]]), half: 24, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7, tiers: [{ line: inArea("launch", [[248, -175], [266, -165]]), half: 14, level: LEVEL.rock + 6, rough: 4 }] },
-  { name: "切り通しの南の岩台", line: inArea("launch", [[195, -55], [250, -40]]), half: 22, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 6 },
-  { name: "北東の岩台", line: inArea("launch", [[222, -380], [248, -290]]), half: 26, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7, tiers: [{ line: inArea("launch", [[232, -385], [240, -350]]), half: 16, level: LEVEL.rock + 6, rough: 4 }] },
-  { name: "組立棟の東の岩台", line: inArea("launch", [[170, 70], [250, 100]]), half: 26, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7, tiers: [{ line: inArea("launch", [[225, 95], [255, 105]]), half: 14, level: LEVEL.rock + 6, rough: 4 }] },
-  { name: "組立棟の南東の岩台", line: inArea("launch", [[160, 195], [250, 222]]), half: 24, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7 },
-  { name: "南東の岩台", line: inArea("launch", [[220, 330], [250, 420]]), half: 28, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 7, tiers: [{ line: inArea("launch", [[240, 380], [252, 425]]), half: 16, level: LEVEL.rock + 6, rough: 4 }] },
+  // The east rim's pieces differ as the band's do: a long bent wall stepping up at its back, a thin
+  // tall fin, a low wide block whose high step faces the plateau, a jogged wall, and a long piece
+  // rising in two steps to the north; none can be climbed (each face over `CLIMB.reach`).
+  ...([
+    { line: [[236, -395], [230, -340], [238, -285]], half: 14, level: LEVEL.rimStep, rough: 6, tiers: [{ line: [[238, -360], [244, -300]], half: 7, level: LEVEL.rock, rough: 3 }] },
+    { line: [[240, -78], [236, -34]], half: 7, level: LEVEL.rock + 4, rough: 3 },
+    { line: [[248, 52], [242, 112]], half: 18, level: LEVEL.rimStep - 2, rough: 7, tiers: [{ line: [[236, 60], [232, 100]], half: 8, level: LEVEL.rock - 2, rough: 4 }] },
+    { line: [[242, 175], [232, 200], [246, 236]], half: 11, level: LEVEL.rimStep + 4, rough: 5 },
+    { line: [[236, 318], [242, 372], [234, 428]], half: 13, level: LEVEL.rimStep - 4, rough: 5, tiers: [
+      { line: [[240, 360], [236, 422]], half: 8, level: LEVEL.rimStep + 4, rough: 4 },
+      { line: [[238, 400], [236, 418]], half: 4.5, level: LEVEL.rock + 4, rough: 2 },
+    ] },
+  ] as { line: P[]; half: number; level: number; rough: number; tiers?: { line: P[]; half: number; level: number; rough: number }[] }[]).map((r, k): Open => ({
+    name: `東の岩壁${k + 1}`,
+    line: inArea("launch", r.line),
+    half: r.half,
+    level: r.level,
+    walled: true,
+    ground: "sandstone",
+    rough: r.rough,
+    tiers: r.tiers?.map((t) => ({ ...t, line: inArea("launch", t.line) })),
+  })),
+  { name: "見張り岩", line: inArea("launch", [[215, -185], [250, -170]]), half: 20, level: LEVEL.lookout, walled: true, ground: "sandstone", rough: 6, tiers: [
+    { line: inArea("launch", [[199, -176], [204, -193], [222, -200]]), half: 1.6, level: LEVEL.lookoutLip },
+  ] },
+  { name: "岩の柱1", line: inArea("launch", [[-194, -261], [-192, -257]]), half: 11, level: 50, walled: true, ground: "sandstone", rough: 3, tiers: [{ line: inArea("launch", [[-194, -260], [-193, -259]]), half: 6, level: 58, rough: 2 }] },
+  { name: "岩の柱2", line: inArea("launch", [[-172, -231], [-170, -228]]), half: 9, level: 38, walled: true, ground: "sandstone", rough: 3 },
+  { name: "岩の柱3", line: inArea("launch", [[-211, -227], [-209, -224]]), half: 7, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 2 },
   // Steps of rock up the west table's south end, each a climb (no ramp: the bot keeps to the ramps).
   ...LEVEL.rockSteps.map((level, k): Open => ({ name: `西の岩台の段${k + 1}`, line: inArea("launch", [[-240, 58 - 12 * k], [-240, 58 - 12 * k]]), half: 6.5, level, walled: true, ground: "sandstone" })),
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's
@@ -499,13 +530,8 @@ const ROADS: Open[] = [
   { name: "西の岩台の坂", line: inArea("launch", [[-185, -95], [-247, -110], [-261, -113]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rockWest, LEVEL.rockWest], atPoints: true, walled: true, ground: "sandstone" },
   // Up onto the west table's top tier: a slot cut level into the tier's edge first, then the climb.
   { name: "西の岩台の上の坂", line: inArea("launch", [[-262, -150], [-268, -200], [-273, -246], [-275, -258]]), half: 4.5, level: [LEVEL.rockWest, LEVEL.rockWest, LEVEL.rockTop, LEVEL.rockTop], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "滑走路の西の岩台の坂", line: inArea("launch", [[-118, -205], [-172, -228], [-185, -233]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "管制の東の岩台の坂", line: inArea("launch", [[200, -126], [252, -150], [265, -156]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "切り通しの南の岩台の坂", line: inArea("launch", [[214, -96], [224, -42], [227, -28]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "北東の岩台の坂", line: inArea("launch", [[188, -250], [226, -300], [234, -311]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "組立棟の東の岩台の坂", line: inArea("launch", [[150, 30], [200, 58], [212, 65]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "組立棟の南東の岩台の坂", line: inArea("launch", [[118, 248], [170, 230], [183, 225]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
-  { name: "南東の岩台の坂", line: inArea("launch", [[176, 296], [212, 340], [221, 351]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rock, LEVEL.rock], atPoints: true, walled: true, ground: "sandstone" },
+  // Up onto the lookout rock from behind it, away from the control centre it looks at.
+  { name: "見張り岩の坂", line: inArea("launch", [[205, -118], [232, -142], [238, -152]]), half: 4.5, level: [LEVEL.plateau, LEVEL.lookout, LEVEL.lookout], atPoints: true, walled: true, ground: "sandstone" },
   // Down into the control centre's sunk yard from the plateau, on its south side.
   { name: "管制室の坂", line: inPoi("control", [[6, 42], [6, 13]]), half: 4, level: [LEVEL.plateau, LEVEL.controlPit], atPoints: true, walled: true, ground: "concrete" },
   // The crawlerway (運搬路) from the assembly building's open door west to the launch pad: a road

@@ -66,11 +66,16 @@ south side climbs in two steps by a terrace (`背骨の段`, `LEVEL.spineStep`, 
 its north face is a cliff climbed only through the observation post, whose roof meets the crest, under a
 rock ledge that overhangs the face; the wash cuts a gorge through it (`涸れ川の峡谷`) under a footbridge, a
 mast stands on the crest, and ramps climb onto its west end from the north (`背骨の西の坂`) and onto the
-terrace's east end (`背骨の東の坂`). Eight sandstone rock tables stand along the plateau's rim
-(`…の岩台` in `BASINS`, walled, at `LEVEL.rock`, 22 m over the plateau; the west one at `rockWest`
-with a top at `rockTop`), their edges ragged (`Open.rough`) and most with a second step 6 m higher
-(`Open.tiers`, climbed by hand); each is reached by one ramp (`…の坂` in `ROADS`, in `KEPT_ROADS`),
-the west top by a ramp cut level into its step's edge, then climbing (docs/ringfall/world-rebuild.md). Control, assembly and pad
+terrace's east end (`背骨の東の坂`). The rock over the plateau is of four kinds, each for one thing after a place in
+Apex's Kings Canyon (`BASINS`, walled sandstone, edges ragged with `Open.rough`, higher tops with
+`Open.tiers`; docs/ringfall/world-rebuild.md): the west table (`西の岩台`, at `rockWest`, 26 m over the
+plateau, a top at `rockTop`), the one climbed, by its ramps (`西の岩台の坂`, `西の岩台の上の坂`, in
+`KEPT_ROADS`) and rock steps, over the pad and the runway; the east rim (`東の岩壁1`…`5`), a broken
+band of cliffs along the canyon's edge, each piece of its own shape (a bent wall stepping up, a thin
+fin, a low wide block, a jogged wall, a wall rising in two steps) and none climbed; the lookout rock
+(`見張り岩`, `LEVEL.lookout`, 12 m), climbed from behind (`見張り岩の坂`), a lip along the edge that
+faces the control centre; and three pillars (`岩の柱1`…`3`, 22 to 50 m) in the north-west, never
+climbed, under overhanging slabs of rock (`PILLARS`, `pillarCaps()` in `map.ts`). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
