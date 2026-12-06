@@ -40,7 +40,7 @@ a footbridge, an antenna array on its roof; round it a ring of seven sandstone t
 the runway (`assembly`, 組立棟, `assembly()`, sized by `VAB`: a box 110 by 150 m and 110 m high
 parted into four high bays, work platforms along their walls in four tiers 9 m apart climbed by a
 stair tower in each bay and crossed by catwalks, a rocket half built on its launcher platform in
-the south-west bay, whose door stands open); and the launch pad at the plateau's west end over the
+the south-west bay, whose door stands open; south of it a foundation pit 7 m deep, `組立棟の基礎の掘削` at `LEVEL.asmPit`, entered down ramps at its west and east ends and from its rim, crossed north to south by two walkways 5 m over its floor on single columns, platforms with crates at their middles, pile caps, a retaining wall and a digger on its floor, `asmPit()`, after Apex's Launch Site; spoil banked south and east of it; on the aprons round the building runs of blast walls 3 m high, some stacked to 5, `blastWalls()` in `asmApron()`, after Staging, and a gantry crane 17 m high whose girder is walked over the east apron); and the launch pad at the plateau's west end over the
 sea (`launchpad`, 発射台, `launchpad()`, sized by `LAUNCHPAD`: a deck raised 4 m over the plateau,
 a rocket about 90 m high on the mobile launcher, a platform 7 m high on six pedestals over the
 flame trench `炎の溝`, which runs under it as a low road past a deflector's wedge, blast berms of earth
@@ -53,7 +53,7 @@ between low banks, the crawler stopped on it, `crawler()`); the fuel depot south
 bund, two upright tanks, and pipe racks crossing it east to west and north to south whose walkways,
 6 m up and climbed by stairs at their ends, are walked over the yard and on to the loading
 gantry's deck; the flare stack 70 m high, a siding of tank wagons, and round it the transfer line
-to the pad, the tanker park, the vaporizers, a substation, the fire station and a drum store); and the tracking radar on a ridge
+to the pad, the tanker park, the vaporizers, a substation, the fire station and a drum store; a bund 2 m high round the upright tanks, a laydown of pipe spools, and earth banks along its west and south sides); and the tracking radar on a ridge
 in the plateau's north (`radar`, 追跡レーダー, `radar()`, sized by `RADAR`: three white radomes along a walled ridge 14 m
 over the plateau, `追跡レーダーの尾根`, the west one low on a plinth, the middle one on the roof of a
 four-storey tower climbed inside, the east one on a room's roof; climbed by one road, `レーダーの坂`,

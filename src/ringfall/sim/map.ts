@@ -1923,7 +1923,100 @@ function assembly(): Box[] {
   out.push(rect(24, 31.5, 26.5, 42.5, 0, 3, "steel", 1), rect(47.5, 31.5, 50, 42.5, 0, 3, "steel", 1));
   // Outside the open door: a row of barriers on the apron's north edge, and a parts trailer.
   out.push(box(-70, 12, 9, 0.65, 1.1, "prop", PROP.barrier), box(-64, 52, 6, 2.4, 1.4, "steel", 2));
+  out.push(...asmApron());
   return out;
+}
+
+/**
+ * A run of blast walls along x or z (`alongX`) from a to b at c, on ground at 0: concrete
+ * T-wall modules on a wider footing, `h` high, and over [a, c2) a second course stacked on
+ * top to 5 m (Apex's Staging lines its apron with such walls, read off its play shots at
+ * 2.5 to 3 m a course and about 10 m a run).
+ */
+function blastWalls(alongX: boolean, a: number, b: number, c: number, h = 3, c2?: number): Box[] {
+  const run = (lo: number, hi: number, u0: number, u1: number, y0: number, y1: number, tint: number) => (alongX ? rect(lo, c + u0, hi, c + u1, y0, y1, "wall", tint) : rect(c + u0, lo, c + u1, hi, y0, y1, "wall", tint));
+  const out = [run(a, b, -0.9, 0.9, 0, 0.5, 1), run(a, b, -0.35, 0.35, 0.5, h, 1)];
+  if (c2 !== undefined) out.push(run(a, c2, -0.35, 0.35, h, 5, 0));
+  return out;
+}
+
+/**
+ * Round the assembly building on its apron and the ground beside it (docs/ringfall/world-rebuild.md,
+ * 組立棟の周り): lines of blast walls across the north apron and by the door, broken so a fight is
+ * made from one to the next, and east of the building the stage gantry: a crane 17 m high
+ * straddling a stage on its transporter, one leg an open stair tower to the girder's walk, the
+ * place's one perch over the east side and the foundation pit (`asmPit()`).
+ */
+function asmApron(): Box[] {
+  const out: Box[] = [];
+  // The north apron, between the building and the washes: three runs staggered, the middle stacked.
+  out.push(...blastWalls(true, -34, -22, -96), ...blastWalls(true, 2, 14, -90, 3, 8), ...blastWalls(true, 30, 42, -98), ...blastWalls(false, -106, -96, 62));
+  // By the door, north and south of the crawlerway's mouth, out of the crawler's way.
+  out.push(...blastWalls(true, -92, -80, 4), ...blastWalls(true, -92, -80, 62, 3, -86), ...blastWalls(false, 80, 92, -78));
+  // West of the building, between it and the runway: off the core's corner and down to the pit's ramp.
+  out.push(...blastWalls(false, -36, -24, -80), ...blastWalls(true, -106, -94, -44, 3, -100), ...blastWalls(false, 92, 104, -48));
+  // East of the building, on the ground the stage transporters came in over.
+  out.push(...blastWalls(false, -62, -50, 78, 3, -56), ...blastWalls(false, 4, 16, 84), ...blastWalls(true, 96, 108, 24));
+  // The stage gantry, its girder along x at z = 44: the west leg a stair tower to the girder's
+  // walk, the east leg plain posts; its hoist hanging over a first stage on its transporter.
+  const [gx0, gx1, gz] = [72, 104, 44];
+  const top = 5 * STOREY;
+  out.push(...lattice(gx0, gz, 5, 5, 5, top + 1, ["e"]));
+  for (const dz of [-2.3, 2.3]) out.push(box(gx1, gz + dz, 0.8, 0.8, top - 0.3, "steel", 2));
+  out.push(rect(gx1 - 0.6, gz - 2.7, gx1 + 0.6, gz + 2.7, top - 1.2, top - 0.3, "steel", 2));
+  out.push(...catwalk(gx0 + 2.5, gz + 0.6, gx1 + 0.6, gz + 0.6, top, 2.4, 2), rect(gx0 + 2.5, gz - 2.4, gx1 + 0.6, gz - 0.6, top - 1.6, top + 0.4, "steel", 3));
+  out.push(box(88, gz - 1.5, 3, 2.4, top - 1.6, "steel", 2, top - 4), box(88, gz - 1.5, 0.3, 0.3, top - 4, "steel", 2, 8));
+  out.push(box(88, gz, 22, 3.4, 1.3, "prop", PROP.bed), ...lyingTank(78, 98, gz, 2.6, 1.3, 9).slice(0, 3), box(101, gz, 2.4, 2.6, 3, "prop", PROP.cab));
+  return out;
+}
+
+/**
+ * The foundation pit off the assembly building's south-east corner (`組立棟の基礎の掘削` in
+ * terrain.ts), round the assembly building's frame on the pit's floor at 0, 7 m under the
+ * plateau: dug for a second building and left, after the hollow beside Apex's Launch Site hangar
+ * (its sizes read off play shots: a hollow 6 to 10 m deep, walkways 4 to 6 m over its floor on
+ * single columns, crates on them). Two walkways cross it north to south 5 m over the floor, 2 m
+ * under the rim, short stairs up to the rim at both ends with a landing over the pit's sloped side, and a platform in the middle of each with
+ * stairs down to the floor; on the floor, the pile caps with their starter bars, a length of
+ * retaining wall poured, bundles of bar and the digger that dug it. The walkways are loose: they
+ * stand against the pit's sides without pressing the rim.
+ */
+function asmPit(): Floors {
+  const [rim, deck, zn, zs] = [LEVEL.plateau - LEVEL.asmPit, 5, 88, 128];
+  const floor: Box[] = [];
+  const walks: Box[] = [];
+  for (const [x, down] of [[18, "w"], [38, "e"]] as const) {
+    const n = stepsFor(rim - deck) * STEP_DEPTH;
+    walks.push(...stairs(x, zn, "s", 3, rim, 1, deck), ...stairs(x, zs, "n", 3, rim, 1, deck));
+    // A landing at the rim's level from each stair's head across the pit's sloped side to the plateau.
+    for (const [a, b] of [[zn - 3.5, zn], [zs, zs + 3.5]]) walks.push(rect(x - 1.5, a, x + 1.5, b, rim - 0.3, rim, "slab", 1), rect(x - 1.55, a, x - 1.35, b, rim, rim + 0.5, "steel", 2), rect(x + 1.35, a, x + 1.55, b, rim, rim + 0.5, "steel", 2));
+    // The deck in two lengths either side of the middle platform, each on single columns.
+    for (const [a, b] of [[zn + n, 104], [112, zs - n]]) {
+      walks.push(rect(x - 1.5, a, x + 1.5, b, deck - 0.3, deck, "slab", 1), rect(x - 1.55, a, x - 1.35, b, deck, deck + 0.5, "steel", 2), rect(x + 1.35, a, x + 1.55, b, deck, deck + 0.5, "steel", 2));
+      walks.push(box(x, (a + b) / 2, 0.8, 0.8, deck - 0.3, "steel", 2));
+    }
+    // The platform, 10 by 8 m on four columns, its rail open on the side of its stairs down.
+    const sx = down === "w" ? -1 : 1;
+    walks.push(rect(x - 5, 104, x + 5, 112, deck - 0.3, deck, "slab", 1));
+    for (const [px, pz] of [[x - 4.5, 104.5], [x + 4.5, 104.5], [x - 4.5, 111.5], [x + 4.5, 111.5]]) walks.push(box(px, pz, 0.7, 0.7, deck - 0.3, "steel", 2));
+    walks.push(rect(x - 5 * sx - 0.1, 104, x - 5 * sx + 0.1, 112, deck, deck + 0.5, "steel", 2));
+    walks.push(rect(x - 5, 104, x - 1.5, 104.2, deck, deck + 0.5, "steel", 2), rect(x + 1.5, 104, x + 5, 104.2, deck, deck + 0.5, "steel", 2));
+    walks.push(rect(x - 5, 111.8, x - 1.5, 112, deck, deck + 0.5, "steel", 2), rect(x + 1.5, 111.8, x + 5, 112, deck, deck + 0.5, "steel", 2));
+    walks.push(...stairs(x + 5 * sx, 108, down, 2.4, deck, 1));
+    // Crates left on the platform: cover up there, as on Apex's walkways.
+    walks.push(box(x - 2.5 * sx, 106, 2, 2, deck + 2, "crate", 0, deck), box(x - 2.5 * sx, 108.1, 2, 2, deck + 1.2, "crate", 0, deck), box(x + 2.8 * sx, 110.5, 2.4, 1.2, deck + 1.4, "steel", 3, deck));
+  }
+  // The pile caps in two rows with their starter bars, clear of the stairs and ramps.
+  for (const z of [96, 120]) for (const x of [6, 28, 48, 56]) floor.push(box(x, z, 2.6, 2.6, 1.2, "wall", 1), box(x, z, 1.2, 1.2, 2.4, "steel", 2, 1.2));
+  // A length of the retaining wall poured between the walkways, its formwork still on its ends.
+  floor.push(rect(23, 107.6, 33, 108.4, 0, 3, "wall", 1), box(22.6, 108, 0.6, 2.4, 3.4, "steel", 3), box(33.4, 108, 0.6, 2.4, 3.4, "steel", 3));
+  // Bundles of bar lying by the west ramp's foot, and the digger in the east end with its spoil.
+  floor.push(box(8, 110, 1.6, 7, 0.9, "steel", 2), box(10.2, 110, 1.6, 7, 0.9, "steel", 2));
+  floor.push(box(52, 108, 3.4, 5, 1.1, "steel", 1), box(52, 108.5, 3, 3.4, 3.5, "steel", 3, 1.1), box(52, 104.6, 1, 4, 2.4, "steel", 3, 1.6), box(46, 103, 5, 4, 1.8, "prop", PROP.rubble));
+  return [
+    [LEVEL.asmPit, floor],
+    [LEVEL.asmPit, walks, "loose"],
+  ];
 }
 
 /**
@@ -2219,6 +2312,11 @@ function fuelDepot(): Box[] {
   // The bund in front of the spheres, chest high, broken twice to walk in among them.
   for (const [a, b] of [[-54, -30], [-22, 6], [14, 30]]) out.push(rect(a, 14, b, 14.8, 0, 1.5, "wall", 1));
   out.push(...tank(-48, -30, 8, 18, "s", 2), ...tank(-27, -31, 5.5, 11, "e", 1));
+  // The upright tanks' bund: a wall 2 m high round both, broken at the middle of its north and
+  // south sides, as a tank farm's impounding wall (the yard's cover between the racks and the
+  // vaporizers, where it was bare).
+  for (const [a, b] of [[-62, -44], [-36, -16]]) out.push(rect(a, -44, b, -43.3, 0, 2, "wall", 1), rect(a, -18.7, b, -18, 0, 2, "wall", 1));
+  out.push(rect(-62, -44, -61.3, -18, 0, 2, "wall", 1), rect(-16.7, -44, -16, -18, 0, 2, "wall", 1));
   // The racks, crossing at (rx, rz), each with stairs up at its free end.
   out.push(...walkedRack(true, -60, 50, rz, Y, -1, [[rx - 2, rx + 2]]), ...stairs(-60, rz + 0.7, "w", 2.6, Y, 1));
   out.push(...walkedRack(false, -40, 20, rx, Y, -1, [[rz - 2, rz + 2]]), ...stairs(rx + 0.7, -40, "n", 2.6, Y, 1));
@@ -2260,6 +2358,10 @@ function fuelDepot(): Box[] {
   // trailer left without its cab.
   for (const z of [11, 19.5, 28, 36.5]) out.push(rect(78, z - 0.35, 96, z + 0.35, 0, 1.6, "wall", 1));
   out.push(...tanker(86, 15.2), ...tanker(88, 23.7), box(85, 32.2, 6, 2.2, 3, "steel", 2, 1.3), box(85, 32.2, 6.5, 2.5, 1.3, "prop", PROP.bed));
+  // South-east past the siding, the laydown of pipe spools for the transfer lines: lengths of
+  // pipe lying on sleepers in rows, two high at their middle, with ways between the rows.
+  for (const [x0, z, r, u] of [[28, 66, 1, 0.3], [48, 66, 1, 0.3], [36, 76, 1.2, 0.3], [58, 76, 1.2, 0.3], [30, 88, 0.9, 0.3]] as const) out.push(...lyingTank(x0, x0 + 12, z, r, u, 4).slice(0, 3), rect(x0 + 1, z - r, x0 + 11, z + r, 0, u, "wall", 1));
+  out.push(...lyingTank(50, 60, 66, 0.9, 2.3, 4).slice(0, 3));
   // South past the siding, the fire station: its engine house and the hose tower over it.
   out.push(...building(-18, 84, 18, 10, WORKS.storey, { doors: ["n", "e"], windows: ["s"], scale: WORKS }), box(-30, 84, 4, 4, 16, "steel", 0), box(-30, 84, 5, 5, 16.6, "slab", 1, 16));
   // Cover about the yard: totes of additive, a foam trailer and a row of barriers by the east gate.
@@ -6317,6 +6419,7 @@ const AUTHORED: Box[] = [
   ...onFloors(POI_AT.control[0], POI_AT.control[1], control()),
   ...onLevel(LEVEL.plateau, placeIn("launch", runway())),
   ...onLevel(LEVEL.plateau, place(POI_AT.assembly[0], POI_AT.assembly[1], assembly())),
+  ...onFloors(POI_AT.assembly[0], POI_AT.assembly[1], asmPit()),
   ...onFloors(POI_AT.launchpad[0], POI_AT.launchpad[1], launchpad()),
   // The crawlerway's banks and the crawler stopped on it halfway to the pad.
   ...onLevel(LEVEL.plateau, crawlerBanks(POI_AT.assembly[0] - VAB.w / 2, POI_AT.launchpad[0] + 95, POI_AT.assembly[1] + VAB.door.z, 15)),

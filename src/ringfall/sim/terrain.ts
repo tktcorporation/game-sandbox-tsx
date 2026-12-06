@@ -254,6 +254,11 @@ export const LEVEL = {
   canyon: -17,
   /** The control centre's sunk yard: one works storey under the plateau. */
   controlPit: 3.5,
+  /**
+   * The foundation pit dug beside the assembly building for a second one, 7 m under the plateau,
+   * its sides too high to climb (docs/ringfall/world-rebuild.md, 組立棟の掘削).
+   */
+  asmPit: 1,
   /** The launch pad's concrete deck, raised over the plateau, and the floor of the flame trench cut under it. */
   launchPad: 12,
   flameTrench: 5,
@@ -414,6 +419,10 @@ const BASINS: Open[] = [
   { name: "管制室の掘り込み", line: inPoi("control", [[-14, 0], [14, 0]]), half: 13, level: LEVEL.controlPit, walled: true, ground: "concrete" },
   // The assembly building's floor and the apron round it, level with the plateau.
   { name: "組立棟の床", line: inPoi("assembly", [[0, -50], [0, 50]]), half: 62, level: LEVEL.plateau, ground: "concrete" },
+  // The foundation pit off the building's south-east corner, after the dug hollow beside Apex's
+  // Launch Site hangar: 72 by 40 m and 7 m deep, crossed by two raised walkways (`asmPit()` in
+  // map.ts), reached down two haul ramps from the apron and the ground east of it.
+  { name: "組立棟の基礎の掘削", line: inPoi("assembly", [[12, 108], [44, 108]]), half: 20, level: LEVEL.asmPit, walled: true, ground: "gravel" },
   // The launch pad's deck, raised over the plateau at its west end, its sides a drop.
   { name: "発射台", line: inPoi("launchpad", [[-25, 0], [25, 0]]), half: 30, level: LEVEL.launchPad, walled: true, ground: "concrete" },
   // The fuel depot's yard south of the crawlerway and the ground east of it, level with the plateau.
@@ -597,6 +606,10 @@ const ROADS: Open[] = [
   // The crawlerway (運搬路) from the assembly building's open door west to the launch pad: a road
   // 30 m wide of river gravel, on which the crawler carried a rocket out; then the ramp up onto
   // the pad's deck from its east end.
+  // Down into the assembly building's foundation pit: from the apron on its west, and from the
+  // ground east of the building on its north-east.
+  { name: "掘削の西の坂", line: inPoi("assembly", [[-40, 118], [-2, 118]]), half: 4.5, level: [LEVEL.plateau, LEVEL.asmPit], atPoints: true, walled: true, ground: "gravel" },
+  { name: "掘削の東の坂", line: inPoi("assembly", [[96, 92], [60, 100]]), half: 4.5, level: [LEVEL.plateau, LEVEL.asmPit], atPoints: true, walled: true, ground: "gravel" },
   { name: "運搬路", line: [inPoi("assembly", [[-55, 32]])[0], inPoi("launchpad", [[95, 0]])[0]], half: 15, level: LEVEL.plateau, ground: "gravel" },
   { name: "発射台の坂", line: inPoi("launchpad", [[95, 0], [52, 0]]), half: 15, level: [LEVEL.plateau, LEVEL.launchPad], atPoints: true, walled: true, ground: "concrete" },
   // The one road up the radar's ridge: a lead-in on the plateau, then raised north into the ridge's south edge.
@@ -937,6 +950,14 @@ export const LANDFORMS: readonly Landform[] = [
   { name: "管制の庭の土手", line: inPoi("control", [[28, 67], [60, 76]]), half: 12, flat: 2, rise: 2.5 },
   { name: "管制の北の窪み", line: inPoi("control", [[-8, -53], [18, -55]]), half: 11, flat: 3, rise: -3 },
   { name: "管制の西の塚", line: inPoi("control", [[-44, 2], [-40, 12]]), half: 7, flat: 1, rise: 2 },
+  // The earth dug out of the assembly building's foundation pit, heaped south and east of it
+  // (Apex's Launch Site keeps its spoil round its hollow): banks 6 and 5 m high, walked over.
+  { name: "掘削の南の残土", line: inPoi("assembly", [[-4, 152], [58, 160]]), half: 15, flat: 3, rise: 6 },
+  { name: "掘削の東の残土", line: inPoi("assembly", [[104, 118], [116, 152]]), half: 13, flat: 2, rise: 5 },
+  // The fuel depot's blast berms: earth banks 4 m high off its west and south sides, between the
+  // yard and the open plateau, so its edges are fought from behind them and not across bare ground.
+  { name: "燃料基地の西の土手", line: inPoi("fuel", [[-138, -46], [-142, 24]]), half: 12, flat: 2.5, rise: 4 },
+  { name: "燃料基地の南の土手", line: inPoi("fuel", [[-40, 124], [40, 118]]), half: 12, flat: 2.5, rise: 4 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
