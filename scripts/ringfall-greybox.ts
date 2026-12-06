@@ -168,6 +168,8 @@ export interface World {
   kind: Uint8Array;
   /** Blocks standing clear of the ground (a girder overhead), walked under but seen against: each cell's spans, bottom then top. */
   over: Map<number, number[]>;
+  /** Walls thinner than a cell, which `h` leaves out: each cell's, for sight to be tested against. */
+  thin: Map<number, Bx[]>;
   /** Fences: they stop a walker (a way crosses one only at a gate) but neither cover nor sight. */
   fences: Bx[];
   links: { a: string; b: string; cross: boolean }[];
@@ -513,13 +515,13 @@ export function build(plan: Plan, src: World): World {
   const g = (x: number, z: number) => sample(ground, x, z);
   boxes.push(...(plan.structures?.(g) ?? []));
   for (const s of plan.spots) boxes.push(...ruins(s, g));
-  const over = mark(h, kind, boxes);
+  const { over, thin } = mark(h, kind, boxes);
   const cores: Record<string, P> = {};
   for (const id of Object.keys(plan.nodes)) {
     const from = src.plan.nodes[id], to = plan.nodes[id], c = src.cores[id] ?? from;
     cores[id] = { x: c.x + to.x - from.x, z: c.z + to.z - from.z };
   }
-  return { plan, h, ground, boxes, kind, over, fences, links, cores };
+  return { plan, h, ground, boxes, kind, over, thin, fences, links, cores };
 }
 
 /** A spot's ruin: a few walls round a yard, now and then a lookout tower, from a hash of where it is. */
@@ -572,11 +574,27 @@ function transplant(h: Float32Array, kind: Uint8Array, boxes: Bx[], fences: Bx[]
       if (Math.hypot((x0 + x1) / 2 - from.x, (z0 + z1) / 2 - from.z) < r) into.push([x0 + ox, z0 + oz, x1 + ox, z1 + oz, y0 + dy, y1 + dy]);
 }
 
-/** Closes the cells a box stands on, as a wall to walk round and a top to see over. */
+/**
+ * Closes the cells a box stands on, as a wall to walk round and a top to see over. A wall thinner
+ * than 1.5 m closes no cell (a walker steps through it where `thinWalls()` finds no door), but it
+ * is kept by the cells it crosses, so sight is still stopped by it (`thinCut()`).
+ */
 function mark(h: Float32Array, kind: Uint8Array, boxes: Bx[]) {
   const over = new Map<number, number[]>();
-  for (const [x0, z0, x1, z1, y0, y1] of boxes) {
-    if (x1 - x0 < 1.5 || z1 - z0 < 1.5) continue;
+  const thin = new Map<number, Bx[]>();
+  for (const b of boxes) {
+    const [x0, z0, x1, z1, y0, y1] = b;
+    if (x1 - x0 < 1.5 || z1 - z0 < 1.5) {
+      for (let j = Math.floor((z0 - Z0) / CELL); j <= Math.floor((z1 - Z0) / CELL); j++)
+        for (let i = Math.floor((x0 - X0) / CELL); i <= Math.floor((x1 - X0) / CELL); i++) {
+          if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
+          const k = idx(i, j);
+          const s = thin.get(k);
+          if (s) s.push(b);
+          else thin.set(k, [b]);
+        }
+      continue;
+    }
     for (let j = Math.floor((z0 - Z0) / CELL); j <= Math.floor((z1 - Z0) / CELL); j++)
       for (let i = Math.floor((x0 - X0) / CELL); i <= Math.floor((x1 - X0) / CELL); i++) {
         if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
@@ -592,7 +610,7 @@ function mark(h: Float32Array, kind: Uint8Array, boxes: Bx[]) {
         kind[k] = BLOCK;
       }
   }
-  return over;
+  return { over, thin };
 }
 
 /** A POI's ground pressed flat round its middle. */
@@ -639,7 +657,7 @@ export async function nowWorld(): Promise<World> {
   const ground = h.slice();
   const boxes: Bx[] = BOXES.filter((b) => b.kind !== "fence").map((b) => [b.x0, b.z0, b.x1, b.z1, b.y0, b.h]);
   const fences: Bx[] = BOXES.filter((b) => b.kind === "fence").map((b) => [b.x0, b.z0, b.x1, b.z1, b.y0, b.h]);
-  const over = mark(h, kind, boxes);
+  const { over, thin } = mark(h, kind, boxes);
   const nodes: Record<string, P> = {};
   for (const p of POIS) if (p.id in NAME) nodes[p.id] = { x: p.x, z: p.z };
   // A node is walked to at its core, which a raid takes; the middle of some (the assembly building's)
@@ -674,7 +692,7 @@ export async function nowWorld(): Promise<World> {
         kind[k] = 0;
         steep[k] = 0;
       }
-  return { plan, h, ground, boxes, kind, over, fences, links, steep, cores };
+  return { plan, h, ground, boxes, kind, over, thin, fences, links, steep, cores };
 }
 
 // ---- walking and seeing ------------------------------------------------------------------------
@@ -951,6 +969,43 @@ function reached(w: World) {
   return out;
 }
 
+/**
+ * The thin walls the flat segment from a to b crosses, each with the share of the way along it
+ * where the segment enters the wall. Looks in the cells at both ends and every 2 m between.
+ */
+function thinCut(w: World, ax: number, az: number, bx: number, bz: number, out: { b: Bx; t: number }[]) {
+  out.length = 0;
+  const dx = bx - ax, dz = bz - az;
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 2));
+  let last = -1;
+  for (let s = 0; s <= n; s++) {
+    const x = ax + (dx * s) / n, z = az + (dz * s) / n;
+    if (x < X0 || z < Z0 || x >= X1 || z >= Z1) continue;
+    const k = cellAt(x, z);
+    if (k === last) continue;
+    last = k;
+    const list = w.thin.get(k);
+    if (!list) continue;
+    for (const b of list) {
+      if (out.some((o) => o.b === b)) continue;
+      // The slab test: the share of the segment inside the box's x span, then its z span.
+      let t0 = 0, t1 = 1;
+      for (const [a, d, lo, hi] of [[ax, dx, b[0], b[2]], [az, dz, b[1], b[3]]] as const) {
+        if (Math.abs(d) < 1e-9) {
+          if (a < lo || a > hi) t0 = 2;
+          continue;
+        }
+        const u = (lo - a) / d, v = (hi - a) / d;
+        t0 = Math.max(t0, Math.min(u, v));
+        t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (t0 <= t1) out.push({ b, t: t0 });
+    }
+  }
+  return out;
+}
+const cuts: { b: Bx; t: number }[] = [];
+
 /** Marks every cell seen from `p` within `range`, by rays over the ground and the blocks. */
 function viewshed(w: World, p: P, range: number, into: Uint8Array, near: Uint8Array) {
   const eye = sample(w.h, p.x, p.z) + EYE;
@@ -961,6 +1016,8 @@ function viewshed(w: World, p: P, range: number, into: Uint8Array, near: Uint8Ar
     for (let d = 4; d <= range; d += 4) {
       const x = p.x + ca * d, z = p.z + sa * d;
       if (x < X0 || z < Z0 || x >= X1 || z >= Z1) break;
+      // A thin wall crossed since the last step hides what lies past it below its top.
+      for (const { b, t } of thinCut(w, x - ca * 4, z - sa * 4, x, z, cuts)) maxSlope = Math.max(maxSlope, (b[5] - eye) / Math.max(1, d - 4 + 4 * t));
       const k = cellAt(x, z);
       const top = w.h[k];
       near[k] = 1;
@@ -1012,6 +1069,12 @@ function sees(w: World, p: P, eye: number, t: { x: number; z: number; y: number 
     if (w.h[k] > y) return false;
     const o = w.over.get(k);
     if (o) for (let m = 0; m < o.length; m += 2) if (o[m] <= y && y <= o[m + 1]) return false;
+    // The thin walls between the last sample and this one, at the height the line of sight has where it meets each.
+    const f0 = (s - 8) / d;
+    for (const { b, t: u } of thinCut(w, p.x + (t.x - p.x) * f0, p.z + (t.z - p.z) * f0, p.x + (t.x - p.x) * f, p.z + (t.z - p.z) * f, cuts)) {
+      const yw = eye + (top - eye) * (f0 + (f - f0) * u);
+      if (b[4] <= yw && yw <= b[5]) return false;
+    }
   }
   return true;
 }
