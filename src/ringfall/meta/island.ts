@@ -1,11 +1,11 @@
 import { FRONT, META, type HealKind, type Rarity } from "../sim/config";
 import type { PoiHold } from "../sim/island";
 import { parseHold, rivalOf } from "../sim/holds";
-import { DEPOTS, NODES, POIS, poiIndex, UNLOCKS, type NodeId, type NodeUnlock, type PoiId } from "../sim/map";
-import { capturedIds, nodeHolds, type NodeHold } from "../sim/front";
+import { DEPOTS, NODES, POIS, nodeIndex, poiIndex, UNLOCKS, type NodeId, type NodeUnlock, type PoiId } from "../sim/map";
+import { CAMP_NEXT, capturedIds, groundNodes, NEIGHBOURS, nodeHolds, type NodeHold } from "../sim/front";
 import { type Battle } from "../sim/battle";
 import { type State } from "../sim/state";
-import { rootLeft, type Roots } from "./rooting";
+import { rootsLeft, type Roots } from "./rooting";
 import { CONTESTED_SHORES, ROUTE_SHORES } from "./neighbours";
 
 /*
@@ -153,11 +153,22 @@ export function unlocked(p: Pick<IslandDay, "poiState">): Required<Pick<NodeUnlo
 /** The best rarity of weapon and tier of armour the trader sells: what the nodes held open (`UNLOCKS`). */
 export const shopRarity = (p: Pick<IslandDay, "poiState">): Rarity => unlocked(p).shop;
 
-/** The depots a raid may start from: those on at the nodes held that open a start there (`UNLOCKS`). */
+/**
+ * The nodes a raid may start from (`NODES` order; docs/ringfall/rooting.md): every node on the
+ * player's ground (`groundNodes()`: rooted and joined to the camp), and a forward base
+ * (`UNLOCKS[].depart`) held next to that ground, while it still takes root. A node cut off from the
+ * camp opens none until the ground reaches it.
+ */
+export function startNodes(p: Pick<IslandDay, "poiState"> & { roots?: Roots }, now = Date.now()): boolean[] {
+  const holds = islandHolds(p);
+  const ground = groundNodes(holds, rootsLeft(p, now));
+  return NODES.map((n, i) => ground[i] || (holds[i] === "own" && !!UNLOCKS[n.id].depart && (CAMP_NEXT.includes(i) || NEIGHBOURS[i].some((k) => ground[k]))));
+}
+
+/** The depots a raid may start from: those on at the nodes a raid may start from (`startNodes()`). */
 export const departDepots = (p: Pick<IslandDay, "poiState" | "depots"> & { roots?: Roots }, now = Date.now()): PoiId[] => {
-  const may = unlocked(p).depart;
-  // A node still taking root opens no start from its depot yet (meta/rooting.ts).
-  return p.depots.filter((d) => may.includes(d as NodeId) && rootLeft(p, d as NodeId, now) === 0);
+  const may = startNodes(p, now);
+  return p.depots.filter((d) => may[nodeIndex(d)] === true);
 };
 
 /** Nodes that turned the player's and nodes the enemy took. */

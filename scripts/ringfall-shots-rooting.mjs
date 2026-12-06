@@ -1,6 +1,9 @@
 /**
  * Screenshots for 根づく (docs/ringfall/rooting.md): a camp whose island holds the supply depot and
- * the quarry, rooted, and the control centre and the lodge still taking root. Shows the departure's map with the rings filling, a shut depot's reason, and the raid's world map.
+ * the quarry, rooted, the control centre (a forward base), the relay and the assembly building
+ * still taking root. Shows the departure's map with the rings filling, the control centre's depot
+ * open before it roots, the relay's shut till it roots, the assembly building's shut as cut off
+ * from the camp till the control centre roots, and the raid's world map.
  * Run against the build (`npm run build`):
  *
  *   node scripts/ringfall-shots-rooting.mjs
@@ -25,7 +28,7 @@ const BASE = {
   entry: "beach",
   seed: 777,
   since: now - 3 * 86_400_000,
-  depots: ["supply", "quarry", "control", "lodge"],
+  depots: ["supply", "quarry", "control", "relay", "assembly"],
   seen: "",
   entries: ["beach"],
   known: [],
@@ -36,10 +39,11 @@ const BASE = {
     supply: { state: "own" },
     quarry: { state: "own" },
     control: { state: "own" },
-    lodge: { state: "own" },
+    relay: { state: "own" },
+    assembly: { state: "own" },
   },
-  // The control centre (an hour to root) taken 20 minutes ago, the lodge (three hours) an hour ago.
-  roots: { control: now - 20 * MIN, lodge: now - 60 * MIN },
+  // The control centre and the relay (an hour to root) taken 20 and 35 minutes ago, the assembly building (three hours) an hour ago.
+  roots: { control: now - 20 * MIN, relay: now - 35 * MIN, assembly: now - 60 * MIN },
   stash: [{ t: "weapon", kind: "pike", rarity: 0 }, { t: "weapon", kind: "talon", rarity: 0 }],
 };
 
@@ -83,24 +87,31 @@ const shot = async (name) => {
   console.log("shot", name);
 };
 
-// 1. The departure: the rings filling round the control centre and the lodge.
+// 1. The departure: the rings filling round the control centre and the assembly building.
 if (!(await pg.evaluate(() => window.ringfallCamp.openDepart()))) errors.push("could not open the departure");
 await pg.waitForFunction(() => !document.getElementById("depart").hidden && document.querySelectorAll("#depart-points button.pick").length > 0, null, { timeout: 4000 }).catch(() => errors.push("departure never came up"));
 await pg.waitForTimeout(300);
 const rooting = await pg.evaluate(() => [...document.querySelectorAll("canvas")].map((c) => c.dataset.rooting).filter(Boolean));
 console.log("rooting on the map:", rooting);
-if (!rooting.some((r) => r.includes("control") && r.includes("lodge"))) errors.push(`the departure's map draws no rooting ring for control and lodge (${JSON.stringify(rooting)})`);
+if (!rooting.some((r) => r.includes("control") && r.includes("assembly"))) errors.push(`the departure's map draws no rooting ring for control and assembly (${JSON.stringify(rooting)})`);
 await shot("01-depart");
 
-// 2. The control centre's depot, shut while it takes root: its reason.
-const depot = pg.locator("#depart-points button.pick[data-kind=depot][data-id=control]");
-if (!(await depot.count())) errors.push("no depot start at the control centre");
-else await depot.click();
-await pg.waitForTimeout(250);
-const why = await pg.evaluate(() => document.getElementById("depart-go")?.textContent ?? "");
-console.log("shut depot:", why);
-if (!/根づくまで/.test(why)) errors.push(`the control centre's depot's confirm reads "${why}", not 根づくまで`);
-await shot("02-depot-rooting");
+const depot = async (id, name, want) => {
+  const at = pg.locator(`#depart-points button.pick[data-kind=depot][data-id=${id}]`);
+  if (!(await at.count())) return errors.push(`no depot start at ${id}`);
+  await at.click();
+  await pg.waitForTimeout(250);
+  const go = await pg.evaluate(() => document.getElementById("depart-go")?.textContent ?? "");
+  console.log(`${id}:`, go);
+  if (!want.test(go)) errors.push(`${id}'s depot's confirm reads "${go}", not ${want}`);
+  await shot(name);
+};
+// 2. The control centre's depot, a forward base next to the ground: open while it takes root.
+await depot("control", "02-depot-forward", /^(?!.*根づくまで)(?!.*届いていない)/);
+// 3. The relay's, no forward base: shut till it roots.
+await depot("relay", "03-depot-rooting", /根づくまで/);
+// 4. The assembly building's, past the control centre: cut off from the camp till the control centre roots.
+await depot("assembly", "04-depot-cut-off", /届いていない/);
 
 // 3. Out at the beach, the world map (M, then N for the whole island).
 const beach = pg.locator("#depart-points button.pick[data-kind=entry][data-id=beach]");
@@ -115,7 +126,7 @@ await pg.keyboard.press("KeyN");
 await pg.evaluate(() => window.advanceTime(200));
 await pg.evaluate(() => window.ringfallDraw());
 await pg.waitForTimeout(300);
-await shot("03-raid-map");
+await shot("05-raid-map");
 
 await browser.close();
 server.close();

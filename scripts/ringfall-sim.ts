@@ -1108,10 +1108,10 @@ function checkKnownEntries(): string | null {
   if (save(won.profile)?.entries.join() !== "beach,checkpoint") return "known entries: the known ways in do not survive a save";
   const v10 = save({ ...fresh, v: 10, entries: undefined, region: "harbor", entry: "quay" });
   if (v10?.v !== SAVE_V || v10.entries.length !== ENTRIES.length || v10.region !== "harbor" || v10.entry !== "quay") return `known entries: a v10 save loaded as ${JSON.stringify(v10 && { v: v10.v, entries: v10.entries, region: v10.region, entry: v10.entry })}`;
-  // A harbor start with no harbor way in known moves to the reservoir; with a harbor depot on that the node held opens a start from (the yard's) it stays.
+  // A harbor start with no harbor way in known moves to the reservoir; with a harbor depot on that opens a start (the yard's, joined to the camp by the supply depot, the quarry and the lodge) it stays.
   const shut = save({ ...fresh, region: "harbor", entry: "quay", entries: ["beach", "nowhere"] });
   if (shut?.region !== "reservoir" || shut.entry !== "beach" || shut.entries.join() !== "beach") return `known entries: a harbor start with no harbor way in loaded as ${shut?.region} / ${shut?.entry}`;
-  const depot = save({ ...fresh, region: "harbor", entry: "jetty", entries: ["jetty"], depots: ["yard"], poiState: { ...fresh.poiState, yard: { state: "own" } } });
+  const depot = save({ ...fresh, region: "harbor", entry: "jetty", entries: ["jetty"], depots: ["yard"], poiState: { ...fresh.poiState, supply: { state: "own" }, quarry: { state: "own" }, lodge: { state: "own" }, yard: { state: "own" } } });
   const shutDepot = save({ ...fresh, region: "harbor", entry: "jetty", entries: ["jetty"], depots: ["wreck"], poiState: { ...fresh.poiState, wreck: { state: "own" } } });
   if (shutDepot?.region !== "reservoir") return "known entries: a harbor start through a depot that opens no start loaded in the harbor";
   if (depot?.region !== "harbor" || depot.entry !== "jetty" || depot.entries.join() !== "beach,jetty") return `known entries: a harbor start through a depot loaded as ${depot?.region} / ${depot?.entry} / ${depot?.entries.join()}`;
@@ -1863,7 +1863,7 @@ function checkDepots(): string | null {
 function checkDepotBudget(): string | null {
   const base: Profile = {
     ...bareProfile(3),
-    poiState: { ...bareProfile(3).poiState, yard: { state: "own" }, supply: { state: "own" } },
+    poiState: { ...bareProfile(3).poiState, yard: { state: "own" }, supply: { state: "own" }, quarry: { state: "own" }, lodge: { state: "own" } },
     depots: ["yard", "supply"],
     stash: [{ t: "weapon", kind: "pike", rarity: 3 }, { t: "weapon", kind: "hornet", rarity: 2 }, { t: "armor", tier: 3 }, ...withStarters([])],
   };
@@ -3263,16 +3263,18 @@ function checkPlates(): string | null {
 
 
 /**
- * What holding a node opens (`UNLOCKS`, docs/ringfall/island-v2.md): starts only from the depots
- * of the nodes that open them while held, the factory's extra squads, the north shore, the
+ * What holding a node opens (`UNLOCKS`, docs/ringfall/island-v2.md): starts from the depots of the
+ * nodes on the player's ground (`startNodes()`), the factory's extra squads, the north shore, the
  * factory's arms; and plain bins hold gear seldom, common or rare only, by their own hash.
  */
 function checkUnlocks(): string | null {
   const holding = (ids: NodeId[]): Profile => ({ ...newProfile(2), depots: ["supply", "quarry", "yard"], poiState: Object.fromEntries(POIS.map((o) => [o.id, { state: ids.includes(o.id as NodeId) ? "own" : "foe" }])) as Profile["poiState"] });
-  if (departDepots(holding(["supply", "quarry"])).join() !== "supply") return `unlocks: holding the supply depot and the quarry, starts from ${departDepots(holding(["supply", "quarry"])).join()}`;
-  if (departDepots(holding(["supply", "quarry", "yard"])).join() !== "supply,yard") return "unlocks: holding the yard does not open a start from its depot";
-  if (departDepots(holding(["quarry"])).length) return "unlocks: a depot on at a node lost still opens a start";
-  if (takeKit(holding(["supply", "quarry"]), emptyLoadout(), "quarry") !== null || !takeKit(holding(["supply", "quarry"]), emptyLoadout(), "supply")) return "unlocks: a start from the quarry's depot was allowed, or the supply depot's refused";
+  // Every node on the ground opens a start from its depot (docs/ringfall/rooting.md); one cut off from the camp opens none until the ground reaches it.
+  if (departDepots(holding(["supply", "quarry"])).join() !== "supply,quarry") return `unlocks: holding the supply depot and the quarry, starts from ${departDepots(holding(["supply", "quarry"])).join()}`;
+  if (departDepots(holding(["supply", "quarry", "yard"])).join() !== "supply,quarry") return "unlocks: the yard cut off from the camp opened a start from its depot";
+  if (departDepots(holding(["supply", "quarry", "lodge", "yard"])).join() !== "supply,quarry,yard") return "unlocks: the yard joined to the camp by the lodge does not open a start from its depot";
+  if (departDepots(holding(["quarry"])).length) return "unlocks: a depot on at a node lost, or cut off from the camp, still opens a start";
+  if (takeKit(holding(["supply", "quarry", "yard"]), emptyLoadout(), "yard") !== null || !takeKit(holding(["supply", "quarry"]), emptyLoadout(), "quarry")) return "unlocks: a start from the yard cut off was allowed, or the quarry's on the ground refused";
   if (shopRarity(holding(["supply", "quarry", "yard"])) !== 3) return "unlocks: holding the yard does not put legendary gear on the shelf";
   const nodes = (ids: NodeId[]) => NODES.map((n) => (ids.includes(n.id) ? "own" : "foe")) as State["nodes"];
   for (const [ids, extra] of [[[], 0], [["quarry"], 1], [["quarry", "smelter"], 2], [["supply", "relay", "yard", "wreck"], 0]] as [NodeId[], number][])
@@ -3909,9 +3911,14 @@ function checkRooting(): string | null {
   if (done.roots.quarry !== T || rootLeft(done, "quarry", T + hour / 2) !== hour / 2 || rootLeft(done, "quarry", T + ROOT.hours[TIER.quarry] * hour) !== 0) return `rooting: the quarry's roots after the settle are ${JSON.stringify(done.roots)}`;
   if (ids(islandHolds(done), rootsLeft(done, T + hour / 2)).includes("lodge") || !ids(islandHolds(done), rootsLeft(done, T + 2 * hour)).includes("lodge")) return "rooting: the lodge's place on the front did not wait for the quarry's roots";
   if (rootingLeft(done, T + hour / 2).quarry !== hour / 2) return "rooting: a raid's start does not carry the time left";
-  // A start from a depot waits for its node's roots.
-  const ctl: Profile = { ...done, poiState: { ...done.poiState, control: { state: "own" } }, depots: ["supply", "control"], roots: { control: T } };
-  if (departDepots(ctl, T + hour / 2).includes("control") || !departDepots(ctl, T + 2 * hour).includes("control")) return "rooting: a depot opened a start before its node took root";
+  // A start from a depot waits for its node's roots; a forward base (`depart`) opens one while it takes root, once next to the ground.
+  if (departDepots({ ...done, depots: ["supply", "quarry"] }, T + hour / 2).includes("quarry") || !departDepots({ ...done, depots: ["supply", "quarry"] }, T + 2 * hour).includes("quarry")) return "rooting: a depot opened a start before its node took root";
+  const ctl: Profile = { ...done, poiState: { ...done.poiState, control: { state: "own" } }, depots: ["supply", "control"], roots: { ...done.roots, control: T + 1.5 * hour } };
+  if (rootLeft(ctl, "control", T + 2 * hour) === 0) return "rooting: the control centre had taken root";
+  if (departDepots(ctl, T + hour / 2).includes("control") || !departDepots(ctl, T + 2 * hour).includes("control")) return "rooting: the control centre, a forward base, did not open a start once the quarry next to it took root";
+  const asm: Profile = { ...ctl, poiState: { ...ctl.poiState, assembly: { state: "own" } }, depots: ["supply", "control", "assembly"], roots: { ...ctl.roots, assembly: T + 1.5 * hour } };
+  if (departDepots(asm, T + 2 * hour).includes("assembly")) return "rooting: the assembly building, no forward base, opened a start while it took root";
+  if (!departDepots(asm, T + 10 * hour).includes("assembly")) return "rooting: the assembly building rooted and joined to the camp opened no start";
   // Saved and loaded, the times stay; a node lost drops its time; an older save's nodes are rooted.
   const back = parseProfile(JSON.parse(JSON.stringify(done)));
   if (back?.roots.quarry !== T) return "rooting: a save lost its roots";
