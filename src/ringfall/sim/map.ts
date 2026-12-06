@@ -2528,9 +2528,38 @@ const ISLET_ROCKS: readonly [AreaId, number, number, number, number, number][] =
   ["town", 285, -232, 5, 4, 6],
 ];
 
+/**
+ * The outcrops on the dried strait's banks (the 岩丘 of `LANDFORMS` and beside the walks off its two
+ * bridges), after the rocks on the ground beside Apex's Fragment East, 8 to 12 m across and 4.5 to
+ * 6.5 m high, written in the city's frame as `ISLET_ROCKS` are. Those beside a walk stand on ground
+ * at the walk's own level, not on a mound's slope: `cover.ts` makes spots only on flat ground.
+ */
+const STRAIT_ROCKS: readonly [AreaId, number, number, number, number, number][] = [
+  // Beside the walk from the road bridge's east end toward the car park, either side of it in turn.
+  ["city", -234, 304, 9, 7, 5.5],
+  ["city", -234, 278, 8, 6, 4.5],
+  ["city", -220, 242, 11, 8, 6.5],
+  ["city", -202, 218, 8, 7, 5],
+  ["city", -177, 231, 9, 7, 5],
+  ["city", -167, 189, 10, 8, 6],
+  ["city", -202, 150, 8, 6, 4.5],
+  ["city", -175, 48, 10, 8, 6],
+  // Off the rail bridge's east end, either side of the line.
+  ["city", -190, -322, 8, 6, 5],
+  ["city", -158, -297, 9, 6, 5.5],
+  ["city", -137, -324, 8, 6, 4.5],
+  // Along the west bank's lip, north from the rail bridge's west end.
+  ["city", -305, -118, 8, 6, 4.5],
+  ["city", -303, -150, 8, 7, 5],
+  ["city", -314, -182, 10, 8, 6],
+  ["city", -300, -218, 8, 6, 4.5],
+  ["city", -314, -250, 9, 7, 5.5],
+  ["city", -304, -285, 8, 6, 5],
+];
+
 function isletRocks(): Box[] {
   const out: Box[] = [];
-  for (const [k, [a, fx, fz, w, d, tall]] of ISLET_ROCKS.entries()) {
+  for (const [k, [a, fx, fz, w, d, tall]] of [...ISLET_ROCKS, ...STRAIT_ROCKS].entries()) {
     const [x, z] = inArea(a, fx, fz);
     const g = Math.min(terrainHeight(x - w / 2, z - d / 2), terrainHeight(x + w / 2, z + d / 2), terrainHeight(x, z));
     const sx = (k % 2 ? 0.15 : -0.15) * w,

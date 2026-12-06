@@ -992,6 +992,19 @@ export const LANDFORMS: readonly Landform[] = [
   { name: "製錬所の南の土手", line: inArea("town", [[230, -385], [260, -305]]), half: 18, flat: 3, rise: 5 },
   { name: "東の岩丘", line: inArea("town", [[275, -240], [293, -225]]), half: 18, flat: 6, rise: 4 },
   { name: "南の潮の溝", line: inArea("town", [[-25, -175], [15, -195], [65, -190], [95, -205]]), half: 12, flat: 4, rise: -2.5 },
+  // The dried strait's banks, after the ground beside Apex's Fragment East along its lava fissure
+  // (docs/ringfall/world-rebuild.md, 機械都市の地区): the strip between the strait's east cliff and the
+  // city's streets, and the west bank's lip up to the rail bridge, broken by rocky knolls 4 to 5 m
+  // high with outcrops on them (`STRAIT_ROCKS` in map.ts), a hollow across the walk from the road
+  // bridge, and low banks either side of the rail bridge's east end. Written in the city's frame.
+  { name: "東岸の岩丘1", line: inArea("city", [[-215, 275], [-190, 250]]), half: 18, flat: 6, rise: 5 },
+  { name: "東岸の岩丘2", line: inArea("city", [[-170, 210], [-145, 220]]), half: 16, flat: 5, rise: 4.5 },
+  { name: "東岸の溝", line: inArea("city", [[-218, 155], [-170, 142], [-135, 125]]), half: 10, flat: 4, rise: -2.5 },
+  { name: "東岸の岩丘3", line: inArea("city", [[-185, 65], [-165, 30]]), half: 16, flat: 5, rise: 4 },
+  { name: "鉄道橋の北の土手", line: inArea("city", [[-180, -275], [-145, -270]]), half: 12, flat: 3, rise: 3.5 },
+  { name: "鉄道橋の南の土手", line: inArea("city", [[-170, -358], [-132, -365]]), half: 12, flat: 3, rise: 3.5 },
+  { name: "西岸の岩丘1", line: inArea("city", [[-355, -155], [-340, -185]]), half: 16, flat: 5, rise: 4.5 },
+  { name: "西岸の岩丘2", line: inArea("city", [[-350, -240], [-342, -268]]), half: 14, flat: 4, rise: 4 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
