@@ -5,6 +5,7 @@ import { DEPOTS, NODES, POIS, poiIndex, UNLOCKS, type NodeId, type NodeUnlock, t
 import { capturedIds, nodeHolds, type NodeHold } from "../sim/front";
 import { type Battle } from "../sim/battle";
 import { type State } from "../sim/state";
+import { rootLeft, type Roots } from "./rooting";
 import { CONTESTED_SHORES, ROUTE_SHORES } from "./neighbours";
 
 /*
@@ -153,9 +154,10 @@ export function unlocked(p: Pick<IslandDay, "poiState">): Required<Pick<NodeUnlo
 export const shopRarity = (p: Pick<IslandDay, "poiState">): Rarity => unlocked(p).shop;
 
 /** The depots a raid may start from: those on at the nodes held that open a start there (`UNLOCKS`). */
-export const departDepots = (p: Pick<IslandDay, "poiState" | "depots">): PoiId[] => {
+export const departDepots = (p: Pick<IslandDay, "poiState" | "depots"> & { roots?: Roots }, now = Date.now()): PoiId[] => {
   const may = unlocked(p).depart;
-  return p.depots.filter((d) => may.includes(d as NodeId));
+  // A node still taking root opens no start from its depot yet (meta/rooting.ts).
+  return p.depots.filter((d) => may.includes(d as NodeId) && rootLeft(p, d as NodeId, now) === 0);
 };
 
 /** Nodes that turned the player's and nodes the enemy took. */

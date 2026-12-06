@@ -5746,6 +5746,63 @@ body.touch #hub .ws-needs .need {
 .ws-needs .need.cash.short b {
   color: var(--shut);
 }
+/* A level building (docs/ringfall/build-time.md): the clock, the bar of its time run, the time left. */
+.build-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgb(var(--hot-rgb) / 0.12);
+  color: var(--hot);
+}
+.build-row .build-meter {
+  flex: 1 1 auto;
+  height: 8px;
+  background: rgb(var(--paper-rgb) / 0.12);
+  overflow: hidden;
+}
+.build-row .build-meter > i {
+  display: block;
+  width: calc(100% * var(--p, 0));
+  height: 100%;
+  background: var(--hot);
+  transition: width 0.9s linear;
+}
+.build-row b {
+  font-family: var(--num);
+  font-size: 16px;
+  color: var(--white);
+  white-space: nowrap;
+}
+/* On the other cards while one builds: what is building and its time, why the way up is shut. */
+.build-busy {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 4px 10px;
+  outline: 1px solid rgb(var(--white-rgb) / 0.28);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+}
+.build-busy b {
+  font-family: var(--num);
+  color: var(--white);
+}
+.ws-card > header .pips i.building,
+.mod-head .pips i.building {
+  background: rgb(var(--hot-rgb) / 0.55);
+  animation: build-pip 1.2s ease-in-out infinite alternate;
+}
+@keyframes build-pip {
+  to {
+    background: var(--hot);
+  }
+}
 .ws-acts {
   display: flex;
   flex-wrap: wrap;

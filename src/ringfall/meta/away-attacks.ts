@@ -21,6 +21,7 @@ import { clampTrophies, raidOdds, starGain, TROPHY } from "./trophies";
 import { awayFight, type AwayFight, type AwayFightIn, type AwayFightOut } from "./away-fight";
 import type { Layouts } from "./defence-layout";
 import { accrue, emptyStores, type Stores } from "./income";
+import { factoryAt, type Building, type FactoryRise } from "./building";
 
 export const AWAY = {
   /** One draw an hour. */
@@ -44,7 +45,7 @@ const hash = (...xs: number[]) => {
 };
 const unit = (...xs: number[]) => (hash(...xs) % 100_000) / 100_000;
 
-type Seen = { poiState: Island; parcels: readonly Parcel[]; factory: number; trophies: number; outerGuard: OuterGuard; attackedAt: number; stores: Stores; layout?: Layouts };
+type Seen = { poiState: Island; parcels: readonly Parcel[]; factory: number; building?: Building | null; factoryRose?: readonly FactoryRise[]; trophies: number; outerGuard: OuterGuard; attackedAt: number; stores: Stores; layout?: Layouts };
 
 /** What the hours since the last look brought: the profile after them and the island's news of them. */
 export interface AwayResult<P> {
@@ -117,7 +118,7 @@ export function* awayAttackSteps<P extends Seen>(p: P, salt: number, now: number
     const attack = Math.min(FACTORY_TOP, Math.floor(own.length / AWAY.perLevel));
     const aid = Math.min(DEFENCE_AID, parcels.filter((q) => q.poi === node).length);
     const layout = p.layout?.[node];
-    const r: AwayFightOut = yield { fight: { node, attack, factory: p.factory, aid, ...(layout ? { layout } : {}), seed: hash(salt, h, 17) }, at, by };
+    const r: AwayFightOut = yield { fight: { node, attack, factory: factoryAt({ factory: p.factory, building: p.building ?? null, factoryRose: p.factoryRose ?? [] }, at), aid, ...(layout ? { layout } : {}), seed: hash(salt, h, 17) }, at, by };
     // What it costs: as another player's sortie does (meta/island-sync.ts `applySync()`), the stars' share of N.
     const won = r.stars ? starGain(raidOdds(trophies, trophies).N, r.stars) : 0;
     lost += won;
