@@ -36,7 +36,7 @@ beyond a dry canyon 25 m deep, `docs/ringfall/brief.md`) stands on a pale calich
 (`西の台地` in `LANDS`, about 800 by 1120 m round x -930, z 20) with five POIs: the control
 centre in its north-east, 160 m and more from both crossings (`control`, 管制センター: a works block
 whose ground floor stands in a yard sunk a storey under the plateau, its second floor reached over
-a footbridge, an antenna array on its roof), linked to the quarry; the assembly building east of
+a footbridge, an antenna array on its roof; round it a ring of seven sandstone tables 8.5 to 18 m high, `管制の岩1`…`7`, `CONTROL_RING` in `terrain.ts`, after Skull Town's, with ways in 6 to 28 m wide between them, the west and south-east left open, the second and fifth climbed by a step, blocks of rock along their faces for cover; sand piled against the others' feet, `against` in `LANDFORMS`, dunes 7 and 8 m high outside to the north and north-west and a bank in the yard's south-east, the buildings' floor kept flat with a hollow 3 m deep north of them and a mound 2 m high west of them; `checkControlRing()` keeps the sand from bringing a face within a climb from the top of a jump), linked to the quarry; the assembly building east of
 the runway (`assembly`, 組立棟, `assembly()`, sized by `VAB`: a box 110 by 150 m and 110 m high
 parted into four high bays, work platforms along their walls in four tiers 9 m apart climbed by a
 stair tower in each bay and crossed by catwalks, a rocket half built on its launcher platform in
@@ -66,7 +66,16 @@ south side climbs in two steps by a terrace (`背骨の段`, `LEVEL.spineStep`, 
 its north face is a cliff climbed only through the observation post, whose roof meets the crest, under a
 rock ledge that overhangs the face; the wash cuts a gorge through it (`涸れ川の峡谷`) under a footbridge, a
 mast stands on the crest, and ramps climb onto its west end from the north (`背骨の西の坂`) and onto the
-terrace's east end (`背骨の東の坂`). Control, assembly and pad
+terrace's east end (`背骨の東の坂`). The rock over the plateau is of four kinds, each for one thing after a place in
+Apex's Kings Canyon, at the sizes read off play shots against people and doors (`BASINS`, walled sandstone, edges ragged with `Open.rough`, higher tops with
+`Open.tiers`; docs/ringfall/world-rebuild.md, 縮尺): the west table (`西の岩台`, at `rockWest`, 22 m over the
+plateau, a top at `rockTop`, parted in two by a way 12 m wide at the plateau's level, `西の岩台の割れ目`), the one climbed, by its ramps (`西の岩台の坂`, `西の岩台の上の坂`, in
+`KEPT_ROADS`) and rock steps, over the pad and the runway; the east rim (`東の岩壁1`…`5`), a broken
+band of cliffs 24 to 40 m high along the canyon's edge, each piece of its own shape (a bent wall stepping up, a thin
+fin, a low wide block, a jogged wall, a wall rising in two steps) and none climbed; the lookout rock
+(`見張り岩`, `LEVEL.lookout`, 7 m), climbed from behind (`見張り岩の坂`), a lip along the edge that
+faces the control centre; and three pillars (`岩の柱1`…`3`, 34, 25 and 20 m) in the north-west, never
+climbed, each two or three blocks stacked narrower upward; fallen blocks of rock 4 to 8 m high lie round the pillars' feet and along the rim's foot (`rockFall()` in `map.ts`, laid in `LAID`). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon
@@ -741,6 +750,9 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
   of architectural trim (`trim.ts`: storey bands, panel joints, lintels, sills, coping, cladding
   ribs, fittings placed from each box's own numbers), and `scatter.ts` lays stones, stains, cracks
   and tufts on the ground out to `scatterFar` in two instanced meshes, from a hash of each cell.
+  A cliff's rock is drawn per pixel by the ground's material (`CLIFF` in `ground.ts`): beds that
+  wave along the face with dark seams and lit lips, upright joints, a shaded foot and a paler cap
+  (the ground mesh marks a face of rock and how far up it each vertex stands); light only, no shape.
   Chunks are built only near the camera (`streamChunks()`: at once
   inside the fog, nearest first for the tier's `streamMs` a frame out to a chunk past it) and let
   go past `DROP_AT` times that, and `prebuild()` builds round where a raid starts before its first

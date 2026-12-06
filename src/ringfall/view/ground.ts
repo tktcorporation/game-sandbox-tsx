@@ -37,7 +37,123 @@ export const COL = {
   concrete: new THREE.Color(PAL.concrete),
   concreteDark: new THREE.Color(PAL.concreteDark),
 };
+/**
+ * How a cliff's rock is drawn, per pixel, over the colour its triangle carries (`groundColour()`):
+ * the ground mesh is a 2 m grid, so a cliff 9 m high is one flat triangle from its foot to its
+ * lip, and without this it reads as a painted sheet. Its rock is laid in beds (`bed` metres
+ * thick, waving along the face) whose lips catch the sun and whose seams are dark, split by
+ * upright joints, and darker at the foot than at the lip, under a paler cap. The ground mesh marks each
+ * vertex of a face of rock with 1 and how far up the face it stands (`rock` = 1 + 0..1). It is
+ * light and colour only: the cliff's shape, and what is walked and shot, stay the sim's.
+ */
+export const CLIFF = {
+  /** Thickness of one bed of rock, in metres. */
+  bed: 1.7,
+  /** How far the beds wave up and down along the face, in metres. */
+  wave: 1.4,
+  /** Light kept by the darkest and the lightest bed. */
+  bedDark: 0.84,
+  bedLight: 1.07,
+  /** Light kept in a seam between beds and in a joint. */
+  seam: 0.66,
+  joint: 0.62,
+  /** How deep the beds' lips and the joints read to the light, in metres. */
+  relief: 0.22,
+  /** Light kept at a cliff's foot, rising to full nearly halfway up. */
+  foot: 0.72,
+  /** The share of the face under its lip that is a paler cap of weathered rock, and its light. */
+  cap: 0.1,
+  capLight: 1.12,
+  /** A face whose normal is this upright or less is all rock; this much and more, none. */
+  steepFull: 0.5,
+  steepNone: 0.8,
+} as const;
+
 export const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+groundMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", "#include <common>\nattribute float rock;\nvarying float vRock;\nvarying vec3 vWPos;\nvarying vec3 vWNorm;")
+    .replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvRock = rock;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNorm = normalize(mat3(modelMatrix) * normal);",
+    );
+  const f = (v: number) => v.toFixed(4);
+  sh.fragmentShader = sh.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying float vRock;
+varying vec3 vWPos;
+varying vec3 vWNorm;
+float cliffHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float cliffNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 u = fract(p);
+  u = u * u * (3.0 - 2.0 * u);
+  float a = cliffHash(i.x + i.y * 57.0);
+  float b = cliffHash(i.x + 1.0 + i.y * 57.0);
+  float c = cliffHash(i.x + (i.y + 1.0) * 57.0);
+  float d = cliffHash(i.x + 1.0 + (i.y + 1.0) * 57.0);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float cliffAmt;
+float cliffH;`,
+    )
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+cliffAmt = step(0.5, vRock) * (1.0 - smoothstep(${f(CLIFF.steepFull)}, ${f(CLIFF.steepNone)}, vWNorm.y));
+cliffH = 0.0;
+if (cliffAmt > 0.0) {
+  // Everything is read off the world's position, not the face's direction, so the beds run on
+  // unbroken across the grid's facets.
+  vec2 w = vWPos.xz;
+  float y = vWPos.y + ${f(CLIFF.wave)} * (cliffNoise(w * 0.035) - 0.5) * 2.0 + 0.45 * (cliffNoise(w * 0.17 + 9.0) - 0.5);
+  float b = y / ${f(CLIFF.bed)};
+  float layer = floor(b);
+  float t = fract(b);
+  // Far off, a bed is a few pixels thick: its seams and joints fade out rather than flicker.
+  float aa = fwidth(b);
+  float near = 1.0 - smoothstep(0.12, 0.4, aa);
+  cliffAmt *= mix(0.55, 1.0, near);
+  // Beds come in sets of a few, alike within a set.
+  float set = floor(layer / 3.0);
+  float shade = mix(${f(CLIFF.bedDark)}, ${f(CLIFF.bedLight)}, 0.65 * cliffHash(set + 31.0) + 0.35 * cliffHash(layer + 5.0));
+  // A dark seam under each bed, deeper under each set; the lip just over it lit.
+  float seamDepth = mod(layer, 3.0) < 0.5 ? 1.0 : 0.45;
+  shade *= mix(1.0, ${f(CLIFF.seam)}, seamDepth * near * (1.0 - smoothstep(0.0, max(0.1, aa * 1.5), t)));
+  // Upright joints: where the face crosses a contour of a slow noise over the ground, through a
+  // whole set of beds, and only in some sets.
+  float j = abs(cliffNoise(w * 0.09 + set * 3.7) - 0.5);
+  float joint = (1.0 - smoothstep(0.01, 0.035, j)) * step(0.55, cliffHash(set + 7.0)) * near;
+  shade *= mix(1.0, ${f(CLIFF.joint)}, joint);
+  // Up the face from its foot (0) to its lip (1): damp and shaded at the foot, a weathered cap
+  // of paler rock along the lip with a dark seam under it.
+  float up = clamp(vRock - 1.0, 0.0, 1.0);
+  shade *= mix(${f(CLIFF.foot)}, 1.0, smoothstep(0.0, 0.45, up));
+  float cap = smoothstep(${f(1 - CLIFF.cap - 0.02)}, ${f(1 - CLIFF.cap)}, up);
+  shade = mix(shade, ${f(CLIFF.capLight)}, cap) * mix(1.0, ${f(CLIFF.seam)}, smoothstep(${f(1 - CLIFF.cap - 0.08)}, ${f(1 - CLIFF.cap - 0.02)}, up) * (1.0 - cap));
+  diffuseColor.rgb *= mix(1.0, shade, cliffAmt);
+  // The height the light reads: each bed stands out from its seam, a joint is cut in.
+  // It must be continuous: a step in it would light a dashed line along every seam.
+  cliffH = near * (seamDepth * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t)) - joint * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.92, 1.0, t))) * ${f(CLIFF.relief)} * cliffAmt;
+}`,
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+if (cliffAmt > 0.0) {
+  // The beds' and joints' relief bends the normal, as a bump map would (three's perturbNormalArb).
+  vec3 sx = dFdx(-vViewPosition);
+  vec3 sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal);
+  vec3 r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection;
+  vec3 grad = sign(det) * (dFdx(cliffH) * r1 + dFdy(cliffH) * r2);
+  normal = normalize(abs(det) * normal - grad);
+}`,
+    );
+};
 
 /**
  * How each kind of ground (`Ground`, given to the shapes in terrain.ts) is painted: its colour, a
@@ -91,22 +207,29 @@ const LOT_DARK = new THREE.Color(PAL.cityLotDark);
 /** West of the dry canyon's line (the launch site's plateau), the open ground is its pale caliche, not soil. */
 const PLATEAU_EAST = -605;
 
-/** The colour of a ground triangle centred on (x, z), spanning heights lo..hi. */
 /** Scratch colour for the plateau's landforms. */
 const GRAVEL = new THREE.Color();
-export function groundColour(c: THREE.Color, x: number, z: number, lo: number, hi: number) {
+/**
+ * The colour of a ground triangle centred on (x, z), spanning heights lo..hi. Returns whether it is
+ * a face of rock, whose beds the material draws (`CLIFF`); a dam's concrete face and the ground are not.
+ */
+export function groundColour(c: THREE.Color, x: number, z: number, lo: number, hi: number): boolean {
   const h = (lo + hi) / 2;
   const cliff = steepAt(x, z) || hi - lo > 2.2;
   const k = noise(x * 0.08, z * 0.08);
   const rock = cliff ? cliffGround(x, z) : undefined;
-  if (cliff && DAM_FACE(x, z)) c.copy(COL.concrete).lerp(COL.concreteDark, noise(x * 0.5, h * 0.3) * 0.35);
+  if (cliff && DAM_FACE(x, z)) {
+    c.copy(COL.concrete).lerp(COL.concreteDark, noise(x * 0.5, h * 0.3) * 0.35);
+    return false;
+  }
   // The quarry's and the mesa's cliffs show their own rock, in bands along the height.
   else if (rock) c.copy(GROUND[rock].base).lerp(GROUND[rock].dark, 0.35 + noise(x * 0.3, h * 0.5) * 0.5);
   // Below the old waterline the walls are bleached in bands; above it, bare red rock.
   else if (cliff && h < LEVEL.shore) c.copy(COL.tide).lerp(COL.rock, Math.max(0, Math.min(1, (h - LEVEL.shore) / 3 + 1)) * 0.5 + noise(x * 0.3, h * 0.6) * 0.2);
   else if (cliff) c.copy(COL.rock).lerp(COL.rockDark, noise(x * 0.3, z * 0.1 + h * 0.2));
+  if (cliff) return true;
   // The unclimbable high ground: weathered rock, darker than anything walked on.
-  else if (highGround(x, z)) c.copy(COL.rockDark).lerp(COL.rock, k * 0.6);
+  if (highGround(x, z)) c.copy(COL.rockDark).lerp(COL.rock, k * 0.6);
   else {
     const at = surfaceAt(x, z);
     const ground = groundOf(at) ?? (at === "水路" || floorLevel(x, z) <= LEVEL.lakebed + 0.5 ? "mud" : undefined);
@@ -130,4 +253,5 @@ export function groundColour(c: THREE.Color, x: number, z: number, lo: number, h
       c.offsetHSL(0, 0, Math.max(-0.05, Math.min(0.05, h * 0.006)));
     }
   }
+  return false;
 }

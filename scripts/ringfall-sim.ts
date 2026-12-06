@@ -27,11 +27,11 @@ import { COVERS } from "../src/ringfall/sim/cover";
 import { ENEMIES as KINDS, type EnemyKind, type Rarity } from "../src/ringfall/sim/config";
 import { NET_EDGE, NODES, FRONT_LINKS, nodeIndex, TIER, type NodeId, BOXES, CAMP, DECKS, DEPOTS, depotIndex, ENTRIES, entryOf, EXTRA_BINS, EXTRACTS, inCamp, PACKS, PARTY_STOPS, POIS, poiIndex, poiRegion, REGIONS, regionHere, regionOf, ROAMERS, STOPS, type PoiId, type RegionId, type Squad } from "../src/ringfall/sim/map";
 import { campSpotAt, newCamp, outOfCamp, stepCamp, walkOut } from "../src/ringfall/sim/camp";
-import { inArea } from "../src/ringfall/sim/areas";
+import { inArea, POI_AT } from "../src/ringfall/sim/areas";
 import { findPath } from "../src/ringfall/sim/nav";
 import { fieldTo, fieldsBuilt, onMainGround, routeLength } from "../src/ringfall/sim/hunt";
 import { collide, dist2d, groundAt, inWorld, los, solidAt } from "../src/ringfall/sim/geom";
-import { baseLevel, checkBetweenApart, checkTerrainIndex, floorLevel, highGround, landAt, LEVEL, offLowGround, offshore, steepAt, surfaceAt, terrainHeight } from "../src/ringfall/sim/terrain";
+import { baseLevel, checkBetweenApart, checkTerrainIndex, CONTROL_RING, floorLevel, highGround, landAt, LEVEL, offLowGround, offshore, steepAt, surfaceAt, terrainHeight } from "../src/ringfall/sim/terrain";
 import { SKILLS } from "../src/ringfall/sim/bot";
 import { callLeft, cellOf, decodeSeen, encodeSeen, starterKit, idleInput, newRun, type Enemy, type GameEvent, type State } from "../src/ringfall/sim/state";
 import { step } from "../src/ringfall/sim/step";
@@ -57,6 +57,7 @@ import { fireRange } from "../src/ringfall/sim/awareness";
 import { nextSeed } from "../src/ringfall/meta/profile";
 import { raidDay, unfreeable } from "../src/ringfall/meta/island";
 import { MOD, MOD_KINDS, MOD_START, MODS, type ModKind } from "../src/ringfall/sim/config";
+import { CLIMB } from "../src/ringfall/sim/config";
 import { binMod, robotMod } from "../src/ringfall/sim/mods";
 import { Bot } from "../src/ringfall/sim/bot";
 import { searchFor } from "../src/ringfall/sim/world";
@@ -672,6 +673,46 @@ function checkCliffsStop(): string | null {
     for (let t = 0; t < 600; t++) step(s, { ...idleInput(), moveZ: 1, sprint: true }, false);
     // The lakebed's mud banks rise over its floor, and a roof sticking out of one is climbed (`CLIMB`): what counts is that it never left the lakebed, nor stands higher than a roof over its ground.
     if (surfaceAt(p.pos.x, p.pos.z) !== "湖底" || p.pos.y > terrainHeight(p.pos.x, p.pos.z) + 5) return `cliff scenario: walking from ${x},${z} climbed to ${p.pos.y.toFixed(1)} m at ${p.pos.x.toFixed(0)},${p.pos.z.toFixed(0)} (${surfaceAt(p.pos.x, p.pos.z)})`;
+  }
+  return null;
+}
+/**
+ * The control centre's ring (`CONTROL_RING`): the sand leaning on its tables (`against` in
+ * LANDFORMS) leaves every face of the tables that are not climbed (all but the second and the fifth)
+ * higher than `CLIMB.reach` and a margin over the ground at its foot, so a climb never takes them.
+ */
+function checkControlRing(): string | null {
+  const [cx, cz] = POI_AT.control;
+  const level = (x: number, z: number) => {
+    const h = terrainHeight(cx + x, cz + z);
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(terrainHeight(cx + x + a, cz + z + b) - h) < 1) ? h : NaN;
+  };
+  const near = (line: readonly (readonly [number, number])[], x: number, z: number) => {
+    let d = Infinity;
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [ax, az] = line[k], [bx, bz] = line[k + 1];
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2)) : 0;
+      d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
+    }
+    return d;
+  };
+  // A face is out of reach if a climb from the top of a jump (feet `jump² / 2g` over the sand) does
+  // not reach it, with half a metre to spare.
+  const reach = CLIMB.reach + PLAYER.jump ** 2 / (2 * WORLD.gravity) + 0.5;
+  for (const [k, r] of CONTROL_RING.entries()) {
+    if (k === 1 || k === 4) continue;
+    const xs = r.line.map((p) => p[0]), zs = r.line.map((p) => p[1]);
+    for (let x = Math.round(Math.min(...xs) - r.half - r.rough); x <= Math.max(...xs) + r.half + r.rough; x++)
+      for (let z = Math.round(Math.min(...zs) - r.half - r.rough); z <= Math.max(...zs) + r.half + r.rough; z++) {
+        const top = level(x, z);
+        if (!(top > LEVEL.plateau + r.up - 0.5) || near(r.line, x, z) > r.half + r.rough) continue;
+        for (let a = -3; a <= 3; a++)
+          for (let b = -3; b <= 3; b++) {
+            const g = a * a + b * b <= 9 ? level(x + a, z + b) : NaN;
+            if (g < LEVEL.plateau + 7 && top - g < reach) return `control ring: table ${k + 1}'s face at ${x},${z} stands ${(top - g).toFixed(1)} m over the sand at its foot, within a climb`;
+          }
+      }
   }
   return null;
 }
@@ -4177,7 +4218,7 @@ function checkBattle(): string | null {
 // `RINGFALL_SIM_CHECK=checkFront,checkIsland` runs only the checks named and stops after them: for mending one.
 const onlyChecks = process.env.RINGFALL_SIM_CHECK?.split(",") ?? null;
 const broken: string[] = [];
-for (const check of [checkFront, checkRooting, checkBuilding, checkPushPull, checkBattle, checkSupport, checkSortie, checkDefenceLayout, checkAwayFight, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkAmmo, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
+for (const check of [checkFront, checkRooting, checkBuilding, checkPushPull, checkBattle, checkSupport, checkSortie, checkDefenceLayout, checkAwayFight, checkSortieSettle, checkJump, checkFactions, checkIntercept, checkSplit, checkPatrols, checkMods, checkThreat, () => checkTerrainIndex(20_000), checkParties, checkPacks, checkTools, checkTimeToKill, checkStagger, checkWindupMoves, checkDepots, checkDepotBudget, checkPlates, checkUnlocks, checkHideout, checkBoltNoTunnel, checkPickupWavesRouted, checkLaterWaveFights, checkSidestepHit, checkReturnFire, checkWallStops, checkPinch, checkPursuit, checkHealHeard, checkPositionMatters, checkPullWhenAiming, checkVault, checkIsland, checkStrength, checkSaveCompat, checkLoadout, checkSettle, checkWipeClearsAir, checkArcOnTitan, checkGoldReload, checkAmmo, checkArcIgnoresFacing, checkDeathEndsRaid, checkBleedoutWipe, checkReinforce, checkReinforceHidden, checkSearchBreaks, checkBagSwap, checkBagSwapCheapest, checkRaiders, checkValuableBin, checkAllyRescue, checkAllyDownWipes, checkHelpAlly, checkAllyHoldsFire, checkCrafts, checkShipCall, checkBoatCall, checkSecondPickup, checkEntries, checkCamp, checkKnownEntries, checkConnections, checkAllySelfUp, checkStompHeight, checkFieldsReused, checkFieldsFollowRunner, checkCliffsStop, checkNoPits, checkControlRing, checkWalkableIsland, checkReinforceEverywhere, checkRoamersHearOnlyGunfire, checkReinforceWaitsForTitan, checkWeakPointBehindBody, checkHelpBeforeLoot, checkAllyTitanKill, checkLeap, checkLeapLeavesAllyBelow, checkLeapDowned, checkLeapAllyCatchesUp, checkLeapAllyDowned, checkLeapWithItem, checkLeapClocks, checkLeapOffHighGround, checkLeapUnderRoof]) {
   let err: string | null | undefined;
   if (onlyChecks && !onlyChecks.includes(check.name)) continue;
   try {

@@ -2,7 +2,7 @@ import { FRONT, VAULT, WORLD, ZIP, type EnemyKind, type HealKind, type Rarity, t
 import { AREA, inArea, POI_AT, type AreaId } from "./areas";
 import { LENGTHS, offStreet, STREETS } from "./streets";
 import { layZips, type ZipLine } from "./ziplayout";
-import { buildTerrain, CRATERS, type FlatShape, floorLevel, highGround, LEVEL, offshore, roadLine, steepAt, surfaceAt, terrainHeight } from "./terrain";
+import { buildTerrain, CONTROL_RING, CRATERS, type FlatShape, floorLevel, highGround, LEVEL, offshore, roadLine, steepAt, surfaceAt, terrainHeight } from "./terrain";
 import { hypot2 } from "./hypot";
 
 /**
@@ -1653,35 +1653,33 @@ function control(): Floors {
 }
 
 /**
- * The control centre's grounds on the plateau (`CONTROL.yard`, docs/ringfall/field-design.md): a
- * wall a little over head height round the yard, opened on four sides (the east gate from the
- * depot's road, the south gate toward the assembly building, the west gate toward the pads and a
- * breach in the north wall for going round). Inside it four large pieces of a launch control
+ * The control centre's grounds on the plateau (`CONTROL.yard`, docs/ringfall/field-design.md):
+ * closed on the north, the east and the south by the ring of rock (`管制の岩` in terrain.ts),
+ * entered between its tables (the north cleft, the depot's road east, the south gate toward the
+ * assembly building), and on the west by a wall a little over head height with a gate toward the
+ * pads. Inside it four large pieces of a launch control
  * centre, each a shape of its own that gives cover by what it is rather than by boxes set round
  * it: the blast-proof bunker under its stepped mound in the north-west (`bunker()`), the water
  * tower and its pipe run in the north-east, the tracking dish on its pedestal ringed by equipment
  * cabinets in the south-west, and the propellant trucks' canopy in the south-east. What loose
  * cover remains is of the place: a barrier chicane at the east gate, blast deflectors in the west
- * yard, cable drums by the ramp's top, and outside the wall a theme to each side (`CONTROL_APPROACH`).
+ * yard, cable drums by the ramp's top, and outside a theme to each side (`CONTROL_APPROACH`).
  */
 function controlGrounds(): Box[] {
   const { x0, x1, z0, z1, h } = CONTROL.yard;
   const out: Box[] = [
-    ...compound((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, [
-      { side: "e", at: -(z0 + z1) / 2, w: 10 },
-      { side: "s", at: 6, w: 12 },
-      { side: "w", at: -20 - (z0 + z1) / 2, w: 8 },
-      { side: "n", at: -30, w: 6 },
-    ]),
-    // The breach: the north wall's broken ends fallen outward and in.
-    box(-30, z0 - 2.5, 7, 2, 1.2, "prop", PROP.rubble),
-    box(-24, z0 + 2.5, 3, 2.4, 1.6, "prop", PROP.rubble),
+    // The wall stands only on the west, toward the pads, with its gate; on the other sides the
+    // ring of rock closes the yard (terrain.ts, 管制の岩).
+    ...compound((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, [{ side: "w", at: -20 - (z0 + z1) / 2, w: 8 }]).filter((b) => b.x1 < x0 + 1),
+    // Rock fallen from the tables into the north cleft.
+    box(-30, -66, 5, 3, 1.6, "rock", 0),
+    box(-26, -62, 2.4, 2.2, 1.1, "prop", PROP.rubble),
     // North-west: the bunker the launch was run from, under its mound.
     ...bunker(-52, -46),
     // North-east: the water tower, a tank on an open steel tower climbed inside to a platform
     // under it, and its pipes on sleepers along the lane west to the bunker, broken where the lane crosses.
-    ...lattice(48, -46, 6, 6, 3, 13),
-    ...tank(48, -46, 5.5, 20, "s", 2, 13),
+    ...lattice(48, -42, 6, 6, 3, 13),
+    ...tank(48, -42, 5.5, 20, "s", 2, 13),
     ...pipeRun(-34, 40, -38, 4),
     // South-west: the tracking dish on its pedestal, looking west up the sky, and its cabinets round it.
     rect(-48.5, 42.5, -43.5, 47.5, 0, 7, "wall", 0),
@@ -1689,11 +1687,11 @@ function controlGrounds(): Box[] {
     ...[[-54, 38], [-54, 52], [-38, 38], [-38, 52], [-46, 56]].map(([x, z]) => box(x, z, 3.2, 1.4, 2, "steel", 1)),
     // South-east: the canopy the propellant trucks were loaded under, its roof reached by stairs
     // on its east or from a tanker's back; two tankers under it, one pulled half out.
-    ...[36.5, 46, 55.5].flatMap((x) => [box(x, 35.5, 0.6, 0.6, 5, "steel", 2), box(x, 44.5, 0.6, 0.6, 5, "steel", 2)]),
-    box(46, 40, 21, 11, 5.5, "slab", 0, 5),
-    ...stairs(56.5, 42, "e", 1.4, 5.5),
-    ...tanker(41, 40),
-    ...tanker(52, 49),
+    ...[32.5, 42, 51.5].flatMap((x) => [box(x, 35.5, 0.6, 0.6, 5, "steel", 2), box(x, 44.5, 0.6, 0.6, 5, "steel", 2)]),
+    box(42, 40, 21, 11, 5.5, "slab", 0, 5),
+    ...stairs(52.5, 42, "e", 1.4, 5.5),
+    ...tanker(37, 40),
+    ...tanker(48, 49),
     // The east gate: a chicane of road barriers and the guard's car across the lane.
     box(58, -5, 0.65, 7, 1.1, "prop", PROP.barrier),
     box(52, 5, 0.65, 7, 1.1, "prop", PROP.barrier),
@@ -1764,16 +1762,15 @@ function cableDrum(cx: number, cz: number): Box[] {
 }
 
 /**
- * The control centre's approaches, 15 to 35 m out from its wall (`approachGroup()`): at each its
- * middle, whether it lies along x, and its theme: the road's wrecks east, cable drums south toward
- * the assembly building, blast walls west toward the pads, rock and rubble north.
+ * The control centre's approaches, out past its ring of rock and its west wall (`approachGroup()`):
+ * at each its middle, whether it lies along x, and its theme: the road's wrecks east, cable drums
+ * south toward the assembly building, blast walls west toward the pads.
  */
-type Approach = "wreck" | "drums" | "blast" | "rock";
+type Approach = "wreck" | "drums" | "blast";
 const CONTROL_APPROACH: [number, number, boolean, Approach][] = [
-  [98, -24, false, "wreck"], [100, 26, false, "wreck"], [88, -78, true, "wreck"], [88, 82, true, "drums"],
-  [-22, 94, true, "drums"], [36, 98, true, "drums"], [-86, 84, true, "blast"],
-  [-98, -34, false, "blast"], [-100, 22, false, "blast"],
-  [-8, -92, true, "rock"], [42, -90, true, "rock"], [-88, -80, true, "rock"],
+  [108, -30, false, "wreck"], [108, 30, false, "wreck"], [88, 82, true, "drums"],
+  [-2, 102, true, "drums"], [36, 98, true, "drums"], [-104, 88, true, "blast"],
+  [-106, -10, false, "blast"], [-100, 22, false, "blast"],
 ];
 
 /** A cover group for two of the approach's theme, `along` x or z. */
@@ -1794,12 +1791,6 @@ function approachGroup(x: number, z: number, along: boolean, kind: Approach): Bo
       const [cx, cz] = at(0, 0);
       const [rx, rz] = at(-2.65, 1.5);
       return [box(cx, cz, along ? 6 : 0.7, along ? 0.7 : 6, 2, "wall", 1), box(rx, rz, along ? 0.7 : 3, along ? 3 : 0.7, 2, "wall", 1)];
-    }
-    case "rock": {
-      const [cx, cz] = at(0, 0);
-      const [sx, sz] = at(4.6, 0.4);
-      const [rx, rz] = at(-1.5, 2.6);
-      return [box(cx, cz, along ? 7 : 2.6, along ? 2.6 : 7, 1.9, "rock", 0), box(sx, sz, 2.4, 2.4, 1.6, "rock", 0), box(rx, rz, 3, 2.2, 1.1, "prop", PROP.rubble)];
     }
   }
 }
@@ -2415,6 +2406,89 @@ function spine(): Floors {
     [LEVEL.spineStep, step, "loose"],
     [LEVEL.plateau, below, "loose"],
   ];
+}
+
+/**
+ * Fallen rock at the foot of the launch site's sheer rock (docs/ringfall/world-rebuild.md, 縮尺): Kings
+ * Canyon's canyon walls and spires stand on a skirt of broken blocks 4 to 8 m high, cover that is the
+ * place's own. Round each pillar's foot, and along the plateau side of the east rim's cliffs, every
+ * 16 m with gaps, each a block set off the face by a few metres so a way runs between it and the
+ * cliff. Laid once the ground is built (`LAID`): each stands on the ground under it.
+ */
+/** The most the sand leaning on the control centre's ring (`against` in LANDFORMS) stands over the plateau at a table's foot. */
+const SAND_FOOT = 5.5;
+
+function rockFall(): Box[] {
+  const out: Box[] = [];
+  const h = (i: number, j: number) => {
+    let v = Math.imul(i * 73856093 + 19349663, 1) ^ Math.imul(j * 83492791 + 7, 1);
+    v = Math.imul(v ^ (v >>> 13), 1274126177);
+    return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+  };
+  const block = (x: number, z: number, w: number, d: number, tall: number, k: number, hi = 1.5) => {
+    const g = Math.min(terrainHeight(x - w / 2, z - d / 2), terrainHeight(x + w / 2, z + d / 2), terrainHeight(x, z));
+    if (g > LEVEL.plateau + hi || g < LEVEL.plateau - 1.5) return;
+    // A block broken in two, as the references' are: a wide low slab, and on it a narrower piece
+    // set to one side, so the pile steps up rather than standing as one cube.
+    const sx = (h(Math.round(x), 31) - 0.5) * w * 0.4,
+      sz = (h(Math.round(z), 37) - 0.5) * d * 0.4;
+    // The slab stands at least chest high (1.6 m) so a crouching robot hides behind it even on a low block.
+    out.push(rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, g - 1, g + Math.max(tall * 0.55, Math.min(1.6, tall - 0.4)), "rock", k % 2));
+    out.push(rect(x + sx - w * 0.32, z + sz - d * 0.32, x + sx + w * 0.32, z + sz + d * 0.32, g + tall * 0.5, g + tall, "rock", (k + 1) % 2));
+  };
+  const [ox, oz] = AREA.launch;
+  // Round the pillars: (x, z) of the foot's middle and its half width, in the launch site's frame.
+  for (const [n, [px, pz, half]] of ([[-193, -259, 11], [-171, -229.5, 10], [-210, -225.5, 8.5]] as const).entries())
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + h(n, k) * 0.9;
+      const w = 4 + h(n, k + 9) * 3.5,
+        r = half + 2.5 + w / 2;
+      block(ox + px + Math.cos(a) * r, oz + pz + Math.sin(a) * r, w, 3.5 + h(n, k + 17) * 3, 4 + h(n, k + 23) * 3.5, k);
+    }
+  // Along the east rim: find the face (ground standing 15 m over the plateau) from the plateau side.
+  for (let z = -400, k = 0; z <= 440; z += 16, k++) {
+    if (h(k, 101) < 0.35) continue;
+    let x = 150;
+    while (x < 252 && terrainHeight(ox + x, oz + z) < LEVEL.plateau + 15) x += 1;
+    if (x >= 252 || terrainHeight(ox + x - 6, oz + z) > LEVEL.plateau + 1) continue;
+    const w = 4 + h(k, 7) * 3,
+      along = 5 + h(k, 11) * 4;
+    block(ox + x - 3.5 - w / 2 - h(k, 13) * 3, oz + z, w, along, 4 + h(k, 19) * 4, k);
+  }
+  // At the foot of the control centre's ring: smaller blocks, 2.2 to 2.9 m high (loose cover, not
+  // pieces of their own), a crouching robot hidden behind the lower half, along each table's
+  // face toward the yard every 7 m with a few gaps (cover in the yard's sand where its wall stood),
+  // and along its face outward every 12 m with more (cover for the way up to it).
+  const [cx, cz] = POI_AT.control;
+  let k = 200;
+  for (const { line } of CONTROL_RING)
+    for (let s = 0; s + 1 < line.length; s++) {
+      const [ax, az] = line[s],
+        [bx, bz] = line[s + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      for (const [side, step, gaps] of [[1, 7, 0.1], [-1, 12, 0.35]] as const)
+        for (let t = side > 0 ? 4 : 8; t < len; t += step, k++) {
+          if (h(k, 211) < gaps) continue;
+          const px = ax + ((bx - ax) * t) / len,
+            pz = az + ((bz - az) * t) / len;
+          // March from the table's middle line toward the yard's middle (or away) until the ground is the
+          // plateau's, or past the foot of the face to the toe of the sand leaning on it (`against`
+          // in LANDFORMS), where the block lies on ground flat enough to hide behind (cover.ts).
+          const d = Math.hypot(px, pz - 2),
+            ux = (-side * px) / d,
+            uz = (-side * (pz - 2)) / d;
+          const g = (m: number) => terrainHeight(cx + px + ux * m, cz + pz + uz * m);
+          let m = 0;
+          while (m < 20 && g(m) > LEVEL.plateau + 0.5 && (g(m) > LEVEL.plateau + SAND_FOOT || steepAt(cx + px + ux * m, cz + pz + uz * m))) m += 0.5;
+          if (m >= 20) continue;
+          if (g(m) > LEVEL.plateau + 0.5) while (m < 30 && g(m) - g(m + 0.5) > 0.1) m += 0.5;
+          const w = 2.4 + h(k, 7) * 2,
+            tall = 2.2 + h(k, 19) * 0.7,
+            off = m + 2 + w / 2 + h(k, 13) * 2;
+          block(cx + px + ux * off, cz + pz + uz * off, w, 2.2 + h(k, 23) * 1.6, tall, k, SAND_FOOT);
+        }
+    }
+  return out;
 }
 
 /**
@@ -6267,11 +6341,11 @@ interface Keep {
 /**
  * Roads that are the only ways between areas: the way between the regions, the ramps into the
  * lakebed, the quarry and the harbor's bay, the ways up the pad, the mesa and the fields, and the
- * ways over the dry canyon and down into the control centre's sunk yard.
+ * ways over the dry canyon, down into the control centre's sunk yard and up onto the rock tables.
  * Cover is kept off them, and they are pressed to their own floor along their middle, so no
  * rock or building nearby can close them.
  */
-const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂"];
+const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂", "西の岩台の坂", "西の岩台の上の坂", "見張り岩の坂"];
 
 /**
  * The quarry's wider iron stairs, in its frame: each from (x, z) on its floor toward the wall it
@@ -7018,6 +7092,7 @@ const LAID: Box[] = (() => {
     out.push(...paint(stairs(lx, rz, "w", 3, LEVEL.radarRidge, 1, g), "step", "rock", () => 1));
     out.push(rect(lx - run * 0.7, rz - 4.2, lx - run * 0.3, rz - 2.5, g - 0.5, g + 2.2, "rock", 0), rect(lx - run * 0.5, rz + 2.5, lx - run * 0.1, rz + 4.6, g - 0.5, g + 4.5, "rock", 1));
   }
+  out.push(...rockFall());
   return out;
 })();
 
