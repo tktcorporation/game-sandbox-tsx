@@ -234,6 +234,22 @@ Apex のマップの寸法（km）や拠点の間の距離は公式には出て�
 
   - まだの差: 輪の差し渡しは約 175 m で、Skull Town の 110〜130 m より大きい（建物と組立棟への道を動かさないため）。台は高さの網で作るので、側面がなだらかで、Apex の垂直な面と縁の張り出しにはなっていない。中の建物は 1 棟のままで、Skull Town のような小屋の集まりはまだ無い。
 
+- **輪の中と周りの起伏（拠点を囲む岩の次）**: 輪の中も外も平らな砂で、岩台がいきなり床から立っていた。Skull Town の地上の画像から高低差を読み、砂の盛り上がりを足した。画像は持ってきておらず、出典と読んだ値だけ書く。
+  - 読んだ値と出典: 床（建物の立つ所）は平ら。岩の足元には砂が 3〜6 m 寄り、外側では砂の斜面が 5〜10 m 上って岩に届く。輪の中のくぼみは 2〜4 m。斜面に建つ建物は 1 階分（4〜5 m）埋まり、岩の縁は 2〜4 m（[Skull Town](https://apexlegends.wiki.gg/wiki/File:Skull_Town.jpg)、[Skull Town 2](https://apexlegends.wiki.gg/images/Skull_Town_2.jpg)、[Skull Town（シーズン 5 前）](https://apexlegends.wiki.gg/images/Season5_Skulltown_before.jpg)、[Hillside Outpost](https://apexlegends.wiki.gg/images/S14_hillsideoutpost_before.jpg)。物差しは人 1.8 m、木箱 1 m、ドア 2.2 m）。
+  - 直したこと: 登れない台 1・3・4・6 の足元に砂（`管制の岩1の砂` など、高さ 2.5〜4 m、台の脚に向かって満ちる `Landform.against`）。輪の外の北に 6 m の砂丘（`管制の北の砂丘`）、北西にも 6 m（`管制の北西の砂丘`）。庭の南東の開けた所に 2.5 m の土手（`管制の庭の土手`、見張り岩から庭への見通しを切る）。床は建物が押さえていて、Skull Town と同じく平らのまま。台の足元の岩の塊（`rockFall()`）は砂の裾まで出して、平らな所に置く（斜面の上だと遮蔽にならない）。砂で台の面が登れる高さ（`CLIMB.reach`）まで低くならないことを `checkControlRing()` で確かめる。
+  - 測った値（前 → 後）: `field:ringfall`（管制センター、半径 120 m）で 8 m 以内に遮蔽がある所 47% → 42%、見通しの中央値 42 m → 30 m、さらされた所 27% → 19%。`variety:ringfall`: 置き物の種類 69 → 66、同じ形の作り物 0 → 0。`world:ringfall`: 全体の数も管制センターの道も変わらず。急な斜面の格子は増えていない。発射場の 6 回の試し遊び（初心者・上手 各 3）で抜けたのは 2 回 → 1 回（数が少なく、ぶれの内）。
+  - 前（左）と後（右）。空から、北の外から輪へ、東の口から、南東から庭へ:
+
+![管制センターの起伏、空から](img/launch-relief/air.jpg)
+
+![北の外から輪へ](img/launch-relief/north_out.jpg)
+
+![東の口から](img/launch-relief/east_gap.jpg)
+
+![南東から庭へ](img/launch-relief/se_in.jpg)
+
+  - まだの差: 輪の中の床の起伏（Skull Town の中のくぼみ 2〜4 m）はまだ無い。建物を押さえた平らな所が中の大半を占めるため。斜面に埋まる建物もまだ無い。
+
 3 段目から先は POI が動くので、一緒に作り直すものがある。
 
 - 生成した表: 通り（`scripts/ringfall-roads.ts`）、守りの場所（`meta/defence-spots-table.ts`）、外側の陣地（`meta/contested-outer-table.ts`、攻められる陣地が変わる）、島の表（`meta/island-table.ts`）。ジップラインは読み込み時に引き直される。

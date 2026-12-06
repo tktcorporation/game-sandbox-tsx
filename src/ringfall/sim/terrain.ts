@@ -900,6 +900,12 @@ interface Landform {
   half: number;
   flat: number;
   rise: number;
+  /**
+   * Sand leaning on a walled shape (a table of rock, a sunk yard): the landform comes up to its full
+   * rise right at that shape's foot, fading only near the shapes the ground between is relaxed to
+   * (`lowest()`). Left out, it fades near every shape, walled or not.
+   */
+  against?: true;
 }
 
 export const LANDFORMS: readonly Landform[] = [
@@ -913,19 +919,35 @@ export const LANDFORMS: readonly Landform[] = [
   { name: "東の土手", line: inArea("launch", [[170, -100], [235, -75]]), half: 12, flat: 2.5, rise: 4 },
   // West of the runway, under the west rock table's south end: a hollow toward the launch pad.
   { name: "西の窪地", line: inArea("launch", [[-215, 90], [-300, 120]]), half: 30, flat: 10, rise: -4 },
+  // The control centre's ring (`CONTROL_RING`), after Skull Town's sand read off its play shots
+  // (docs/ringfall/world-rebuild.md, 輪の中と周りの起伏): sand leans on the tables that are not
+  // climbed, inside and out, up to its full rise at their foot, each face left more than
+  // `CLIMB.reach` high (`checkControlRing()`); outside, dunes stand across the ways up to the north
+  // and the north-west, and in the yard's open south-east a bank breaks the sightline in from the lookout rock.
+  { name: "管制の岩1の砂", line: inPoi("control", CONTROL_RING[0].line), half: 16, flat: 7, rise: 2.5, against: true },
+  { name: "管制の岩3の砂", line: inPoi("control", CONTROL_RING[2].line), half: 18, flat: 8, rise: 3, against: true },
+  { name: "管制の岩4の砂", line: inPoi("control", [[87, 14], [86, 34]]), half: 13, flat: 4.5, rise: 4, against: true },
+  { name: "管制の岩6の砂", line: inPoi("control", CONTROL_RING[5].line), half: 19, flat: 7, rise: 2.5, against: true },
+  { name: "管制の北西の砂丘", line: inPoi("control", [[-114, -100], [-108, -62], [-110, -48]]), half: 18, flat: 3, rise: 6 },
+  { name: "管制の北の砂丘", line: inPoi("control", [[-60, -122], [0, -116], [55, -126]]), half: 20, flat: 4, rise: 6 },
+  { name: "管制の庭の土手", line: inPoi("control", [[28, 67], [60, 76]]), half: 12, flat: 2, rise: 2.5 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
 const FORM_LINES = LANDFORMS.map((f) => ({ f, poly: polyline(f.line) }));
 
-/** The landforms' rise at (x, z) over the ground between, from the forms the square lists. */
-function landform(x: number, z: number, forms: readonly number[]): number {
+/**
+ * The landforms' rise at (x, z) over the ground between, from the forms the square lists, each faded
+ * in over `FORM_FADE` metres out from the nearest shape (`edge`), or from the nearest shape that is
+ * not walled (`loose`) for one leaning on a walled shape (`Landform.against`).
+ */
+function landform(x: number, z: number, forms: readonly number[], edge: number, loose: number): number {
   let out = 0;
   for (const n of forms) {
     const { f, poly } = FORM_LINES[n];
     if (nearBox(x, z, poly) >= f.half) continue;
     const d = toPolyline(x, z, poly).d;
-    if (d < f.half) out += f.rise * (1 - smooth(f.flat, f.half, d));
+    if (d < f.half) out += f.rise * (1 - smooth(f.flat, f.half, d)) * smooth(2, FORM_FADE, f.against ? loose : edge);
   }
   return out;
 }
@@ -1280,13 +1302,16 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
   let h = Infinity;
   let level = 0;
   let shape = 0;
-  // How far outside the nearest open shape or cut (x, z) lies; negative inside one.
+  // How far outside the nearest open shape or cut (x, z) lies; negative inside one. And the
+  // nearest one that is not walled, which a landform leaning on a walled shape fades by.
   let edge = Infinity;
+  let loose = Infinity;
   for (const n of near.open) {
     const { o, poly, dunes, tiers, seed } = OPEN[n];
     const far = nearBox(x, z, poly) - o.half;
     if (far > FAR) {
       edge = Math.min(edge, far);
+      if (!o.walled) loose = Math.min(loose, far);
       continue;
     }
     const near = toPolyline(x, z, poly);
@@ -1295,6 +1320,7 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     let lv = levelOf(o, t, poly) + (dunes.length && d < o.half ? duneRise(dunes, o.half, x, z, d) : 0);
     if (tiers.length && d < o.half) lv = tieredLevel(n, lv, x, z);
     edge = Math.min(edge, d - o.half);
+    if (!o.walled) loose = Math.min(loose, d - o.half);
     const cone = lv + Math.max(0, d - o.half) * CLIFF;
     if (cone < h) {
       h = cone;
@@ -1307,11 +1333,13 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     const far = nearBox(x, z, poly) - c.floor;
     if (far > FAR) {
       edge = Math.min(edge, far);
+      loose = Math.min(loose, far);
       continue;
     }
     const { d, along: t } = toPolyline(x, z, poly);
     const lv = c.atPoints ? atPoint(c.levels, t, poly) : along(c.levels, t);
     edge = Math.min(edge, d - c.floor);
+    loose = Math.min(loose, d - c.floor);
     const cone = lv + Math.max(0, d - c.floor) * c.slope;
     if (cone < h) {
       h = cone;
@@ -1320,7 +1348,7 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     }
   }
   if (edge > 0) {
-    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge) + (near.forms.length ? landform(x, z, near.forms) * smooth(2, FORM_FADE, edge) : 0);
+    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge) + (near.forms.length ? landform(x, z, near.forms, edge, loose) : 0);
     let crag = 0;
     for (const n of near.crags) {
       const { c, poly } = CRAG_LINES[n];

@@ -2416,6 +2416,9 @@ function spine(): Floors {
  * 16 m with gaps, each a block set off the face by a few metres so a way runs between it and the
  * cliff. Laid once the ground is built (`LAID`): each stands on the ground under it.
  */
+/** The most the sand leaning on the control centre's ring (`against` in LANDFORMS) stands over the plateau at a table's foot. */
+const SAND_FOOT = 5.5;
+
 function rockFall(): Box[] {
   const out: Box[] = [];
   const h = (i: number, j: number) => {
@@ -2423,9 +2426,9 @@ function rockFall(): Box[] {
     v = Math.imul(v ^ (v >>> 13), 1274126177);
     return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
   };
-  const block = (x: number, z: number, w: number, d: number, tall: number, k: number) => {
+  const block = (x: number, z: number, w: number, d: number, tall: number, k: number, hi = 1.5) => {
     const g = Math.min(terrainHeight(x - w / 2, z - d / 2), terrainHeight(x + w / 2, z + d / 2), terrainHeight(x, z));
-    if (g > LEVEL.plateau + 1.5 || g < LEVEL.plateau - 1.5) return;
+    if (g > LEVEL.plateau + hi || g < LEVEL.plateau - 1.5) return;
     // A block broken in two, as the references' are: a wide low slab, and on it a narrower piece
     // set to one side, so the pile steps up rather than standing as one cube.
     const sx = (h(Math.round(x), 31) - 0.5) * w * 0.4,
@@ -2469,17 +2472,21 @@ function rockFall(): Box[] {
           if (h(k, 211) < gaps) continue;
           const px = ax + ((bx - ax) * t) / len,
             pz = az + ((bz - az) * t) / len;
-          // March from the table's middle line toward the yard's middle (or away) until the ground is the plateau's.
+          // March from the table's middle line toward the yard's middle (or away) until the ground is the
+          // plateau's, or past the foot of the face to the toe of the sand leaning on it (`against`
+          // in LANDFORMS), where the block lies on ground flat enough to hide behind (cover.ts).
           const d = Math.hypot(px, pz - 2),
             ux = (-side * px) / d,
             uz = (-side * (pz - 2)) / d;
+          const g = (m: number) => terrainHeight(cx + px + ux * m, cz + pz + uz * m);
           let m = 0;
-          while (m < 20 && terrainHeight(cx + px + ux * m, cz + pz + uz * m) > LEVEL.plateau + 0.5) m += 0.5;
+          while (m < 20 && g(m) > LEVEL.plateau + 0.5 && (g(m) > LEVEL.plateau + SAND_FOOT || steepAt(cx + px + ux * m, cz + pz + uz * m))) m += 0.5;
           if (m >= 20) continue;
+          if (g(m) > LEVEL.plateau + 0.5) while (m < 30 && g(m) - g(m + 0.5) > 0.1) m += 0.5;
           const w = 2.4 + h(k, 7) * 2,
             tall = 2.2 + h(k, 19) * 0.7,
             off = m + 2 + w / 2 + h(k, 13) * 2;
-          block(cx + px + ux * off, cz + pz + uz * off, w, 2.2 + h(k, 23) * 1.6, tall, k);
+          block(cx + px + ux * off, cz + pz + uz * off, w, 2.2 + h(k, 23) * 1.6, tall, k, SAND_FOOT);
         }
     }
   return out;
