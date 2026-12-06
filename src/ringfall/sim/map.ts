@@ -4322,7 +4322,7 @@ export const MOBILES: Mobile[] = [
   { name: "採掘場を抜ける警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[-265, 10], [-290, 60], [-352, 118], [-235, 150], [-170, 110]] },
   { name: "浜の道の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[20, 585], [0, 534], [24, 504], [-50, 411], [-110, 238]] },
   { name: "湖底の町の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "charger"], nodes: [[-52, 238], [-52, 290], [0, 296], [0, 236], [88, 204]] },
-  { name: "採掘穴の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[-268, 116], [-316, 116], [-348, 142], [-260, 162]] },
+  { name: "採掘穴の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[-268, 116], [-316, 116], [-348, 142], [-254, 168]] },
   { name: "発着場の北の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[0, -64], [-105, -90], [-215, -95], [-265, 10]] },
   { name: "廃村の外れの警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[-265, 10], [-215, -95], [-345, -88]] },
   { name: "東の環状路の警邏", kind: "round", faction: "net", region: "reservoir", members: ["grunt", "drone"], nodes: [[0, 236], [88, 204], [250, 205], [200, 108], [187, 32]] },
@@ -4953,6 +4953,17 @@ function excavator(): { on: Box[]; out: Box[] } {
  * terraces and the tunnel's roof are laid once the ground is (`QUARRY_WORKS`). Each part is lifted
  * to the floor it stands on.
  */
+/** A berm of rock blocks 1.6 m across and 1.2 m high along `line`, each a step apart, so it reads as one bank. */
+function berm(line: readonly (readonly [number, number])[]): Box[] {
+  const out: Box[] = [];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.4));
+    for (let k = 0; k < n; k++) out.push(box(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, 1.6, 1.6, 1.2, "rock", 1));
+  }
+  return out;
+}
+
 function quarry(): Floors {
   const S = WORKS.storey;
   const out: Floors = [];
@@ -4980,6 +4991,9 @@ function quarry(): Floors {
       box(-60, -52, 7, 6, 2.6, "rock"),
       box(112, 30, 6, 5, 2.4, "rock", 1),
       box(-40, 60, 6.2, 2.5, 2.6, "container", 0),
+      // A safety berm of tipped rock along the top terrace's crest where it bends round over the
+      // middle terrace by the south haul road's end (a real bench keeps one, about half a wheel high).
+      ...berm([[49, 59], [55, 57], [59, 55], [63, 51], [67, 47], [70, 43], [73, 39], [76, 35.5], [79, 32]]),
     ],
   ]);
   // The middle terrace: a truck, a fuel bowser, a site hut.
