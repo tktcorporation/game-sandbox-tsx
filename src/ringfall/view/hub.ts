@@ -28,7 +28,7 @@ import { buildClock, NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, li
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { markBest } from "../meta/trophy-road";
 import { rootClock, rootsLeft } from "../meta/rooting";
-import { rootingNext, shieldedBy } from "./map";
+import { joinedBy } from "./map";
 import { buildLeft, buildShare, finishBuild, plannedHideout, type Building } from "../meta/building";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
@@ -996,8 +996,8 @@ export class Hub {
       const left = rooting[i];
       if (left > 0 && (CAMP_NEXT.includes(i) || NEIGHBOURS[i].some((k) => ground[k]))) return { name: relayOf(node), why: `根づくまで ${rootClock(left)}`, how: [`<span class="how">${coreIcon(SIDE.own)}${esc(node)}${ARROW}${clockIcon()}${rootClock(left)}</span>`] };
       // Cut off from the camp: the node taking root next to it, else what to take to join it.
-      const r = rootingNext(holds, i, rooting);
-      const how = r ? `${coreIcon(SIDE.own)}${esc(NODES[r.node].name)}${ARROW}${clockIcon()}${rootClock(r.left)}` : `${coreIcon(SIDE.enemy)}${esc(shieldedBy(holds, i, rooting))}${ARROW}${coreIcon(SIDE.own)}`;
+      const j = joinedBy(holds, i, rooting);
+      const how = "rooting" in j ? `${coreIcon(SIDE.own)}${esc(NODES[j.rooting.node].name)}${ARROW}${clockIcon()}${rootClock(j.rooting.left)}` : `${coreIcon(SIDE.enemy)}${esc(j.take)}${ARROW}${coreIcon(SIDE.own)}`;
       return { name: relayOf(node), why: "陣地が届いていない", how: [`<span class="how">${how}</span>`] };
     }
     return { name: relayOf(node), why: "未制圧", how: [`<span class="how">${coreIcon(SIDE.enemy)}${esc(node)}${ARROW}${coreIcon(SIDE.own)}</span>`] };
