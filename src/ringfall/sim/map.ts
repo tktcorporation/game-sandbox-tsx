@@ -1671,16 +1671,15 @@ function controlGrounds(): Box[] {
     // The wall stands only on the west, toward the pads, with its gate; on the other sides the
     // ring of rock closes the yard (terrain.ts, 管制の岩).
     ...compound((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, [{ side: "w", at: -20 - (z0 + z1) / 2, w: 8 }]).filter((b) => b.x1 < x0 + 1),
-    // Rock fallen from the tables into the north cleft and by the south-west gap.
+    // Rock fallen from the tables into the north cleft.
     box(-30, -66, 5, 3, 1.6, "rock", 0),
     box(-26, -62, 2.4, 2.2, 1.1, "prop", PROP.rubble),
-    box(-62, 70, 3.4, 2.6, 1.8, "rock", 0),
     // North-west: the bunker the launch was run from, under its mound.
     ...bunker(-52, -46),
     // North-east: the water tower, a tank on an open steel tower climbed inside to a platform
     // under it, and its pipes on sleepers along the lane west to the bunker, broken where the lane crosses.
-    ...lattice(48, -46, 6, 6, 3, 13),
-    ...tank(48, -46, 5.5, 20, "s", 2, 13),
+    ...lattice(48, -42, 6, 6, 3, 13),
+    ...tank(48, -42, 5.5, 20, "s", 2, 13),
     ...pipeRun(-34, 40, -38, 4),
     // South-west: the tracking dish on its pedestal, looking west up the sky, and its cabinets round it.
     rect(-48.5, 42.5, -43.5, 47.5, 0, 7, "wall", 0),
@@ -1688,11 +1687,11 @@ function controlGrounds(): Box[] {
     ...[[-54, 38], [-54, 52], [-38, 38], [-38, 52], [-46, 56]].map(([x, z]) => box(x, z, 3.2, 1.4, 2, "steel", 1)),
     // South-east: the canopy the propellant trucks were loaded under, its roof reached by stairs
     // on its east or from a tanker's back; two tankers under it, one pulled half out.
-    ...[36.5, 46, 55.5].flatMap((x) => [box(x, 35.5, 0.6, 0.6, 5, "steel", 2), box(x, 44.5, 0.6, 0.6, 5, "steel", 2)]),
-    box(46, 40, 21, 11, 5.5, "slab", 0, 5),
-    ...stairs(56.5, 42, "e", 1.4, 5.5),
-    ...tanker(41, 40),
-    ...tanker(52, 49),
+    ...[32.5, 42, 51.5].flatMap((x) => [box(x, 35.5, 0.6, 0.6, 5, "steel", 2), box(x, 44.5, 0.6, 0.6, 5, "steel", 2)]),
+    box(42, 40, 21, 11, 5.5, "slab", 0, 5),
+    ...stairs(52.5, 42, "e", 1.4, 5.5),
+    ...tanker(37, 40),
+    ...tanker(48, 49),
     // The east gate: a chicane of road barriers and the guard's car across the lane.
     box(58, -5, 0.65, 7, 1.1, "prop", PROP.barrier),
     box(52, 5, 0.65, 7, 1.1, "prop", PROP.barrier),

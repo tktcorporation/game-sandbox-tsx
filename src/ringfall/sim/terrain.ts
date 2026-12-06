@@ -316,10 +316,10 @@ export interface RingRock {
 export const CONTROL_RING: readonly RingRock[] = [
   { line: [[-86, -30], [-85, -60], [-76, -75], [-40, -77]], half: 5.5, up: 10, rough: 3.5, tiers: [{ line: [[-85, -64], [-74, -77]], half: 3, up: 13, rough: 1.5 }] },
   { line: [[-18, -80], [14, -80]], half: 8, up: 8.5, rough: 3 },
-  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 11, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 16, rough: 1.5 }] },
+  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 12.5, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 17, rough: 1.5 }] },
   { line: [[88, 18], [85, 44]], half: 3.5, up: 12.5, rough: 1.5 },
   { line: [[-4, 84], [-48, 81]], half: 7, up: 9, rough: 3 },
-  { line: [[-60, 86], [-74, 80]], half: 6, up: 10.5, rough: 2.5 },
+  { line: [[-60, 86], [-74, 80]], half: 6, up: 12, rough: 2.5 },
   { line: [[-86, 68], [-89, 44]], half: 5.5, up: 9.5, rough: 3 },
 ];
 
@@ -922,15 +922,21 @@ export const LANDFORMS: readonly Landform[] = [
   // The control centre's ring (`CONTROL_RING`), after Skull Town's sand read off its play shots
   // (docs/ringfall/world-rebuild.md, 輪の中と周りの起伏): sand leans on the tables that are not
   // climbed, inside and out, up to its full rise at their foot, each face left more than
-  // `CLIMB.reach` high (`checkControlRing()`); outside, dunes stand across the ways up to the north
-  // and the north-west, and in the yard's open south-east a bank breaks the sightline in from the lookout rock.
+  // `CLIMB.reach` high (`checkControlRing()`): 3 to 6 m deep, as Skull Town's against its rim, the
+  // tables raised so the faces stay unclimbed over it. Outside, dunes 7 and 8 m high stand across the
+  // ways up to the north and the north-west; inside, the floor keeps Skull Town's small relief, a
+  // hollow 3 m deep in the north of the yard and a mound 2 m high on its west, and in the yard's open
+  // south-east a bank breaks the sightline in from the lookout rock. The tables' sand leaves only the
+  // buildings' own ground flat, so the water tower and the tankers' canopy stand nearer the middle.
   { name: "管制の岩1の砂", line: inPoi("control", CONTROL_RING[0].line), half: 16, flat: 7, rise: 2.5, against: true },
-  { name: "管制の岩3の砂", line: inPoi("control", CONTROL_RING[2].line), half: 18, flat: 8, rise: 3, against: true },
-  { name: "管制の岩4の砂", line: inPoi("control", [[87, 14], [86, 34]]), half: 13, flat: 4.5, rise: 4, against: true },
-  { name: "管制の岩6の砂", line: inPoi("control", CONTROL_RING[5].line), half: 19, flat: 7, rise: 2.5, against: true },
-  { name: "管制の北西の砂丘", line: inPoi("control", [[-114, -100], [-108, -62], [-110, -48]]), half: 18, flat: 3, rise: 6 },
-  { name: "管制の北の砂丘", line: inPoi("control", [[-60, -122], [0, -116], [55, -126]]), half: 20, flat: 4, rise: 6 },
+  { name: "管制の岩3の砂", line: inPoi("control", [[40, -72], [74, -71], [82, -60], [83, -24]]), half: 18, flat: 8, rise: 5, against: true },
+  { name: "管制の岩4の砂", line: inPoi("control", [[82, 20], [81, 38]]), half: 14, flat: 5, rise: 5.5, against: true },
+  { name: "管制の岩6の砂", line: inPoi("control", [[-55, 80.5], [-61, 79]]), half: 13, flat: 4.5, rise: 4.5, against: true },
+  { name: "管制の北西の砂丘", line: inPoi("control", [[-114, -90], [-108, -62], [-110, -48]]), half: 20, flat: 3, rise: 7 },
+  { name: "管制の北の砂丘", line: inPoi("control", [[-60, -122], [0, -116], [55, -126]]), half: 22, flat: 4, rise: 8 },
   { name: "管制の庭の土手", line: inPoi("control", [[28, 67], [60, 76]]), half: 12, flat: 2, rise: 2.5 },
+  { name: "管制の北の窪み", line: inPoi("control", [[-8, -53], [18, -55]]), half: 11, flat: 3, rise: -3 },
+  { name: "管制の西の塚", line: inPoi("control", [[-44, 2], [-40, 12]]), half: 7, flat: 1, rise: 2 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
