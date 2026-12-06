@@ -34,7 +34,7 @@ const NX = W / C + 1,
  * container, 5 steel, 6 a wall with windows, 7 ribbed cladding, 8 the ring's skin, 9 a roof).
  */
 type B = [number, number, number, number, number, number, number];
-/** What the ground is painted: 0 bare, 1 road, 2 water, 3 grass, 4 concrete, 5 rock. */
+/** What the ground is painted: 0 bare, 1 road, 2 water, 3 grass, 4 concrete, 5 rock, 6 a dry bed (walked). */
 interface Place {
   id: string;
   title: string;
@@ -342,7 +342,7 @@ function apexGround() {
       const cr = along(x, z, CREEK);
       if (y < f + 1 && cr.d < 14) {
         y -= 3.6 * (1 - sstep(5, 14, cr.d));
-        if (cr.d < 5) p = 2;
+        if (cr.d < 5) p = 6;
       }
       if (road.d < 6 && y < f + 1.5) {
         y = f;
@@ -1151,7 +1151,7 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
       const ti = clamp(Math.round((tx - X0) / C), 0, NX - 1),
         tj = clamp(Math.round((tz - Z0) / C), 0, NZ - 1);
       const p = paint[tj * NX + ti];
-      if (p === 1 || p === 4 || p === 2) continue;
+      if (p === 1 || p === 4 || p === 2 || p === 6) continue;
       const r = 2 + r2n() * 2.5;
       const y = h[tj * NX + ti];
       k.box(tx, tz, r, r, y, y + 5 + r2n() * 6, 1);
@@ -1371,8 +1371,15 @@ function walk(p: Place) {
         jj = j + dj;
       if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
       const m = jj * NX + ii;
-      if (!blocked[m] && gw[m] <= y + 0.75 && p.paint[m] !== 2) go(m);
-      for (const d of decksAt.get(m) ?? []) if (deckY[d - N] <= y + 0.75 && deckY[d - N] > y - 6) go(d);
+      // A wall thinner than a cell stands between two open cells: the step across it is checked too,
+      // at the knee and at the head of whoever walks it.
+      const ax = X0 + i * C,
+        az = Z0 + j * C,
+        bx = X0 + ii * C,
+        bz = Z0 + jj * C;
+      const open = (yy: number) => !grid.cut(ax, az, bx, bz, yy + 0.8, true) && !grid.cut(ax, az, bx, bz, yy + 1.7, true);
+      if (!seen[m] && !blocked[m] && gw[m] <= y + 0.75 && p.paint[m] !== 2 && open(Math.max(y, gw[m]))) go(m);
+      for (const d of decksAt.get(m) ?? []) if (!seen[d] && deckY[d - N] <= y + 0.75 && deckY[d - N] > y - 6 && open(Math.max(y, deckY[d - N]))) go(d);
     }
     for (const m of links.get(n) ?? []) go(m);
   }
@@ -1514,7 +1521,7 @@ const lin = (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THR
 const N = NX * NZ;
 const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), lv = new Float32Array(N);
 const BARE = lin(196, 178, 146), ROAD = lin(70, 72, 76), WATER = lin(80, 104, 112), GRASS = lin(104, 128, 72),
-  CONC = lin(178, 178, 172), ROCK = lin(150, 124, 98), ROCK2 = lin(118, 96, 78);
+  CONC = lin(178, 178, 172), ROCK = lin(150, 124, 98), ROCK2 = lin(118, 96, 78), GRAVEL = lin(150, 140, 122);
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
   const k = j * NX + i;
   pos.set([X0 + i * C, h[k], Z0 + j * C], k * 3);
@@ -1522,7 +1529,7 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
   const hz = h[Math.min(NZ - 1, j + 1) * NX + i] - h[Math.max(0, j - 1) * NX + i];
   const slope = Math.hypot(hx, hz) / (2 * C);
   const p = paint[k];
-  let c = p === 1 ? ROAD : p === 2 ? WATER : p === 3 ? GRASS : p === 4 ? CONC : p === 5 ? ROCK : BARE;
+  let c = p === 1 ? ROAD : p === 2 ? WATER : p === 3 ? GRASS : p === 4 ? CONC : p === 5 ? ROCK : p === 6 ? GRAVEL : BARE;
   if (slope > 1.1 && p !== 1 && p !== 4) c = ROCK2;
   else if (p === 5 && slope < 0.5) c = GRASS.clone().lerp(ROCK, 0.35);
   col.set([c.r, c.g, c.b], k * 3);
