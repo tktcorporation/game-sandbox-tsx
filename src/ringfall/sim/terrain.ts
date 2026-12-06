@@ -122,6 +122,25 @@ interface Open {
   dunes?: readonly Dune[];
   /** What its ground is painted as (`Ground`); left out, the island's plain soil. */
   ground?: Ground;
+  /**
+   * Metres its edge wanders in and out of `half`, so a rock table's outline reads as rock worn
+   * back and not a capsule (`roughAt()`). Left out, the edge is the line's offset.
+   */
+  rough?: number;
+  /**
+   * Higher tops standing on it (a rock table's upper tiers): inside one the shape's level is the
+   * tier's, so a road cut into it climbs to the tier as it climbs to the shape. Each lies within
+   * the shape; the highest of those a point is inside wins.
+   */
+  tiers?: readonly Tier[];
+}
+
+/** A higher top on an open shape (`Open.tiers`). */
+interface Tier {
+  line: readonly P[];
+  half: number;
+  level: number;
+  rough?: number;
 }
 
 /**
@@ -235,6 +254,11 @@ export const LEVEL = {
   canyon: -17,
   /** The control centre's sunk yard: one works storey under the plateau. */
   controlPit: 3.5,
+  /**
+   * The foundation pit dug beside the assembly building for a second one, 7 m under the plateau,
+   * its sides too high to climb (docs/ringfall/world-rebuild.md, 組立棟の掘削).
+   */
+  asmPit: 1,
   /** The launch pad's concrete deck, raised over the plateau, and the floor of the flame trench cut under it. */
   launchPad: 12,
   flameTrench: 5,
@@ -248,6 +272,21 @@ export const LEVEL = {
    */
   spine: 17,
   spineStep: 12.5,
+  /**
+   * The rock standing over the launch site's plateau (docs/ringfall/apexbox.md), each kind at the
+   * height its kind stands at in Apex's Kings Canyon, read off play shots against people, doors and
+   * vehicles (docs/ringfall/world-rebuild.md, 縮尺): the west table 22 m over it and its top 27 m,
+   * as Kings Canyon's high tables; the east rim's band of cliffs 24 to 40 m, as its canyon walls; the
+   * lookout rock 7 m with a lip of rock along its edge, as its low rock tables; and the steps of rock
+   * up the west table's south end, each 4 to 5 m over the one below (within `CLIMB.reach`).
+   */
+  rock: 44,
+  rimStep: 36,
+  lookout: 15,
+  lookoutLip: 16.3,
+  rockWest: 30,
+  rockTop: 35,
+  rockSteps: [12.5, 17, 21.5, 26] as readonly number[],
 } as const;
 
 /** The dam's face: the cliff from the crest down to the lakebed, drawn as concrete. */
@@ -257,6 +296,37 @@ export const DAM_FACE = (x: number, z: number) => Math.abs(x - AREA.heart[0]) < 
 const inArea = (a: AreaId, line: readonly P[]): P[] => line.map(([x, z]) => [x + AREA[a][0], z + AREA[a][1]] as const);
 /** A line written in a POI's own frame, in the world. */
 const inPoi = (p: PoiId, line: readonly P[]): P[] => line.map(([x, z]) => [x + POI_AT[p][0], z + POI_AT[p][1]] as const);
+
+/** A rock table of the control centre's ring, in the control centre's own frame, `up` metres over the plateau. */
+export interface RingRock {
+  line: readonly P[];
+  half: number;
+  up: number;
+  rough: number;
+  tiers?: readonly { line: readonly P[]; half: number; up: number; rough: number }[];
+}
+
+/**
+ * The control centre's ring of rock (管制の岩), after Kings Canyon's Skull Town, read off its
+ * aerial shots and the map (docs/ringfall/world-rebuild.md, 拠点を囲む岩): rock tables 8 to 16 m
+ * over the plateau, 7 to 16 m thick and 25 to 90 m long, standing where the yard's wall stood on
+ * the north, the east and the south, ways in between them 6 to 28 m wide (the north cleft, the gap
+ * east of it, the depot's road, the south gate, the slot in the south-west). The west side,
+ * toward the pads, and the south-east, toward the lookout rock, are left open, as Skull Town's
+ * slope is. Each piece is of its own shape: a corner stepping up (1), a wide low block climbed
+ * from the yard (2), the tall corner that is the ring's mark, its top stepped twice (3), a thin
+ * fin (4), a wide low block climbed from outside, facing the second across the block (5), and a
+ * corner broken in two by a slot (6, 7). Only 2 and 5 are climbed, each by a step of rock.
+ */
+export const CONTROL_RING: readonly RingRock[] = [
+  { line: [[-86, -30], [-85, -60], [-76, -75], [-40, -77]], half: 5.5, up: 11, rough: 3.5, tiers: [{ line: [[-85, -64], [-74, -77]], half: 3, up: 14, rough: 1.5 }] },
+  { line: [[-18, -80], [14, -80]], half: 8, up: 8.5, rough: 3 },
+  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 13.5, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 18, rough: 1.5 }] },
+  { line: [[88, 18], [85, 44]], half: 3.5, up: 13.5, rough: 1.5 },
+  { line: [[-4, 84], [-48, 81]], half: 7, up: 9, rough: 3 },
+  { line: [[-60, 86], [-74, 80]], half: 6, up: 13, rough: 2.5 },
+  { line: [[-86, 68], [-89, 44]], half: 5.5, up: 9.5, rough: 3 },
+];
 
 /** Basins: the POIs and the districts. Each holds everything built there, and is written in its area's frame. */
 const BASINS: Open[] = [
@@ -349,6 +419,10 @@ const BASINS: Open[] = [
   { name: "管制室の掘り込み", line: inPoi("control", [[-14, 0], [14, 0]]), half: 13, level: LEVEL.controlPit, walled: true, ground: "concrete" },
   // The assembly building's floor and the apron round it, level with the plateau.
   { name: "組立棟の床", line: inPoi("assembly", [[0, -50], [0, 50]]), half: 62, level: LEVEL.plateau, ground: "concrete" },
+  // The foundation pit off the building's south-east corner, after the dug hollow beside Apex's
+  // Launch Site hangar: 72 by 40 m and 7 m deep, crossed by two raised walkways (`asmPit()` in
+  // map.ts), reached down two haul ramps from the apron and the ground east of it.
+  { name: "組立棟の基礎の掘削", line: inPoi("assembly", [[12, 108], [44, 108]]), half: 20, level: LEVEL.asmPit, walled: true, ground: "gravel" },
   // The launch pad's deck, raised over the plateau at its west end, its sides a drop.
   { name: "発射台", line: inPoi("launchpad", [[-25, 0], [25, 0]]), half: 30, level: LEVEL.launchPad, walled: true, ground: "concrete" },
   // The fuel depot's yard south of the crawlerway and the ground east of it, level with the plateau.
@@ -369,6 +443,63 @@ const BASINS: Open[] = [
   { name: "背骨の尾根", line: inArea("launch", [[45, -13.29], [200, -6]]), half: 11, level: LEVEL.spine, walled: true, ground: "sandstone" },
   { name: "背骨の段", line: inArea("launch", [[60, 3.41], [190, 9.53]]), half: 5, level: LEVEL.spineStep, walled: true, ground: "sandstone" },
   { name: "涸れ川の峡谷", line: inArea("launch", [[97, -40], [95, 30]]), half: 5, level: LEVEL.plateau, walled: true, ground: "gravel" },
+  // The rock over the plateau (岩, docs/ringfall/apexbox.md), each piece for one thing and shaped
+  // for it, after places in Apex's maps:
+  // - the west table (西の岩台), the big flat-topped block between POIs that Kings Canyon's middle
+  //   is built round: climbed by its ramps and steps, it looks down on the launch pad and the runway;
+  // - the east rim (東の岩壁), the band of stepped cliffs along Kings Canyon's west edge that its
+  //   POIs stand against: never climbed, broken where the two crossings come in over the canyon;
+  // - the lookout rock (見張り岩), the protected rock vantage point over a POI (Kings Canyon's
+  //   Wetlands): low, climbed from behind, a lip of rock along the edge that faces the control centre;
+  // - the pillars (岩の柱), a cluster of stacked rock pillars of three heights: never climbed, they
+  //   mark the plateau's north-west and close the long look down the runway from the radar.
+  { name: "西の岩台", line: inArea("launch", [[-292, -250], [-288, -150], [-280, -80], [-265, -15]]), half: 32, level: LEVEL.rockWest, walled: true, ground: "sandstone", rough: 9, tiers: [
+    { line: inArea("launch", [[-298, -262], [-286, -200]]), half: 24, level: LEVEL.rockTop, rough: 6 },
+    { line: inArea("launch", [[-298, -32], [-290, -5]]), half: 12, level: LEVEL.rockWest + 5, rough: 4 },
+  ] },
+  // A way through the west table at the plateau's level, which parts it into two tables as the
+  // ways between Kings Canyon's tables part them (a gap 12 m wide between sheer sides).
+  { name: "西の岩台の割れ目", line: inArea("launch", [[-345, -72], [-222, -66]]), half: 6, level: LEVEL.plateau, walled: true, ground: "gravel", rough: 2 },
+  // The east rim's pieces differ as the band's do: a long bent wall stepping up at its back, a thin
+  // tall fin, a low wide block whose high step faces the plateau, a jogged wall, and a long piece
+  // rising in two steps to the north; none can be climbed (each face over `CLIMB.reach`).
+  ...([
+    { line: [[236, -395], [230, -340], [238, -285], [234, -240]], half: 14, level: LEVEL.rimStep, rough: 9, tiers: [{ line: [[238, -360], [244, -300]], half: 7, level: LEVEL.rock, rough: 4 }] },
+    { line: [[240, -78], [236, -34]], half: 7, level: LEVEL.rock + 4, rough: 3 },
+    { line: [[248, 52], [242, 112]], half: 18, level: LEVEL.rimStep - 2, rough: 9, tiers: [{ line: [[236, 60], [232, 100]], half: 8, level: LEVEL.rock - 2, rough: 4 }] },
+    { line: [[242, 175], [232, 200], [246, 236], [240, 262]], half: 11, level: LEVEL.rimStep + 4, rough: 7 },
+    { line: [[236, 318], [242, 372], [234, 428]], half: 13, level: LEVEL.rimStep - 4, rough: 8, tiers: [
+      { line: [[240, 360], [236, 422]], half: 8, level: LEVEL.rimStep + 4, rough: 4 },
+      { line: [[238, 400], [236, 418]], half: 4.5, level: LEVEL.rock + 4, rough: 2 },
+    ] },
+  ] as { line: P[]; half: number; level: number; rough: number; tiers?: { line: P[]; half: number; level: number; rough: number }[] }[]).map((r, k): Open => ({
+    name: `東の岩壁${k + 1}`,
+    line: inArea("launch", r.line),
+    half: r.half,
+    level: r.level,
+    walled: true,
+    ground: "sandstone",
+    rough: r.rough,
+    tiers: r.tiers?.map((t) => ({ ...t, line: inArea("launch", t.line) })),
+  })),
+  { name: "見張り岩", line: inArea("launch", [[215, -185], [250, -170]]), half: 20, level: LEVEL.lookout, walled: true, ground: "sandstone", rough: 6, tiers: [
+    { line: inArea("launch", [[199, -176], [203, -188]]), half: 1.6, level: LEVEL.lookoutLip },
+    { line: inArea("launch", [[209, -196], [222, -200]]), half: 1.6, level: LEVEL.lookoutLip },
+  ] },
+  // The pillars stack two or three blocks, each narrower than the one under it, as Kings Canyon's
+  // spires do: 34, 25 and 20 m high, 17 to 22 m across at the foot and 9 to 10 at the top.
+  { name: "岩の柱1", line: inArea("launch", [[-194, -261], [-192, -257]]), half: 11, level: LEVEL.plateau + 16, walled: true, ground: "sandstone", rough: 3, tiers: [
+    { line: inArea("launch", [[-194, -260], [-192, -258]]), half: 7.5, level: LEVEL.plateau + 26, rough: 2 },
+    { line: inArea("launch", [[-193.5, -259.5], [-193, -259]]), half: 4.5, level: LEVEL.plateau + 34, rough: 1.5 },
+  ] },
+  { name: "岩の柱2", line: inArea("launch", [[-172, -231], [-170, -228]]), half: 10, level: LEVEL.plateau + 14, walled: true, ground: "sandstone", rough: 3, tiers: [
+    { line: inArea("launch", [[-171.5, -230], [-170.5, -229]]), half: 5.5, level: LEVEL.plateau + 25, rough: 2 },
+  ] },
+  { name: "岩の柱3", line: inArea("launch", [[-211, -227], [-209, -224]]), half: 8.5, level: LEVEL.plateau + 12, walled: true, ground: "sandstone", rough: 2, tiers: [
+    { line: inArea("launch", [[-210.5, -226], [-209.5, -225]]), half: 4.5, level: LEVEL.plateau + 20, rough: 1.5 },
+  ] },
+  // Steps of rock up the west table's south end, each a climb (no ramp: the bot keeps to the ramps).
+  ...LEVEL.rockSteps.map((level, k): Open => ({ name: `西の岩台の段${k + 1}`, line: inArea("launch", [[-240, 58 - 12 * k], [-240, k === LEVEL.rockSteps.length - 1 ? 5 : 58 - 12 * k]]), half: 6.5, level, walled: true, ground: "sandstone" })),
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's
   // side) and the road cut's (from the terraced fields' side).
   { name: "引き込み線の東口", line: [[-470, 30], [-470, 30]], half: 9, level: LEVEL.canyonEast },
@@ -377,6 +508,21 @@ const BASINS: Open[] = [
   { name: "切り通しの西口", line: [[-716, -90], [-716, -90]], half: 9, level: LEVEL.plateau, ground: "caliche" },
   // The top of the pass: a saddle between the peaks, with the harbor in view.
   { name: "峠", line: inArea("pass", [[-66, -214], [-54, -230]]), half: 9, level: LEVEL.pass },
+  // The control centre's ring of rock (`CONTROL_RING`), each table a walled shape of sandstone. Last
+  // of the basins, so the shapes before it keep their places (a rough edge is drawn from its place).
+  ...CONTROL_RING.map((r, k): Open => ({
+    name: `管制の岩${k + 1}`,
+    line: inPoi("control", r.line),
+    half: r.half,
+    level: LEVEL.plateau + r.up,
+    walled: true,
+    ground: "sandstone",
+    rough: r.rough,
+    tiers: r.tiers?.map((t) => ({ line: inPoi("control", t.line), half: t.half, level: LEVEL.plateau + t.up, rough: t.rough })),
+  })),
+  // The steps up the two that are climbed, each within `CLIMB.reach` of the ground and of the top.
+  { name: "管制の岩2の段", line: inPoi("control", [[-4, -69], [4, -69]]), half: 3.5, level: LEVEL.plateau + 4.3, walled: true, ground: "sandstone", rough: 1 },
+  { name: "管制の岩5の段", line: inPoi("control", [[-36, 93], [-28, 93]]), half: 4.5, level: LEVEL.plateau + 4.5, walled: true, ground: "sandstone", rough: 1 },
 ];
 
 /** Where the mountain belt's crags end at their east end and the seam's track begins (`SEAM`). */
@@ -448,11 +594,22 @@ const ROADS: Open[] = [
   // north mouth (kept clear of the radar's wash west of the crest), and one onto the terrace's east end.
   { name: "背骨の西の坂", line: inArea("launch", [[76, -40], [48, -19]]), half: 4, level: [LEVEL.plateau, LEVEL.spine], atPoints: true, walled: true, ground: "caliche" },
   { name: "背骨の東の坂", line: inArea("launch", [[222, 16], [188, 12]]), half: 4, level: [LEVEL.plateau, LEVEL.spineStep], atPoints: true, walled: true, ground: "caliche" },
+  // Up onto the rock tables: ramps cut into their sides, each a trench with cliffs either side until
+  // it comes out on the top.
+  { name: "西の岩台の坂", line: inArea("launch", [[-185, -95], [-247, -110], [-261, -113]]), half: 4.5, level: [LEVEL.plateau, LEVEL.rockWest, LEVEL.rockWest], atPoints: true, walled: true, ground: "sandstone" },
+  // Up onto the west table's top tier: a slot cut level into the tier's edge first, then the climb.
+  { name: "西の岩台の上の坂", line: inArea("launch", [[-262, -150], [-268, -200], [-273, -246], [-275, -258]]), half: 4.5, level: [LEVEL.rockWest, LEVEL.rockWest, LEVEL.rockTop, LEVEL.rockTop], atPoints: true, walled: true, ground: "sandstone" },
+  // Up onto the lookout rock from behind it, away from the control centre it looks at.
+  { name: "見張り岩の坂", line: inArea("launch", [[205, -118], [232, -142], [238, -152]]), half: 4.5, level: [LEVEL.plateau, LEVEL.lookout, LEVEL.lookout], atPoints: true, walled: true, ground: "sandstone" },
   // Down into the control centre's sunk yard from the plateau, on its south side.
   { name: "管制室の坂", line: inPoi("control", [[6, 42], [6, 13]]), half: 4, level: [LEVEL.plateau, LEVEL.controlPit], atPoints: true, walled: true, ground: "concrete" },
   // The crawlerway (運搬路) from the assembly building's open door west to the launch pad: a road
   // 30 m wide of river gravel, on which the crawler carried a rocket out; then the ramp up onto
   // the pad's deck from its east end.
+  // Down into the assembly building's foundation pit: from the apron on its west, and from the
+  // ground east of the building on its north-east.
+  { name: "掘削の西の坂", line: inPoi("assembly", [[-40, 118], [-2, 118]]), half: 4.5, level: [LEVEL.plateau, LEVEL.asmPit], atPoints: true, walled: true, ground: "gravel" },
+  { name: "掘削の東の坂", line: inPoi("assembly", [[96, 92], [60, 100]]), half: 4.5, level: [LEVEL.plateau, LEVEL.asmPit], atPoints: true, walled: true, ground: "gravel" },
   { name: "運搬路", line: [inPoi("assembly", [[-55, 32]])[0], inPoi("launchpad", [[95, 0]])[0]], half: 15, level: LEVEL.plateau, ground: "gravel" },
   { name: "発射台の坂", line: inPoi("launchpad", [[95, 0], [52, 0]]), half: 15, level: [LEVEL.plateau, LEVEL.launchPad], atPoints: true, walled: true, ground: "concrete" },
   // The one road up the radar's ridge: a lead-in on the plateau, then raised north into the ridge's south edge.
@@ -540,7 +697,13 @@ const CUTS: Cut[] = [
 ];
 
 /** Open shapes and cuts with their lines worked out once: `lowest()` runs for every grid cell. */
-const OPEN = [...BASINS, ...ROADS].map((o) => ({ o, poly: polyline(o.line), dunes: (o.dunes ?? []).map((dune) => ({ dune, poly: polyline(dune.line) })) }));
+const OPEN = [...BASINS, ...ROADS].map((o, n) => ({
+  o,
+  poly: polyline(o.line),
+  dunes: (o.dunes ?? []).map((dune) => ({ dune, poly: polyline(dune.line) })),
+  tiers: (o.tiers ?? []).map((t, k) => ({ t, poly: polyline(t.line), seed: n * 7 + k + 1 })),
+  seed: n * 7,
+}));
 const CUT_LINES = CUTS.map((c) => ({ c, poly: polyline(c.line) }));
 
 /** Each open shape's ground by its name (shapes sharing a name share their ground). */
@@ -648,6 +811,24 @@ function vnoise(x: number, z: number): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
+/**
+ * How far a rough edge (`Open.rough`) stands out (+) or in (-) at (x, z), within `amp` metres:
+ * bays some 30 m across with smaller notches in them.
+ */
+function roughAt(amp: number, seed: number, x: number, z: number): number {
+  return amp * ((vnoise(x / 26 + seed * 3.1, z / 26 - seed) - 0.5) * 1.5 + (vnoise(x / 8 - seed, z / 8 + seed * 1.7) - 0.5) * 0.5);
+}
+
+/** Level `lv` of open shape `n` at (x, z), raised to that of the highest of its tiers the point is inside. */
+function tieredLevel(n: number, lv: number, x: number, z: number): number {
+  for (const { t, poly, seed } of OPEN[n].tiers) {
+    if (t.level <= lv || nearBox(x, z, poly) > t.half + (t.rough ?? 0)) continue;
+    const d = toPolyline(x, z, poly).d - (t.rough ? roughAt(t.rough, seed, x, z) : 0);
+    if (d < t.half) lv = t.level;
+  }
+  return lv;
+}
+
 /** Metres a shelf's top runs on past its basin's edge, over the foot of the basin's wall. */
 const SHELF_OUT = 3;
 
@@ -712,7 +893,6 @@ const CRAGS: { name: string; line: readonly P[]; half: number }[] = [
   { name: "涸れ川の間の岩", line: inArea("launch", [[52, -150], [58, -128]]), half: 8 },
   { name: "涸れ川の間の小岩", line: inArea("launch", [[56, -72], [58, -58]]), half: 6 },
   { name: "管制の南の岩", line: inArea("launch", [[140, -125], [150, -100]]), half: 9 },
-  { name: "台地の岩", line: inArea("launch", [[-165, -175], [-150, -150]]), half: 8 },
   { name: "台地の小岩", line: inArea("launch", [[-182, -40], [-176, -48]]), half: 6 },
 ];
 const CRAG_LINES = CRAGS.map((c) => ({ c, poly: polyline(c.line) }));
@@ -733,6 +913,12 @@ interface Landform {
   half: number;
   flat: number;
   rise: number;
+  /**
+   * Sand leaning on a walled shape (a table of rock, a sunk yard): the landform comes up to its full
+   * rise right at that shape's foot, fading only near the shapes the ground between is relaxed to
+   * (`lowest()`). Left out, it fades near every shape, walled or not.
+   */
+  against?: true;
 }
 
 export const LANDFORMS: readonly Landform[] = [
@@ -743,26 +929,52 @@ export const LANDFORMS: readonly Landform[] = [
   { name: "レーダーの涸れ沢", line: inArea("launch", [[-58, -330], [-35, -280], [-12, -230], [6, -185], [12, -120], [13, -60], [11, 0], [14, 60], [13, 112]]), half: 15, flat: 5, rise: -4 },
   // East of the wash toward the canyon's rim: blast berms laid aslant, so the ground there is a
   // second way of short open stretches between them.
-  { name: "管制の南の土手", line: inArea("launch", [[150, -185], [215, -165]]), half: 12, flat: 2.5, rise: 4 },
   { name: "東の土手", line: inArea("launch", [[170, -100], [235, -75]]), half: 12, flat: 2.5, rise: 4 },
-  { name: "組立棟の北東の土手", line: inArea("launch", [[150, 60], [215, 80]]), half: 12, flat: 2.5, rise: 4 },
-  // West of the runway: a broad hollow from the radar's ridge south toward the launch pad, banks across it.
-  { name: "西の窪地", line: inArea("launch", [[-280, -240], [-300, -120], [-270, 0], [-300, 110]]), half: 45, flat: 18, rise: -5 },
-  { name: "窪地の土手（北）", line: inArea("launch", [[-330, -170], [-250, -150]]), half: 12, flat: 2.5, rise: 4 },
-  { name: "窪地の土手（南）", line: inArea("launch", [[-320, 40], [-240, 60]]), half: 12, flat: 2.5, rise: 4 },
+  // West of the runway, under the west rock table's south end: a hollow toward the launch pad.
+  { name: "西の窪地", line: inArea("launch", [[-215, 90], [-300, 120]]), half: 30, flat: 10, rise: -4 },
+  // The control centre's ring (`CONTROL_RING`), after Skull Town's sand read off its play shots
+  // (docs/ringfall/world-rebuild.md, 輪の中と周りの起伏): sand leans on the tables that are not
+  // climbed, inside and out, up to its full rise at their foot, each face left out of a climb
+  // from the top of a jump (`checkControlRing()`): 3 to 6 m deep, as Skull Town's against its rim, the
+  // tables raised so the faces stay unclimbed over it. Outside, dunes 7 and 8 m high stand across the
+  // ways up to the north and the north-west; inside, the floor keeps Skull Town's small relief, a
+  // hollow 3 m deep in the north of the yard and a mound 2 m high on its west, and in the yard's open
+  // south-east a bank breaks the sightline in from the lookout rock. The tables' sand leaves only the
+  // buildings' own ground flat, so the water tower and the tankers' canopy stand nearer the middle.
+  { name: "管制の岩1の砂", line: inPoi("control", CONTROL_RING[0].line), half: 16, flat: 7, rise: 2.5, against: true },
+  { name: "管制の岩3の砂", line: inPoi("control", [[40, -72], [74, -71], [82, -60], [83, -24]]), half: 18, flat: 8, rise: 5, against: true },
+  { name: "管制の岩4の砂", line: inPoi("control", [[82, 20], [81, 38]]), half: 14, flat: 5, rise: 5.5, against: true },
+  { name: "管制の岩6の砂", line: inPoi("control", [[-55, 80.5], [-61, 79]]), half: 13, flat: 4.5, rise: 4.5, against: true },
+  { name: "管制の北西の砂丘", line: inPoi("control", [[-114, -90], [-108, -62], [-110, -48]]), half: 20, flat: 3, rise: 7 },
+  { name: "管制の北の砂丘", line: inPoi("control", [[-60, -122], [0, -116], [55, -126]]), half: 22, flat: 4, rise: 8 },
+  { name: "管制の庭の土手", line: inPoi("control", [[28, 67], [60, 76]]), half: 12, flat: 2, rise: 2.5 },
+  { name: "管制の北の窪み", line: inPoi("control", [[-8, -53], [18, -55]]), half: 11, flat: 3, rise: -3 },
+  { name: "管制の西の塚", line: inPoi("control", [[-44, 2], [-40, 12]]), half: 7, flat: 1, rise: 2 },
+  // The earth dug out of the assembly building's foundation pit, heaped south and east of it
+  // (Apex's Launch Site keeps its spoil round its hollow): banks 6 and 5 m high, walked over.
+  { name: "掘削の南の残土", line: inPoi("assembly", [[-4, 152], [58, 160]]), half: 15, flat: 3, rise: 6 },
+  { name: "掘削の東の残土", line: inPoi("assembly", [[104, 118], [116, 152]]), half: 13, flat: 2, rise: 5 },
+  // The fuel depot's blast berms: earth banks 4 m high off its west and south sides, between the
+  // yard and the open plateau, so its edges are fought from behind them and not across bare ground.
+  { name: "燃料基地の西の土手", line: inPoi("fuel", [[-138, -46], [-142, 24]]), half: 12, flat: 2.5, rise: 4 },
+  { name: "燃料基地の南の土手", line: inPoi("fuel", [[-40, 124], [40, 118]]), half: 12, flat: 2.5, rise: 4 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
 const FORM_LINES = LANDFORMS.map((f) => ({ f, poly: polyline(f.line) }));
 
-/** The landforms' rise at (x, z) over the ground between, from the forms the square lists. */
-function landform(x: number, z: number, forms: readonly number[]): number {
+/**
+ * The landforms' rise at (x, z) over the ground between, from the forms the square lists, each faded
+ * in over `FORM_FADE` metres out from the nearest shape (`edge`), or from the nearest shape that is
+ * not walled (`loose`) for one leaning on a walled shape (`Landform.against`).
+ */
+function landform(x: number, z: number, forms: readonly number[], edge: number, loose: number): number {
   let out = 0;
   for (const n of forms) {
     const { f, poly } = FORM_LINES[n];
     if (nearBox(x, z, poly) >= f.half) continue;
     const d = toPolyline(x, z, poly).d;
-    if (d < f.half) out += f.rise * (1 - smooth(f.flat, f.half, d));
+    if (d < f.half) out += f.rise * (1 - smooth(f.flat, f.half, d)) * smooth(2, FORM_FADE, f.against ? loose : edge);
   }
   return out;
 }
@@ -1117,18 +1329,25 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
   let h = Infinity;
   let level = 0;
   let shape = 0;
-  // How far outside the nearest open shape or cut (x, z) lies; negative inside one.
+  // How far outside the nearest open shape or cut (x, z) lies; negative inside one. And the
+  // nearest one that is not walled, which a landform leaning on a walled shape fades by.
   let edge = Infinity;
+  let loose = Infinity;
   for (const n of near.open) {
-    const { o, poly, dunes } = OPEN[n];
+    const { o, poly, dunes, tiers, seed } = OPEN[n];
     const far = nearBox(x, z, poly) - o.half;
     if (far > FAR) {
       edge = Math.min(edge, far);
+      if (!o.walled) loose = Math.min(loose, far);
       continue;
     }
-    const { d, along: t } = toPolyline(x, z, poly);
-    const lv = levelOf(o, t, poly) + (dunes.length && d < o.half ? duneRise(dunes, o.half, x, z, d) : 0);
+    const near = toPolyline(x, z, poly);
+    const t = near.along;
+    const d = o.rough ? near.d - roughAt(o.rough, seed, x, z) : near.d;
+    let lv = levelOf(o, t, poly) + (dunes.length && d < o.half ? duneRise(dunes, o.half, x, z, d) : 0);
+    if (tiers.length && d < o.half) lv = tieredLevel(n, lv, x, z);
     edge = Math.min(edge, d - o.half);
+    if (!o.walled) loose = Math.min(loose, d - o.half);
     const cone = lv + Math.max(0, d - o.half) * CLIFF;
     if (cone < h) {
       h = cone;
@@ -1141,11 +1360,13 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     const far = nearBox(x, z, poly) - c.floor;
     if (far > FAR) {
       edge = Math.min(edge, far);
+      loose = Math.min(loose, far);
       continue;
     }
     const { d, along: t } = toPolyline(x, z, poly);
     const lv = c.atPoints ? atPoint(c.levels, t, poly) : along(c.levels, t);
     edge = Math.min(edge, d - c.floor);
+    loose = Math.min(loose, d - c.floor);
     const cone = lv + Math.max(0, d - c.floor) * c.slope;
     if (cone < h) {
       h = cone;
@@ -1154,7 +1375,7 @@ function lowest(x: number, z: number, near = bucketAt(x, z)): { h: number; level
     }
   }
   if (edge > 0) {
-    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge) + (near.forms.length ? landform(x, z, near.forms) * smooth(2, FORM_FADE, edge) : 0);
+    const lv = betweenAt(x, z) + rolling(x, z) * smooth(2, 30, edge) + (near.forms.length ? landform(x, z, near.forms, edge, loose) : 0);
     let crag = 0;
     for (const n of near.crags) {
       const { c, poly } = CRAG_LINES[n];

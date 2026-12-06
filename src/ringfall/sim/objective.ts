@@ -169,7 +169,7 @@ export function objectiveSteps(s: State, task: Task | null = null): Objective {
   if (focus?.kind === "attack") return captureSteps(s, focus.node, `陣取り戦：自軍と${NODES[focus.node].name}を取る`);
   const last = s.stats.captured[s.stats.captured.length - 1];
   if (last) return captureSteps(s, NODES.findIndex((n) => n.id === last), `${NODES.find((n) => n.id === last)?.name}の制圧`);
-  const front = frontNodes(s.nodes);
+  const front = frontNodes(s.nodes, s.rooting);
   const region = regionHere(s.player.pos).id;
   const near = NODES.map((n, i) => ({ n, i }))
     .filter(({ n, i }) => front[i] && n.region === region)

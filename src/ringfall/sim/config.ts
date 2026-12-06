@@ -483,6 +483,16 @@ export interface SiegeWave {
   guard?: true;
 }
 
+/**
+ * How long a node the player takes needs to take root (docs/ringfall/rooting.md), in hours by its
+ * tier (`TIER`): until then it holds, but no front grows from it and no raid starts from its depot.
+ * Counted by the clock from the settle that made it the player's (`Profile.roots`), so a raid
+ * takes one step of the front at a time and the island opens over days, not in one raid.
+ */
+export const ROOT = {
+  hours: [0, 1, 3, 8],
+} as const;
+
 export const FRONT = {
   capture: 45,
   radius: 12,
@@ -642,6 +652,18 @@ export const FACTORY = {
     { every: 70, max: 5, kinds: ["grunt", "grunt", "heavy", "heavy", "drone", "charger", "grunt"], turrets: 3, cost: { items: [["circuit", 2], ["core", 3]], cash: 50000 } },
   ] as FactoryLevel[],
 };
+
+/**
+ * Building takes time (docs/ringfall/build-time.md): a level of a hideout module or of the factory
+ * is paid when it is started and stands once its minutes have passed by the clock. One builds at a
+ * time. Nothing runs on a timer: the camp finishes a build it finds done when it next looks.
+ */
+export const BUILD = {
+  /** Minutes a hideout module's level N takes (index N - 1). */
+  hideout: [5, 30, 120, 360, 720, 1080],
+  /** Minutes the factory's level N takes (index N - 1). */
+  factory: [5, 20, 60, 180, 360, 600, 900, 1440],
+} as const;
 
 /** The factory's top level. */
 export const FACTORY_TOP = FACTORY.levels.length - 1;

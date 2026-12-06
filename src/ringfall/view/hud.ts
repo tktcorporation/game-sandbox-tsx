@@ -1,4 +1,5 @@
 import { canBuild, canBuildFactory, factoryNeeded, nextFactory, pouchKeep, stashUsed, wanted, type Profile, type Settlement } from "../meta/profile";
+import { plannedFactory, plannedHideout } from "../meta/building";
 import { dailyLine, roadLines } from "./goals";
 import { MODULES, nextLevel, stashCap, stillNeeded } from "../meta/hideout";
 import { neighboursNowOnMap } from "../island-net";
@@ -24,7 +25,7 @@ import { callLeft, enemyHp, enemyShield, weakY, type GameEvent, type State, type
 import { haulAndSentWorth } from "../sim/results";
 import { pickHeal } from "../sim/player";
 import { RARITY_CSS, SCOPE_IN } from "./models";
-import { IslandMap, islandScene, shieldedBy } from "./map";
+import { IslandMap, islandScene, lockReason } from "./map";
 import { sfx } from "./sfx";
 import { nodeRow } from "./row";
 import { compassUrgent, currentStep, huntSpot, objectiveSteps, type Objective, type Step, type Task } from "../sim/objective";
@@ -576,7 +577,7 @@ export class Hud {
         break;
       }
       case "coreShielded":
-        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">先に${esc(shieldedBy(s.nodes, e.node))}を制圧</span>`, 0, 4000);
+        this.toast(`${coreIcon(foeSide(s.nodes[e.node]), true)}${NODES[e.node].name}<span class="toast-sub">${esc(lockReason(s.nodes, e.node, s.rooting))}</span>`, 0, 4000);
         break;
       case "momentum":
         // The raid's momentum rose: that many marks, and what the next node pays.
@@ -1273,7 +1274,7 @@ export class Hud {
       const n = NODES[t.node];
       const c = foeSide(s.nodes[t.node]);
       const whoHub = rivalWhoHub(s.nodes[t.node], n.name, this.rivalNames);
-      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ 先に${esc(shieldedBy(s.nodes, t.node))}</small>`);
+      if (!capturable(s, t.node)) return tip(`${coreIcon(c, true)}${esc(n.name)} <small>▸ ${esc(lockReason(s.nodes, t.node, s.rooting))}</small>`);
       if (s.capture?.node === t.node) {
         const label = whoHub ? attackCapturing(whoHub) : `${TERM.captureCore} ${n.name}`;
         return tip(`${coreIcon(c)}${esc(label)} <b>${Math.floor((s.capture.t / FRONT.capture) * 100)}%</b>`);
@@ -1742,12 +1743,12 @@ export class Hud {
       if (wantB[k] <= 0 && k !== goal) continue;
       const uses: string[] = [];
       for (const m of MODULES) {
-        const need = nextLevel(before.hideout, m)?.items.find(([x]) => x === k)?.[1] ?? 0;
+        const need = nextLevel(plannedHideout(before), m)?.items.find(([x]) => x === k)?.[1] ?? 0;
         if (need > 0) uses.push(`${hideoutIcon()}${esc(HIDEOUT[m].name)}<b>${need}</b>`);
       }
-      if (!uses.length && stillNeeded(before.hideout)[k] > 0) uses.push(`${hideoutIcon()}<b>${stillNeeded(before.hideout)[k]}</b>`);
+      if (!uses.length && stillNeeded(plannedHideout(before))[k] > 0) uses.push(`${hideoutIcon()}<b>${stillNeeded(plannedHideout(before))[k]}</b>`);
       const fac = nextFactory(before)?.items.find(([x]) => x === k)?.[1] ?? 0;
-      if (fac) uses.push(`${factoryIcon()}工場 Lv${before.factory + 1}<b>${fac}</b>`);
+      if (fac) uses.push(`${factoryIcon()}工場 Lv${plannedFactory(before) + 1}<b>${fac}</b>`);
       else if (factoryNeeded(before)[k] > 0) uses.push(`${factoryIcon()}工場<b>${factoryNeeded(before)[k]}</b>`);
       if (!uses.length && k !== goal) continue;
       const done = wanted(after)[k] <= 0;

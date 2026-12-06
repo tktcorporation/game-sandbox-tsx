@@ -85,7 +85,7 @@ export const DEFENCE_SPOT_TABLE: Readonly<Partial<Record<string, readonly SpotRo
     { role: "gate", x: -1019, y: 8, z: 355, face: 1.57 },
     { role: "high", x: -1053, y: 27.1, z: 393, face: 0.73 },
     { role: "cover", x: -1026.9, y: 8, z: 384.4, face: 0.26 },
-    { role: "cover", x: -1044.8, y: 8, z: 353.5, face: 1.63 },
+    { role: "cover", x: -1055.1, y: 8, z: 341.4, face: 1.93 },
     { role: "back", x: -1061.2, y: 8, z: 383.1, face: 0.98 },
   ],
   radar: [

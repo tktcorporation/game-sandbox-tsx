@@ -733,6 +733,14 @@ export interface State {
   /** Who holds each node of the front (`NODES` order) this raid: as the island stood at the start, then as it changes hands. */
   nodes: NodeHold[];
   /**
+   * The milliseconds of real time each node of the player's has left to take root as the raid
+   * started (`NODES` order, docs/ringfall/rooting.md), 0 for rooted; Infinity for one taken this
+   * raid, which takes root only after it. One still taking root grows no front (`groundNodes()`).
+   * Null when the start named no `rooting` (the sim gate's raids, a sortie): every node of the
+   * player's is ground.
+   */
+  rooting: number[] | null;
+  /**
    * The core capture under way (`FRONT`): its node, the seconds of the meter filled, whether it
    * filled this tick, the waves of its siege called so far (`FRONT.siege`), the seconds before
    * the next may be tried, and the wave announced and on its way (`coming`: where its beam stands,
@@ -887,6 +895,12 @@ export interface Start {
   seen?: string;
   /** Who holds each POI (meta/island.ts); left out, every POI is held. The titan's pad is always held. */
   island?: Partial<Record<PoiId, PoiHold>>;
+  /**
+   * The nodes of the player's still taking root and the milliseconds each has left (meta/rooting.ts):
+   * they hold, but no front grows from them, nor from a node cut off from the camp by the enemy's
+   * (`groundNodes()`). Left out, every node of the player's is ground, as the sim gate's raids play.
+   */
+  rooting?: Partial<Record<NodeId, number>>;
   /** The mod kinds the profile knows; left out, `MOD_START`. */
   known?: ModKind[];
   /** No mod part anywhere in the raid (for the sim gate's check that they draw on nothing). */
@@ -1135,6 +1149,7 @@ export function newRun(seed = 1, kit: Kit = starterKit(), region: RegionId = HOM
     home: false,
     found: from || sortie ? [] : [entry.id],
     nodes,
+    rooting: start.rooting && !sortie ? NODES.map((n) => Math.max(0, start.rooting![n.id] ?? 0)) : null,
     capture: null,
     contacts: [],
     factionT: 0,
