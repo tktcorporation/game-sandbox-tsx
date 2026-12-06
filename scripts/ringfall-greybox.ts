@@ -859,11 +859,14 @@ function seen(w: World, p: P) {
   const eye = sample(w.h, p.x, p.z) + EYE;
   let vis = 0, all = 0;
   for (let r = 0; r < 48; r++) {
-    const a = (r / 48) * Math.PI * 2;
+    const a = (r / 48) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
     let maxSlope = -Infinity;
     for (let d = 6; d <= 250; d += 4) {
-      const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const x = p.x + ca * d, z = p.z + sa * d;
       if (x < X0 || z < Z0 || x >= X1 || z >= Z1) break;
+      // A thin wall crossed since the last step hides what lies past it below its top.
+      const from = d === 6 ? 0 : d - 4;
+      for (const { b, t } of thinCut(w, p.x + ca * from, p.z + sa * from, x, z, cuts)) maxSlope = Math.max(maxSlope, (b[5] - eye) / Math.max(1, from + (d - from) * t));
       const k = idx(Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL));
       const top = w.h[k];
       const slope = (top + (w.kind[k] === BLOCK ? 0 : 1) - eye) / d;
