@@ -1,7 +1,7 @@
 import { DEPOT, FACTION, FRONT, WORLD } from "../sim/config";
 import { ZIPS } from "../sim/map";
 import { zipUp } from "../sim/zips";
-import { frontNodes, NEIGHBOURS, nodeHolds, type NodeHold } from "../sim/front";
+import { CAMP_NEXT, frontNodes, groundNodes, NEIGHBOURS, nodeHolds, type NodeHold } from "../sim/front";
 import { rootClock, rootSpan, rootsLeft, type Roots } from "../meta/rooting";
 import { atRisk, battleMarks, meterOf, type Battle, type Side } from "../sim/battle";
 import { offshore } from "../sim/terrain";
@@ -79,6 +79,34 @@ export function shieldedBy(holds: readonly NodeHold[], node: number, rooting?: r
     if (take.length) return take.map((k) => NODES[k].name).join("・");
   }
   return NEIGHBOURS[node].filter((k) => holds[k] !== "own").map((k) => NODES[k].name).join("・");
+}
+
+/**
+ * What joins a node of the player's cut off from the camp back to the ground (docs/ringfall/rooting.md):
+ * across the nodes of the player's cut off with it, the one next to the ground still taking root
+ * that roots soonest and its time left, else the enemy's nodes on the front nearest them, by name.
+ */
+export function joinedBy(holds: readonly NodeHold[], node: number, rooting?: readonly number[] | null): { rooting: { node: number; left: number } } | { take: string } {
+  const ground = groundNodes(holds, rooting);
+  const cut = new Set([node]);
+  for (let ring = [node]; ring.length; ) {
+    ring = [...new Set(ring.flatMap((k) => NEIGHBOURS[k]))].filter((k) => !cut.has(k) && holds[k] === "own" && !ground[k]);
+    for (const k of ring) cut.add(k);
+  }
+  const near = [...cut].filter((k) => (rooting?.[k] ?? 0) > 0 && (CAMP_NEXT.includes(k) || NEIGHBOURS[k].some((g) => ground[g])));
+  if (near.length) {
+    const k = near.reduce((a, b) => (rooting![b] < rooting![a] ? b : a));
+    return { rooting: { node: k, left: rooting![k] } };
+  }
+  const front = frontNodes(holds, rooting);
+  const seen = new Set(cut);
+  for (let ring = [...cut]; ring.length; ) {
+    ring = [...new Set(ring.flatMap((k) => NEIGHBOURS[k]))].filter((k) => !seen.has(k) && holds[k] !== "own");
+    for (const k of ring) seen.add(k);
+    const take = ring.filter((k) => front[k]);
+    if (take.length) return { take: take.map((k) => NODES[k].name).join("・") };
+  }
+  return { take: [...new Set([...cut].flatMap((k) => NEIGHBOURS[k]))].filter((k) => holds[k] !== "own").map((k) => NODES[k].name).join("・") };
 }
 
 /**

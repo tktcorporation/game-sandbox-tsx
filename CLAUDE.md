@@ -192,7 +192,7 @@ Each POI has a depot on its road (`DEPOTS` in `map.ts`, run by `stepDepots()` in
 up switches it on for good, its use key sends the whole bag home (it survives a wipe) or, with the bag empty,
 leaves the raid there; neither works while a robot fighting the player is within `DEPOT.safe`. The profile keeps the depots on (`Profile.depots`) and the explored map (`Profile.seen`);
 `newRun(seed, kit, region, start)` may begin on the ground at a depot that a node held opens a start from
-(`departDepots()` in `meta/island.ts`: the supply depot's and the yard's, `UNLOCKS[].depart`).
+(`departDepots()` / `startNodes()` in `meta/island.ts`: every node on the player's ground, rooted and joined to the camp, and a forward base, `UNLOCKS[].depart`, next to that ground before it roots; none cut off from the camp; docs/ringfall/rooting.md).
 A start from a depot carries the same loadout as a start at a way in (`takeKit(p, loadout, from)` refuses only a depot no raid may start from, `fitsStart()`). The depots' allowance (a depot's level from the credits' worth sent through it, `Profile.depotSent` / `State.sentVia`, and the points a loadout cost of it, `loadoutCost()` / `depotAllowance()`, `DEPOT.levels` / `budget`) was **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag).
 The ways a tool opened (`ROUTES`: the mountain tunnel, the dam's gallery, the wreck's gangway; the tools `TOOLS` in the bins, `Player.tools`, `Profile.routes`, `sim/routes.ts`, the terrain's carves and the routes' boxes swapped in the collision grid) were **removed** (code deleted 2026-11-29; revive from Git history, not a feature flag): the world is the one with every route closed, without the obstacles, and never changes between raids.
 The island has a state between raids (`docs/ringfall/island-v2.md`): no raid moves the day, which is the
@@ -667,7 +667,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
 - What holding a node opens is data in `map.ts` (`POI_DEFS`, gathered as `UNLOCKS`, read through `unlocked()` in
   `meta/island.ts` and `heldUnlocks()` in `battle.ts`), and lasts while it is held: the trader's
   gear up to `shop` (`shopRarity()`, which `wares()` sells; common with no node), a start from its
-  depot (`depart`), the factory's extra squads (`squad`, `factoryMax()`), the reinforcements'
+  depot before it roots (`depart`, a forward base), the factory's extra squads (`squad`, `factoryMax()`), the reinforcements'
   landing on the compass (`scout`, the HUD's red chevron; the tracking radar opens this too), no boats on the north shore (`shore`,
   `CONQUEST.net.shore`), one more heal issued (`heal`, `issuedHeals()`), the leap's charge at the start (`ult`), a known mod part worn at the start (`mod`), more turrets (`turret`); every node opens something. The world map draws each node's plate as a shield and what it opens as
   small marks beside it (`drawShield()`, `drawUnlocks()` in `view/map.ts`); the trader's shelf

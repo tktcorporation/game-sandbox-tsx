@@ -130,6 +130,16 @@ async function main() {
     }
   }
 
+  // A depot cut off behind more than one node of the player's names what joins them back: the quarry, between them and the supply depot.
+  const cut = freeIds(newProfile(42), ["supply", "control", "assembly", "radar"]);
+  const hint = new Hub(cut, () => {}).lockHint({ kind: "depot", id: "radar" });
+  if (hint?.why !== "陣地が届いていない" || !hint.how.join().includes("採掘場")) fail(`cut-off radar's hint is ${JSON.stringify(hint)}`);
+  else console.log(`\ncut-off hint ok: ${hint.how.join().replace(/<[^>]+>/g, "")}`);
+  // With the quarry held, the control centre next to it still taking root: its name and time left.
+  const near = freeIds(cut, ["quarry"]);
+  const behind = new Hub({ ...near, roots: { control: Date.now() } }, () => {}).lockHint({ kind: "depot", id: "radar" });
+  if (!behind?.how.join().includes("管制センター")) fail(`radar behind the control centre taking root: ${JSON.stringify(behind)}`);
+
   if (errors.length) {
     console.error(`\n${errors.length} failure(s)`);
     process.exit(1);

@@ -7,7 +7,7 @@ import { jumpNodes, jumpTargets, sortieTargets, type SortieTarget } from "../met
 import { ammoIcon, armorIcon, entryIcon, coinIcon, dmgIcon, magIcon, rateIcon, checkIcon, coreIcon, factoryIcon, flagIcon, hideoutIcon, clockIcon, depotIcon, gunIcon, healIcon, issueIcon, lockIcon, pinIcon, pouchIcon, robotIcon, SIDE, stashIcon, turretIcon, upIcon } from "./icons";
 import { AMMO, AMMO_KINDS, FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS, HIDEOUT, PLATE, RARITY, VALUABLES, WEAPONS, type EnemyKind, type ModuleId, type Rarity, type ValuableKind, type WeaponKind, type AmmoKind } from "../sim/config";
 import { type Kit } from "../sim/state";
-import { CAMP, DEPOTS, ENTRIES, entryOf, HOME_REGION, NODES, POIS, UNLOCKS, poiIndex, poiRegion, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId, type StationId } from "../sim/map";
+import { CAMP, DEPOTS, ENTRIES, entryOf, HOME_REGION, NODES, nodeIndex, POIS, UNLOCKS, poiIndex, poiRegion, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId, type StationId } from "../sim/map";
 import { ammoFor, ammoShort, armed, build, buildBuying, keepParcels, buildFactory, buy, buyAmmo, buyPrice, fillAmmo, canBuild, canBuildFactory, shortPrice, factoryNeeded, nextFactory, canStartIn, emptyLoadout, FIRST_ENTRY, isStarter, issuedHeals, healCount, healRoom, kitPicks, needsOrganize, stashUsed, recallLoadout, sell, sellPrice, sellRes, startsIn, takeKit, wanted, wares, type Item, type Loadout, type Profile, type Settlement } from "../meta/profile";
 // buyPrice / canStartIn used by sourceGuide
 import { maxLevel, MODULES, nextLevel, pouchSlots, sources, stashCap, stillNeeded, type Hideout, type Source } from "../meta/hideout";
@@ -18,7 +18,7 @@ import { SignalPanel } from "./signal";
 import { LeaguePanel } from "./league";
 import { DefencePanel } from "./defence";
 import { logLine, type IslandLogEntry } from "../meta/island-sync";
-import { frontNodes, NEIGHBOURS, ownNodes } from "../sim/front";
+import { CAMP_NEXT, frontNodes, groundNodes, NEIGHBOURS, ownNodes } from "../sim/front";
 import { nodeRow } from "./row";
 import { sfx } from "./sfx";
 import { rarityText } from "./palette";
@@ -27,7 +27,8 @@ import { collect } from "../meta/income";
 import { buildClock, NEWS_KEEP, PLAN_GOAL, PHRASE, ROBOT_NAME, TERM, aiLabel, lineHtml, lostTodayLine, nextAttack, nextFront, nextFrontCapture, nextRooting, pushNews, relayOf, parcelsBackLine, shieldLine, trophyLine } from "./copy";
 import { TROPHY, clampTrophies, defenceWin, rivalTrophies, trophiesTable } from "../meta/trophies";
 import { markBest } from "../meta/trophy-road";
-import { rootClock, rootLeft, rootsLeft } from "../meta/rooting";
+import { rootClock, rootsLeft } from "../meta/rooting";
+import { joinedBy } from "./map";
 import { buildLeft, buildShare, finishBuild, plannedHideout, type Building } from "../meta/building";
 import { guardOn, OUTER_GUARD, shieldRemainingMs } from "../meta/outer-guard";
 
@@ -337,7 +338,7 @@ export interface LockHint {
   how: string[];
 }
 
-/** The nodes of a region whose depot, once the node is held and the depot switched on, opens a start there (`UNLOCKS[].depart`). */
+/** The forward bases of a region (`UNLOCKS[].depart`): held next to the player's ground, each opens a start from its depot while it still takes root. */
 const departNodesIn = (region: RegionId): PoiId[] => regionOf(region).pois.filter((p) => p in UNLOCKS && UNLOCKS[p as keyof typeof UNLOCKS].depart);
 
 /**
@@ -954,8 +955,8 @@ export class Hub {
     const p = this.profile;
     const may = departDepots(p);
     const ways: StartPoint[] = ENTRIES.map((e) => ({ kind: "entry", id: e.id, name: e.name, x: e.x, z: e.z, region: e.region, open: p.entries.includes(e.id) && canStartIn(p, e.region), on: !this.from && this.region === e.region && this.entry === e.id }));
-    // Only depots a held node could open a start from: one that never opens one is no start to show.
-    const depots: StartPoint[] = DEPOTS.filter((d) => p.depots.includes(d.poi) && departNodesIn(poiRegion(d.poi).id).includes(d.poi)).map((d) => {
+    // Only the nodes' depots: a node held on the ground opens a start from its own (`startNodes()`); an outpost's never does.
+    const depots: StartPoint[] = DEPOTS.filter((d) => p.depots.includes(d.poi) && d.poi in UNLOCKS).map((d) => {
       return { kind: "depot", id: d.poi, name: POIS[poiIndex(d.poi)].name, x: d.x, z: d.z, region: poiRegion(d.poi).id, open: may.includes(d.poi), on: this.from === d.poi };
     });
     return [...ways, ...depots];
@@ -986,9 +987,19 @@ export class Hub {
     const d = at.id as PoiId;
     if (departDepots(p).includes(d)) return null;
     const node = POIS[poiIndex(d)].name;
-    // Held, but still taking root (docs/ringfall/rooting.md): its time left.
-    const left = p.poiState[d]?.state === "own" ? rootLeft(p, d as NodeId, Date.now()) : 0;
-    if (left > 0) return { name: relayOf(node), why: `根づくまで ${rootClock(left)}`, how: [`<span class="how">${coreIcon(SIDE.own)}${esc(node)}${ARROW}${clockIcon()}${rootClock(left)}</span>`] };
+    if (p.poiState[d]?.state === "own") {
+      const i = nodeIndex(d);
+      const holds = islandHolds(p);
+      const rooting = rootsLeft(p, Date.now());
+      const ground = groundNodes(holds, rooting);
+      // Held next to the ground, but still taking root (docs/ringfall/rooting.md): its time left.
+      const left = rooting[i];
+      if (left > 0 && (CAMP_NEXT.includes(i) || NEIGHBOURS[i].some((k) => ground[k]))) return { name: relayOf(node), why: `根づくまで ${rootClock(left)}`, how: [`<span class="how">${coreIcon(SIDE.own)}${esc(node)}${ARROW}${clockIcon()}${rootClock(left)}</span>`] };
+      // Cut off from the camp: the node taking root next to it, else what to take to join it.
+      const j = joinedBy(holds, i, rooting);
+      const how = "rooting" in j ? `${coreIcon(SIDE.own)}${esc(NODES[j.rooting.node].name)}${ARROW}${clockIcon()}${rootClock(j.rooting.left)}` : `${coreIcon(SIDE.enemy)}${esc(j.take)}${ARROW}${coreIcon(SIDE.own)}`;
+      return { name: relayOf(node), why: "陣地が届いていない", how: [`<span class="how">${how}</span>`] };
+    }
     return { name: relayOf(node), why: "未制圧", how: [`<span class="how">${coreIcon(SIDE.enemy)}${esc(node)}${ARROW}${coreIcon(SIDE.own)}</span>`] };
   }
 
