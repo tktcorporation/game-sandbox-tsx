@@ -1,4 +1,5 @@
 import { BAG, HIDEOUT, MODS, VALUABLES, type ModKind, type ValuableKind } from "../sim/config";
+import { plannedFactory, plannedHideout } from "../meta/building";
 import { rarityText, UI } from "./palette";
 import { POIS } from "../sim/map";
 import type { State } from "../sim/state";
@@ -43,12 +44,12 @@ function valuableUses(p: Profile, k: ValuableKind): string {
   const done = wanted(p)[k] <= 0;
   const tick = done ? checkIcon() : "";
   const cls = done ? "done" : "";
-  const soon = MODULES.map((m) => [m, nextLevel(p.hideout, m)?.items.find(([x]) => x === k)?.[1] ?? 0] as const).filter(([, n]) => n > 0);
+  const soon = MODULES.map((m) => [m, nextLevel(plannedHideout(p), m)?.items.find(([x]) => x === k)?.[1] ?? 0] as const).filter(([, n]) => n > 0);
   for (const [m, n] of soon) out.push(chip(`${hideoutIcon()}${esc(HIDEOUT[m].name)}<b>${n}</b>${tick}`, cls));
-  const later = stillNeeded(p.hideout)[k];
+  const later = stillNeeded(plannedHideout(p))[k];
   if (!soon.length && later > 0) out.push(chip(`${hideoutIcon()}<b>${later}</b>${tick}`, cls));
   const next = nextFactory(p)?.items.find(([x]) => x === k)?.[1] ?? 0;
-  if (next) out.push(chip(`${factoryIcon()}Lv${p.factory + 1}<b>${next}</b>${tick}`, cls));
+  if (next) out.push(chip(`${factoryIcon()}Lv${plannedFactory(p) + 1}<b>${next}</b>${tick}`, cls));
   else if (factoryNeeded(p)[k] > 0) out.push(chip(`${factoryIcon()}<b>${factoryNeeded(p)[k]}</b>${tick}`, cls));
   return out.join("");
 }
