@@ -869,8 +869,10 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
             fronts.push(r);
             const door = ax === 0 ? (side > 0 ? 0 : 1) : side > 0 ? 2 : 3;
             const st = 2 + Math.floor(rnd() * 3);
-            const top = k.shell(cx, cz, f - 0.4, D, st, door);
-            if (rnd() < 0.3) k.gable(cx, cz, f - 0.4, D, top);
+            // Width along x and depth along z: a cross-street front runs along z.
+            const [w, d] = ax === 0 ? [f - 0.4, D] : [D, f - 0.4];
+            const top = k.shell(cx, cz, w, d, st, door);
+            if (rnd() < 0.3) k.gable(cx, cz, w, d, top);
             // An awning over the shop door on the street.
             const y = k.g(cx, cz);
             if (rnd() < 0.5) {
