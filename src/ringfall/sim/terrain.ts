@@ -552,6 +552,10 @@ const ROADS: Open[] = [
   { name: "採掘場の運搬路", line: inPoi("quarry", [[50, -92], [75, -70], [68, -60]]), half: 5, level: [LEVEL.shore, LEVEL.quarryTop, LEVEL.quarryTop], atPoints: true, walled: true, ground: "quarry" },
   { name: "中段への坂", line: inPoi("quarry", [[40, 63], [-40, 63], [-40, 50]]), half: 5, level: [LEVEL.quarryTop, LEVEL.quarryMid, LEVEL.quarryMid], atPoints: true, walled: true, ground: "quarry" },
   { name: "底への坂", line: inPoi("quarry", [[20, -25], [-50, -25], [-45, 0]]), half: 5, level: [LEVEL.quarryMid, LEVEL.pit, LEVEL.pit], atPoints: true, walled: true, ground: "quarry" },
+  // A second haul road from the south, through the broken ring girders' gap, down onto the top
+  // terrace's south-east corner, so the station and the supply depot reach the pit without walking
+  // round to the rim yard (Apex's The Pit has three ways out; a real pit keeps more than one).
+  { name: "採掘場の南の運搬路", line: inPoi("quarry", [[29.5, 155], [29.5, 112], [44, 72]]), half: 5, level: [3.5, 2, LEVEL.quarryTop], atPoints: true, walled: true, ground: "quarry" },
   { name: "採掘場の坑道", line: inPoi("quarry", [[-118, 25], [-68, 20], [-60, 20]]), half: 4, level: [LEVEL.quarryTop, LEVEL.pit, LEVEL.pit], atPoints: true, walled: true, ground: "quarry" },
   // Up the mesa: a road climbing the scree at its south foot, then a ledge cut into its south face
   // that turns onto the top at its south-west corner.
@@ -958,6 +962,16 @@ export const LANDFORMS: readonly Landform[] = [
   // yard and the open plateau, so its edges are fought from behind them and not across bare ground.
   { name: "燃料基地の西の土手", line: inPoi("fuel", [[-138, -46], [-142, 24]]), half: 12, flat: 2.5, rise: 4 },
   { name: "燃料基地の南の土手", line: inPoi("fuel", [[-40, 124], [40, 118]]), half: 12, flat: 2.5, rise: 4 },
+  // The reservoir's dune coast, inland of the supply depot: dunes laid across the ways out of the
+  // works to the quarry and the relay, so each is walked in short stretches between them.
+  { name: "北西の砂丘1", line: [[-113, 369], [-77, 321]], half: 16, flat: 3, rise: 6 },
+  { name: "北西の砂丘2", line: [[-178, 335], [-145, 290]], half: 16, flat: 3, rise: 6 },
+  { name: "北東の砂丘1", line: [[40, 250], [70, 305]], half: 16, flat: 3, rise: 6 },
+  { name: "北東の砂丘2", line: [[150, 262], [180, 310]], half: 16, flat: 3, rise: 6 },
+  // The quarry's spoil, tipped west of the pit toward the canyon: two heaps across the open ground
+  // the walks from the quarry to the control centre and from the station to the fuel depot cross.
+  { name: "採掘場の西のずり山1", line: [[-418, 12], [-390, -35]], half: 20, flat: 5, rise: 7 },
+  { name: "採掘場の西のずり山2", line: [[-462, 170], [-432, 135]], half: 18, flat: 5, rise: 6 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
