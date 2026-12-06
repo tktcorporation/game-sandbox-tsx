@@ -10,6 +10,7 @@
 import { BAG, HIDEOUT, VALUABLES, type ModuleId, type ValuableKind } from "../src/ringfall/sim/config";
 import { ENTRIES, REGIONS, type RegionId } from "../src/ringfall/sim/map";
 import type { State } from "../src/ringfall/sim/state";
+import { plannedHideout } from "../src/ringfall/meta/building";
 import { hideoutDone, MODULES, maxLevel, nextLevel, pouchSlots, stashCap } from "../src/ringfall/meta/hideout";
 import { build, buy, canBuild, hideoutWanted as wanted, newProfile, bestFitValuables, sell, sellRes, settle, shortfall, stashUsed, type Profile } from "../src/ringfall/meta/profile";
 
@@ -59,24 +60,29 @@ function pickRegion(p: Profile, pool: Partial<Record<RegionId, RaidRecord[]>>): 
   return best;
 }
 
+/**
+ * The clock between raids: a level takes its time (docs/ringfall/build-time.md), and the pacing plays
+ * four raids a day, one every six hours, so a build started after a raid stands that many hours on.
+ */
+export const RAID_GAP = 6 * 3_600_000;
+
 /** What a level costs, counting its items at their selling price. */
 const cost = (p: Profile, m: ModuleId) => {
-  const l = nextLevel(p.hideout, m)!;
+  const l = nextLevel(plannedHideout(p), m)!;
   return l.cash + l.items.reduce((n, [k, c]) => n + VALUABLES[k].value * c, 0);
 };
 
 /** The greedy spending after each raid. */
-function spend(p: Profile): Profile {
-  for (let built = true; built; ) {
-    built = false;
+function spend(p: Profile, now: number): Profile {
+  // One builds at a time: a level is started only while nothing is building.
+  if (!p.building) {
     const open = MODULES.filter((m) => nextLevel(p.hideout, m)).sort((a, b) => cost(p, a) - cost(p, b));
     for (const m of open) {
       const short = shortfall(p, m)!;
       let q: Profile | null = p;
       for (const [k, have, n] of short.items) for (let c = have; c < n && q; c++) q = buy(q, { t: "valuable", kind: k });
       if (q && canBuild(q, m)) {
-        p = build(q, m)!;
-        built = true;
+        p = build(q, m, now)!;
         break;
       }
     }
@@ -100,7 +106,8 @@ export function playthrough(pool: Partial<Record<RegionId, RaidRecord[]>>, seed:
   for (let raid = 1; raid <= CAP && !hideoutDone(p.hideout); raid++) {
     const raids = pool[pickRegion(p, pool)]!;
     const r = raids[Math.floor(draw() * raids.length)];
-    p = spend(settle(p, r as unknown as State).profile);
+    const now = raid * RAID_GAP;
+    p = spend(settle(p, r as unknown as State, undefined, now).profile, now);
     for (const m of MODULES) for (let l = 1; l <= p.hideout[m]; l++) reached[`${m}${l}`] ??= raid;
     if (hideoutDone(p.hideout)) reached.all = raid;
   }

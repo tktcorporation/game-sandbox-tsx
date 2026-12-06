@@ -1678,7 +1678,7 @@ export class World {
     });
     // --- the front's cores: red while the enemy holds the node, green another player's, blue the player's (with a flag
     // up); a node off the front wears the enemy's shield. Lit from far off, past the things' range.
-    const front = frontNodes(s.nodes);
+    const front = frontNodes(s.nodes, s.rooting);
     const risk = s.phase === "play" ? atRisk(s) : [];
     this.cores.forEach((v, i) => {
       const h = s.nodes[i];

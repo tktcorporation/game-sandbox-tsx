@@ -37,11 +37,36 @@ export const NEIGHBOURS: number[][] = NODES.map((_, i) =>
 /** The nodes linked to the camp, which is the player's from the start. */
 export const CAMP_NEXT: number[] = FRONT_LINKS.filter(([a]) => a === "camp").map(([, b]) => nodeIndex(b));
 
-/** Whether node `i` touches the player's ground: the camp, or an own node. */
-const touchesPlayer = (holds: readonly NodeHold[], i: number) => CAMP_NEXT.includes(i) || NEIGHBOURS[i].some((k) => holds[k] === "own");
+/**
+ * The player's ground among the nodes: those the front grows from. With no `rooting` (the sim
+ * gate's raids, a raid with no island), every node of the player's. With it (a real profile's
+ * island, docs/ringfall/rooting.md), only the nodes of the player's that have taken root
+ * (`rooting[i]` 0, the milliseconds left) and are joined to the camp by such nodes: a node taken this raid, or
+ * one cut off from the camp (a shore held from the island's start, past the enemy's), holds
+ * but grows no front.
+ */
+export function groundNodes(holds: readonly NodeHold[], rooting?: readonly number[] | null): boolean[] {
+  if (!rooting) return holds.map((h) => h === "own");
+  const ground = NODES.map(() => false);
+  const rooted = (i: number) => holds[i] === "own" && !(rooting[i] > 0);
+  const queue = CAMP_NEXT.filter(rooted);
+  for (const i of queue) ground[i] = true;
+  while (queue.length) {
+    const i = queue.pop()!;
+    for (const k of NEIGHBOURS[i])
+      if (!ground[k] && rooted(k)) {
+        ground[k] = true;
+        queue.push(k);
+      }
+  }
+  return ground;
+}
 
-/** The nodes on the front: not the player's, and next to the player's ground. Only these can be taken. */
-export const frontNodes = (holds: readonly NodeHold[]): boolean[] => NODES.map((_, i) => holds[i] !== "own" && touchesPlayer(holds, i));
+/** The nodes on the front: not the player's, and next to the player's ground (the camp, or `groundNodes()`). Only these can be taken. */
+export function frontNodes(holds: readonly NodeHold[], rooting?: readonly number[] | null): boolean[] {
+  const ground = groundNodes(holds, rooting);
+  return NODES.map((_, i) => holds[i] !== "own" && (CAMP_NEXT.includes(i) || NEIGHBOURS[i].some((k) => ground[k])));
+}
 
 /** Each node's standing, from the POIs'. */
 export const nodeHolds = (poi: (id: PoiId) => PoiHold): NodeHold[] => NODES.map((n) => poi(n.id));
@@ -115,7 +140,7 @@ export function coreInReach(s: State): number {
 }
 
 /** Whether node `i` can be taken in the raid as it stands: on the front, and not the player's already. */
-export const capturable = (s: Pick<State, "nodes"> & { sortie?: State["sortie"] }, i: number) => (s.sortie ? s.sortie.node === i : frontNodes(s.nodes)[i]);
+export const capturable = (s: Pick<State, "nodes"> & { rooting?: State["rooting"]; sortie?: State["sortie"] }, i: number) => (s.sortie ? s.sortie.node === i : frontNodes(s.nodes, s.rooting)[i]);
 
 /**
  * The use key at core `i`: a core off the front is shielded by the enemy and refuses; one on it
@@ -267,6 +292,8 @@ function landWave(s: State, i: number) {
 export function takeNode(s: State, i: number) {
   const n = NODES[i];
   s.nodes[i] = "own";
+  // Taken this raid, it takes root only after the raid (docs/ringfall/rooting.md): no front grows from it yet.
+  if (s.rooting) s.rooting[i] = Infinity;
   s.capture = null;
   s.stats.captured.push(n.id);
   // A second node and on in one raid: the enemy's clocks run down faster (`MOMENTUM`).

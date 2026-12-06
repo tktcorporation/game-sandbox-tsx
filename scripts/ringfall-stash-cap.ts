@@ -5,6 +5,7 @@
  *
  *   npx tsx scripts/ringfall-stash-cap.ts
  */
+import { finishBuild } from "../src/ringfall/meta/building";
 import { HIDEOUT, HIDEOUT_EFFECT, META, VALUABLES, type ValuableKind } from "../src/ringfall/sim/config";
 import { stashCap } from "../src/ringfall/meta/hideout";
 import { addRes, build, newProfile, type Profile } from "../src/ringfall/meta/profile";
@@ -31,7 +32,8 @@ let p = { ...newProfile(), cash: 50_000 };
 for (let lv = 0; lv < HIDEOUT.storage.levels.length; lv++) {
   const need = HIDEOUT.storage.levels[lv]!;
   p = give(p, need.items);
-  const next = build(p, "storage");
+  const started = build(p, "storage");
+  const next = started && finishBuild(started, Infinity);
   if (!next || next.hideout.storage !== lv + 1) {
     console.error(`build failed at Lv${lv + 1}`);
     process.exit(1);
