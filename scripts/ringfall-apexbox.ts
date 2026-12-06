@@ -1254,6 +1254,41 @@ function boxGrid(boxes: B[]) {
       }
       return false;
     },
+    /**
+     * Whether the level segment at height y from (ax, az) to (bx, bz) passes through a box (trees
+     * aside, unless asked): a slab test against the boxes of the cells at its ends, so a wall
+     * thinner than the steps a ray takes still stops it. Segments are short (a few metres).
+     */
+    cut(ax: number, az: number, bx: number, bz: number, y: number, trees = false) {
+      const dx = bx - ax,
+        dz = bz - az;
+      const seen = new Set<number>();
+      for (const [cx, cz] of [[ax, az], [bx, bz], [ax, bz], [bx, az]] as const) {
+        const i = Math.floor((cx - X0) / S),
+          j = Math.floor((cz - Z0) / S);
+        if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
+        for (const n of cells[j * cols + i]) {
+          if (seen.has(n)) continue;
+          seen.add(n);
+          const b = boxes[n];
+          if ((!trees && b[6] === 1) || !(y > b[4] && y < b[5])) continue;
+          let t0 = 0,
+            t1 = 1;
+          for (const [a, d, lo, hi] of [[ax, dx, b[0], b[2]], [az, dz, b[1], b[3]]] as const) {
+            if (Math.abs(d) < 1e-9) {
+              if (a <= lo || a >= hi) t0 = 2;
+              continue;
+            }
+            const u = (lo - a) / d,
+              v = (hi - a) / d;
+            t0 = Math.max(t0, Math.min(u, v));
+            t1 = Math.min(t1, Math.max(u, v));
+          }
+          if (t0 < t1) return true;
+        }
+      }
+      return false;
+    },
   };
 }
 
@@ -1370,7 +1405,7 @@ function sight(p: Place, at: Float32Array, floor: number) {
           const px = x + ux * t,
             pz = z + uz * t;
           if (px < X0 || px > X0 + W || pz < Z0 || pz > Z0 + D) break;
-          if (g(px, pz) > eye || grid.solid(px, eye, pz, true)) break;
+          if (g(px, pz) > eye || grid.cut(px - ux * 2, pz - uz * 2, px, pz, eye, true)) break;
         }
         (at[k] > floor + 12 ? high : low).push(t);
       }
