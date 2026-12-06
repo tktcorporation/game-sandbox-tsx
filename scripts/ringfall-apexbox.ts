@@ -29,7 +29,10 @@ const X0 = -480,
 const NX = W / C + 1,
   NZ = D / C + 1;
 
-/** A box: x0, z0, x1, z1, y0, y1, and what it is (0 built, 1 tree, 2 rock, 3 the landmark, 4 crate or container, 5 steel). */
+/**
+ * A box: x0, z0, x1, z1, y0, y1, and what it is (0 built, 1 tree, 2 rock, 3 the landmark, 4 crate or
+ * container, 5 steel, 6 a wall with windows, 7 ribbed cladding, 8 the ring's skin, 9 a roof).
+ */
 type B = [number, number, number, number, number, number, number];
 /** What the ground is painted: 0 bare, 1 road, 2 water, 3 grass, 4 concrete, 5 rock. */
 interface Place {
@@ -39,8 +42,13 @@ interface Place {
   h: Float32Array;
   paint: Uint8Array;
   boxes: B[];
+  /** Walkable tops off the ground, and the ways up that are not slopes (none known for ours). */
+  decks: Deck[];
+  links: Link[];
+  /** Where the walk is measured from: a point on the floor everyone gets to. */
+  start: P2;
   /** Where the eye-level views stand and look: in the place, on the way between, on high ground. */
-  spots: Record<"yard" | "way" | "high", { from: P2; to: P2 }>;
+  spots: Record<"yard" | "way" | "high", { from: P2; to: P2; deck?: boolean }>;
 }
 
 // ---- noise and shapes --------------------------------------------------------------------------
@@ -150,6 +158,14 @@ const ROAD: P2[] = [
   [380, -230],
   [480, -260],
 ];
+/** The town's second street, crossing the road at the square: the X that all its lanes lead to. */
+const CROSS: P2[] = [
+  [140, -230],
+  [185, -160],
+  [225, -105],
+  [252, -50],
+  [265, 25],
+];
 /** A dry creek across the valley floor. */
 const CREEK: P2[] = [
   [-480, 110],
@@ -162,21 +178,36 @@ const CREEK: P2[] = [
   [320, 330],
   [480, 310],
 ];
-/** The chasm through the middle mesa, crossed by a bridge. */
+/**
+ * The slot through the middle mesa: a crack its own width, walked from the north valley to the
+ * centre under the bridge and the rock roof, the third way across the middle (Reece on World's
+ * Edge: no one choke at the centre).
+ */
 const CHASM: P2[] = [
+  [-165, -268],
   [-150, -250],
   [-90, -175],
   [-40, -120],
   [10, -60],
+  [30, -32],
 ];
 /** Ramps onto the rock: points with the height of the ramp there. */
 const RAMPS: { pts: [number, number, number][]; w: number }[] = [
-  // From the canyon road up the middle mesa's east face to its top.
-  { pts: [[55, 15, 4], [20, -20, 16], [-20, -50, 30], [-55, -70, 40]], w: 5 },
+  // From the slot's mouth up onto the middle block's north-east tip.
+  { pts: [[40, -22, FLOOR], [18, -5, 14], [-2, 8, 26], [-22, 18, 37]], w: 5 },
   // From the works up the west massif's south foot onto its first tier.
-  { pts: [[-300, 150, 0], [-330, 110, 14], [-355, 70, 28], [-370, 30, 44]], w: 6 },
+  { pts: [[-300, 150, 0], [-330, 110, 18], [-355, 70, 35], [-370, 30, 50.5], [-380, 14, 57.5]], w: 6 },
   // From the town up onto the east pillars' shelf.
   { pts: [[285, -60, BASIN], [320, -20, 22], [345, 20, 30]], w: 5 },
+  // The cross street's south end: down from the town's edge to the valley floor.
+  { pts: [[265, 25, BASIN], [272, 60, 7], [276, 95, FLOOR]], w: 7 },
+  // A rock step from the west massif's tier down onto the middle mesa: the high way's first leg.
+  { pts: [[-232, -40, 54], [-205, -48, 48], [-180, -55, 42]], w: 5 },
+  // From the town's north-west corner up the middle mesa's east lobe, the town's own perch.
+  { pts: [[118, -150, BASIN], [92, -138, 26], [68, -122, 40], [50, -108, 56]], w: 5 },
+  // Onto the middle mesa's upper tier, one on each side of the slot: the summit the high way fights over.
+  { pts: [[-150, -92, 45], [-125, -108, 50], [-104, -120, 55]], w: 4 },
+  { pts: [[12, -120, 44], [-6, -142, 50], [-26, -158, 56.5]], w: 4 },
 ];
 
 const MASSES: Mass[] = [
@@ -199,6 +230,15 @@ const MASSES: Mass[] = [
   { x: 395, z: -60, rx: 22, rz: 26, rot: 0.3, seed: 11, tiers: [[60, 0], [72, 8]], jag: 0.25 },
   { x: 440, z: 150, rx: 40, rz: 34, rot: 0.9, seed: 12, tiers: [[38, 0], [50, 12]], jag: 0.25 },
   { x: 330, z: 190, rx: 30, rz: 24, rot: 0.4, seed: 13, tiers: [[30, 0], [40, 9]], jag: 0.25 },
+  // The middle block: rock across from the south-east mesa, so the road goes through a canyon here,
+  // with the slot and the south valley as the other ways and the arch over it as the high one.
+  { x: -10, z: 25, rx: 70, rz: 40, rot: -1.0, seed: 17, tiers: [[36, 0], [44, 22]] },
+  // Fins on the valley floor: narrow rock that cuts the open ground into rooms.
+  { x: -40, z: 220, rx: 30, rz: 7, rot: 0.5, seed: 18, tiers: [[12, 0]], jag: 0.35 },
+  { x: 150, z: 240, rx: 34, rz: 8, rot: -0.2, seed: 19, tiers: [[14, 0]], jag: 0.35 },
+  { x: -300, z: 330, rx: 26, rz: 7, rot: 1.2, seed: 20, tiers: [[10, 0]], jag: 0.35 },
+  { x: 60, z: 300, rx: 22, rz: 6, rot: 0.3, seed: 21, tiers: [[9, 0]], jag: 0.35 },
+  { x: -170, z: -20, rx: 24, rz: 7, rot: 1.4, seed: 22, tiers: [[11, 0]], jag: 0.35 },
   // Rock knuckles on the valley floor, cover on the way between.
   { x: -130, z: 60, rx: 34, rz: 22, rot: 0.8, seed: 14, tiers: [[14, 0], [20, 8]], jag: 0.3 },
   { x: 250, z: 230, rx: 40, rz: 26, rot: -0.3, seed: 15, tiers: [[18, 0], [24, 10]], jag: 0.3 },
@@ -210,7 +250,9 @@ function floorAt(x: number, z: number, road = Infinity) {
   // long ramp; then a little roll over all of it.
   const db = Math.hypot((x - B_.x) / 1.15, z - B_.z);
   const soft = sstep(8, 40, road);
-  let f = FLOOR + BASIN * (1 - sstep(170 - 60 * (1 - soft), 176, db));
+  // The edge bays in and out, so it reads as rock worn back, not a ring.
+  const bay = 26 * fbm(x, z, 55, 91);
+  let f = FLOOR + BASIN * (1 - sstep(170 - 60 * (1 - soft) + bay, 176 + bay, db));
   f += 1.4 * fbm(x, z, 70, 40);
   // The pads the places stand on are flat.
   const pa = Math.max(Math.abs(x - A.x) / 115, Math.abs(z - A.z) / 85);
@@ -261,7 +303,10 @@ function apexGround() {
       }
       // The chasm: a crack down to well under the floor, only where there is rock.
       const ch = along(x, z, CHASM);
-      if (y > f + 10 && ch.d < 7 + 3 * fbm(x, z, 9, 77)) y = f - 22;
+      if (y > f + 10 && ch.d < 6 + 3 * fbm(x, z, 9, 77)) {
+        y = f - 3 * sstep(0.04, 0.2, ch.s) * (1 - sstep(0.85, 0.97, ch.s));
+        p = 0;
+      }
       // Ramps cut into the rock or built out from it.
       for (const r of RAMPS) {
         const q = along(x, z, r.pts.map(([a, b]) => [a, b] as P2));
@@ -293,6 +338,7 @@ function apexGround() {
         y = f;
         p = 1;
       }
+      if (Math.abs(y - BASIN) < 1.5 && along(x, z, CROSS).d < 4.5) p = 1;
       if (p === 0) {
         // Grass on the higher ground and in patches below.
         const g = fbm(x, z, 40, 60);
@@ -304,9 +350,16 @@ function apexGround() {
   return { h, paint };
 }
 
+/** A walkable top off the ground (x0, z0, x1, z1, y): a bridge's deck, the arch's back, a roof. */
+type Deck = [number, number, number, number, number];
+/** A way up that is not a slope: stairs, a ladder, a zipline (x, z, y from, x, z, y to). */
+type Link = [number, number, number, number, number, number];
+
 /** Builds boxes on the ground, each from the lowest ground under it. */
 class Kit {
   boxes: B[] = [];
+  decks: Deck[] = [];
+  links: Link[] = [];
   constructor(
     readonly h: Float32Array,
     readonly paint: Uint8Array,
@@ -349,8 +402,8 @@ class Kit {
       if (c0 > s + 1) {
         const m0 = s,
           m1 = c0;
-        const cx = a[0] + ux * (m0 + m1) / 2,
-          cz = a[1] + uz * (m0 + m1) / 2;
+        const cx = a[0] + (ux * (m0 + m1)) / 2,
+          cz = a[1] + (uz * (m0 + m1)) / 2;
         const w = Math.abs(ux) > 0.5 ? m1 - m0 : 0.6,
           d = Math.abs(ux) > 0.5 ? 0.6 : m1 - m0;
         const y0 = this.base(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
@@ -359,8 +412,8 @@ class Kit {
       s = c1;
     }
   }
-  /** A walkway between two roofs. */
-  span(a: [number, number, number], b: [number, number, number], width = 2.4, what = 5) {
+  /** A walkway (or a pipe, with walk false) between two points, in steps of about 4 m. */
+  span(a: [number, number, number], b: [number, number, number], width = 2.4, what = 5, walk = true, thick = 0.5) {
     const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4));
     for (let n = 0; n < steps; n++) {
       const t0 = n / steps,
@@ -369,13 +422,14 @@ class Kit {
         x1 = a[0] + (b[0] - a[0]) * t1;
       const z0 = a[2] + (b[2] - a[2]) * t0,
         z1 = a[2] + (b[2] - a[2]) * t1;
-      const y = a[1] + (b[1] - a[1]) * (t0 + t1) / 2;
-      this.boxes.push([Math.min(x0, x1) - width / 2, Math.min(z0, z1) - width / 2, Math.max(x0, x1) + width / 2, Math.max(z0, z1) + width / 2, y - 0.5, y, what]);
+      const y = a[1] + ((b[1] - a[1]) * (t0 + t1)) / 2;
+      const bx: B = [Math.min(x0, x1) - width / 2, Math.min(z0, z1) - width / 2, Math.max(x0, x1) + width / 2, Math.max(z0, z1) + width / 2, y - thick, y, what];
+      this.boxes.push(bx);
+      if (walk) this.decks.push([bx[0], bx[1], bx[2], bx[3], y]);
     }
   }
   /** A round tank as stacked boxes. */
-  tank(cx: number, cz: number, r: number, ht: number, what = 0) {
-    const y0 = this.base(cx - r, cz - r, cx + r, cz + r);
+  tank(cx: number, cz: number, r: number, ht: number, what = 0, y0 = this.base(cx - r, cz - r, cx + r, cz + r)) {
     for (let n = 0; n < 5; n++) {
       const a = (n / 5) * (Math.PI / 2);
       const w = 2 * r * Math.cos(a),
@@ -383,23 +437,205 @@ class Kit {
       this.box(cx, cz, Math.max(w, d), Math.min(w, d) || 2 * r * 0.38, y0, y0 + ht, what);
       this.box(cx, cz, Math.min(w, d) || 2 * r * 0.38, Math.max(w, d), y0, y0 + ht, what);
     }
+    return y0 + ht;
   }
-  /** An open steel tower with a platform on top. */
+  /** An open steel tower with a stair inside and a platform on top. */
   tower(cx: number, cz: number, w: number, ht: number, what = 5) {
     const y0 = this.base(cx - w / 2, cz - w / 2, cx + w / 2, cz + w / 2);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) this.box(cx + (sx * w) / 2, cz + (sz * w) / 2, 0.8, 0.8, y0, y0 + ht, what);
     for (let y = y0 + 8; y < y0 + ht; y += 8) this.box(cx, cz, w + 0.8, w + 0.8, y - 0.3, y, what);
+    // Flights zig-zagging up between the landings.
+    for (let y = y0; y < y0 + ht; y += 4) {
+      const flip = Math.round((y - y0) / 4) % 2 ? 1 : -1;
+      this.box(cx, cz + (flip * w) / 4, w * 0.8, 1.2, y + 1.6, y + 2.0, what);
+    }
     this.box(cx, cz, w + 3, w + 3, y0 + ht, y0 + ht + 0.6, what);
-    this.box(cx, cz, w * 0.6, w * 0.6, y0 + ht + 0.6, y0 + ht + 3.4, 0);
+    // A rail round the platform, waist high, open on one side.
+    this.box(cx, cz - (w + 3) / 2, w + 3, 0.3, y0 + ht + 0.6, y0 + ht + 1.6, what);
+    this.box(cx - (w + 3) / 2, cz, 0.3, w + 3, y0 + ht + 0.6, y0 + ht + 1.6, what);
+    this.box(cx + (w + 3) / 2, cz, 0.3, w + 3, y0 + ht + 0.6, y0 + ht + 1.6, what);
+    this.decks.push([cx - (w + 3) / 2, cz - (w + 3) / 2, cx + (w + 3) / 2, cz + (w + 3) / 2, y0 + ht + 0.6]);
+    this.links.push([cx, cz + w, y0, cx, cz, y0 + ht + 0.6]);
     return y0 + ht + 0.6;
+  }
+  /** A low wall round a roof, open in the middle of one side. */
+  parapet(cx: number, cz: number, w: number, d: number, y: number, ht = 1.1) {
+    this.box(cx, cz - d / 2 + 0.15, w, 0.3, y, y + ht);
+    this.box(cx - w / 2 + 0.15, cz, 0.3, d, y, y + ht);
+    this.box(cx + w / 2 - 0.15, cz, 0.3, d, y, y + ht);
+    this.box(cx - w / 4 - 0.6, cz + d / 2 - 0.15, w / 2 - 1.2, 0.3, y, y + ht);
+    this.box(cx + w / 4 + 0.6, cz + d / 2 - 0.15, w / 2 - 1.2, 0.3, y, y + ht);
+  }
+  /** A pitched roof in steps along the short side. */
+  gable(cx: number, cz: number, w: number, d: number, y: number) {
+    const alongX = w >= d;
+    const span = alongX ? d : w;
+    for (let n = 0; n < 5; n++) {
+      const s = span * (1 - n / 5) + 0.6;
+      this.box(cx, cz, alongX ? w + 0.6 : s, alongX ? s : d + 0.6, y + n * 0.65, y + (n + 1) * 0.65, 9);
+    }
+  }
+  /** A slab with a stairwell left open by the west wall. */
+  slab(x0: number, z0: number, x1: number, z1: number, y: number, what = 0) {
+    const cz = (z0 + z1) / 2;
+    this.boxes.push([x0 + 2.2, z0, x1, z1, y - 0.3, y + 0.2, what]);
+    this.boxes.push([x0, z0, x0 + 2.2, cz - 2.6, y - 0.3, y + 0.2, what]);
+    this.boxes.push([x0, cz + 2.6, x0 + 2.2, z1, y - 0.3, y + 0.2, what]);
+  }
+  /**
+   * A building to go into: walls with windows on every storey and a door, floors, and a stair by the
+   * west wall up to a roof behind a parapet.
+   */
+  shell(cx: number, cz: number, w: number, d: number, storeys: number, door = 1, what = 0) {
+    const y0 = this.base(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
+    const x0 = cx - w / 2,
+      x1 = cx + w / 2,
+      z0 = cz - d / 2,
+      z1 = cz + d / 2;
+    this.box(cx, cz, w, d, y0 - 1, y0 + 0.2, what);
+    for (let s = 0; s < storeys; s++) {
+      const y = y0 + s * 4;
+      if (s > 0) this.slab(x0, z0, x1, z1, y, what);
+      // A wall's run: a band under the windows, one over them, piers between; the door on the ground.
+      const run = (side: number) => {
+        const alongX = side < 2;
+        const len = alongX ? w : d;
+        const at = side === 0 ? z0 : side === 1 ? z1 : side === 2 ? x0 : x1;
+        const n = Math.max(1, Math.floor(len / 4));
+        const holes: [number, number, number][] = [];
+        for (let q = 0; q < n; q++) {
+          const c = -len / 2 + (len / n) * (q + 0.5);
+          const isDoor = s === 0 && side === door && q === Math.floor(n / 2);
+          holes.push([c - (isDoor ? 0.9 : 0.8), c + (isDoor ? 0.9 : 0.8), isDoor ? 0 : 1]);
+        }
+        const put = (a: number, b: number, ya: number, yb: number) => {
+          if (b - a < 0.05) return;
+          const m = (a + b) / 2,
+            l = b - a;
+          if (alongX) this.box(cx + m, at + (side === 0 ? 0.2 : -0.2), l, 0.4, ya, yb, what);
+          else this.box(at + (side === 2 ? 0.2 : -0.2), cz + m, 0.4, l, ya, yb, what);
+        };
+        put(-len / 2, len / 2, y + 2.6, y + 4);
+        let from = -len / 2;
+        for (const [a, b, sill] of holes) {
+          put(from, a, y, y + 2.6);
+          if (sill) put(a, b, y, y + 1);
+          from = b;
+        }
+        put(from, len / 2, y, y + 2.6);
+      };
+      for (let side = 0; side < 4; side++) run(side);
+      // The flight up to the next floor, by the west wall.
+      for (let n = 0; n < 8; n++)
+        this.boxes.push([x0 + 0.4, cz - 2.4 + n * 0.6, x0 + 2.2, cz - 1.8 + n * 0.6, y, y + 0.5 * (n + 1), what]);
+    }
+    const top = y0 + storeys * 4;
+    this.slab(x0, z0, x1, z1, top, what);
+    this.parapet(cx, cz, w, d, top + 0.2);
+    this.decks.push([x0 + 2.2, z0, x1, z1, top + 0.2]);
+    this.links.push([cx, z1 + 1, y0, cx, cz, top + 0.2]);
+    return top + 0.2;
+  }
+  /** A stair down the outside of a wall from the roof to the ground, a flight a storey. */
+  outStair(x: number, z0: number, z1: number, out: number, y0: number, top: number) {
+    const dir = Math.sign(out);
+    for (let y = y0, n = 0; y < top - 0.1; y += 4, n++) {
+      const up = n % 2 === 0;
+      for (let q = 0; q < 8; q++) {
+        const t = up ? q : 7 - q;
+        const zz = z0 + ((z1 - z0) * t) / 8;
+        this.boxes.push([Math.min(x, x + dir * 1.4), Math.min(zz, zz + (z1 - z0) / 8), Math.max(x, x + dir * 1.4), Math.max(zz, zz + (z1 - z0) / 8), y + 0.5 * q, y + 0.5 * (q + 1), 5]);
+      }
+    }
+    this.links.push([x + dir * 2, z0, y0, x, (z0 + z1) / 2, top]);
+  }
+  car(x: number, z: number, alongX: boolean) {
+    const y0 = this.g(x, z);
+    const [w, d] = alongX ? [4.4, 1.9] : [1.9, 4.4];
+    this.box(x, z, w, d, y0 + 0.2, y0 + 1.1, 5);
+    this.box(x + (alongX ? -0.3 : 0), z + (alongX ? 0 : -0.3), alongX ? 2.3 : 1.7, alongX ? 1.7 : 2.3, y0 + 1.1, y0 + 1.7, 5);
+  }
+  truck(x: number, z: number, alongX: boolean) {
+    const y0 = this.g(x, z);
+    const o = alongX ? [1, 0] : [0, 1];
+    this.box(x + o[0] * 4.6, z + o[1] * 4.6, alongX ? 2.6 : 2.5, alongX ? 2.5 : 2.6, y0 + 0.4, y0 + 3, 5);
+    this.box(x - o[0] * 1.4, z - o[1] * 1.4, alongX ? 8 : 2.6, alongX ? 2.6 : 8, y0 + 0.9, y0 + 4.2, 4);
+  }
+  /** A zipline between two points, a mast at each end and the cable sagging between. */
+  zip(a: [number, number, number], b: [number, number, number]) {
+    for (const [x, y, z] of [a, b]) this.box(x, z, 0.6, 0.6, this.g(x, z), y + 3, 5);
+    // Each end is stood on behind its mast, away from the cable.
+    const L0 = Math.hypot(b[0] - a[0], b[2] - a[2]),
+      ux = (b[0] - a[0]) / L0,
+      uz = (b[2] - a[2]) / L0;
+    const L = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const n = Math.ceil(L / 0.7);
+    for (let q = 0; q < n; q++) {
+      const t = (q + 0.5) / n;
+      const x = a[0] + (b[0] - a[0]) * t,
+        z = a[2] + (b[2] - a[2]) * t;
+      const y = a[1] + 2.6 + (b[1] - a[1]) * t - 0.04 * L * Math.sin(Math.PI * t);
+      this.box(x, z, Math.abs(b[0] - a[0]) / n + 0.15, Math.abs(b[2] - a[2]) / n + 0.15, y - 0.1, y + 0.1, 5);
+    }
+    this.links.push([a[0] - ux * 1.6, a[2] - uz * 1.6, a[1], b[0] + ux * 1.6, b[2] + uz * 1.6, b[1]]);
+  }
+  /**
+   * A vertical zipline up a cliff: from the foot, step along (ux, uz) until the rock stands over it,
+   * then a cable from the foot to a boom out over the top's edge.
+   */
+  vzip(x: number, z: number, ux: number, uz: number) {
+    const y0 = this.g(x, z);
+    let t = 0;
+    while (t < 40 && this.g(x + ux * t, z + uz * t) < y0 + 6) t += 1;
+    let top = y0;
+    for (let q = 0; q < 8; q++) top = Math.max(top, this.g(x + ux * (t + q), z + uz * (t + q)));
+    const fx = x + ux * (t - 2),
+      fz = z + uz * (t - 2);
+    this.box(fx, fz, 0.25, 0.25, y0, top + 3, 5);
+    this.box(fx + ux * 3, fz + uz * 3, Math.abs(ux) * 6 + 0.4, Math.abs(uz) * 6 + 0.4, top + 2.6, top + 3.2, 5);
+    this.box(fx + ux * 6, fz + uz * 6, 0.8, 0.8, top, top + 3.2, 5);
+    this.box(fx, fz, 1.6, 1.6, y0, y0 + 0.3, 5);
+    this.links.push([fx - ux * 1.6, fz - uz * 1.6, y0, fx + ux * 7, fz + uz * 7, top]);
+    return top;
+  }
+  /**
+   * A rock arch over the road at p, across (ux, uz): its ends set on the rock either side, thicker at
+   * the ends, its back walked from one rock top to the other.
+   */
+  rockArch(px: number, pz: number, ux: number, uz: number) {
+    const f = this.g(px, pz);
+    const edge = (s: number) => {
+      let t = 0;
+      while (t < 80 && this.g(px + ux * t * s, pz + uz * t * s) < f + 25) t += 1;
+      return t + 7;
+    };
+    const t0 = -edge(-1),
+      t1 = edge(1);
+    const ya = this.g(px + ux * t0, pz + uz * t0),
+      yb = this.g(px + ux * t1, pz + uz * t1);
+    const n = Math.ceil((t1 - t0) / 2.5);
+    for (let q = 0; q <= n; q++) {
+      const s = q / n;
+      const t = t0 + (t1 - t0) * s;
+      const x = px + ux * t,
+        z = pz + uz * t;
+      const y = ya + (yb - ya) * s + 0.3;
+      const under = y - 5 - 16 * Math.pow(2 * s - 1, 4);
+      this.box(x, z, 9, 9, under, y, 2);
+      this.decks.push([x - 4.5, z - 4.5, x + 4.5, z + 4.5, y]);
+    }
   }
 }
 
 function apexBuild(h: Float32Array, paint: Uint8Array) {
   const k = new Kit(h, paint);
-  // ---- Area A: the works on the valley floor. A walled yard, three big halls joined at their
-  // roofs, an office block, tanks, a stack and its landmark: the ring-lift gantry, two legs 46 m high
-  // with a girder across them over the yard's middle.
+  let seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // ---- Area A: the works on the valley floor (McCord's three questions: how is it attacked, looted,
+  // held). Gates on all four sides; three halls whose roofs are walked from one to the next; the
+  // gantry's girder, 46 m up by a stair tower, is the high ground inside; the massif's nest to the
+  // west and the butte's lookout to the east look down on it, each with a zipline into the yard.
   k.pad(A.x, A.z, 230, 170);
   const ax = A.x,
     az = A.z;
@@ -407,61 +643,106 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
   k.wall([ax - 110, az + 80], [ax + 110, az + 80], [110]);
   k.wall([ax - 110, az - 80], [ax - 110, az + 80], [80]);
   k.wall([ax + 110, az - 80], [ax + 110, az + 80], [40, 120]);
-  const r1 = k.block(ax - 60, az - 40, 56, 26, 4); // hall 1
-  const r2 = k.block(ax - 60, az + 10, 56, 22, 3); // hall 2
-  const r3 = k.block(ax + 55, az - 45, 30, 40, 5); // the tall hall
-  k.block(ax + 70, az + 35, 22, 16, 6); // office block
-  k.block(ax + 70, az + 35, 12, 8, 7); // its stair core over the roof
+  /** A hall: ribbed cladding and a sawtooth roof whose glass faces north. */
+  const hall = (cx: number, cz: number, w: number, d: number, storeys: number) => {
+    const top = k.block(cx, cz, w, d, storeys, 7);
+    const teeth = Math.floor(d / 7);
+    for (let t = 0; t < teeth; t++) {
+      const z0 = cz - d / 2 + (d / teeth) * t;
+      for (let q = 0; q < 3; q++) k.box(cx, z0 + (d / teeth) * (0.5 + q / 6), w - 1, (d / teeth) * (1 - q / 3), top + q * 1.1, top + (q + 1) * 1.1, 9);
+    }
+    k.decks.push([cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, top]);
+    return top;
+  };
+  const r1 = hall(ax - 60, az - 40, 56, 26, 4);
+  const r2 = hall(ax - 60, az + 10, 56, 22, 3);
+  const r3 = hall(ax + 55, az - 45, 30, 40, 5);
+  // Loading bays: lean-to canopies on hall 1's south face, a truck backed up to each.
+  for (const dx of [-18, 0, 18]) {
+    k.box(ax - 60 + dx, az - 24, 12, 6, r1 - 10, r1 - 9.6, 5);
+    k.truck(ax - 60 + dx, az - 13, false);
+  }
+  // Hall 2's roof by an outside stair, hall 1's from it by a bridge, the tall hall's from hall 1.
+  k.outStair(ax - 89, az + 2, az + 16, -1, k.base(ax - 90, az, ax - 88, az + 18), r2);
   k.span([ax - 60, r1, az - 27], [ax - 60, r2, az - 1], 3);
   k.span([ax - 32, r1, az - 40], [ax + 40, r3, az - 45], 2.4);
-  k.span([ax + 55, r3, az - 25], [ax + 70, az + 24 > 0 ? k.base(ax + 59, az + 27, ax + 81, az + 43) + 24 : 24, az + 27], 2.4);
-  // The gantry: the landmark seen from the whole valley.
+  const ot = k.block(ax + 70, az + 35, 22, 16, 6, 6); // office block
+  k.block(ax + 70, az + 35, 8, 8, 7); // its stair core over the roof
+  k.parapet(ax + 70, az + 35, 22, 16, ot);
+  k.decks.push([ax + 59, az + 27, ax + 81, az + 43, ot]);
+  k.links.push([ax + 70, az + 45, k.g(ax + 70, az + 45), ax + 70, az + 35, ot]);
+  k.span([ax + 55, r3, az - 25], [ax + 66, ot, az + 27], 2.4);
+  // The gantry: the landmark seen from the whole valley, its girder walked from a stair tower.
   const gy = k.base(ax - 20, az + 45, ax + 20, az + 55);
   for (const sx of [-34, 34]) {
     k.box(ax + sx, az + 50, 6, 6, gy, gy + 46, 3);
     k.box(ax + sx, az + 50, 10, 10, gy, gy + 3, 3);
   }
   k.box(ax, az + 50, 80, 7, gy + 40, gy + 46, 3);
+  k.decks.push([ax - 40, az + 46.5, ax + 40, az + 53.5, gy + 46]);
   k.box(ax, az + 50, 20, 9, gy + 30, gy + 40, 3); // the hoist hanging from it
   k.box(ax, az + 50, 3, 3, gy + 14, gy + 30, 5);
+  k.tower(ax - 44, az + 50, 5, 45);
   // A piece of the ring on the ground under the gantry, waiting to be lifted.
-  for (let n = -4; n <= 4; n++) k.box(ax + n * 6, az + 50, 6.2, 10, gy, gy + 6 + Math.abs(n) * 0.8, 0);
+  for (let n = -4; n <= 4; n++) k.box(ax + n * 6, az + 50, 6.2, 10, gy, gy + 6 + Math.abs(n) * 0.8, 8);
   k.tank(ax - 15, az - 55, 7, 14);
   k.tank(ax + 5, az - 55, 7, 14);
   k.tank(ax - 15, az - 35, 5, 10);
-  // The stack and the pipes from it to hall 1.
+  // The stack and a pipe rack from it along the yard's north side, walked on top.
   k.box(ax - 95, az - 60, 7, 7, k.base(ax - 99, az - 64, ax - 91, az - 56), 52, 0);
-  k.span([ax - 95, 18, az - 60], [ax - 88, 18, az - 40], 1.6);
-  // Containers in rows by the east gate, crates round the yard.
-  for (let n = 0; n < 6; n++) {
-    k.block(ax + 25 + (n % 3) * 4, az + 10 + Math.floor(n / 3) * 14, 3, 12, n % 2 ? 2 : 1, 4);
+  for (let x = ax - 92; x <= ax + 30; x += 12) {
+    k.box(x, az - 68, 0.6, 0.6, k.g(x, az - 68), 7, 5);
+    k.box(x, az - 72, 0.6, 0.6, k.g(x, az - 72), 7, 5);
   }
-  for (const [cx, cz] of [[-90, 30], [-80, 60], [-20, -10], [20, 20], [30, -70], [-100, -20], [90, 70], [5, 70]] as const)
+  k.span([ax - 92, 7, az - 70], [ax + 30, 7, az - 70], 5, 5, true, 0.4);
+  for (const dz of [-1.5, 0, 1.5]) k.box(ax - 31, az - 70 + dz, 122, 0.9, 7.4, 8.3, 5);
+  k.outStair(ax + 33, az - 74, az - 66, 1, 0, 7);
+  // Containers in rows by the east gate, stacked unevenly; crates round the yard.
+  for (let n = 0; n < 6; n++) k.block(ax + 25 + (n % 3) * 4, az + 10 + Math.floor(n / 3) * 14, 3, 12, n % 2 ? 2 : 1, 4);
+  for (const [cx, cz] of [[-90, 30], [-80, 60], [-20, -10], [20, 20], [30, -70], [-100, -20], [90, 70], [5, 70], [-40, 70], [60, 0]] as const)
     k.block(ax + cx, az + cz, 4, 3, 1, 4);
-  // ---- Area B: the town in the basin. Dense blocks of two to five storeys with narrow lanes,
-  // some on the shelf and ledges against the rock, round a square with its landmark: a span of the
-  // fallen ring standing over it as an arch.
+
+  // ---- Area B: the town in the basin (Skull Town, as McCord tells it: ringed by rock, a few ways in,
+  // its lanes leading to a dense middle; a perch on the rock over it). Two streets cross at the
+  // square; lots between them are cut unevenly, their lanes jogging; the buildings nearest the
+  // square are walked into, floor by floor; the arch over the square is climbed by a stair tower.
   k.pad(B_.x, B_.z, 240, 190);
   const bx = B_.x,
     bz = B_.z;
-  let seed = 3;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Lots cut out of the town's ground one split at a time, a lane of 4 to 7 m left at each cut, so
-  // the blocks and lanes are uneven as a grown town's are; the square and the main street are kept.
   const lots: [number, number, number, number][] = [];
   const cut = (x0: number, z0: number, x1: number, z1: number, depth: number) => {
     const w = x1 - x0,
       d = z1 - z0;
     if ((w < 30 && d < 30) || depth > 7) return void lots.push([x0, z0, x1, z1]);
     const lane = 4 + rnd() * 3;
+    const jog = rnd() < 0.5 && depth < 6;
     if (w >= d) {
       const m = x0 + w * (0.35 + rnd() * 0.3);
-      cut(x0, z0, m - lane / 2, z1, depth + 1);
-      cut(m + lane / 2, z0, x1, z1, depth + 1);
+      if (jog && d > 36) {
+        // The lane jogs halfway along, as a grown town's do.
+        const zm = z0 + d * (0.4 + rnd() * 0.2),
+          m2 = m + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 8);
+        cut(x0, z0, m - lane / 2, zm, depth + 1);
+        cut(m + lane / 2, z0, x1, zm, depth + 1);
+        cut(x0, zm, m2 - lane / 2, z1, depth + 1);
+        cut(m2 + lane / 2, zm, x1, z1, depth + 1);
+      } else {
+        cut(x0, z0, m - lane / 2, z1, depth + 1);
+        cut(m + lane / 2, z0, x1, z1, depth + 1);
+      }
     } else {
       const m = z0 + d * (0.35 + rnd() * 0.3);
-      cut(x0, z0, x1, m - lane / 2, depth + 1);
-      cut(x0, m + lane / 2, x1, z1, depth + 1);
+      if (jog && w > 36) {
+        const xm = x0 + w * (0.4 + rnd() * 0.2),
+          m2 = m + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 8);
+        cut(x0, z0, xm, m - lane / 2, depth + 1);
+        cut(x0, m + lane / 2, xm, z1, depth + 1);
+        cut(xm, z0, x1, m2 - lane / 2, depth + 1);
+        cut(xm, m2 + lane / 2, x1, z1, depth + 1);
+      } else {
+        cut(x0, z0, x1, m - lane / 2, depth + 1);
+        cut(x0, m + lane / 2, x1, z1, depth + 1);
+      }
     }
   };
   cut(bx - 115, bz - 90, bx + 115, bz + 90, 0);
@@ -469,12 +750,13 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
   for (const [x0, z0, x1, z1] of lots) {
     const cx = (x0 + x1) / 2,
       cz = (z0 + z1) / 2;
-    if (Math.hypot(cx - bx, cz - bz) < 40) continue; // the square
-    if (along(cx, cz, ROAD).d < 9) continue; // the main street
-    if (rnd() < 0.08) continue; // an empty lot
+    const sq = Math.hypot(cx - bx, cz - bz);
+    if (sq < 40) continue; // the square
+    if (along(cx, cz, ROAD).d < 10 || along(cx, cz, CROSS).d < 9) continue; // the two streets
+    if (rnd() < 0.06) continue; // an empty lot
     // A lot holds one to three buildings side by side, each its own height.
     const n = x1 - x0 > 22 || z1 - z0 > 22 ? 1 + Math.floor(rnd() * 3) : 1;
-    const near = 1 - clamp(Math.hypot(cx - bx, cz - bz) / 120, 0, 1);
+    const near = 1 - clamp(sq / 120, 0, 1);
     for (let q = 0; q < n; q++) {
       const alongX = x1 - x0 >= z1 - z0;
       const a0 = q / n,
@@ -483,12 +765,57 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
         qx1 = alongX ? x0 + (x1 - x0) * a1 : x1;
       const qz0 = alongX ? z0 : z0 + (z1 - z0) * a0,
         qz1 = alongX ? z1 : z0 + (z1 - z0) * a1;
+      const w = qx1 - qx0 - 0.6,
+        d = qz1 - qz0 - 0.6;
+      const qx = (qx0 + qx1) / 2,
+        qz = (qz0 + qz1) / 2;
       const st = 2 + Math.floor(rnd() * (2 + near * 4)) + (rnd() < 0.06 ? 4 : 0);
-      const top = k.block((qx0 + qx1) / 2, (qz0 + qz1) / 2, qx1 - qx0 - 0.6, qz1 - qz0 - 0.6, st);
-      roofs.push([(qx0 + qx1) / 2, top, (qz0 + qz1) / 2]);
-      const rw = (qx1 - qx0) * (0.3 + rnd() * 0.3),
-        rd = (qz1 - qz0) * (0.3 + rnd() * 0.3);
-      if (rnd() < 0.4) k.box((qx0 + qx1) / 2 + (rnd() - 0.5) * 4, (qz0 + qz1) / 2 + (rnd() - 0.5) * 4, rw, rd, top, top + 3.5, 0);
+      // The door faces the nearer street.
+      const toSq = Math.abs(qx - bx) > Math.abs(qz - bz) ? (qx > bx ? 2 : 3) : qz > bz ? 0 : 1;
+      let top: number;
+      if (sq < 85 && st <= 4 && w >= 7 && d >= 8 && w <= 26 && d <= 26) {
+        top = k.shell(qx, qz, w, d, Math.min(st, 3), toSq);
+      } else if (st >= 5 && w > 10 && d > 10) {
+        // Tall ones step back: the upper storeys stand in from the street side.
+        const low = Math.ceil(st * 0.55);
+        const t0 = k.block(qx, qz, w, d, low, 6);
+        const iw = w * (0.55 + rnd() * 0.2),
+          id = d * (0.55 + rnd() * 0.2);
+        const ox = (w - iw) / 2 * (rnd() < 0.5 ? -1 : 1),
+          oz = (d - id) / 2 * (rnd() < 0.5 ? -1 : 1);
+        k.box(qx + ox, qz + oz, iw, id, t0, t0 + (st - low) * 4, 6);
+        k.parapet(qx, qz, w, d, t0);
+        k.decks.push([qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, t0]);
+        top = t0 + (st - low) * 4;
+      } else {
+        top = k.block(qx, qz, w, d, st, 6);
+        k.decks.push([qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, top]);
+        if (st <= 3 && rnd() < 0.45) {
+          k.gable(qx, qz, w, d, top);
+          continue;
+        }
+        k.parapet(qx, qz, w, d, top);
+      }
+      roofs.push([qx, top, qz]);
+      // On the roof: a water tank, a stair hut, a few units.
+      const r = rnd();
+      if (r < 0.3) k.tank(qx + w * 0.2, qz - d * 0.2, 1.6, 2.6, 5, top);
+      else if (r < 0.55) k.box(qx - w * 0.2, qz + d * 0.15, Math.min(4, w * 0.4), Math.min(5, d * 0.4), top, top + 3, 0);
+      else if (r < 0.8) for (let u = 0; u < 3; u++) k.box(qx - w * 0.3 + u * 2.2, qz + d * 0.3, 1.4, 1.2, top, top + 1.2, 5);
+      // Balconies on a long face, a storey apart; an awning over a shop door by the streets.
+      if (st >= 3 && rnd() < 0.3) {
+        const face = qz + (qz > bz ? -d / 2 - 0.7 : d / 2 + 0.7);
+        for (let s = 1; s < st; s++) {
+          const y = k.g(qx, qz) + s * 4;
+          k.box(qx, face, w * 0.5, 1.4, y - 0.25, y, 0);
+          k.box(qx, face + (qz > bz ? -0.65 : 0.65), w * 0.5, 0.15, y, y + 1.0, 5);
+        }
+      }
+      if (Math.min(along(qx, qz, ROAD).d, along(qx, qz, CROSS).d) < 22) {
+        const y = k.g(qx, qz);
+        k.box(qx, qz + (qz > bz ? -d / 2 - 1.2 : d / 2 + 1.2), w * 0.8, 2.4, y + 3, y + 3.25, 5);
+      }
+      if (rnd() < 0.15 && st <= 5) k.outStair(qx + w / 2 + 0.1, qz - d / 2 + 1, qz + d / 2 - 1, 1, k.g(qx, qz), top);
     }
   }
   // Walkways between roofs of about the same height across a lane.
@@ -497,52 +824,212 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
       const [ax_, ay, az_] = roofs[a],
         [bx_, by_, bz_] = roofs[b];
       const dd = Math.hypot(ax_ - bx_, az_ - bz_);
-      if (dd > 14 && dd < 24 && Math.abs(ay - by_) < 0.1 && rnd() < 0.22) k.span([ax_, ay, az_], [bx_, by_, bz_], 2);
+      if (dd > 12 && dd < 24 && Math.abs(ay - by_) < 0.5 && rnd() < 0.3) k.span([ax_, ay, az_], [bx_, by_, bz_], 2);
     }
-  // The arch over the square.
+  // Cars along both streets, a market's stalls in the square.
+  for (const line of [ROAD, CROSS])
+    for (let s = 0.02; s < 1; s += 0.025) {
+      let [x, z] = line[0];
+      let best = Infinity;
+      // The point at s along the line, found coarsely.
+      for (let q = 1; q < line.length; q++)
+        for (let t = 0; t <= 1; t += 0.05) {
+          const px = line[q - 1][0] + (line[q][0] - line[q - 1][0]) * t,
+            pz = line[q - 1][1] + (line[q][1] - line[q - 1][1]) * t;
+          const e = Math.abs(along(px, pz, line).s - s);
+          if (e < best) [best, x, z] = [e, px, pz];
+        }
+      if (Math.abs(x - bx) > 112 || Math.abs(z - bz) > 88 || Math.hypot(x - bx, z - bz) < 36 || rnd() < 0.45) continue;
+      const side = rnd() < 0.5 ? -1 : 1;
+      k.car(x + side * 3.5, z + side * 2, rnd() < 0.5);
+    }
+  for (let n = 0; n < 9; n++) {
+    const a = (n / 9) * Math.PI * 2;
+    const x = bx + Math.cos(a) * 24,
+      z = bz + Math.sin(a) * 22;
+    const y = k.g(x, z);
+    k.box(x, z, 4, 3, y + 2.6, y + 2.9, n % 2 ? 3 : 5);
+    k.box(x, z, 3, 1.2, y, y + 1.1, 4);
+  }
+  // The arch over the square, its back walked from a stair tower at its west leg.
   const sy = k.base(bx - 40, bz - 6, bx + 40, bz + 6);
   for (let n = -12; n <= 12; n++) {
     const a = (n / 12) * (Math.PI * 0.42);
     const x = bx + Math.sin(a) * 46,
       y = sy + Math.cos(a) * 44 - 6;
     k.box(x, bz + 4, 8, 12, y - 5, y + 2, 3);
+    if (Math.abs(n) <= 6) k.decks.push([x - 4, bz - 2, x + 4, bz + 10, y + 2]);
   }
   k.box(bx - 40, bz + 4, 10, 14, sy - 1, sy + 6, 3);
   k.box(bx + 40, bz + 4, 10, 14, sy - 1, sy + 6, 3);
-  // Houses on the east shelf, stairs up to them.
-  for (const [cx, cz, st] of [[330, -40, 2], [350, -80, 3], [345, 40, 2], [325, 80, 2]] as const) k.block(cx, cz, 12, 10, st);
-  // ---- Between them: a lookout on the butte, a relay on the middle mesa, the chasm's bridge,
-  // cabins on the west massif's tier, boulders at cliff feet and trees on the tops.
-  k.tower(-60, 300, 6, 18);
-  k.block(-30, -150, 14, 10, 2);
-  k.tower(-10, -175, 5, 30);
-  k.span([-95, Math.max(k.g(-102, -150), k.g(-58, -172)), -140], [-55, Math.max(k.g(-102, -150), k.g(-58, -172)), -172], 4, 5);
-  k.block(-340, -20, 12, 10, 2);
-  k.block(-380, 40, 10, 8, 1);
+  k.tower(bx - 30, bz + 16, 5, 30);
+  k.span([bx - 30, sy + 30.6, bz + 13], [bx - 24, sy + 33, bz + 6], 2.4);
+  // Houses on the east shelf, with pitched roofs.
+  for (const [cx, cz, st] of [[330, -40, 2], [350, -80, 3], [345, 40, 2], [325, 80, 2]] as const) k.gable(cx, cz, 12, 10, k.block(cx, cz, 12, 10, st, 6));
+
+  // ---- The perches over the places, and the ways up to them. Each place has high ground inside it
+  // and two over it from opposite sides, so whoever holds one is open to the other.
+  // Over the works: the nest on the massif's tier (west) and the lookout on the butte (east).
+  const nest = k.shell(-388, -8, 9, 8, 1, 1);
+  k.zip([-384, nest, -4], [ax - 98, k.g(ax - 98, az - 10), az - 10]);
+  const look = k.tower(-60, 300, 6, 18);
+  k.zip([-60, look - 3, 296], [ax + 102, k.g(ax + 102, az + 46), az + 46]);
+  k.vzip(-262, 120, -0.6, -0.8);
+  // Over the town: the hut on the middle mesa's east lobe (west), the shelf's houses (east), the
+  // arch inside it; a zipline from the hut down into the square.
+  const hut = k.shell(40, -96, 8, 7, 1, 3);
+  k.zip([46, hut - 1, -96], [bx - 26, k.g(bx - 26, bz - 22), bz - 22]);
+  k.vzip(140, -228, -0.3, -0.95);
+  k.vzip(-200, -262, 0, -1);
+  k.vzip(300, -40, 1, 0);
+  // Along the way between: a vertical line up the south-east mesa from the creek, and one up the
+  // middle block from the road.
+  k.vzip(150, 205, -0.2, -1);
+  k.vzip(-70, 105, 0.6, -0.8);
+
+  // ---- The high way: the massif's tier steps down onto the middle mesa, which is crossed over the
+  // slot by a bridge and meets the middle block; an arch of rock carries it over the road to the
+  // south-east mesa. Below it, the road, the slot and the creek valley are three ways across.
+  const bridgeY = Math.max(k.g(-102, -150), k.g(-58, -172));
+  k.span([-95, bridgeY, -140], [-55, bridgeY, -172], 4, 5);
+  k.rockArch(40, 40, 0.85, 0.53);
+  // A rock roof over the slot for 40 m: a cave on the way through.
+  for (let s = 0.45; s < 0.58; s += 0.012) {
+    let [x, z] = CHASM[0];
+    let best = Infinity;
+    for (let q = 1; q < CHASM.length; q++)
+      for (let t = 0; t <= 1; t += 0.02) {
+        const px = CHASM[q - 1][0] + (CHASM[q][0] - CHASM[q - 1][0]) * t,
+          pz = CHASM[q - 1][1] + (CHASM[q][1] - CHASM[q - 1][1]) * t;
+        const e = Math.abs(along(px, pz, CHASM).s - s);
+        if (e < best) [best, x, z] = [e, px, pz];
+      }
+    const top = Math.max(k.g(x - 12, z), k.g(x + 12, z), k.g(x, z - 12), k.g(x, z + 12));
+    k.box(x, z, 18, 18, top - 9, top + 0.4, 2);
+  }
+
+  // ---- Between: camps beside each place (Reece's spill-off camps) and on the ways, rock fins and
+  // wrecks, so no stretch of the valley floor is one open field.
+  const shack = (x: number, z: number, door: number) => k.shell(x, z, 8, 9, 1, door);
+  const camp = (x: number, z: number, n: number) => {
+    for (let q = 0; q < n; q++) {
+      const a = rnd() * Math.PI * 2,
+        r = 6 + rnd() * 16;
+      const sx = x + Math.cos(a) * r,
+        sz = z + Math.sin(a) * r;
+      if (rnd() < 0.55) shack(sx, sz, Math.floor(rnd() * 4));
+      else if (rnd() < 0.5) k.truck(sx, sz, rnd() < 0.5);
+      else k.block(sx, sz, 2.6, 12, 1 + (rnd() < 0.4 ? 1 : 0), 4);
+    }
+    for (let q = 0; q < 5; q++) k.block(x + (rnd() - 0.5) * 34, z + (rnd() - 0.5) * 34, 3 + rnd() * 2, 1, 1, 0);
+  };
+  camp(-360, 255, 5); // by the works' west gate
+  camp(-110, 170, 4); // by the works' east gate, on the road
+  camp(278, 120, 5); // under the town's south ramp
+  camp(345, -160, 4); // by the town's north-east way out
+  camp(60, 225, 4); // the pump camp by the creek
+  camp(-200, -230, 4); // the north valley, at the slot's west mouth
+  camp(60, -40, 3); // the slot's east mouth
+  k.tank(70, 245, 6, 9);
+  k.tank(84, 238, 4, 6);
+  // Wrecked cars along the road out of the places, in twos and threes.
+  for (const [x, z] of [[-430, 250], [-290, 236], [-140, 225], [-40, 150], [20, 80], [90, -5], [140, -50], [330, -195], [420, -240]] as const) {
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let q = 0; q < n; q++) k.car(x + (rnd() - 0.5) * 14, z + (rnd() - 0.5) * 10, rnd() < 0.5);
+  }
+  // A piece of the ring fallen on the valley floor, between the works and the town's south ramp.
+  for (let n = 0; n < 9; n++) k.box(150 + n * 7, 160 - n * 3.5, 8, 9, k.g(150 + n * 7, 160 - n * 3.5) - 2, k.g(150 + n * 7, 160 - n * 3.5) + 5 + Math.sin(n * 0.7) * 3, 8);
+
+  // ---- The landmark over everything: a shard of the ring standing on the north wall, leaning out
+  // over the town, 170 m over the valley, seen from the dropship and from every street.
+  const lx = 30,
+    lz = -322;
+  const ly = k.base(lx - 14, lz - 14, lx + 14, lz + 14);
+  for (let n = 0; n < 24; n++) {
+    const s = 34 - n * 0.9;
+    const off = n * n * 0.075;
+    k.box(lx + off, lz + off * 0.4, s, s * 0.6, ly + n * 8 - 1, ly + (n + 1) * 8, 8);
+    if (n % 4 === 2) k.box(lx + off, lz + off * 0.4, s + 5, s * 0.6 + 5, ly + n * 8 + 2, ly + n * 8 + 4.5, 5);
+  }
+  for (let q = 0; q < 7; q++) {
+    const off = 24 * 24 * 0.075;
+    k.box(lx + off + (rnd() - 0.5) * 12, lz + off * 0.4 + (rnd() - 0.5) * 6, 3 + rnd() * 5, 3 + rnd() * 4, ly + 190, ly + 193 + rnd() * 18, 8);
+  }
+
+  // ---- Overhangs: slabs jutting off cliff tops and ledges half way down, so the rock's edge is not
+  // one line and there is something to stand under.
+  for (let j = 6; j < NZ - 6; j += 3)
+    for (let i = 6; i < NX - 6; i += 3) {
+      const kk = j * NX + i;
+      const y = h[kk];
+      let best = 0,
+        bd = [0, 0];
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const drop = y - h[(j + dj * 4) * NX + i + di * 4];
+        const behind = Math.abs(y - h[(j - dj * 3) * NX + i - di * 3]);
+        if (drop > best && behind < 2) [best, bd] = [drop, [di, dj]];
+      }
+      if (best < 16 || paint[kk] !== 5) continue;
+      const x = X0 + i * C,
+        z = Z0 + j * C;
+      if (Math.abs(x - ax) < 125 && Math.abs(z - az) < 95) continue;
+      if (Math.abs(x - bx) < 125 && Math.abs(z - bz) < 100) continue;
+      const r = rnd();
+      const [di, dj] = bd;
+      if (r < 0.05) {
+        const out = 3 + rnd() * 5,
+          wide = 6 + rnd() * 10,
+          thick = 2 + rnd() * 3;
+        const cx = x + di * (out / 2),
+          cz = z + dj * (out / 2);
+        k.box(cx, cz, di ? out + 3 : wide, dj ? out + 3 : wide, y - thick, y + 0.2 + rnd() * 0.6, 2);
+      } else if (r < 0.08) {
+        const yl = y - best * (0.35 + rnd() * 0.3);
+        const out = 2 + rnd() * 2.5,
+          wide = 8 + rnd() * 14;
+        k.box(x + di * (2 + out / 2), z + dj * (2 + out / 2), di ? out + 2 : wide, dj ? out + 2 : wide, yl - 1.5, yl, 2);
+      }
+    }
+
+  // ---- Trees in groves on the grass, boulders where the rock meets the floor.
   let s2 = 11;
   const r2n = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < 700; n++) {
+  for (let n = 0; n < 160; n++) {
+    const x = X0 + r2n() * W,
+      z = Z0 + r2n() * D;
+    const i = Math.round((x - X0) / C),
+      j = Math.round((z - Z0) / C);
+    if (paint[j * NX + i] !== 3) continue;
+    const m = 3 + Math.floor(r2n() * 9);
+    for (let q = 0; q < m; q++) {
+      const tx = x + (r2n() - 0.5) * 30,
+        tz = z + (r2n() - 0.5) * 30;
+      const ti = clamp(Math.round((tx - X0) / C), 0, NX - 1),
+        tj = clamp(Math.round((tz - Z0) / C), 0, NZ - 1);
+      const p = paint[tj * NX + ti];
+      if (p === 1 || p === 4 || p === 2) continue;
+      const r = 2 + r2n() * 2.5;
+      const y = h[tj * NX + ti];
+      k.box(tx, tz, r, r, y, y + 5 + r2n() * 6, 1);
+    }
+  }
+  for (let n = 0; n < 900; n++) {
     const x = X0 + r2n() * W,
       z = Z0 + r2n() * D;
     const i = Math.round((x - X0) / C),
       j = Math.round((z - Z0) / C);
     const p = paint[j * NX + i];
     const y = h[j * NX + i];
-    if (p === 4 || p === 1) continue;
-    if (p === 3 && r2n() < 0.7) {
-      const r = 2 + r2n() * 2.5;
-      k.box(x, z, r, r, y, y + 4 + r2n() * 5, 1);
-    } else if (p === 5 && r2n() < 0.3) {
-      const r = 2 + r2n() * 4;
-      k.box(x, z, r, r * (0.7 + r2n() * 0.6), y - 1, y + r * 0.7, 2);
-    }
+    if (p !== 5 || r2n() > 0.35) continue;
+    const r = 2 + r2n() * 4;
+    k.box(x, z, r, r * (0.7 + r2n() * 0.6), y - 1, y + r * 0.7, 2);
   }
-  return k.boxes;
+  return { boxes: k.boxes, decks: k.decks, links: k.links };
 }
 
 function apexPlace(): Place {
   const { h, paint } = apexGround();
-  const boxes = apexBuild(h, paint);
+  const { boxes, decks, links } = apexBuild(h, paint);
   return {
     id: "apex",
     title: "Apex の作り方で：谷の工場と岩の間の町",
@@ -550,7 +1037,10 @@ function apexPlace(): Place {
     h,
     paint,
     boxes,
-    spots: { yard: { from: [-130, 250], to: [-330, 60] }, way: { from: [-20, 140], to: [175, -70] }, high: { from: [70, -120], to: [225, -105] } },
+    decks,
+    links,
+    start: [-470, 255],
+    spots: { yard: { from: [-150, 215], to: [-330, 60] }, way: { from: [-20, 140], to: [175, -70] }, high: { from: [57, -101], to: [225, -105], deck: true } },
   };
 }
 
@@ -587,11 +1077,162 @@ async function ourPlace(): Promise<Place> {
     h,
     paint,
     boxes,
+    decks: [],
+    links: [],
+    start: [10, 110],
     spots: { yard: { from: [90, -195], to: [-40, 120] }, way: { from: [10, 110], to: [90, -200] }, high: { from: [80, 20], to: [90, -230] } },
   };
 }
 
 // ---- numbers -----------------------------------------------------------------------------------
+
+/** Boxes by 16 m square, so a point is tested against those near it only. */
+function boxGrid(boxes: B[]) {
+  const S = 16,
+    cols = Math.ceil(W / S) + 1,
+    rows = Math.ceil(D / S) + 1;
+  const cells: number[][] = Array.from({ length: cols * rows }, () => []);
+  boxes.forEach((b, n) => {
+    for (let j = Math.max(0, Math.floor((b[1] - Z0) / S)); j <= Math.min(rows - 1, Math.floor((b[3] - Z0) / S)); j++)
+      for (let i = Math.max(0, Math.floor((b[0] - X0) / S)); i <= Math.min(cols - 1, Math.floor((b[2] - X0) / S)); i++) cells[j * cols + i].push(n);
+  });
+  return {
+    /** Whether a box (trees aside, unless asked) stands at the point. */
+    solid(x: number, y: number, z: number, trees = false) {
+      const i = Math.floor((x - X0) / S),
+        j = Math.floor((z - Z0) / S);
+      if (i < 0 || j < 0 || i >= cols || j >= rows) return false;
+      for (const n of cells[j * cols + i]) {
+        const b = boxes[n];
+        if ((trees || b[6] !== 1) && x > b[0] && x < b[2] && z > b[1] && z < b[3] && y > b[4] && y < b[5]) return true;
+      }
+      return false;
+    },
+  };
+}
+
+/**
+ * Where a player gets to on foot from the valley road's west end: over the ground and the decks, up
+ * steps of 0.75 m at most, down any drop, and up the links (stairs, ladders, ziplines). Returns the
+ * height stood at per cell (NaN where nobody gets) and the share of the high ground that is reached.
+ */
+function walk(p: Place) {
+  const { h } = p;
+  const N = NX * NZ;
+  // The ground's walked height and what stands on it: a box under knee height is stepped onto, one
+  // across the body blocks the cell.
+  const gw = Float32Array.from(h),
+    blocked = new Uint8Array(N);
+  const order = [...p.boxes].sort((a, b) => a[5] - b[5]);
+  for (const b of order)
+    for (let j = Math.max(0, Math.ceil((b[1] - Z0) / C)); j <= Math.min(NZ - 1, Math.floor((b[3] - Z0) / C)); j++)
+      for (let i = Math.max(0, Math.ceil((b[0] - X0) / C)); i <= Math.min(NX - 1, Math.floor((b[2] - X0) / C)); i++) {
+        const k = j * NX + i;
+        if (b[5] <= gw[k] + 0.75 && b[5] > gw[k]) gw[k] = b[5];
+        else if (b[4] < gw[k] + 1.8 && b[5] > gw[k] + 0.75) blocked[k] = 1;
+      }
+  // Decks over the ground: nodes of their own, past N.
+  const deckY: number[] = [],
+    deckCell: number[] = [];
+  const decksAt = new Map<number, number[]>();
+  for (const d of p.decks)
+    for (let j = Math.max(0, Math.ceil((d[1] - Z0) / C)); j <= Math.min(NZ - 1, Math.floor((d[3] - Z0) / C)); j++)
+      for (let i = Math.max(0, Math.ceil((d[0] - X0) / C)); i <= Math.min(NX - 1, Math.floor((d[2] - X0) / C)); i++) {
+        const k = j * NX + i;
+        if (d[4] < gw[k] + 1.8) continue;
+        const list = decksAt.get(k) ?? [];
+        if (list.some((n) => Math.abs(deckY[n - N] - d[4]) < 0.3)) continue;
+        list.push(N + deckY.length);
+        deckY.push(d[4]);
+        deckCell.push(k);
+        decksAt.set(k, list);
+      }
+  const total = N + deckY.length;
+  const yOf = (n: number) => (n < N ? gw[n] : deckY[n - N]);
+  const cellOf = (n: number) => (n < N ? n : deckCell[n - N]);
+  const seen = new Uint8Array(total);
+  const near = (x: number, z: number, y: number) => {
+    const k = clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1);
+    let best = k,
+      e = Math.abs(gw[k] - y);
+    for (const n of decksAt.get(k) ?? []) if (Math.abs(deckY[n - N] - y) < e) [best, e] = [n, Math.abs(deckY[n - N] - y)];
+    return best;
+  };
+  const links = new Map<number, number[]>();
+  for (const [x0, z0, y0, x1, z1, y1] of p.links) {
+    const a = near(x0, z0, y0),
+      b = near(x1, z1, y1);
+    links.set(a, [...(links.get(a) ?? []), b]);
+    links.set(b, [...(links.get(b) ?? []), a]);
+  }
+  const queue = new Int32Array(total);
+  let head = 0,
+    tail = 0;
+  const start = near(p.start[0], p.start[1], -Infinity);
+  seen[start] = 1;
+  queue[tail++] = start;
+  while (head < tail) {
+    const n = queue[head++];
+    const k = cellOf(n),
+      y = yOf(n);
+    const i = k % NX,
+      j = (k - i) / NX;
+    const go = (m: number) => {
+      if (!seen[m]) {
+        seen[m] = 1;
+        queue[tail++] = m;
+      }
+    };
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const ii = i + di,
+        jj = j + dj;
+      if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+      const m = jj * NX + ii;
+      if (!blocked[m] && gw[m] <= y + 0.75 && p.paint[m] !== 2) go(m);
+      for (const d of decksAt.get(m) ?? []) if (deckY[d - N] <= y + 0.75 && deckY[d - N] > y - 6) go(d);
+    }
+    for (const m of links.get(n) ?? []) go(m);
+  }
+  const at = new Float32Array(N).fill(NaN);
+  for (let n = 0; n < total; n++) if (seen[n]) at[cellOf(n)] = Math.max(Number.isNaN(at[cellOf(n)]) ? -Infinity : at[cellOf(n)], yOf(n));
+  return at;
+}
+
+/**
+ * How far a player sees along the ground: from points 12 m apart where they can stand, sixteen
+ * directions at eye height until the ground or a box (trees too) stands in the way, out to 400 m.
+ */
+function sight(p: Place, at: Float32Array, floor: number) {
+  const grid = boxGrid(p.boxes);
+  const g = (x: number, z: number) => p.h[clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1)];
+  // Split by where the eye stands: on the floors, or up on the high ground (12 m and more over the floor).
+  const low: number[] = [],
+    high: number[] = [];
+  for (let z = Z0 + 12; z < Z0 + D - 12; z += 12)
+    for (let x = X0 + 12; x < X0 + W - 12; x += 12) {
+      const k = Math.round((z - Z0) / C) * NX + Math.round((x - X0) / C);
+      if (Number.isNaN(at[k]) || p.paint[k] === 2) continue;
+      const eye = at[k] + 1.7;
+      if (grid.solid(x, eye, z, true)) continue;
+      for (let a = 0; a < 16; a++) {
+        const ux = Math.cos((a / 16) * Math.PI * 2),
+          uz = Math.sin((a / 16) * Math.PI * 2);
+        let t = 2;
+        for (; t < 400; t += 2) {
+          const px = x + ux * t,
+            pz = z + uz * t;
+          if (px < X0 || px > X0 + W || pz < Z0 || pz > Z0 + D) break;
+          if (g(px, pz) > eye || grid.solid(px, eye, pz, true)) break;
+        }
+        (at[k] > floor + 12 ? high : low).push(t);
+      }
+    }
+  const sum = (lens: number[]) => {
+    lens.sort((a, b) => a - b);
+    return lens.length ? { median: lens[Math.floor(lens.length / 2)], far: lens.filter((t) => t >= 200).length / lens.length } : null;
+  };
+  return { low: sum(low), high: sum(high) };
+}
 
 /** What the ground is made of, in the terms the doc compares. */
 function measure(p: Place) {
@@ -646,7 +1287,22 @@ function measure(p: Place) {
       if (hi - lo > 15) walls++;
     }
   const tall = p.boxes.filter((b) => b[6] !== 1 && b[6] !== 2 && b[5] - b[4] > 30).length;
+  // The high ground a player gets onto: of the ground 20 m and more over the floor, the share walked.
+  const at = walk(p);
+  let hi = 0,
+    hiWalk = 0;
+  for (let k = 0; k < NX * NZ; k++)
+    if (p.paint[k] !== 2 && p.h[k] > floor + 20) {
+      hi++;
+      if (!Number.isNaN(at[k]) && at[k] > floor + 20) hiWalk++;
+    }
+  let up = 0;
+  for (let k = 0; k < NX * NZ; k++) if (!Number.isNaN(at[k]) && at[k] > floor + 20) up++;
+  const see = sight(p, at, floor);
   return {
+    upHa: (up * C * C) / 10000,
+    upShare: hi ? hiWalk / hi : 0,
+    see,
     span: lv[Math.floor(lv.length * 0.98)] - lv[Math.floor(lv.length * 0.02)],
     rock: rock / land,
     cliff: cliff / land,
@@ -713,12 +1369,17 @@ land.castShadow = land.receiveShadow = true;
 scene.add(land);
 const nb = bx.length / 7;
 const cube = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-const tint = [lin(226, 226, 230), lin(84, 112, 66), lin(140, 116, 94), lin(214, 96, 52), lin(120, 132, 150), lin(150, 156, 166)];
+const tint = [lin(226, 226, 230), lin(84, 112, 66), lin(140, 116, 94), lin(214, 96, 52), lin(120, 132, 150), lin(150, 156, 166),
+  lin(222, 216, 204), lin(168, 176, 182), lin(206, 216, 228), lin(132, 104, 88)];
 const bmat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 bmat.onBeforeCompile = (sh) => {
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\\nvarying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\\nvW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\\nvarying vec3 vW;").replace("#include <color_fragment>", "#include <color_fragment>\\n{ float s = abs(fract(vW.y / 4.0) - 0.5); float fw = fwidth(vW.y / 4.0); diffuseColor.rgb *= 1.0 - 0.13 * smoothstep(0.5 - fw * 1.5, 0.5, s); }");
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\\nattribute float kind; varying float vK; varying vec3 vW; varying vec3 vN;").replace("#include <begin_vertex>", "#include <begin_vertex>\\nvK = kind; vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);");
+  // Storey lines on what is built; windows on the walls that have them; ribs on cladding.
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\\nvarying float vK; varying vec3 vW; varying vec3 vN;").replace("#include <color_fragment>", "#include <color_fragment>\\n{ vec3 n = normalize(vN); float wall = 1.0 - step(0.5, abs(n.y)); float u = abs(n.x) > 0.5 ? vW.z : vW.x; if (vK < 0.5 || vK > 4.5 && vK < 7.5) { float s = abs(fract(vW.y / 4.0) - 0.5); float fw = fwidth(vW.y / 4.0); diffuseColor.rgb *= 1.0 - 0.13 * smoothstep(0.5 - fw * 1.5, 0.5, s); } if (vK > 5.5 && vK < 6.5 && wall > 0.5) { float a = abs(fract(u / 3.2) - 0.5); float b = fract(vW.y / 4.0); float win = step(a, 0.2) * step(0.3, b) * step(b, 0.68); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.08, 0.1), win * 0.85); } if (vK > 6.5 && vK < 7.5 && wall > 0.5) { diffuseColor.rgb *= 1.0 - 0.18 * step(0.82, fract(u / 1.4)); } }");
 };
+const kinds = new Float32Array(Math.max(1, nb));
+for (let b = 0; b < nb; b++) kinds[b] = bx[b * 7 + 6];
+cube.setAttribute("kind", new THREE.InstancedBufferAttribute(kinds, 1));
 const blocks = new THREE.InstancedMesh(cube, bmat, Math.max(1, nb));
 const m4 = new THREE.Matrix4();
 for (let b = 0; b < nb; b++) {
@@ -811,8 +1472,8 @@ async function renderer() {
 /** The views, the same for both places: from above, from the air as a dropship sees it, and on foot. */
 function views(p: Place) {
   const g = (x: number, z: number) => p.h[clamp(Math.round((z - Z0) / C), 0, NZ - 1) * NX + clamp(Math.round((x - X0) / C), 0, NX - 1)];
-  const solid = (x: number, y: number, z: number) =>
-    g(x, z) > y || p.boxes.some((b) => b[6] !== 1 && x > b[0] && x < b[2] && z > b[1] && z < b[3] && y > b[4] && y < b[5]);
+  const grid = boxGrid(p.boxes);
+  const solid = (x: number, y: number, z: number) => g(x, z) > y || grid.solid(x, y, z);
   // How far the eye sees toward the target before something stands in the way, up to 80 m.
   const reach = (x: number, y: number, z: number, to: P2) => {
     const ty = g(to[0], to[1]) + 5;
@@ -823,6 +1484,18 @@ function views(p: Place) {
     }
     return 80;
   };
+  // How far the eye is from the nearest thing in the way across the view's middle (±50°), up to 12 m:
+  // a view standing hard against a wall or a rock face shows nothing.
+  const clear = (x: number, y: number, z: number, to: P2) => {
+    const a0 = Math.atan2(to[1] - z, to[0] - x);
+    let m = 12;
+    for (let a = -50; a <= 50; a += 10) {
+      const ux = Math.cos(a0 + (a * Math.PI) / 180),
+        uz = Math.sin(a0 + (a * Math.PI) / 180);
+      for (let t = 1; t < m; t += 1) if (solid(x + ux * t, y, z + uz * t)) m = t;
+    }
+    return m;
+  };
   // On foot: the nearest open ground to the spot from which the view toward the target is clear.
   const foot = (x: number, z: number, to: P2) => {
     let best = { x, z, y: g(x, z), s: Infinity };
@@ -830,7 +1503,7 @@ function views(p: Place) {
       for (let dx = -40; dx <= 40; dx += 4) {
         const y = g(x + dx, z + dz);
         const sl = Math.abs(g(x + dx + 3, z + dz) - y) + Math.abs(g(x + dx, z + dz + 3) - y);
-        if (sl > 1.5 || solid(x + dx, y + 1.7, z + dz)) continue;
+        if (sl > 1.5 || solid(x + dx, y + 1.7, z + dz) || clear(x + dx, y + 1.7, z + dz, to) < 6) continue;
         const s = Math.hypot(dx, dz) + (80 - reach(x + dx, y + 1.7, z + dz, to)) * 3;
         if (s < best.s) best = { x: x + dx, z: z + dz, y, s };
       }
@@ -842,7 +1515,7 @@ function views(p: Place) {
     for (let dz = -60; dz <= 60; dz += 4)
       for (let dx = -60; dx <= 60; dx += 4) {
         const y = g(x + dx, z + dz);
-        if (solid(x + dx, y + 1.7, z + dz)) continue;
+        if (solid(x + dx, y + 1.7, z + dz) || clear(x + dx, y + 1.7, z + dz, to) < 10) continue;
         const L = Math.hypot(to[0] - x - dx, to[1] - z - dz);
         const ty = g(to[0], to[1]) + 5;
         let t = 2;
@@ -854,6 +1527,11 @@ function views(p: Place) {
         if (s > best.s) best = { x: x + dx, z: z + dz, y, s };
       }
     return best;
+  };
+  const onDeck = (x: number, z: number) => {
+    let y = g(x, z);
+    for (const d of p.decks) if (x >= d[0] && x <= d[2] && z >= d[1] && z <= d[3]) y = Math.max(y, d[4]);
+    return { x, z, y };
   };
   const mid = g(0, 0);
   const eye = (s: { from: P2; to: P2 }, at: { x: number; y: number; z: number }) => {
@@ -867,7 +1545,8 @@ function views(p: Place) {
     low: { w: 1600, h: 1000, fov: 55, x: -520, y: mid + 120, z: 420, tx: 40, ty: mid + 20, tz: -60 },
     yard: eye(yard, foot(...yard.from, yard.to)),
     way: eye(way, foot(...way.from, way.to)),
-    high: eye(p.spots.high, high(...p.spots.high.from, p.spots.high.to)),
+    // A perch named by its deck (a roof, a platform) is stood on as it is; else the best high ground near.
+    high: eye(p.spots.high, p.spots.high.deck ? onDeck(...p.spots.high.from) : high(...p.spots.high.from, p.spots.high.to)),
   } as Record<string, Record<string, number | boolean>>;
 }
 
@@ -877,7 +1556,7 @@ async function main() {
   for (const p of places) {
     const m = measure(p);
     console.log(
-      `${p.title}: 高低差 ${m.span.toFixed(0)} m / 120 m 四方の起伏 ${m.relief.toFixed(0)} m / 床より 12 m 以上高い地面 ${(m.rock * 100).toFixed(0)}% / 崖の面 ${(m.cliff * 100).toFixed(0)}% / 15 m 以上の崖がある 30 m 四方 ${(m.walls * 100).toFixed(0)}% / 30 m を超える建物 ${m.tall}`,
+      `${p.title}: 高低差 ${m.span.toFixed(0)} m / 120 m 四方の起伏 ${m.relief.toFixed(0)} m / 床より 12 m 以上高い地面 ${(m.rock * 100).toFixed(0)}% / 崖の面 ${(m.cliff * 100).toFixed(0)}% / 15 m 以上の崖がある 30 m 四方 ${(m.walls * 100).toFixed(0)}% / 30 m を超える建物 ${m.tall} / 歩いて上がれる床+20 m 以上 ${m.upHa.toFixed(1)} ha（その高さの地面の ${(m.upShare * 100).toFixed(0)}%） / 視線（床から）中央値 ${m.see.low?.median ?? "—"} m・200 m 以上 ${((m.see.low?.far ?? 0) * 100).toFixed(0)}% / 視線（高所から）中央値 ${m.see.high?.median ?? "—"} m・200 m 以上 ${((m.see.high?.far ?? 0) * 100).toFixed(0)}%`,
     );
   }
   if (process.env.MEASURE_ONLY) return;
