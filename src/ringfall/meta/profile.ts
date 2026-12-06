@@ -7,9 +7,11 @@ import { AMMO, AMMO_KINDS, FACTORY, FACTORY_TOP, HEAL_KINDS, HEALS as HEAL_SPECS
 import { parseAttacks, type Attack } from "./attacks";
 import { DEPOTS, ENTRIES, HOME_REGION, NODES, nodeIndex, POIS, poiIndex, REGIONS, regionOf, type EntryId, type NodeId, type PoiId, type RegionId } from "../sim/map";
 import { encodeSeen, type Kit, type State } from "../sim/state";
+import { parseBuilding, parseFactoryRose, plannedFactory, plannedHideout, startBuild, finishBuild, type Building, type FactoryRise } from "./building";
 import { emptyHideout, infirmaryHeals, MODULES, nextLevel, pouchSlots, stashCap, stillNeeded, type Hideout } from "./hideout";
 import { islandDay, sinceFor } from "./days";
 import { emptyStores, parseStores, type Stores } from "./income";
+import { parseRoots, settleRoots, type Roots } from "./rooting";
 import { applyRaid, blankIsland, contestedOwned, raidChange, departDepots, holdsOf, unlocked, type DayChange, type FrontChange, newIsland, parseIsland, raidDay, shopRarity, type Island } from "./island";
 import { rivalOf } from "../sim/holds";
 import { addRetaken, parseRetaken, retakenNodes } from "./island-sync";
@@ -57,7 +59,7 @@ export type Item = Gear | { t: "valuable"; kind: ValuableKind };
 
 /** What persists between raids. */
 export interface Profile {
-  v: 63;
+  v: 65;
   cash: number;
   stash: Gear[];
   /**
@@ -99,10 +101,23 @@ export interface Profile {
   since: number;
   /** Who holds each POI (meta/island.ts). */
   poiState: Island;
+  /**
+   * When each node of the player's still taking root was taken (ms), by id (meta/rooting.ts,
+   * docs/ringfall/rooting.md): until its tier's hours have passed no front grows from it and no
+   * raid starts from its depot. A node left out is rooted. v63 and older keep none: every node rooted.
+   */
+  roots: Roots;
   /** The mod kinds known (`MODS`), in `MOD_KINDS` order: the bins hold these; more are learned by analysis. */
   known: ModKind[];
   /** The camp's factory's level (`FACTORY`): 0 is the factory the camp starts with. */
   factory: number;
+  /**
+   * The level building, paid for and standing once its time is up (meta/building.ts,
+   * docs/ringfall/build-time.md); null with none. One at a time. v64 and older build none.
+   */
+  building: Building | null;
+  /** When each of the factory's levels stood (`finishBuild()`), for the fights reckoned for the hours away (`factoryAt()`); empty before any. */
+  factoryRose: FactoryRise[];
   /** What the last raid took out of the stash, so the shelves pick it again while the stash still holds it (`recallLoadout()`). */
   lastKit: KitPicks | null;
   /** The last entry of this island's log on the server taken in: the next sync reads the ones after it. */
@@ -183,13 +198,13 @@ export const FIRST_ENTRY: EntryId = HOME_REGION.entries[0];
 export const knownEntries = (ids: readonly string[]): EntryId[] => ENTRIES.filter((e) => e.id === FIRST_ENTRY || ids.includes(e.id)).map((e) => e.id);
 
 /** Where a raid may start in a region: its known ways in, and the depots on there that the nodes held open a start from (`departDepots()`). */
-export const startsIn = (p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId) => ({
+export const startsIn = (p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId) => ({
   entries: regionOf(region).entries.filter((e) => p.entries.includes(e)),
   depots: departDepots(p).filter((d) => regionOf(region).pois.includes(d)),
 });
 
 /** Whether a raid may start in a region at all: it needs a way in known there or a depot on. */
-export const canStartIn = (p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId) => {
+export const canStartIn = (p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId) => {
   const s = startsIn(p, region);
   return s.entries.length > 0 || s.depots.length > 0;
 };
@@ -246,7 +261,7 @@ export function newProfile(seed = 1): Profile {
   // Day-1 multiplayer surface: sea-route shores + AI footholds so 「攻める」 is not empty.
   const poiState = newIsland();
   return {
-    v: 63,
+    v: 65,
     cash: META.start.cash,
     stash,
     ammo: emptyAmmo(),
@@ -264,8 +279,11 @@ export function newProfile(seed = 1): Profile {
     seen: "",
     since: 0,
     poiState,
+    roots: {},
     known: [...MOD_START],
     factory: 0,
+    building: null,
+    factoryRose: [],
     lastKit: null,
     logSeq: 0,
     retaken: [],
@@ -669,22 +687,22 @@ export function analyse(p: Profile, settled: Pick<Settlement, "analysable">, kin
 }
 
 /** Valuables the factory's levels not yet built still ask for, by kind. */
-export function factoryNeeded(p: Pick<Profile, "factory">): Record<ValuableKind, number> {
+export function factoryNeeded(p: Pick<Profile, "factory"> & Partial<Pick<Profile, "building">>): Record<ValuableKind, number> {
   const out = Object.fromEntries(Object.keys(VALUABLES).map((k) => [k, 0])) as Record<ValuableKind, number>;
-  for (const l of FACTORY.levels.slice(p.factory + 1)) for (const [k, n] of l.cost?.items ?? []) out[k] += n;
+  for (const l of FACTORY.levels.slice(plannedFactory({ factory: p.factory, building: p.building ?? null }) + 1)) for (const [k, n] of l.cost?.items ?? []) out[k] += n;
   return out;
 }
 
 /** Valuables the hideout still asks for beyond what the base holds, by kind. */
 export function hideoutWanted(p: Profile): Record<ValuableKind, number> {
-  const out = stillNeeded(p.hideout);
+  const out = stillNeeded(plannedHideout(p));
   for (const k of Object.keys(out) as ValuableKind[]) out[k] -= p.res[k];
   return out;
 }
 
 /** Valuables the hideout and the factory still ask for beyond what the base holds, by kind. */
 export function wanted(p: Profile): Record<ValuableKind, number> {
-  const out = stillNeeded(p.hideout);
+  const out = stillNeeded(plannedHideout(p));
   const fac = factoryNeeded(p);
   for (const k of Object.keys(out) as ValuableKind[]) out[k] += fac[k] - p.res[k];
   return out;
@@ -736,7 +754,9 @@ export function keepParcels(before: Pick<Profile, "poiState" | "parcels">, after
  * off alive: a wipe forgets them. A manual hunt target (`Profile.goal`) is cleared on return so
  * it lasts only that one sortie.
  */
-export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => number): Settlement {
+export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => number, now = Date.now()): Settlement {
+  // A level whose time is up stands before the raid's things come home (meta/building.ts).
+  p = finishBuild(p, now);
   const pl = s.player;
   const home: Item[] = s.sent.map((v): Item => ({ t: "valuable", kind: v }));
   if (s.outcome === "extracted") {
@@ -834,7 +854,7 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
   // (same line as 「取られた · 島の守りが{誰}の倉庫へ」).
   let nightParcels = night.parcels ?? parcels;
   let outerGuard = p.outerGuard ?? emptyOuterGuard();
-  const lostAt = Date.now();
+  const lostAt = now;
   for (const n of NODES) {
     const before = p.poiState[n.id]?.state;
     const after = night.poiState[n.id]?.state;
@@ -845,6 +865,8 @@ export function settle(p: Profile, s: State, rivalTrop?: (owner: string) => numb
     }
   }
   if (nightParcels !== (night.parcels ?? parcels)) Object.assign(night, { parcels: nightParcels });
+  // 根づく: a node the raid made the player's starts taking root now; one lost drops its time (meta/rooting.ts).
+  Object.assign(night, { roots: settleRoots(p.roots, p.poiState, night.poiState, lostAt, s.rooting) });
   if (outerGuard !== (p.outerGuard ?? emptyOuterGuard())) Object.assign(night, { outerGuard });
   // 拠点の収入 is made by the clock and collected at the camp (meta/income.ts), not paid per raid.
   const income = 0;
@@ -986,7 +1008,7 @@ function raidReserveKind(seed: number, poi: PoiId, slot = 0): ValuableKind {
 
 /** What stands between a module and its next level: items short (kind, have, need) and credits short. */
 export function shortfall(p: Profile, m: ModuleId): { items: [ValuableKind, number, number][]; cash: number } | null {
-  const l = nextLevel(p.hideout, m);
+  const l = nextLevel(plannedHideout(p), m);
   if (!l) return null;
   const have = (k: ValuableKind) => p.res[k];
   return {
@@ -995,9 +1017,10 @@ export function shortfall(p: Profile, m: ModuleId): { items: [ValuableKind, numb
   };
 }
 
+/** Whether a module's next level can be started now: nothing lacking and nothing else building. */
 export const canBuild = (p: Profile, m: ModuleId) => {
   const s = shortfall(p, m);
-  return !!s && !s.items.length && !s.cash;
+  return !p.building && !!s && !s.items.length && !s.cash;
 };
 
 /**
@@ -1014,25 +1037,25 @@ export function shortPrice(p: Profile, m: ModuleId): number | null {
  * is bought goes straight into the level. Null when nothing is
  * lacking (that is `build()`) or the credits do not reach both the trader's price and the level's.
  */
-export function buildBuying(p: Profile, m: ModuleId): Profile | null {
+export function buildBuying(p: Profile, m: ModuleId, now = Date.now()): Profile | null {
   const s = shortfall(p, m);
-  const l = nextLevel(p.hideout, m);
+  const l = nextLevel(plannedHideout(p), m);
   const price = shortPrice(p, m);
-  if (!s || !l || !price || p.cash < price + l.cash) return null;
+  if (p.building || !s || !l || !price || p.cash < price + l.cash) return null;
   const bought = s.items.flatMap(([k, have, need]) => Array.from({ length: need - have }, () => k));
-  return build({ ...p, cash: p.cash - price, res: addRes(p.res, bought) }, m);
+  return build({ ...p, cash: p.cash - price, res: addRes(p.res, bought) }, m, now);
 }
 
 /**
- * Builds a module's next level, taking its valuables and credits from the base; null when it
- * cannot be built.
+ * Starts building a module's next level at `now`, taking its valuables and credits from the base:
+ * the level stands once its time (`BUILD`) is up (`finishBuild()`). Null when it cannot be built
+ * or something else is building.
  */
-export function build(p: Profile, m: ModuleId): Profile | null {
+export function build(p: Profile, m: ModuleId, now = Date.now()): Profile | null {
   const l = nextLevel(p.hideout, m);
   if (!l || !canBuild(p, m)) return null;
   const res = addRes(p.res, l.items.flatMap(([k, n]) => Array.from({ length: n }, () => k)), -1);
-  const hideout = { ...p.hideout, [m]: p.hideout[m] + 1 };
-  return { ...p, cash: p.cash - l.cash, res, hideout };
+  return { ...p, cash: p.cash - l.cash, res, building: startBuild(m, p.hideout[m] + 1, now) };
 }
 
 /**
@@ -1083,7 +1106,7 @@ const REMOVED_ITEMS: Record<string, (i: Record<string, unknown>) => number> = { 
 export function parseProfile(raw: unknown, seed = 1): Profile | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65].includes(o.v as number) || typeof o.cash !== "number" || !Array.isArray(o.stash)) return null;
   const old = o.v === 1 || o.v === 2;
   const migrate = (i: unknown): unknown => {
     // v60: a valuable of a kind that is gone is the kind it became.
@@ -1114,7 +1137,8 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   const depots = Array.isArray(o.depots) ? [...new Set(o.depots.filter((d): d is PoiId => typeof d === "string" && poiIndex(d as PoiId) >= 0))] : [];
   const entries = typeof o.v === "number" && o.v < 11 ? ENTRIES.map((e) => e.id) : knownEntries(Array.isArray(o.entries) ? o.entries.filter((e): e is string => typeof e === "string") : []);
   const poiState = typeof o.v === "number" && o.v >= 13 ? parseIsland(o.poiState, false) : blankIsland();
-  const { region, entry } = allowedStart({ entries, depots, poiState }, REGIONS.find((r) => r.id === o.region)?.id ?? HOME_REGION.id, o.entry);
+  const roots = typeof o.v === "number" && o.v >= 64 ? parseRoots(o.roots) : {};
+  const { region, entry } = allowedStart({ entries, depots, poiState, roots }, REGIONS.find((r) => r.id === o.region)?.id ?? HOME_REGION.id, o.entry);
   const raids = num(o.raids);
   const day = (typeof o.v === "number" && o.v >= 13) && Number.isInteger(o.day) && (o.day as number) >= 1 ? (o.day as number) : raids + 1;
   // v52: the island's day is the calendar's (meta/days.ts); an older save's count of raids is kept as days since it started.
@@ -1182,7 +1206,7 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
   // v63: 今日の星 and トロフィーの道; an older save starts today at none and with the milestones under its trophies counted paid.
   const v63 = typeof o.v === "number" && o.v >= 63;
   return {
-    v: 63,
+    v: 65,
     cash: Math.max(0, Math.floor(o.cash)) + refund,
     stash,
     ammo,
@@ -1200,7 +1224,12 @@ export function parseProfile(raw: unknown, seed = 1): Profile | null {
     seen: (typeof o.v === "number" && o.v >= 25) && typeof o.seen === "string" && /^[0-9a-f]*$/.test(o.seen) ? o.seen : "",
     since,
     poiState,
+    // v64: the nodes still taking root (`roots`); an older save's nodes are all rooted.
+    roots,
     factory: v19 && Number.isInteger(o.factory) ? Math.max(0, Math.min(FACTORY_TOP, o.factory as number)) : 0,
+    // v65: the level building (`building`); an older save builds none.
+    building: typeof o.v === "number" && o.v >= 65 ? parseBuilding(o.building) : null,
+    factoryRose: typeof o.v === "number" && o.v >= 65 ? parseFactoryRose(o.factoryRose) : [],
     lastKit: v20 ? parseKitPicks(o.lastKit) : null,
     logSeq: v27 && Number.isInteger(o.logSeq) && (o.logSeq as number) >= 0 ? (o.logSeq as number) : 0,
     retaken: v27 ? parseRetaken(o.retaken) : [],
@@ -1237,7 +1266,7 @@ function parseKitPicks(raw: unknown): KitPicks | null {
 }
 
 /** What building the factory's next level takes, or null once it is at its top. */
-export const nextFactory = (p: Pick<Profile, "factory">): FactoryCost | null => FACTORY.levels[p.factory + 1]?.cost ?? null;
+export const nextFactory = (p: Pick<Profile, "factory"> & Partial<Pick<Profile, "building">>): FactoryCost | null => FACTORY.levels[plannedFactory({ factory: p.factory, building: p.building ?? null }) + 1]?.cost ?? null;
 
 /** What stands between the factory and its next level: items short (kind, have, need) and credits short; null at the top. */
 export function factoryShortfall(p: Profile): { items: [ValuableKind, number, number][]; cash: number } | null {
@@ -1247,17 +1276,18 @@ export function factoryShortfall(p: Profile): { items: [ValuableKind, number, nu
   return { items: l.items.filter(([k, n]) => have(k) < n).map(([k, n]) => [k, have(k), n]), cash: Math.max(0, l.cash - p.cash) };
 }
 
+/** Whether the factory's next level can be started now: nothing lacking and nothing else building. */
 export const canBuildFactory = (p: Profile) => {
   const s = factoryShortfall(p);
-  return !!s && !s.items.length && !s.cash;
+  return !p.building && !!s && !s.items.length && !s.cash;
 };
 
-/** Raises the factory a level, taking its valuables and credits from the base; null when it cannot. */
-export function buildFactory(p: Profile): Profile | null {
+/** Starts raising the factory a level at `now`, taking its valuables and credits from the base; null when it cannot. */
+export function buildFactory(p: Profile, now = Date.now()): Profile | null {
   const l = nextFactory(p);
   if (!l || !canBuildFactory(p)) return null;
   const res = addRes(p.res, l.items.flatMap(([k, n]) => Array.from({ length: n }, () => k)), -1);
-  return { ...p, cash: p.cash - l.cash, res, factory: p.factory + 1 };
+  return { ...p, cash: p.cash - l.cash, res, building: startBuild("factory", p.factory + 1, now) };
 }
 
 /**
@@ -1279,7 +1309,7 @@ export function goalKind(p: Profile): ValuableKind | null {
     if (k) return k;
   }
   for (const m of MODULES) {
-    const l = nextLevel(p.hideout, m);
+    const l = nextLevel(plannedHideout(p), m);
     const k = pick(l?.items);
     if (k) return k;
   }
@@ -1298,7 +1328,7 @@ export function goalProgress(p: Profile, kind: ValuableKind): { have: number; ne
  * region's first known way in; a region with neither a known way in nor a depot on gives way
  * to the reservoir, where `FIRST_ENTRY` is always known.
  */
-export function allowedStart(p: Pick<Profile, "entries" | "depots" | "poiState">, region: RegionId, entry: unknown): { region: RegionId; entry: EntryId } {
+export function allowedStart(p: Pick<Profile, "entries" | "depots" | "poiState" | "roots">, region: RegionId, entry: unknown): { region: RegionId; entry: EntryId } {
   const known = (r: RegionId) => regionOf(r).entries.filter((e) => p.entries.includes(e));
   const reg = canStartIn(p, region) ? region : HOME_REGION.id;
   const ways = known(reg);
