@@ -2511,6 +2511,37 @@ function spine(): Floors {
 }
 
 /**
+ * The rocks on the harbor's old islets and knolls (the 小島 and 岩丘 of `LANDFORMS`), after those
+ * on Storm Point's Fish Farms islets, 4 to 7 m high: each a wide low slab with a narrower piece on
+ * it to one side, written in its area's frame as [area, x, z, width, depth, height]. Laid once the
+ * ground is built (`LAID`), each on the ground under it.
+ */
+const ISLET_ROCKS: readonly [AreaId, number, number, number, number, number][] = [
+  ["bay", -158, -484, 5.5, 4.5, 6],
+  ["bay", -147, -474, 3.5, 3, 3.5],
+  ["bay", -190, -414, 5, 4, 5.5],
+  ["bay", 75, -415, 4.5, 4, 5],
+  ["bay", -98, -390, 5, 4.5, 6],
+  ["bay", -90, -381, 3.5, 3, 3],
+  ["town", 28, -235, 6, 5, 7],
+  ["town", 44, -228, 4, 4, 4.5],
+  ["town", 285, -232, 5, 4, 6],
+];
+
+function isletRocks(): Box[] {
+  const out: Box[] = [];
+  for (const [k, [a, fx, fz, w, d, tall]] of ISLET_ROCKS.entries()) {
+    const [x, z] = inArea(a, fx, fz);
+    const g = Math.min(terrainHeight(x - w / 2, z - d / 2), terrainHeight(x + w / 2, z + d / 2), terrainHeight(x, z));
+    const sx = (k % 2 ? 0.15 : -0.15) * w,
+      sz = (k % 3 ? -0.12 : 0.12) * d;
+    out.push(rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, g - 1, g + Math.max(tall * 0.55, Math.min(1.6, tall - 0.4)), "rock", k % 2));
+    out.push(rect(x + sx - w * 0.32, z + sz - d * 0.32, x + sx + w * 0.32, z + sz + d * 0.32, g + tall * 0.5, g + tall, "rock", (k + 1) % 2));
+  }
+  return out;
+}
+
+/**
  * Fallen rock at the foot of the launch site's sheer rock (docs/ringfall/world-rebuild.md, 縮尺): Kings
  * Canyon's canyon walls and spires stand on a skirt of broken blocks 4 to 8 m high, cover that is the
  * place's own. Round each pillar's foot, and along the plateau side of the east rim's cliffs, every
@@ -7210,6 +7241,7 @@ const LAID: Box[] = (() => {
     out.push(rect(lx - run * 0.7, rz - 4.2, lx - run * 0.3, rz - 2.5, g - 0.5, g + 2.2, "rock", 0), rect(lx - run * 0.5, rz + 2.5, lx - run * 0.1, rz + 4.6, g - 0.5, g + 4.5, "rock", 1));
   }
   out.push(...rockFall());
+  out.push(...isletRocks());
   return out;
 })();
 

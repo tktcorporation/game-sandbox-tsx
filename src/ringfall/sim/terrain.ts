@@ -972,6 +972,26 @@ export const LANDFORMS: readonly Landform[] = [
   // the walks from the quarry to the control centre and from the station to the fuel depot cross.
   { name: "採掘場の西のずり山1", line: [[-418, 12], [-390, -35]], half: 20, flat: 5, rise: 7 },
   { name: "採掘場の西のずり山2", line: [[-462, 170], [-432, 135]], half: 18, flat: 5, rise: 6 },
+  // The harbor's dried bay, after Storm Point's Fish Farms (docs/ringfall/world-rebuild.md, 港の地区):
+  // the old islets stand 3.5 to 4 m over the floor round them, 30 to 50 m across with a rock on each
+  // (`ISLET_ROCKS` in map.ts), and a tidal channel 8 m wide at its floor winds between two of them.
+  { name: "西の小島1", line: inArea("bay", [[-162, -489], [-144, -472]]), half: 18, flat: 7, rise: 3.5 },
+  { name: "西の小島2", line: inArea("bay", [[-197, -419], [-177, -404]]), half: 18, flat: 7, rise: 3.5 },
+  { name: "西の潮の溝", line: inArea("bay", [[-227, -442], [-194, -450], [-167, -438], [-132, -446]]), half: 12, flat: 4, rise: -2.5 },
+  { name: "中の小島", line: inArea("bay", [[66, -422], [84, -406]]), half: 16, flat: 6, rise: 3.5 },
+  { name: "缶詰の西の小島", line: inArea("bay", [[-102, -394], [-87, -376]]), half: 18, flat: 6, rise: 4 },
+  // The old shore south of the bay, after the dunes behind Storm Point's beaches: dunes 4 to 5 m high
+  // either side of the walks from the lodge, two knolls with rocks on them, and a creek draining
+  // north toward the bay under the mountain belt.
+  { name: "宿舎の西の砂丘", line: inPoi("lodge", [[-45, -135], [-40, -70]]), half: 16, flat: 3, rise: 5 },
+  { name: "宿舎の北の砂丘", line: inPoi("lodge", [[-25, -118], [12, -95], [32, -100]]), half: 16, flat: 3, rise: 4.5 },
+  { name: "港町の西の砂丘", line: inArea("town", [[-55, -385], [-35, -335]]), half: 16, flat: 3, rise: 4.5 },
+  { name: "南の岩丘", line: inArea("town", [[20, -240], [50, -225]]), half: 22, flat: 8, rise: 5 },
+  { name: "南の砂丘1", line: inArea("town", [[-50, -280], [-35, -205]]), half: 16, flat: 3, rise: 4 },
+  { name: "南の砂丘2", line: inArea("town", [[80, -300], [90, -215]]), half: 16, flat: 3, rise: 4 },
+  { name: "製錬所の南の土手", line: inArea("town", [[230, -385], [260, -305]]), half: 18, flat: 3, rise: 5 },
+  { name: "東の岩丘", line: inArea("town", [[275, -240], [293, -225]]), half: 18, flat: 6, rise: 4 },
+  { name: "南の潮の溝", line: inArea("town", [[-25, -175], [15, -195], [65, -190], [95, -205]]), half: 12, flat: 4, rise: -2.5 },
 ];
 /** Metres out from an open shape's edge over which a landform comes up to its full rise. */
 const FORM_FADE = 12;
