@@ -31,6 +31,8 @@ export function step(s: State, input: Input, prevCrouch: boolean) {
 
 function tick(s: State, input: Input, prevCrouch: boolean) {
   s.time += TICK;
+  // 根づく: the nodes taking root since before the raid count their time down with its clock; one taken this raid (Infinity) waits for the settle (docs/ringfall/rooting.md).
+  if (s.rooting) for (let i = 0; i < s.rooting.length; i++) if (s.rooting[i] > 0 && Number.isFinite(s.rooting[i])) s.rooting[i] = Math.max(0, s.rooting[i] - TICK * 1000);
   // A wipe or an extraction ends the raid mid-tick; nothing after it may fire, score or move.
   // The raid is over before the battle may be: the rest of it is reckoned then (sim/battle.ts).
   stepPlayer(s, input, prevCrouch);
