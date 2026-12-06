@@ -292,6 +292,37 @@ const inArea = (a: AreaId, line: readonly P[]): P[] => line.map(([x, z]) => [x +
 /** A line written in a POI's own frame, in the world. */
 const inPoi = (p: PoiId, line: readonly P[]): P[] => line.map(([x, z]) => [x + POI_AT[p][0], z + POI_AT[p][1]] as const);
 
+/** A rock table of the control centre's ring, in the control centre's own frame, `up` metres over the plateau. */
+export interface RingRock {
+  line: readonly P[];
+  half: number;
+  up: number;
+  rough: number;
+  tiers?: readonly { line: readonly P[]; half: number; up: number; rough: number }[];
+}
+
+/**
+ * The control centre's ring of rock (管制の岩), after Kings Canyon's Skull Town, read off its
+ * aerial shots and the map (docs/ringfall/world-rebuild.md, 拠点を囲む岩): rock tables 8 to 16 m
+ * over the plateau, 7 to 16 m thick and 25 to 90 m long, standing where the yard's wall stood on
+ * the north, the east and the south, ways in between them 6 to 28 m wide (the north cleft, the gap
+ * east of it, the depot's road, the south gate, the slot in the south-west). The west side,
+ * toward the pads, and the south-east, toward the lookout rock, are left open, as Skull Town's
+ * slope is. Each piece is of its own shape: a corner stepping up (1), a wide low block climbed
+ * from the yard (2), the tall corner that is the ring's mark, its top stepped twice (3), a thin
+ * fin (4), a wide low block climbed from outside, facing the second across the block (5), and a
+ * corner broken in two by a slot (6, 7). Only 2 and 5 are climbed, each by a step of rock.
+ */
+export const CONTROL_RING: readonly RingRock[] = [
+  { line: [[-86, -30], [-85, -60], [-76, -75], [-40, -77]], half: 5.5, up: 10, rough: 3.5, tiers: [{ line: [[-85, -64], [-74, -77]], half: 3, up: 13, rough: 1.5 }] },
+  { line: [[-18, -80], [14, -80]], half: 8, up: 8.5, rough: 3 },
+  { line: [[40, -78], [76, -77], [87, -62], [89, -24]], half: 6.5, up: 11, rough: 4, tiers: [{ line: [[58, -80], [82, -70]], half: 4, up: 16, rough: 1.5 }] },
+  { line: [[88, 18], [85, 44]], half: 3.5, up: 12.5, rough: 1.5 },
+  { line: [[-4, 84], [-48, 81]], half: 7, up: 9, rough: 3 },
+  { line: [[-60, 86], [-74, 80]], half: 6, up: 10.5, rough: 2.5 },
+  { line: [[-86, 68], [-89, 44]], half: 5.5, up: 9.5, rough: 3 },
+];
+
 /** Basins: the POIs and the districts. Each holds everything built there, and is written in its area's frame. */
 const BASINS: Open[] = [
   // The dune coast's works: a floor some 220 m across, its yards between the sheds flat, dunes
@@ -468,6 +499,21 @@ const BASINS: Open[] = [
   { name: "切り通しの西口", line: [[-716, -90], [-716, -90]], half: 9, level: LEVEL.plateau, ground: "caliche" },
   // The top of the pass: a saddle between the peaks, with the harbor in view.
   { name: "峠", line: inArea("pass", [[-66, -214], [-54, -230]]), half: 9, level: LEVEL.pass },
+  // The control centre's ring of rock (`CONTROL_RING`), each table a walled shape of sandstone. Last
+  // of the basins, so the shapes before it keep their places (a rough edge is drawn from its place).
+  ...CONTROL_RING.map((r, k): Open => ({
+    name: `管制の岩${k + 1}`,
+    line: inPoi("control", r.line),
+    half: r.half,
+    level: LEVEL.plateau + r.up,
+    walled: true,
+    ground: "sandstone",
+    rough: r.rough,
+    tiers: r.tiers?.map((t) => ({ line: inPoi("control", t.line), half: t.half, level: LEVEL.plateau + t.up, rough: t.rough })),
+  })),
+  // The steps up the two that are climbed, each within `CLIMB.reach` of the ground and of the top.
+  { name: "管制の岩2の段", line: inPoi("control", [[-4, -69], [4, -69]]), half: 3.5, level: LEVEL.plateau + 4.3, walled: true, ground: "sandstone", rough: 1 },
+  { name: "管制の岩5の段", line: inPoi("control", [[-36, 93], [-28, 93]]), half: 4.5, level: LEVEL.plateau + 4.5, walled: true, ground: "sandstone", rough: 1 },
 ];
 
 /** Where the mountain belt's crags end at their east end and the seam's track begins (`SEAM`). */
