@@ -18,7 +18,7 @@ import { dist2d, los } from "../sim/geom";
 import { DEPOTS, entryOf, EXTRACTS, nodeIndex, NODES, POIS, poiIndex, regionHere, regionOf, ZIPS, type EntryId } from "../sim/map";
 import { islandHolds } from "../meta/island";
 import { isAiOwner, rivalHold, rivalOf, type PoiHold } from "../sim/holds";
-import { bagLoad, depotBlocked, depotInReach, extractHere, homeReady, makeRoom, searchFor, useCandCount, useFocusMark, useTarget } from "../sim/world";
+import { backInReach, bagLoad, depotBlocked, depotInReach, extractHere, homeReady, makeRoom, searchFor, useCandCount, useFocusMark, useTarget } from "../sim/world";
 import { healTime, tacticalCooldown } from "../sim/player";
 import { helpTime, reviveTime } from "../sim/ally";
 import { callLeft, enemyHp, enemyShield, weakY, type GameEvent, type State, type Vec3 } from "../sim/state";
@@ -1227,6 +1227,8 @@ export class Hud {
     if (!t) {
       // At a depot that is on, which useTarget passes over while a squad is fighting: the depot, crossed, and the fight.
       if (depotBlocked(s) && depotInReach(s) >= 0) return `${depotIcon()}${TERM.relayBox}${crossIcon()}${fightIcon(UI.foeBright)}`;
+      // At the core a sortie took, with a fight close by: the way back, crossed, and the fight.
+      if (backInReach(s) && depotBlocked(s)) return `${coreIcon(SIDE.own)}${esc(PHRASE.sortieBack)}${crossIcon()}${fightIcon(UI.foeBright)}`;
       // Back in the camp's yard with a fight close by: it takes the player home once that is over.
       if (homeReady(s) && depotBlocked(s)) return `${TERM.camp}${crossIcon()}${fightIcon(UI.foeBright)}`;
       // Standing on something that will not go in: a mod part already worn, or a full bag.
@@ -1282,6 +1284,7 @@ export class Hud {
       return tip(`${key("E")}${coreIcon(c)}${PHRASE.captureStart} ${esc(n.name)} ${noiseIcon()}`);
     }
     if (t.kind === "jump") return tip(`${key("E")}${coreIcon(SIDE.rival)}${esc(PHRASE.jumpPrompt)}`);
+    if (t.kind === "back") return tip(`${key("E")}${coreIcon(SIDE.own)}${esc(PHRASE.sortieBack)}`);
     if (t.kind === "zip") {
       // The way the rider would go: the end the player faces, and how far along the cable it is.
       const l = ZIPS[t.line];

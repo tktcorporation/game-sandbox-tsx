@@ -8,6 +8,8 @@
  * - **core**: the holding's core is capturable (it is not on the player's front); no siege comes to it;
  *   taking it with the defence gone gives ★2 territory in `State.attack`.
  * - **time**: the sortie ends alive when its time runs out (`sortieUp`), and when the player walks off (`sortieLeft`).
+ * - **back**: once the core is taken, the time left is cut to `SORTIE.after`, and the use key at that core ends it
+ *   at once (`sortieBack`), but not while a robot fighting the player is near (`DEPOT.safe`).
  * - **none**: a raid without `sortie` has none of it (the gate's raids play as before).
  *
  * `checkSortie()` gives the sim gate's error, or null; run this file alone
@@ -17,6 +19,7 @@ import { DEFENCE_AID, defenceKinds } from "../src/ringfall/sim/island";
 import { DEPOTS, depotIndex, NODES, nodeIndex, POIS, poiIndex, poiRegion, type NodeId } from "../src/ringfall/sim/map";
 import { capturable, useCore } from "../src/ringfall/sim/front";
 import { DEPOT, FRONT, SORTIE, TICK } from "../src/ringfall/sim/config";
+import { useTarget } from "../src/ringfall/sim/world";
 import { idleInput, newRun, starterKit, type State } from "../src/ringfall/sim/state";
 import { parseReplay, REPLAY } from "../src/ringfall/sim/replay-data";
 import { step } from "../src/ringfall/sim/step";
@@ -147,6 +150,42 @@ function parts(): { name: string; err: string | null; line: string }[] {
                   ? `the record's marks ${s.replay?.marks.map((m) => m.k).join(",") ?? "none"}`
                   : null;
     out.push({ name: "core", err, line: `taken at ${Math.round(s.time)} s, siege events ${siege}, objective "${title}"` });
+  }
+
+  // back: the core taken, the clock cut to a minute, and the use key there goes back at once (not under fire)
+  {
+    const s = sortie();
+    const foe = sortie().enemies[0];
+    s.enemies = [];
+    const core = NODES[node].core;
+    s.player.pos = { x: core.x + 2, y: core.y, z: core.z };
+    useCore(s, node);
+    run(s, FRONT.capture + 10, true, () => s.nodes[node] === "own");
+    const left = s.sortie!.end - s.time;
+    // A robot fighting the player near: no way back offered, and the use key does nothing.
+    foe.aware = "engaged";
+    foe.pos = { x: core.x + 12, y: core.y, z: core.z };
+    s.enemies = [foe];
+    const underFire = useTarget(s)?.kind === "back";
+    step(s, { ...idleInput(), interact: true }, false);
+    const stayed = s.phase === "play";
+    s.enemies = [];
+    const offered = useTarget(s)?.kind === "back";
+    step(s, { ...idleInput(), interact: true }, false);
+    const seen = s.events.map((e) => e.t);
+    const err =
+      s.nodes[node] !== "own"
+        ? "the core was not taken"
+        : left > SORTIE.after + TICK
+          ? `${Math.round(left)} s left after the capture, not ${SORTIE.after}`
+          : underFire || !stayed
+            ? "went back with a robot fighting the player near"
+            : !offered
+              ? "no way back at the core taken"
+              : s.phase !== "done" || s.outcome !== "extracted" || !seen.includes("sortieBack")
+                ? `the use key at the core: phase ${s.phase} outcome ${s.outcome}`
+                : null;
+    out.push({ name: "back", err, line: `${Math.round(left)} s left once the core is taken, back at once by the use key at ${Math.round(s.time)} s` });
   }
 
   // time

@@ -1441,7 +1441,7 @@ declare global {
     ringfallTerrain: (x: number, z: number) => number;
     ringfallFrames: () => Record<string, { x: number; z: number }>;
     ringfallPlace: (x: number, z: number, yaw: number) => void;
-    ringfallJump: { nodes: () => string[]; stand: (id: string) => boolean; away: () => boolean; walkOff: () => void };
+    ringfallJump: { nodes: () => string[]; stand: (id: string) => boolean; away: () => boolean; walkOff: () => void; takeCore: () => boolean; taken: () => boolean };
     ringfallMove: {
       quiet: () => void;
       look: (pitch: number) => void;
@@ -1790,6 +1790,17 @@ window.ringfallJump = {
     const c = NODES[q.node].core;
     window.ringfallPlace(c.x + q.leave + 4, c.z, 0);
   },
+  // The sortie's core, its defence gone and its capture begun where the player stands by it (step on to take it).
+  takeCore: () => {
+    const q = state.sortie;
+    if (!q) return false;
+    const c = NODES[q.node].core;
+    state.enemies = [];
+    window.ringfallPlace(c.x + 2.2, c.z, -Math.PI / 2);
+    useCore(state, q.node);
+    return true;
+  },
+  taken: () => !!state.sortie && state.nodes[state.sortie.node] === "own",
 };
 
 /**

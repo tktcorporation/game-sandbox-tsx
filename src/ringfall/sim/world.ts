@@ -478,6 +478,7 @@ export function stepLoot(s: State, input: Input) {
   else if (t?.kind === "depot") useDepot(s, t.index);
   else if (t?.kind === "core") useCore(s, t.node);
   else if (t?.kind === "jump") s.events.push({ t: "sortieOut", node: t.node });
+  else if (t?.kind === "back") sortieBack(s);
   else if (t?.kind === "zip") grabZip(s, t.line, t.at);
   else if (t?.kind === "armor") {
     const shed: Loot[] = [];
@@ -608,7 +609,11 @@ export type UseTarget =
   | { kind: "mod"; loot: Loot }
   | { kind: "core"; node: number }
   | { kind: "jump"; node: number }
+  | { kind: "back" }
   | { kind: "zip"; line: number; at: number };
+
+/** How near a core the use key reaches it: its ground's half and a little over. */
+const coreReach = PLAYER.interactRange + FRONT.half + 0.5;
 
 /** One candidate for the use key: a stable id, a score (lower wins), the target, and where to draw its mark. */
 export type UseCand = { id: string; score: number; t: UseTarget; x: number; y: number; z: number };
@@ -659,12 +664,16 @@ export function useCandidates(s: State, armor = true, mods = true, zips = true):
     }
   }
   // Every reachable core, nearest-facing first (not `NODES` order).
-  const coreReach = PLAYER.interactRange + FRONT.half + 0.5;
   NODES.forEach((n, i) => {
     const d = dist2d(n.core, p.pos);
     if (d >= coreReach) return;
     if (p.pos.y <= n.core.y - 1.5 || p.pos.y >= n.core.y + 2) return;
     if (s.nodes[i] === "own") {
+      // The core a sortie took: the way back at once, never under fire.
+      if (s.sortie?.node === i) {
+        if (s.phase === "play" && !depotBlocked(s)) push(`back:${i}`, d, USE.prefer.core, { kind: "back" }, n.core.x, n.core.y, n.core.z, coreReach);
+        return;
+      }
       // A core of the player's that other players hold too: a sortie sets out from it, never under fire.
       if (s.jumps?.includes(i) && !depotBlocked(s)) push(`jump:${i}`, d, USE.prefer.core, { kind: "jump", node: i }, n.core.x, n.core.y, n.core.z, coreReach);
       return;
@@ -809,24 +818,50 @@ export function stepDepots(s: State) {
 /**
  * A sortie's end (`State.sortie`): when its time runs out, or once the player has walked further
  * from the holding's core than its `leave`, it ends alive with what they carry (the stars stand as
- * they are, docs/ringfall/holdings-raid.md).
+ * they are, docs/ringfall/holdings-raid.md). Once the core is taken, the time left is cut to
+ * `SORTIE.after`, and the use key at that core ends it at once (`sortieBack()`).
  */
 export function stepSortie(s: State) {
   const q = s.sortie;
   if (!q || s.phase !== "play") return;
   const core = NODES[q.node].core;
+  if (s.nodes[q.node] === "own") q.end = Math.min(q.end, s.time + SORTIE.after);
   // Out of its ground, a moment's grace: back in before it runs out, the sortie goes on.
   const out = dist2d(s.player.pos, core) > q.leave && s.player.downed <= 0;
   q.out = out ? q.out + TICK : 0;
   const away = q.out >= SORTIE.grace;
   if (s.time < q.end && !away) return;
+  endSortie(s, away ? "sortieLeft" : "sortieUp");
+}
+
+/** A sortie ends alive where the player stands, by the way named. */
+function endSortie(s: State, how: "sortieUp" | "sortieLeft" | "sortieBack") {
+  const q = s.sortie!;
   s.orbs = [];
   s.waves = [];
   s.leaving = null;
   s.leftAt = POIS[q.poi].id;
   s.phase = "done";
   s.outcome = "extracted";
-  s.events.push({ t: away ? "sortieLeft" : "sortieUp" }, { t: "done" });
+  s.events.push({ t: how }, { t: "done" });
+}
+
+/**
+ * The core a sortie took, within reach of the use key (`coreReach`): there the player may go back at
+ * once (`UseTarget` kind `back`), while no robot fighting them is within `DEPOT.safe`. The HUD reads
+ * it to show that way crossed out while a fight is near.
+ */
+export function backInReach(s: State): boolean {
+  const q = s.sortie;
+  if (!q || s.phase !== "play" || s.nodes[q.node] !== "own") return false;
+  const core = NODES[q.node].core;
+  const p = s.player.pos;
+  return dist2d(core, p) < coreReach && p.y > core.y - 1.5 && p.y < core.y + 2;
+}
+
+/** The use key at the core a sortie took: back at once (`backInReach()`). */
+function sortieBack(s: State) {
+  if (backInReach(s) && !depotBlocked(s)) endSortie(s, "sortieBack");
 }
 
 /**

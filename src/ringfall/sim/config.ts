@@ -460,8 +460,10 @@ export const HOME = { away: 10 };
  * holding's depot with only the owner's defence standing, and ends alive when `time` runs out or
  * the player has stayed `grace` seconds out of its ground: more than `leave` metres further from
  * the core than the depot stands (coming back in before then calls it off; the HUD counts it down).
+ * Once its core is taken, the time left is cut to `after` seconds at most, and the use key at that
+ * core ends it at once while no robot fighting the player is within `DEPOT.safe` (`stepSortie()`).
  */
-export const SORTIE = { time: 300, leave: 120, grace: 10 };
+export const SORTIE = { time: 300, leave: 120, grace: 10, after: 60 };
 
 /**
  * The front (docs/ringfall/island-v2.md): the freeable POIs are the island's nodes (`NODES`,
