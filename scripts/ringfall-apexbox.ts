@@ -1196,11 +1196,7 @@ function apexPlace(): Place {
 
 /** The launch site's control centre and assembly building with the spine between, as the game has them. */
 async function ourPlace(): Promise<Place> {
-  const { terrainHeight, offshore, groundOf } = (await import("../src/ringfall/sim/terrain")) as unknown as {
-    terrainHeight: (x: number, z: number) => number;
-    offshore: (x: number, z: number) => number;
-    groundOf: (x: number, z: number) => string;
-  };
+  const { terrainHeight, offshore, groundOf, surfaceAt } = await import("../src/ringfall/sim/terrain");
   const { BOXES } = await import("../src/ringfall/sim/map");
   const cx = -860,
     cz = 0;
@@ -1212,7 +1208,7 @@ async function ourPlace(): Promise<Place> {
         z = cz + Z0 + j * C;
       const k = j * NX + i;
       h[k] = offshore(x, z) > 0 ? -30 : terrainHeight(x, z);
-      const g = groundOf(x, z);
+      const g = groundOf(surfaceAt(x, z));
       paint[k] = offshore(x, z) > 0 ? 2 : g === "concrete" || g === "paved" || g === "asphalt" ? 4 : g === "scrub" ? 3 : 0;
     }
   const boxes = BOXES.filter((b) => b.kind !== "fence" && b.x1 > cx + X0 && b.x0 < cx + X0 + W && b.z1 > cz + Z0 && b.z0 < cz + Z0 + D).map(
@@ -1285,11 +1281,13 @@ function walk(p: Place) {
   const deckY: number[] = [],
     deckCell: number[] = [];
   const decksAt = new Map<number, number[]>();
+  // A deck under a gable or an upper tier is no place to stand: the body must fit over it.
+  const grid = boxGrid(p.boxes);
   for (const d of p.decks)
     for (let j = Math.max(0, Math.ceil((d[1] - Z0) / C)); j <= Math.min(NZ - 1, Math.floor((d[3] - Z0) / C)); j++)
       for (let i = Math.max(0, Math.ceil((d[0] - X0) / C)); i <= Math.min(NX - 1, Math.floor((d[2] - X0) / C)); i++) {
         const k = j * NX + i;
-        if (d[4] < gw[k] + 1.8) continue;
+        if (d[4] < gw[k] + 1.8 || grid.solid(X0 + i * C, d[4] + 1, Z0 + j * C, true)) continue;
         const list = decksAt.get(k) ?? [];
         if (list.some((n) => Math.abs(deckY[n - N] - d[4]) < 0.3)) continue;
         list.push(N + deckY.length);
