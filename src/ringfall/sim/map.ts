@@ -6267,11 +6267,11 @@ interface Keep {
 /**
  * Roads that are the only ways between areas: the way between the regions, the ramps into the
  * lakebed, the quarry and the harbor's bay, the ways up the pad, the mesa and the fields, and the
- * ways over the dry canyon and down into the control centre's sunk yard.
+ * ways over the dry canyon, down into the control centre's sunk yard and up onto the rock tables.
  * Cover is kept off them, and they are pressed to their own floor along their middle, so no
  * rock or building nearby can close them.
  */
-const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂"];
+const KEPT_ROADS = ["湖への坂", "湖の西坂", "東の坂", "発着場の西坂", "採掘場の運搬路", "中段への坂", "底への坂", "採掘場の坑道", "台地への道", "台地の坂", "村の坂", "峠道", "鉄道の土手（南）", "鉄道の土手（北）", "駅の坂", "高架下", "西の道", "製錬所の坂", "塩田への坂", "ヤードの北道", "製錬所の北道", "岬の坂", "斜路", "引き込み線の土手", "切り通し", "管制室の坂", "発射台の坂", "レーダーの坂", "背骨の西の坂", "背骨の東の坂", "西の岩台の坂", "西の岩台の上の坂", "滑走路の西の岩台の坂", "管制の東の岩台の坂", "切り通しの南の岩台の坂", "北東の岩台の坂", "組立棟の東の岩台の坂", "組立棟の南東の岩台の坂", "南東の岩台の坂"];
 
 /**
  * The quarry's wider iron stairs, in its frame: each from (x, z) on its floor toward the wall it
