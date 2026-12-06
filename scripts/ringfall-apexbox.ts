@@ -48,7 +48,7 @@ interface Place {
   /** Where the walk is measured from: a point on the floor everyone gets to. */
   start: P2;
   /** Where the eye-level views stand and look: in the place, on the way between, on high ground. */
-  spots: Record<"yard" | "way" | "high", { from: P2; to: P2; deck?: boolean }>;
+  spots: Record<"yard" | "way" | "high" | "inside", { from: P2; to: P2; deck?: boolean }> & { street?: { from: P2; to: P2 } };
 }
 
 // ---- noise and shapes --------------------------------------------------------------------------
@@ -280,12 +280,22 @@ function apexGround() {
         d = Math.min(d, road.d - 13 + 4 * fbm(x, z, 14, m.seed + 50));
         if (d <= -9) continue;
         const base = f;
-        let top = -Infinity;
+        let top = -Infinity,
+          prev = 0;
         for (const [ht, inset] of m.tiers) {
           // Each tier's edge breaks on its own.
           // Each tier leans to one side, so the steps are not rings, and its edge breaks on its own.
           const e = inset * (1.4 + 1.1 * fbm(x, z, 60, m.seed * 13 + inset)) + 3 * fbm(x, z, 11, m.seed * 7 + inset);
-          if (d > e) top = Math.max(top, base + ht + 1.2 * fbm(x, z, 23, m.seed + 9) + 0.05 * (d - e));
+          // The face is not a wall one cell thick: it leans back over a few metres, more in some
+          // places than others, so its line follows the rock and not the grid, and its top lip is
+          // sharp while its foot runs out a little into the scree.
+          const lean = 2.5 + 7 * clamp(0.5 + fbm(x, z, 34, m.seed * 5 + inset), 0, 1);
+          const t = (d - e + lean * 0.5) / lean;
+          if (t > 0) {
+            const f = t >= 1 ? 1 : 0.75 * t + 0.25 * t * t * (3 - 2 * t);
+            top = Math.max(top, base + prev + f * (ht - prev + 1.2 * fbm(x, z, 23, m.seed + 9)) + 0.05 * Math.max(0, d - e - lean * 0.5));
+          }
+          prev = ht;
         }
         if (top > -Infinity) {
           y = Math.max(y, top);
@@ -360,6 +370,8 @@ class Kit {
   boxes: B[] = [];
   decks: Deck[] = [];
   links: Link[] = [];
+  /** Buildings that can be walked into. */
+  rooms = 0;
   constructor(
     readonly h: Float32Array,
     readonly paint: Uint8Array,
@@ -486,13 +498,14 @@ class Kit {
    * A building to go into: walls with windows on every storey and a door, floors, and a stair by the
    * west wall up to a roof behind a parapet.
    */
-  shell(cx: number, cz: number, w: number, d: number, storeys: number, door = 1, what = 0) {
-    const y0 = this.base(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
+  shell(cx: number, cz: number, w: number, d: number, storeys: number, door = 1, what = 0, on?: number) {
+    const y0 = on ?? this.base(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
     const x0 = cx - w / 2,
       x1 = cx + w / 2,
       z0 = cz - d / 2,
       z1 = cz + d / 2;
-    this.box(cx, cz, w, d, y0 - 1, y0 + 0.2, what);
+    this.box(cx, cz, w, d, on === undefined ? y0 - 1 : y0, y0 + 0.2, what);
+    this.rooms++;
     for (let s = 0; s < storeys; s++) {
       const y = y0 + s * 4;
       if (s > 0) this.slab(x0, z0, x1, z1, y, what);
@@ -535,6 +548,69 @@ class Kit {
     this.decks.push([x0 + 2.2, z0, x1, z1, top + 0.2]);
     this.links.push([cx, z1 + 1, y0, cx, cz, top + 0.2]);
     return top + 0.2;
+  }
+  /**
+   * A wall along one side of a box with holes in it: each hole [from, to, bottom, top] along the
+   * side, measured from its middle, in metres over y0.
+   */
+  holed(side: number, x0: number, z0: number, x1: number, z1: number, y0: number, ht: number, holes: [number, number, number, number][], what: number, t = 0.5) {
+    const alongX = side < 2;
+    const len = alongX ? x1 - x0 : z1 - z0;
+    const at = side === 0 ? z0 + t / 2 : side === 1 ? z1 - t / 2 : side === 2 ? x0 + t / 2 : x1 - t / 2;
+    const mid = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
+    const put = (a: number, b: number, ya: number, yb: number) => {
+      if (b - a < 0.05 || yb - ya < 0.05) return;
+      if (alongX) this.box(mid + (a + b) / 2, at, b - a, t, y0 + ya, y0 + yb, what);
+      else this.box(at, mid + (a + b) / 2, t, b - a, y0 + ya, y0 + yb, what);
+    };
+    let from = -len / 2;
+    for (const [a, b, lo, hi] of [...holes].sort((p, q) => p[0] - q[0])) {
+      put(from, a, 0, ht);
+      put(a, b, 0, lo);
+      put(a, b, hi, ht);
+      from = b;
+    }
+    put(from, len / 2, 0, ht);
+  }
+  /**
+   * A shed to go into: clad walls with roller doors at both ends and two on the yard side, a band of
+   * high windows, columns, a mezzanine along the back wall up a stair, and a roof walked on top.
+   * The long side runs along x; front is the side (0 or 1) the yard is on.
+   */
+  hallShell(cx: number, cz: number, w: number, d: number, ht: number, front = 0, what = 7) {
+    const x0 = cx - w / 2,
+      x1 = cx + w / 2,
+      z0 = cz - d / 2,
+      z1 = cz + d / 2;
+    const y0 = this.base(x0, z0, x1, z1);
+    this.box(cx, cz, w, d, y0 - 1, y0 + 0.2, 4);
+    this.rooms++;
+    const band = (len: number, doors: number[]): [number, number, number, number][] => {
+      const holes: [number, number, number, number][] = doors.map((c) => [c - 3.5, c + 3.5, 0, 6]);
+      for (let c = -len / 2 + 4; c < len / 2 - 4; c += 6)
+        if (doors.every((dc) => Math.abs(dc - c) > 6)) holes.push([c - 1.6, c + 1.6, ht - 3.4, ht - 1.4]);
+      return holes;
+    };
+    this.holed(front, x0, z0, x1, z1, y0, ht, band(w, [-w / 4, w / 4]), what);
+    this.holed(1 - front, x0, z0, x1, z1, y0, ht, [[-1, 1, 0, 2.4], ...band(w, []).filter(([a]) => Math.abs(a) > 3)], what);
+    this.holed(2, x0, z0, x1, z1, y0, ht, [[-3.5, 3.5, 0, 6]], what);
+    this.holed(3, x0, z0, x1, z1, y0, ht, [[-3.5, 3.5, 0, 6]], what);
+    for (let x = x0 + 12; x < x1 - 6; x += 12)
+      for (const z of [z0 + d / 3, z1 - d / 3]) this.box(x, z, 0.6, 0.6, y0, y0 + ht, 5);
+    // The mezzanine along the back wall, 6 m up, its stair at the west end.
+    const back = front === 0 ? 1 : 0;
+    const mz0 = back === 1 ? z1 - 5.5 : z0 + 0.5,
+      mz1 = back === 1 ? z1 - 0.5 : z0 + 5.5;
+    this.boxes.push([x0 + 6, mz0, x1 - 6, mz1, y0 + 5.7, y0 + 6, 5]);
+    this.boxes.push([x0 + 6, back === 1 ? mz0 - 0.1 : mz1, x1 - 6, back === 1 ? mz0 : mz1 + 0.1, y0 + 6, y0 + 7.1, 5]);
+    this.decks.push([x0 + 6, mz0, x1 - 6, mz1, y0 + 6]);
+    for (let n = 0; n < 12; n++) this.boxes.push([x0 + 6 - 12 + n, mz0, x0 + 7 - 12 + n, mz1 - 2.5, y0, y0 + 0.5 * (n + 1), 5]);
+    this.links.push([x0 + 2, (mz0 + mz1) / 2, y0, x0 + 8, (mz0 + mz1) / 2, y0 + 6]);
+    // The roof: a slab on the walls.
+    this.box(cx, cz, w, d, y0 + ht, y0 + ht + 0.4, what);
+    const top = y0 + ht + 0.4;
+    this.decks.push([x0, z0, x1, z1, top]);
+    return top;
   }
   /** A stair down the outside of a wall from the roof to the ground, a flight a storey. */
   outStair(x: number, z0: number, z1: number, out: number, y0: number, top: number) {
@@ -644,19 +720,18 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
   k.wall([ax - 110, az - 80], [ax - 110, az + 80], [80]);
   k.wall([ax + 110, az - 80], [ax + 110, az + 80], [40, 120]);
   /** A hall: ribbed cladding and a sawtooth roof whose glass faces north. */
-  const hall = (cx: number, cz: number, w: number, d: number, storeys: number) => {
-    const top = k.block(cx, cz, w, d, storeys, 7);
+  const hall = (cx: number, cz: number, w: number, d: number, storeys: number, front = 1) => {
+    const top = k.hallShell(cx, cz, w, d, storeys * 4, front);
     const teeth = Math.floor(d / 7);
     for (let t = 0; t < teeth; t++) {
       const z0 = cz - d / 2 + (d / teeth) * t;
       for (let q = 0; q < 3; q++) k.box(cx, z0 + (d / teeth) * (0.5 + q / 6), w - 1, (d / teeth) * (1 - q / 3), top + q * 1.1, top + (q + 1) * 1.1, 9);
     }
-    k.decks.push([cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, top]);
     return top;
   };
   const r1 = hall(ax - 60, az - 40, 56, 26, 4);
   const r2 = hall(ax - 60, az + 10, 56, 22, 3);
-  const r3 = hall(ax + 55, az - 45, 30, 40, 5);
+  const r3 = hall(ax + 55, az - 45, 30, 40, 5, 0);
   // Loading bays: lean-to canopies on hall 1's south face, a truck backed up to each.
   for (const dx of [-18, 0, 18]) {
     k.box(ax - 60 + dx, az - 24, 12, 6, r1 - 10, r1 - 9.6, 5);
@@ -666,11 +741,7 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
   k.outStair(ax - 89, az + 2, az + 16, -1, k.base(ax - 90, az, ax - 88, az + 18), r2);
   k.span([ax - 60, r1, az - 27], [ax - 60, r2, az - 1], 3);
   k.span([ax - 32, r1, az - 40], [ax + 40, r3, az - 45], 2.4);
-  const ot = k.block(ax + 70, az + 35, 22, 16, 6, 6); // office block
-  k.block(ax + 70, az + 35, 8, 8, 7); // its stair core over the roof
-  k.parapet(ax + 70, az + 35, 22, 16, ot);
-  k.decks.push([ax + 59, az + 27, ax + 81, az + 43, ot]);
-  k.links.push([ax + 70, az + 45, k.g(ax + 70, az + 45), ax + 70, az + 35, ot]);
+  const ot = k.shell(ax + 70, az + 35, 22, 16, 6, 1); // office block, floor by floor
   k.span([ax + 55, r3, az - 25], [ax + 66, ot, az + 27], 2.4);
   // The gantry: the landmark seen from the whole valley, its girder walked from a stair tower.
   const gy = k.base(ax - 20, az + 45, ax + 20, az + 55);
@@ -746,6 +817,72 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
     }
   };
   cut(bx - 115, bz - 90, bx + 115, bz + 90, 0);
+  // The streets' fronts: houses shoulder to shoulder along both sides of the two streets, each
+  // square to the grid but set back to the street's line at its own corner, so the fronts step
+  // along the diagonal as a row of houses does on a slope, and the street reads as one.
+  const fronts: [number, number, number, number][] = [];
+  const onLine = (line: P2[], ax: 0 | 1, a: number) => {
+    for (let q = 1; q < line.length; q++) {
+      const p0 = line[q - 1],
+        p1 = line[q];
+      const lo = Math.min(p0[ax], p1[ax]),
+        hi = Math.max(p0[ax], p1[ax]);
+      if (a >= lo && a <= hi && hi > lo) return p0[1 - ax] + ((a - p0[ax]) / (p1[ax] - p0[ax])) * (p1[1 - ax] - p0[1 - ax]);
+    }
+    return NaN;
+  };
+  const overlaps = (r: [number, number, number, number], list: [number, number, number, number][], gap = 0.5) =>
+    list.some((o) => r[0] < o[2] + gap && r[2] > o[0] - gap && r[1] < o[3] + gap && r[3] > o[1] - gap);
+  // Nothing is built across the foot of a ramp up out of the town.
+  const onRamp = (r: [number, number, number, number]) =>
+    RAMPS.some((rp) => {
+      const pts = rp.pts.map(([a, b]) => [a, b] as P2);
+      for (let u = 0; u <= 4; u++)
+        for (let v = 0; v <= 4; v++) if (along(r[0] + ((r[2] - r[0]) * u) / 4, r[1] + ((r[3] - r[1]) * v) / 4, pts).d < rp.w + 4) return true;
+      return false;
+    });
+  for (const [line, ax, other] of [[ROAD, 0, CROSS], [CROSS, 1, ROAD]] as const) {
+    for (const side of [-1, 1]) {
+      let a = (ax === 0 ? bx : bz) - (ax === 0 ? 112 : 88);
+      const end = (ax === 0 ? bx : bz) + (ax === 0 ? 112 : 88);
+      while (a < end) {
+        const f = 8 + rnd() * 4;
+        const b0 = onLine(line, ax, a),
+          b1 = onLine(line, ax, a + f);
+        const lane = rnd() < 0.12;
+        if (!Number.isNaN(b0) && !Number.isNaN(b1) && !lane) {
+          const D = 12 + rnd() * 6,
+            o = 8;
+          const near = side > 0 ? Math.max(b0, b1) + o : Math.min(b0, b1) - o;
+          const n0 = side > 0 ? near : near - D,
+            n1 = side > 0 ? near + D : near;
+          const r: [number, number, number, number] = ax === 0 ? [a, n0, a + f, n1] : [n0, a, n1, a + f];
+          const cx = (r[0] + r[2]) / 2,
+            cz = (r[1] + r[3]) / 2;
+          const inTown = r[0] > bx - 114 && r[2] < bx + 114 && r[1] > bz - 90 && r[3] < bz + 90;
+          const clear =
+            Math.hypot(cx - bx, cz - bz) > 46 &&
+            [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]], [cx, cz]].every(([x, z]) => along(x, z, other).d > 8) &&
+            !overlaps(r, fronts) &&
+            !onRamp(r);
+          if (inTown && clear) {
+            fronts.push(r);
+            const door = ax === 0 ? (side > 0 ? 0 : 1) : side > 0 ? 2 : 3;
+            const st = 2 + Math.floor(rnd() * 3);
+            const top = k.shell(cx, cz, f - 0.4, D, st, door);
+            if (rnd() < 0.3) k.gable(cx, cz, f - 0.4, D, top);
+            // An awning over the shop door on the street.
+            const y = k.g(cx, cz);
+            if (rnd() < 0.5) {
+              if (ax === 0) k.box(cx, side > 0 ? r[1] - 1.2 : r[3] + 1.2, f * 0.7, 2.4, y + 3, y + 3.25, 5);
+              else k.box(side > 0 ? r[0] - 1.2 : r[2] + 1.2, cz, 2.4, f * 0.7, y + 3, y + 3.25, 5);
+            }
+          }
+        }
+        a += f;
+      }
+    }
+  }
   const roofs: [number, number, number][] = [];
   for (const [x0, z0, x1, z1] of lots) {
     const cx = (x0 + x1) / 2,
@@ -769,24 +906,31 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
         d = qz1 - qz0 - 0.6;
       const qx = (qx0 + qx1) / 2,
         qz = (qz0 + qz1) / 2;
+      if (overlaps([qx0, qz0, qx1, qz1], fronts, 1) || onRamp([qx0, qz0, qx1, qz1])) continue; // behind a street front, or on a ramp's foot
       const st = 2 + Math.floor(rnd() * (2 + near * 4)) + (rnd() < 0.06 ? 4 : 0);
       // The door faces the nearer street.
       const toSq = Math.abs(qx - bx) > Math.abs(qz - bz) ? (qx > bx ? 2 : 3) : qz > bz ? 0 : 1;
       let top: number;
-      if (sq < 85 && st <= 4 && w >= 7 && d >= 8 && w <= 26 && d <= 26) {
-        top = k.shell(qx, qz, w, d, Math.min(st, 3), toSq);
+      if (st <= 4 && w >= 7 && d >= 7 && w <= 32 && d <= 32) {
+        // Every building of up to four storeys is walked into, floor by floor, out onto its roof.
+        top = k.shell(qx, qz, w, d, st, toSq);
+        if (st <= 3 && rnd() < 0.35) {
+          k.gable(qx, qz, w, d, top);
+          continue;
+        }
       } else if (st >= 5 && w > 10 && d > 10) {
-        // Tall ones step back: the upper storeys stand in from the street side.
+        // Tall ones step back: the upper storeys stand in from the street side, on the lower roof,
+        // and are walked into from it.
         const low = Math.ceil(st * 0.55);
-        const t0 = k.block(qx, qz, w, d, low, 6);
-        const iw = w * (0.55 + rnd() * 0.2),
-          id = d * (0.55 + rnd() * 0.2);
-        const ox = (w - iw) / 2 * (rnd() < 0.5 ? -1 : 1),
-          oz = (d - id) / 2 * (rnd() < 0.5 ? -1 : 1);
-        k.box(qx + ox, qz + oz, iw, id, t0, t0 + (st - low) * 4, 6);
-        k.parapet(qx, qz, w, d, t0);
-        k.decks.push([qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, t0]);
-        top = t0 + (st - low) * 4;
+        const t0 = k.shell(qx, qz, w, d, low, toSq);
+        const iw = Math.max(8, w * (0.55 + rnd() * 0.2)),
+          id = Math.max(8, d * (0.55 + rnd() * 0.2));
+        const sx = rnd() < 0.5 ? -1 : 1,
+          sz = rnd() < 0.5 ? -1 : 1;
+        const ox = ((w - iw) / 2) * sx,
+          oz = ((d - id) / 2) * sz;
+        const up = w - iw > d - id ? (sx < 0 ? 3 : 2) : sz < 0 ? 1 : 0;
+        top = k.shell(qx + ox, qz + oz, iw, id, st - low, up, 0, t0);
       } else {
         top = k.block(qx, qz, w, d, st, 6);
         k.decks.push([qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, top]);
@@ -965,7 +1109,7 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
       let best = 0,
         bd = [0, 0];
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const drop = y - h[(j + dj * 4) * NX + i + di * 4];
+        const drop = y - h[(j + dj * 6) * NX + i + di * 6];
         const behind = Math.abs(y - h[(j - dj * 3) * NX + i - di * 3]);
         if (drop > best && behind < 2) [best, bd] = [drop, [di, dj]];
       }
@@ -1024,6 +1168,7 @@ function apexBuild(h: Float32Array, paint: Uint8Array) {
     const r = 2 + r2n() * 4;
     k.box(x, z, r, r * (0.7 + r2n() * 0.6), y - 1, y + r * 0.7, 2);
   }
+  console.log(`入れる建物 ${k.rooms} 棟・箱 ${k.boxes.length}`);
   return { boxes: k.boxes, decks: k.decks, links: k.links };
 }
 
@@ -1040,7 +1185,12 @@ function apexPlace(): Place {
     decks,
     links,
     start: [-470, 255],
-    spots: { yard: { from: [-150, 215], to: [-330, 60] }, way: { from: [-20, 140], to: [175, -70] }, high: { from: [57, -101], to: [225, -105], deck: true } },
+    spots: { yard: { from: [-150, 215], to: [-330, 60] }, way: { from: [-20, 140], to: [175, -70] }, high: { from: [57, -101], to: [225, -105], deck: true },
+      // Inside the long hall, along it past the mezzanine to the roller doors; down the main street
+      // through the stepped fronts to the square.
+      inside: { from: [-243, 153], to: [-292, 144] },
+      street: { from: [168, -64], to: [300, -170] },
+    },
   };
 }
 
@@ -1080,7 +1230,7 @@ async function ourPlace(): Promise<Place> {
     decks: [],
     links: [],
     start: [10, 110],
-    spots: { yard: { from: [90, -195], to: [-40, 120] }, way: { from: [10, 110], to: [90, -200] }, high: { from: [80, 20], to: [90, -230] } },
+    spots: { yard: { from: [90, -195], to: [-40, 120] }, way: { from: [10, 110], to: [90, -200] }, high: { from: [80, 20], to: [90, -230] }, inside: { from: [-36, 296], to: [-70, 245] } },
   };
 }
 
@@ -1349,7 +1499,11 @@ const index = new Uint32Array((NX - 1) * (NZ - 1) * 6);
 let n = 0;
 for (let j = 0; j + 1 < NZ; j++) for (let i = 0; i + 1 < NX; i++) {
   const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1;
-  index.set([a, c, b, b, c, d], n); n += 6;
+  // Split each square along the diagonal that crosses the least height, so a cliff's line runs at
+  // any angle and not in steps of the grid.
+  if (Math.abs(h[a] - h[d]) < Math.abs(h[b] - h[c])) index.set([a, c, d, a, d, b], n);
+  else index.set([a, c, b, b, c, d], n);
+  n += 6;
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -1362,7 +1516,7 @@ const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 mat.onBeforeCompile = (sh) => {
   sh.fragmentShader = "#define ROCKFACE vec3(" + [ROCK2.r, ROCK2.g, ROCK2.b].map((v) => v.toFixed(4)).join(",") + ")\\n" + sh.fragmentShader;
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\\nattribute float cliff; varying float vC; varying vec3 vW; varying vec3 vN;").replace("#include <begin_vertex>", "#include <begin_vertex>\\nvC = cliff; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * objectNormal);");
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\\nvarying float vC; varying vec3 vW; varying vec3 vN;").replace("#include <color_fragment>", "#include <color_fragment>\\n{ float steep = 1.0 - smoothstep(0.45, 0.7, normalize(vN).y); diffuseColor.rgb = mix(diffuseColor.rgb, ROCKFACE, steep); float bed = sin(vW.y * 1.15 + sin(vW.x * 0.05) * 2.0 + sin(vW.z * 0.043) * 2.0); diffuseColor.rgb *= 1.0 - max(vC, steep) * (0.1 + 0.1 * smoothstep(0.4, 1.0, bed)); vec2 g = abs(fract(vW.xz / 10.0) - 0.5); float e = max(g.x, g.y); float fw = fwidth(vW.x / 10.0) + fwidth(vW.z / 10.0); diffuseColor.rgb *= 1.0 - (1.0 - max(vC, steep)) * 0.06 * smoothstep(0.5 - fw * 1.2, 0.5, e); }");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\\nvarying float vC; varying vec3 vW; varying vec3 vN;").replace("#include <color_fragment>", "#include <color_fragment>\\n{ float steep = 1.0 - smoothstep(0.45, 0.7, normalize(vN).y); float wav = sin(vW.x * 0.031) * 1.7 + sin(vW.z * 0.027 + 1.3) * 1.7; float stratum = 0.5 + 0.5 * sin(vW.y * 0.33 + wav); float fine = 0.5 + 0.5 * sin(vW.y * 2.1 + wav * 1.6); vec3 face = mix(ROCKFACE, ROCKFACE * vec3(1.32, 1.22, 1.08), smoothstep(0.35, 0.8, stratum)); face *= 0.9 + 0.1 * fine; diffuseColor.rgb = mix(diffuseColor.rgb, face, steep); float bed = sin(vW.y * 1.15 + sin(vW.x * 0.05) * 2.0 + sin(vW.z * 0.043) * 2.0); diffuseColor.rgb *= 1.0 - max(vC, steep) * (0.1 + 0.1 * smoothstep(0.4, 1.0, bed)); vec2 g = abs(fract(vW.xz / 10.0) - 0.5); float e = max(g.x, g.y); float fw = fwidth(vW.x / 10.0) + fwidth(vW.z / 10.0); diffuseColor.rgb *= 1.0 - (1.0 - max(vC, steep)) * 0.06 * smoothstep(0.5 - fw * 1.2, 0.5, e); }");
 };
 const land = new THREE.Mesh(geo, mat);
 land.castShadow = land.receiveShadow = true;
@@ -1547,6 +1701,9 @@ function views(p: Place) {
     way: eye(way, foot(...way.from, way.to)),
     // A perch named by its deck (a roof, a platform) is stood on as it is; else the best high ground near.
     high: eye(p.spots.high, p.spots.high.deck ? onDeck(...p.spots.high.from) : high(...p.spots.high.from, p.spots.high.to)),
+    // Indoors the eye stands where it is put, a little over the floor; the target is under the roof.
+    inside: { ...eye(p.spots.inside, { x: p.spots.inside.from[0], y: g(...p.spots.inside.from) + 0.3, z: p.spots.inside.from[1] }), ty: g(...p.spots.inside.to) + 4, fov: 72 },
+    ...(p.spots.street ? { street: eye(p.spots.street, { x: p.spots.street.from[0], y: g(...p.spots.street.from), z: p.spots.street.from[1] }) } : {}),
   } as Record<string, Record<string, number | boolean>>;
 }
 
@@ -1572,7 +1729,8 @@ async function main() {
         `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}" font-family="Noto Sans CJK JP"><rect x="8" y="8" width="${16 + p.title.length * 17}" height="32" rx="5" fill="${p.ours ? "#1d4e89" : "#000"}" fill-opacity="0.72"/><text x="16" y="31" font-size="17" fill="#fff">${p.title}</text></svg>`,
       );
       const img = await sharp(png).resize(w, hh).composite([{ input: label, top: 0, left: 0 }]).jpeg({ quality: 84 }).toBuffer();
-      if (!p.ours && name === "air") await sharp(img).toFile(`${OUT}/apex-air.jpg`);
+      if (!p.ours && (name === "air" || name === "street")) await sharp(img).toFile(`${OUT}/apex-${name}.jpg`);
+      if (name === "street") continue;
       (sheets[name] ??= []).push(img);
     }
   }
