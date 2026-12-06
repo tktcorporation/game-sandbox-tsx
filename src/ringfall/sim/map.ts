@@ -2418,29 +2418,49 @@ function spine(): Floors {
 }
 
 /**
- * The caps of the pillars over the launch site's plateau (岩の柱 in `BASINS`, terrain.ts): flat slabs
- * of rock wider than the column under them, two crossing, so each pillar reads as stacked and
- * overhung as the pillars of the reference aerial do (the ground's height field cannot overhang).
- * Each is `[x, z, the column's half width, its top over the plateau, how far the cap reaches out]`, in
- * the launch area's frame, with a ledge partway down on the two taller.
+ * Fallen rock at the foot of the launch site's sheer rock (docs/ringfall/world-rebuild.md, 縮尺): Kings
+ * Canyon's canyon walls and spires stand on a skirt of broken blocks 4 to 8 m high, cover that is the
+ * place's own. Round each pillar's foot, and along the plateau side of the east rim's cliffs, every
+ * 16 m with gaps, each a block set off the face by a few metres so a way runs between it and the
+ * cliff. Laid once the ground is built (`LAID`): each stands on the ground under it.
  */
-const PILLARS = [
-  { x: -193, z: -259, half: 6, top: 50, out: 5, ledge: { half: 11, top: 42, out: 4 } },
-  { x: -171, z: -229.5, half: 9, top: 30, out: 5, ledge: { half: 9, top: 18, out: 5 } },
-  { x: -210, z: -225.5, half: 7, top: 22, out: 4 },
-] as const;
-
-function pillarCaps(): Floors {
-  const caps: Box[] = [];
-  const cap = (x: number, z: number, half: number, top: number, out: number, thick: number) => {
-    caps.push(rect(x - half - out, z - half + 1, x + half + out * 0.6, z + half - 1, top - thick, top + 0.2, "rock", 0));
-    caps.push(rect(x - half + 1, z - half - out * 0.7, x + half - 1, z + half + out, top - thick * 0.8, top + 0.4, "rock", 0));
+function rockFall(): Box[] {
+  const out: Box[] = [];
+  const h = (i: number, j: number) => {
+    let v = Math.imul(i * 73856093 + 19349663, 1) ^ Math.imul(j * 83492791 + 7, 1);
+    v = Math.imul(v ^ (v >>> 13), 1274126177);
+    return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
   };
-  for (const p of PILLARS) {
-    cap(p.x, p.z, p.half, p.top, p.out, 3);
-    if ("ledge" in p) cap(p.x, p.z, p.ledge.half, p.ledge.top, p.ledge.out, 2.4);
+  const block = (x: number, z: number, w: number, d: number, tall: number, k: number) => {
+    const g = Math.min(terrainHeight(x - w / 2, z - d / 2), terrainHeight(x + w / 2, z + d / 2), terrainHeight(x, z));
+    if (g > LEVEL.plateau + 1.5 || g < LEVEL.plateau - 1.5) return;
+    // A block broken in two, as the references' are: a wide low slab, and on it a narrower piece
+    // set to one side, so the pile steps up rather than standing as one cube.
+    const sx = (h(Math.round(x), 31) - 0.5) * w * 0.4,
+      sz = (h(Math.round(z), 37) - 0.5) * d * 0.4;
+    out.push(rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, g - 1, g + tall * 0.55, "rock", k % 2));
+    out.push(rect(x + sx - w * 0.32, z + sz - d * 0.32, x + sx + w * 0.32, z + sz + d * 0.32, g + tall * 0.5, g + tall, "rock", (k + 1) % 2));
+  };
+  const [ox, oz] = AREA.launch;
+  // Round the pillars: (x, z) of the foot's middle and its half width, in the launch site's frame.
+  for (const [n, [px, pz, half]] of ([[-193, -259, 11], [-171, -229.5, 10], [-210, -225.5, 8.5]] as const).entries())
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + h(n, k) * 0.9;
+      const w = 4 + h(n, k + 9) * 3.5,
+        r = half + 2.5 + w / 2;
+      block(ox + px + Math.cos(a) * r, oz + pz + Math.sin(a) * r, w, 3.5 + h(n, k + 17) * 3, 4 + h(n, k + 23) * 3.5, k);
+    }
+  // Along the east rim: find the face (ground standing 15 m over the plateau) from the plateau side.
+  for (let z = -400, k = 0; z <= 440; z += 16, k++) {
+    if (h(k, 101) < 0.35) continue;
+    let x = 150;
+    while (x < 252 && terrainHeight(ox + x, oz + z) < LEVEL.plateau + 15) x += 1;
+    if (x >= 252 || terrainHeight(ox + x - 6, oz + z) > LEVEL.plateau + 1) continue;
+    const w = 4 + h(k, 7) * 3,
+      along = 5 + h(k, 11) * 4;
+    block(ox + x - 3.5 - w / 2 - h(k, 13) * 3, oz + z, w, along, 4 + h(k, 19) * 4, k);
   }
-  return [[LEVEL.plateau, caps, "loose"]];
+  return out;
 }
 
 /**
@@ -6276,7 +6296,6 @@ const AUTHORED: Box[] = [
   ...onLevel(LEVEL.plateau, place(POI_AT.fuel[0], POI_AT.fuel[1], fuelDepot())),
   ...onFloors(POI_AT.radar[0], POI_AT.radar[1], radar()),
   ...onFloors(AREA.launch[0], AREA.launch[1], spine()),
-  ...onFloors(AREA.launch[0], AREA.launch[1], pillarCaps()),
 ];
 
 
@@ -7045,6 +7064,7 @@ const LAID: Box[] = (() => {
     out.push(...paint(stairs(lx, rz, "w", 3, LEVEL.radarRidge, 1, g), "step", "rock", () => 1));
     out.push(rect(lx - run * 0.7, rz - 4.2, lx - run * 0.3, rz - 2.5, g - 0.5, g + 2.2, "rock", 0), rect(lx - run * 0.5, rz + 2.5, lx - run * 0.1, rz + 4.6, g - 0.5, g + 4.5, "rock", 1));
   }
+  out.push(...rockFall());
   return out;
 })();
 

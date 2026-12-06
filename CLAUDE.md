@@ -67,15 +67,15 @@ its north face is a cliff climbed only through the observation post, whose roof 
 rock ledge that overhangs the face; the wash cuts a gorge through it (`涸れ川の峡谷`) under a footbridge, a
 mast stands on the crest, and ramps climb onto its west end from the north (`背骨の西の坂`) and onto the
 terrace's east end (`背骨の東の坂`). The rock over the plateau is of four kinds, each for one thing after a place in
-Apex's Kings Canyon (`BASINS`, walled sandstone, edges ragged with `Open.rough`, higher tops with
-`Open.tiers`; docs/ringfall/world-rebuild.md): the west table (`西の岩台`, at `rockWest`, 26 m over the
-plateau, a top at `rockTop`), the one climbed, by its ramps (`西の岩台の坂`, `西の岩台の上の坂`, in
+Apex's Kings Canyon, at the sizes read off play shots against people and doors (`BASINS`, walled sandstone, edges ragged with `Open.rough`, higher tops with
+`Open.tiers`; docs/ringfall/world-rebuild.md, 縮尺): the west table (`西の岩台`, at `rockWest`, 22 m over the
+plateau, a top at `rockTop`, parted in two by a way 12 m wide at the plateau's level, `西の岩台の割れ目`), the one climbed, by its ramps (`西の岩台の坂`, `西の岩台の上の坂`, in
 `KEPT_ROADS`) and rock steps, over the pad and the runway; the east rim (`東の岩壁1`…`5`), a broken
-band of cliffs along the canyon's edge, each piece of its own shape (a bent wall stepping up, a thin
+band of cliffs 24 to 40 m high along the canyon's edge, each piece of its own shape (a bent wall stepping up, a thin
 fin, a low wide block, a jogged wall, a wall rising in two steps) and none climbed; the lookout rock
-(`見張り岩`, `LEVEL.lookout`, 12 m), climbed from behind (`見張り岩の坂`), a lip along the edge that
-faces the control centre; and three pillars (`岩の柱1`…`3`, 22 to 50 m) in the north-west, never
-climbed, under overhanging slabs of rock (`PILLARS`, `pillarCaps()` in `map.ts`). Control, assembly and pad
+(`見張り岩`, `LEVEL.lookout`, 7 m), climbed from behind (`見張り岩の坂`), a lip along the edge that
+faces the control centre; and three pillars (`岩の柱1`…`3`, 34, 25 and 20 m) in the north-west, never
+climbed, each two or three blocks stacked narrower upward; fallen blocks of rock 4 to 8 m high lie round the pillars' feet and along the rim's foot (`rockFall()` in `map.ts`, laid in `LAID`). Control, assembly and pad
 are linked in that order, and the assembly building to the fuel depot and the radar; the fuel
 depot links to the weather station across the canyon. A rail bridge from the quarry's side (`CANYON_SPANS`, on the rail
 spur's embankment) and a road cut from the terraced fields' side that climbs down into the canyon

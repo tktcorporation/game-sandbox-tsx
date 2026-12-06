@@ -268,19 +268,20 @@ export const LEVEL = {
   spine: 17,
   spineStep: 12.5,
   /**
-   * The rock standing over the launch site's plateau (docs/ringfall/apexbox.md), each kind its own
-   * height: the west table 26 m over it and its top 36 m; the east rim's broken band of cliffs, its
-   * pieces 10 to 26 m (each a face over `CLIMB.reach`); the lookout rock 12 m with a lip of rock along its edge; the
-   * pillars 22 to 50 m; and the steps of rock up the west table's south end, each within
-   * `CLIMB.reach` of the one below.
+   * The rock standing over the launch site's plateau (docs/ringfall/apexbox.md), each kind at the
+   * height its kind stands at in Apex's Kings Canyon, read off play shots against people, doors and
+   * vehicles (docs/ringfall/world-rebuild.md, 縮尺): the west table 22 m over it and its top 27 m,
+   * as Kings Canyon's high tables; the east rim's band of cliffs 24 to 40 m, as its canyon walls; the
+   * lookout rock 7 m with a lip of rock along its edge, as its low rock tables; and the steps of rock
+   * up the west table's south end, each 4 to 5 m over the one below (within `CLIMB.reach`).
    */
-  rock: 30,
-  rimStep: 22,
-  lookout: 20,
-  lookoutLip: 21.3,
-  rockWest: 34,
-  rockTop: 44,
-  rockSteps: [13, 18, 23, 28] as readonly number[],
+  rock: 44,
+  rimStep: 36,
+  lookout: 15,
+  lookoutLip: 16.3,
+  rockWest: 30,
+  rockTop: 35,
+  rockSteps: [12.5, 17, 21.5, 26] as readonly number[],
 } as const;
 
 /** The dam's face: the cliff from the crest down to the lakebed, drawn as concrete. */
@@ -414,17 +415,20 @@ const BASINS: Open[] = [
   //   mark the plateau's north-west and close the long look down the runway from the radar.
   { name: "西の岩台", line: inArea("launch", [[-292, -250], [-288, -150], [-280, -80], [-265, -15]]), half: 32, level: LEVEL.rockWest, walled: true, ground: "sandstone", rough: 9, tiers: [
     { line: inArea("launch", [[-298, -262], [-286, -200]]), half: 24, level: LEVEL.rockTop, rough: 6 },
-    { line: inArea("launch", [[-300, -95], [-292, -55]]), half: 14, level: LEVEL.rockWest + 6, rough: 4 },
+    { line: inArea("launch", [[-298, -32], [-290, -5]]), half: 12, level: LEVEL.rockWest + 5, rough: 4 },
   ] },
+  // A way through the west table at the plateau's level, which parts it into two tables as the
+  // ways between Kings Canyon's tables part them (a gap 12 m wide between sheer sides).
+  { name: "西の岩台の割れ目", line: inArea("launch", [[-345, -72], [-222, -66]]), half: 6, level: LEVEL.plateau, walled: true, ground: "gravel", rough: 2 },
   // The east rim's pieces differ as the band's do: a long bent wall stepping up at its back, a thin
   // tall fin, a low wide block whose high step faces the plateau, a jogged wall, and a long piece
   // rising in two steps to the north; none can be climbed (each face over `CLIMB.reach`).
   ...([
-    { line: [[236, -395], [230, -340], [238, -285]], half: 14, level: LEVEL.rimStep, rough: 6, tiers: [{ line: [[238, -360], [244, -300]], half: 7, level: LEVEL.rock, rough: 3 }] },
+    { line: [[236, -395], [230, -340], [238, -285], [234, -240]], half: 14, level: LEVEL.rimStep, rough: 9, tiers: [{ line: [[238, -360], [244, -300]], half: 7, level: LEVEL.rock, rough: 4 }] },
     { line: [[240, -78], [236, -34]], half: 7, level: LEVEL.rock + 4, rough: 3 },
-    { line: [[248, 52], [242, 112]], half: 18, level: LEVEL.rimStep - 2, rough: 7, tiers: [{ line: [[236, 60], [232, 100]], half: 8, level: LEVEL.rock - 2, rough: 4 }] },
-    { line: [[242, 175], [232, 200], [246, 236]], half: 11, level: LEVEL.rimStep + 4, rough: 5 },
-    { line: [[236, 318], [242, 372], [234, 428]], half: 13, level: LEVEL.rimStep - 4, rough: 5, tiers: [
+    { line: [[248, 52], [242, 112]], half: 18, level: LEVEL.rimStep - 2, rough: 9, tiers: [{ line: [[236, 60], [232, 100]], half: 8, level: LEVEL.rock - 2, rough: 4 }] },
+    { line: [[242, 175], [232, 200], [246, 236], [240, 262]], half: 11, level: LEVEL.rimStep + 4, rough: 7 },
+    { line: [[236, 318], [242, 372], [234, 428]], half: 13, level: LEVEL.rimStep - 4, rough: 8, tiers: [
       { line: [[240, 360], [236, 422]], half: 8, level: LEVEL.rimStep + 4, rough: 4 },
       { line: [[238, 400], [236, 418]], half: 4.5, level: LEVEL.rock + 4, rough: 2 },
     ] },
@@ -439,11 +443,21 @@ const BASINS: Open[] = [
     tiers: r.tiers?.map((t) => ({ ...t, line: inArea("launch", t.line) })),
   })),
   { name: "見張り岩", line: inArea("launch", [[215, -185], [250, -170]]), half: 20, level: LEVEL.lookout, walled: true, ground: "sandstone", rough: 6, tiers: [
-    { line: inArea("launch", [[199, -176], [204, -193], [222, -200]]), half: 1.6, level: LEVEL.lookoutLip },
+    { line: inArea("launch", [[199, -176], [203, -188]]), half: 1.6, level: LEVEL.lookoutLip },
+    { line: inArea("launch", [[209, -196], [222, -200]]), half: 1.6, level: LEVEL.lookoutLip },
   ] },
-  { name: "岩の柱1", line: inArea("launch", [[-194, -261], [-192, -257]]), half: 11, level: 50, walled: true, ground: "sandstone", rough: 3, tiers: [{ line: inArea("launch", [[-194, -260], [-193, -259]]), half: 6, level: 58, rough: 2 }] },
-  { name: "岩の柱2", line: inArea("launch", [[-172, -231], [-170, -228]]), half: 9, level: 38, walled: true, ground: "sandstone", rough: 3 },
-  { name: "岩の柱3", line: inArea("launch", [[-211, -227], [-209, -224]]), half: 7, level: LEVEL.rock, walled: true, ground: "sandstone", rough: 2 },
+  // The pillars stack two or three blocks, each narrower than the one under it, as Kings Canyon's
+  // spires do: 34, 25 and 20 m high, 17 to 22 m across at the foot and 9 to 10 at the top.
+  { name: "岩の柱1", line: inArea("launch", [[-194, -261], [-192, -257]]), half: 11, level: LEVEL.plateau + 16, walled: true, ground: "sandstone", rough: 3, tiers: [
+    { line: inArea("launch", [[-194, -260], [-192, -258]]), half: 7.5, level: LEVEL.plateau + 26, rough: 2 },
+    { line: inArea("launch", [[-193.5, -259.5], [-193, -259]]), half: 4.5, level: LEVEL.plateau + 34, rough: 1.5 },
+  ] },
+  { name: "岩の柱2", line: inArea("launch", [[-172, -231], [-170, -228]]), half: 10, level: LEVEL.plateau + 14, walled: true, ground: "sandstone", rough: 3, tiers: [
+    { line: inArea("launch", [[-171.5, -230], [-170.5, -229]]), half: 5.5, level: LEVEL.plateau + 25, rough: 2 },
+  ] },
+  { name: "岩の柱3", line: inArea("launch", [[-211, -227], [-209, -224]]), half: 8.5, level: LEVEL.plateau + 12, walled: true, ground: "sandstone", rough: 2, tiers: [
+    { line: inArea("launch", [[-210.5, -226], [-209.5, -225]]), half: 4.5, level: LEVEL.plateau + 20, rough: 1.5 },
+  ] },
   // Steps of rock up the west table's south end, each a climb (no ramp: the bot keeps to the ramps).
   ...LEVEL.rockSteps.map((level, k): Open => ({ name: `西の岩台の段${k + 1}`, line: inArea("launch", [[-240, 58 - 12 * k], [-240, k === LEVEL.rockSteps.length - 1 ? 5 : 58 - 12 * k]]), half: 6.5, level, walled: true, ground: "sandstone" })),
   // The ground at both ends of the two crossings over the canyon: the rail bridge's (from the quarry's

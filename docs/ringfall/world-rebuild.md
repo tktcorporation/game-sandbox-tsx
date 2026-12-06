@@ -193,6 +193,26 @@ Apex のマップの寸法（km）や拠点の間の距離は公式には出て�
 ![見張り岩と、その縁から管制センター](img/launch-rock/roles-lookout.jpg)
 
   - まだの差: 柱の張り出しは四角い板を十字に重ねただけ。岩壁は 1 枚ずつの塊で、Apex の崖帯のように一続きで段が重なる面にはなっていない。
+- **縮尺（岩の役割分けの次）**: 役割は合っていたが、大きさを空撮で目分量にしていたので、柱が細く高すぎ、見張り岩が高すぎ、西の岩台は一つの長い塊だった。Apex の地上・プレイ画面から、人・両開きドア・車・補給箱を物差しにして大きさを読み直し（推定。ゲーム内の寸法の資料はない）、それに合わせた。画像は持ってきておらず、出典と読んだ値だけ書く。
+  - 読んだ値と出典:
+    - 登れる高い岩台 20〜25 m、長さ 35〜45 m、台と台の間に 5〜15 m の切れ目（Airbase、[3875](https://apexlegends.fandom.com/wiki/File:Screenshot_(3875).png)、[Skull Town](https://apexlegends.wiki.gg/wiki/File:Skull_Town_1.jpg)）。登れる高さは約 6 m（apexlegends.wiki.gg の Movement）なので、20 m 級は 4〜6 m の段で上がる。
+    - 登れない崖の帯 25〜40 m、足元に 3〜6 m の岩屑と 5〜8 m の落石（[The Cage](https://apexlegends.wiki.gg/wiki/File:Season2_TheCage_before.jpg)、[Market](https://apexlegends.wiki.gg/wiki/File:S1_market_2.jpg)、[Spotted Lakes](https://apexlegends.fandom.com/wiki/File:Obliterated_Kings_Canyon_Spotted_Lakes_1.jpg)）。
+    - 低い見張り岩 6〜8 m、入口側に縁（[Market の岩台](https://apexlegends.wiki.gg/wiki/File:S1_market_1.jpg)、2〜4 m の縁は [Hillside Outpost](https://apexlegends.wiki.gg/wiki/File:S14_hillsideoutpost_after.jpg)）。
+    - 岩の柱 20〜35 m、7〜10 m の塊を 2〜3 段積んで上ほど細く、根元 17〜23 m・頂部 8〜10 m、根元に割れた塊（上に人が立つ [Airbase の柱](https://apexlegends.fandom.com/wiki/File:Screenshot_(3877).png)、[Containment](https://apexlegends.wiki.gg/wiki/File:Season2_Containment_before.jpg)）。
+    - 物差しは人（約 1.83 m）、両開きドア 2.6〜3 m、トラック、フォークリフト約 2.2 m、補給箱約 1 m。どれも推定で、物差しと岩の奥行きの差は目分量で補った。
+  - 直したこと（前 → 後）: 西の岩台 26 m → 22 m（上の段 27 m）、平原の高さで幅 12 m の割れ目（`西の岩台の割れ目`）で二つに分けた。東の岩壁 14〜26 m → 24〜40 m、縁を荒く。見張り岩 12 m → 7 m、縁を二つに切って回り込めるように。柱 22〜50 m の一本柱＋岩の板 → 34・25・20 m の積み上げ（根元 17〜22 m、頂部 9〜10 m）、板（`PILLARS`、`pillarCaps()`）は外した。柱の根元と岩壁の足元に 4〜8 m の落石（`rockFall()`、二つに割れた塊）。
+  - 測った値（前 → 後）: グレーモデルと同じ切り出しで、床より 12 m 以上高い地面 7% → 7%、歩いて上がれる +20 m 以上の地面 1.5 ha → 1.1 ha（西の岩台が低くなり割れ目で削れた分）、高所からの視線の中央値 136 m → 136 m。`world:ringfall`: 拠点の間の開けた所 32% → 32%、120 m 以下の幅の道 7 → 8 本、起伏の真ん中 19 m → 19.1 m。`field:ringfall`: 管制センターのさらされた所 26% → 26%。発射場の 6 回の試し遊び（初心者・上手 各 3）で抜けたのは 2 回 → 1 回（数が少なく、ぶれの内）。
+  - 同じ目線（赤い四角が 1.8 m の人）。柱、東の岩壁、西の岩台の割れ目、見張り岩（上に 2 人）:
+
+![柱を地上から](img/launch-rock/scale-pillars.jpg)
+
+![東の岩壁と落石を地上から](img/launch-rock/scale-rim.jpg)
+
+![西の岩台の割れ目を地上から](img/launch-rock/scale-table-cut.jpg)
+
+![見張り岩を地上から](img/launch-rock/scale-lookout.jpg)
+
+  - まだの差: 西の岩台は割れ目で分けても一つ 100 m を超え、Apex の 35〜45 m より長い（登り道と坂を動かすことになるので次で）。崖や岩は高さの網（1.5 m 四方）で作るので、7 m の見張り岩は側面がなだらかに見え、Apex の垂直な面と縁の張り出しにはなっていない。落石は箱 2 つの組で、角張っている。
 
 3 段目から先は POI が動くので、一緒に作り直すものがある。
 
