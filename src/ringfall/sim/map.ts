@@ -4524,6 +4524,132 @@ interface Hamlet {
   yard?: [number, number, number, number];
 }
 
+/**
+ * The launch site's wayside places (docs/ringfall/world-rebuild.md, stage 2): small unnamed
+ * places on the walks between its POIs, one about every 150 m where no bin stood within 30 m of
+ * the way, each the launch site's own kind of thing and none like another, after the huts and
+ * yards Apex leaves on the ground between its named places (a building or a big piece to fight
+ * round and a bin or two). Written in the launch site's frame, each round its own middle on
+ * ground at 0, and placed as hamlets (`HAMLET_FRAMES`), flat at the level under its middle.
+ */
+const LAUNCH_WAYSIDE: Hamlet[] = [
+  // Between the assembly building and the radar: a stage section laid down on its cradles, the
+  // contractor's office in a container, cable drums.
+  at("launch", {
+    name: "段の仮置き場",
+    x: -17,
+    z: 24,
+    boxes: [
+      ...lyingTank(-9, 9, 0, 2.7, 0.9, 0),
+      box(4, -8, 6.2, 2.5, 2.6, "container", 2),
+      ...cableDrum(-6, -7),
+      ...cableDrum(-3.4, -8.2),
+      box(-11, 6, 2.6, 1.2, 1.1, "prop", PROP.pallets),
+    ],
+    bins: [{ x: 4, z: -5.6, table: "assembly" }],
+  }),
+  // A blast shelter: a concrete room under earth banked in two steps on three sides (climbed onto
+  // its roof), its door to the east behind a blast wall.
+  at("launch", {
+    name: "退避壕",
+    x: -20,
+    z: -95,
+    boxes: [
+      ...walls(0, 0, 6, 4, 0, 2.7, ["e"], [], HOUSE),
+      box(0, 0, 6, 4, 3.0, "slab", 1, 2.7),
+      rect(-9, -6, -3, 6, 0, 1.4, "rock", 0),
+      rect(-3, -6, 4, -2, 0, 1.4, "rock", 0),
+      rect(-3, 2, 4, 6, 0, 1.4, "rock", 0),
+      rect(-7.4, -4.4, -3, 4.4, 1.4, 2.8, "rock", 0),
+      rect(-3, -4.4, 2.6, -2, 1.4, 2.8, "rock", 0),
+      rect(-3, 2, 2.6, 4.4, 1.4, 2.8, "rock", 0),
+      box(7, 0, 0.8, 5.4, 2.4, "wall", 1),
+    ],
+    bins: [{ x: -1.5, z: 0, table: "radar" }],
+  }),
+  // A cable junction: the vault's concrete lid, a hut over its hatch, cable trays on posts running
+  // off north and south, drums of cable.
+  at("launch", {
+    name: "ケーブルの中継所",
+    x: -37,
+    z: -220,
+    boxes: [
+      box(0, 0, 9, 6, 1.1, "wall", 1),
+      ...walls(-1.5, 0, 4, 4, 1.1, 3.8, ["e"], ["w"], HOUSE),
+      box(-1.5, 0, 4, 4, 4.1, "slab", 1, 3.8),
+      ...[-18, -13, -8, 8, 13, 18].map((z) => box(2.5, z, 0.3, 0.3, 2.6, "steel", 2)),
+      rect(2.1, -18.2, 2.9, -4, 2.3, 2.6, "steel", 2),
+      rect(2.1, 4, 2.9, 18.2, 2.3, 2.6, "steel", 2),
+      ...cableDrum(-6, 6),
+      ...cableDrum(-3.4, 7.2),
+      ...cableDrum(-7, -6.5),
+    ],
+    bins: [{ x: 3, z: 4.2, table: "radar" }],
+  }),
+  // A generator park by the way to the control centre: two generator trailers, a light tower,
+  // cable drums.
+  at("launch", {
+    name: "電源車の溜まり",
+    x: 180,
+    z: -145,
+    boxes: [
+      box(-4, -3, 7.5, 2.6, 3.0, "steel", 2),
+      box(4.5, 3.5, 2.6, 7.5, 3.0, "steel", 3),
+      box(-4, 4, 0.5, 0.5, 9, "steel", 1),
+      box(-4, 4, 2.4, 0.6, 9.6, "steel", 2, 8.8),
+      ...cableDrum(1, -7),
+      ...cableDrum(-8.5, 1.5),
+    ],
+    bins: [{ x: 0, z: 1, table: "control" }],
+  }),
+  // A checkpoint on the way from the fuel depot: blast walls in a chicane across the way and the
+  // guard's booth.
+  at("launch", {
+    name: "防爆壁の検問",
+    x: 158,
+    z: 100,
+    boxes: [
+      ...blastWalls(true, -11, 1, -5, 3, -5),
+      ...blastWalls(true, -1, 11, 5, 3),
+      ...building(9, -9, 3.4, 3.4, 2.9, { doors: ["s"], windows: ["n", "w"] }),
+      box(-8, 9, 2.4, 0.6, 1.0, "prop", PROP.barrier),
+    ],
+    bins: [{ x: 9, z: -6, table: "fuel" }],
+  }),
+  // At the rail bridge's west end: the track gang's hut, concrete sleepers stacked, a rail trolley.
+  at("launch", {
+    name: "保線小屋",
+    x: 230,
+    z: 20,
+    boxes: [
+      ...building(0, 0, 8, 5, 3.2, { doors: ["e", "w"], windows: ["s"] }),
+      box(-3, -6.5, 2.6, 2.2, 1.2, "wall", 1),
+      box(0.2, -6.5, 2.6, 2.2, 0.8, "wall", 1),
+      box(3.4, -6.5, 2.6, 2.2, 1.6, "wall", 1),
+      box(7, 5, 3, 2, 1.0, "steel", 2),
+    ],
+    bins: [{ x: -1.5, z: 0.5, table: "fuel" }],
+  }),
+  // On the canyon's floor by the road cut: a stream gauge's hut on stilts, the gauge's post, rocks
+  // come down from the walls.
+  at("launch", {
+    name: "水位観測所",
+    x: 320,
+    z: -82,
+    boxes: [
+      ...[[-2.7, -2.2], [2.7, -2.2], [-2.7, 2.2], [2.7, 2.2]].map(([x, z]) => box(x, z, 0.4, 0.4, 2.4, "steel", 2)),
+      rect(-3, -2.5, 3, 2.5, 2.4, 2.7, "slab", 1),
+      ...walls(-0.4, 0, 4.4, 4, 2.7, 5.4, ["e"], ["n", "s"], HOUSE),
+      box(-0.4, 0, 4.4, 4, 5.7, "slab", 1, 5.4),
+      ...stairs(3, 0, "e", 1.2, 2.7),
+      box(-6, -4, 0.3, 0.3, 6, "steel", 2),
+      box(-7, 5, 3, 2.4, 1.8, "rock", 0),
+      box(5, -6, 2.2, 2.6, 1.5, "rock", 0),
+    ],
+    bins: [{ x: -1, z: 0, table: "control" }],
+  }),
+];
+
 const HAMLET_FRAMES: Hamlet[] = [
   // --- the reservoir
   {
@@ -4670,6 +4796,8 @@ const HAMLET_FRAMES: Hamlet[] = [
     ],
     bins: [{ x: -6, z: 0, table: "smelter" }],
   },
+  // --- the launch site
+  ...LAUNCH_WAYSIDE,
   ...OUTPOSTS,
 ];
 
@@ -4857,6 +4985,9 @@ export const EXTRA_BINS: ExtraBin[] = (
     at("pass", { x: -62, z: -220, table: "yard" }),
     // The lighthouse's top floor, like the high-rises', is a top bin.
     at("bay", { x: LIGHTHOUSE.x - 2.5, z: LIGHTHOUSE.z + 0.5, y: (LIGHTHOUSE.floors - 1) * STOREY, table: "wreck", top: true }),
+    // The launch site: in the spine's gorge under the footbridge, on the way from the control centre
+    // to the assembly building (the wayside places, stage 2, are hamlets, `LAUNCH_WAYSIDE`).
+    at("launch", { x: 94, z: -16, table: "control" }),
   ] satisfies ExtraBin[]
 )
   .map((b): ExtraBin => onFloor(b))
