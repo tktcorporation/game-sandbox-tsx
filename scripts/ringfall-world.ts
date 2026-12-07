@@ -57,6 +57,21 @@ const NARROW = 120;
 type P = { x: number; z: number };
 
 const ends: Record<string, P> = { camp: { x: (CAMP.gate.x0 + CAMP.gate.x1) / 2, z: CAMP.gate.z - 6 } };
+/**
+ * Where a walk to a POI ends when none reaches its middle, because that stands in something (the
+ * launch pad's middle is the deflector's wedge in its flame trench): the nearest point round it
+ * one stands on.
+ */
+function standAt(x: number, z: number): P {
+  if (walkable(x, z) !== null) return { x, z };
+  for (let r = 2; r <= 40; r += 2)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const q = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
+      if (walkable(q.x, q.z) !== null) return q;
+    }
+  return { x, z };
+}
 for (const p of POIS) ends[p.id] = { x: p.x, z: p.z };
 const bins: P[] = [...POIS.flatMap((p) => p.bins), ...EXTRA_BINS];
 const nearPoi = (x: number, z: number) => Math.min(...POIS.map((q) => Math.hypot(q.x - x, q.z - z)));
@@ -145,9 +160,14 @@ function widthAt(s: P[], i: number): number {
 }
 
 export function measureLink(aId: string, bId: string): LinkLine | null {
-  const a = ends[aId];
-  const b = ends[bId];
-  const path = findPath(a.x, a.z, b.x, b.z);
+  let a = ends[aId];
+  let b = ends[bId];
+  let path = findPath(a.x, a.z, b.x, b.z);
+  if (!path) {
+    a = standAt(a.x, a.z);
+    b = standAt(b.x, b.z);
+    path = findPath(a.x, a.z, b.x, b.z);
+  }
   if (!path) return null;
   const full = [a, ...path, b];
   const samples = resample(full).map((p) => {
