@@ -102,7 +102,8 @@ function readKeys() {
   input.mx = Math.max(-1, Math.min(1, (held.has("KeyD") ? 1 : 0) - (held.has("KeyA") ? 1 : 0) + touchMove.x));
   input.jump = held.has("Space") || jumpTicks > 0;
   if (jumpTicks > 0) jumpTicks--;
-  input.sprint = held.has("ShiftLeft") || held.has("ShiftRight");
+  // the touch stick pushed to its edge ahead runs, as the design says
+  input.sprint = held.has("ShiftLeft") || held.has("ShiftRight") || (touchMove.z > 0.7 && Math.hypot(touchMove.x, touchMove.z) > 0.9);
   input.crouch = held.has("KeyC") || held.has("ControlLeft");
 }
 
