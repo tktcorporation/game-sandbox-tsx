@@ -30,3 +30,4 @@ jobs:
       - run: node --import tsx scripts/ringfall-real-raids.ts
       - run: node --import tsx scripts/ringfall-raiders.ts
       - run: node --import tsx scripts/ringfall-island-server.ts
+      - run: npm run check:keep

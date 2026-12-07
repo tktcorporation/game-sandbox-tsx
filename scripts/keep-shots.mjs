@@ -1,7 +1,8 @@
 /**
- * KEEP's greybox in Chromium (docs/keep/design.md): the start screen, a walk from the south gate
- * to the core, the core hall from inside and above, the fort from the air, the map (M) and a
- * phone's touch controls. Run
+ * KEEP in Chromium (docs/keep/design.md): the menu (layout and way in), the fort's places with
+ * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
+ * hit), the core held and taken, the result, the map (M), and a phone's menu and touch controls
+ * as real touches. Run
  * against the build (`npm run build`):
  *
  *   node scripts/keep-shots.mjs
@@ -52,12 +53,21 @@ const stand = async (x, y, z, look, pitch = 0) => {
   }, [x, y, z, yaw, pitch]);
 };
 
+const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
+  const r = window.keep.step(inp, ms);
+  return { hp: r.hp, ammo: r.ammo, capture: r.capture, end: r.end, alarm: r.alarm, fights: r.soldiers.filter((s) => s.mode === "fight").length, tele: r.soldiers.filter((s) => s.tele > 0).map((s) => s.kind) };
+}, [inp, ms]);
+const draw = () => pg.evaluate(() => window.keep.draw());
+
 await pg.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
 await pg.waitForTimeout(800);
-await shot("01-start");
-await pg.evaluate(() => (document.getElementById("start").hidden = true));
+await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
+await shot("01-menu");
+await pg.evaluate(() => (window.keep.menu("heavy", 1), window.keep.draw()));
+await shot("01b-menu-heavy-west");
 
-await pg.evaluate(() => (window.keep.entry(0), window.keep.draw()));
+// The places, with the middle layout's soldiers standing at their posts.
+await pg.evaluate(() => (window.keep.raid("middle", 0), window.keep.draw()));
 await shot("02-south-entry");
 await stand(0, 0, 34, 0);
 await shot("03-gate-inner-wall");
@@ -66,52 +76,101 @@ await shot("04-west-court");
 await stand(4, 0, -14, [0, -32]);
 await shot("05-keep-front");
 await stand(0, 0, -34.6, 0);
-await shot("06-lobby-baffle");
+await shot("06-lobby-turret");
 await stand(9.5, 0, -49, [0, -70]);
 await shot("07-hall-core");
 await stand(0, 5, -59, 0, -0.55);
 await shot("08-atrium");
-await stand(-31, 5, -52, [-30, -66], -0.1);
-await shot("09-walkway");
 await stand(0, 150, 105, 0, -0.85);
 await shot("10-air");
-// The high ground: the tables of rock outside, the rampart, the west terrace, the barracks' roof.
-await stand(-46, 9, 62, [0, 10], -0.12);
-await shot("12-sw-table");
-await stand(-36, 5, 38.4, [-10, 14], -0.15);
-await shot("13-rampart");
-await stand(-60, 3.6, -55, [-30, -74], -0.1);
-await shot("14-west-terrace");
-await stand(101, 10, -66, [70, -30], -0.1);
-await shot("15-ne-table");
-await stand(50, 4.8, -10, [78, -34], -0.1);
-await shot("16-barracks-roof");
-await pg.evaluate(() => (window.keep.entry(1), window.keep.map(true), window.keep.draw()));
+
+// A fight: walk in from the south and stand in the open until a rifle winds up.
+await pg.evaluate(() => window.keep.raid("light", 0, 3));
+await stand(2, 0, 44, Math.PI * 2);
+let f = await step({}, 400);
+for (let i = 0; i < 40 && !f.tele.length; i++) f = await step({}, 100);
+await draw();
+await shot("20-fight-windup");
+if (!f.fights) errors.push("fight: nothing fought a player standing in the open at the gate");
+await step({}, 1500);
+f = await step({}, 0);
+await draw();
+await shot("21-hurt");
+console.log(`fight: ${f.fights} fighting, hp ${f.hp.toFixed(0)}`);
+if (f.hp >= 100) errors.push("fight: the player stood 2 s in a rifle's sight unhurt");
+// Shooting back: the ammo falls and the hit mark shows.
+const before = f.ammo;
+f = await step({ fire: true, aim: true }, 600);
+await draw();
+await shot("22-shoot-back");
+if (f.ammo >= before) errors.push("fire: holding fire spent no rounds");
+
+// The sniper's laser: through the gate, in the watchtower sniper's sight.
+await pg.evaluate(() => window.keep.raid("middle", 0, 5));
+await stand(0, 0, 36, [-20, 27], 0.1);
+f = await step({}, 300);
+for (let i = 0; i < 60 && !f.tele.includes("sniper"); i++) f = await step({}, 100);
+await draw();
+await shot("23-sniper-laser");
+if (!f.tele.includes("sniper")) errors.push("sniper: no wind-up seen inside the gate");
+
+// The core: no meter while a soldier stands by it (the hall's heavy brought over to it), taken once
+// it is down.
+await pg.evaluate(() => {
+  window.keep.raid("light", 0, 7);
+  const h = window.keep.state().soldiers.find((s) => s.kind === "heavy");
+  h.x = h.post.x = 0;
+  h.z = h.post.z = -66;
+});
+await stand(2.2, 0, -70, Math.PI, -0.05);
+f = await step({}, 800);
+await draw();
+await shot("24-core-blocked");
+if (f.capture > 0) errors.push("core: taken with a heavy standing by it");
+await pg.evaluate(() => {
+  for (const s of window.keep.state().soldiers) {
+    s.hp = 0;
+    s.mode = "down";
+  }
+});
+await stand(2.2, 0, -70, Math.PI);
+f = await step({}, 4000);
+await draw();
+await shot("25-core-taking");
+if (f.capture <= 0.3) errors.push(`core: ${f.capture.toFixed(2)} taken after 4 s on it`);
+f = await step({}, 7000);
+if (!f.end?.won) errors.push("core: 11 s on it did not win");
+await pg.evaluate(() => (window.keep.result(), window.keep.draw()));
+await shot("26-result");
+
+await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
 await shot("11-map");
 
 // Walking: from the south way in, a few seconds forward moves the player.
 const moved = await pg.evaluate(() => {
   window.keep.map(false);
-  window.keep.entry(0);
-  const a = { ...window.keep.player() };
-  const b = window.keep.walk({ mz: 1, sprint: true }, 3000);
+  window.keep.raid("light", 0);
+  const a = { ...window.keep.state().player };
+  const b = window.keep.step({ mz: 1, sprint: true }, 3000).player;
   return Math.hypot(b.x - a.x, b.z - a.z);
 });
 if (moved < 15) errors.push(`walking 3 s moved ${moved.toFixed(1)} m`);
 console.log(`walked ${moved.toFixed(1)} m in 3 s`);
 
-// A phone in landscape: the start screen names the tap, a tap shows Ringfall's touch controls,
-// and the left thumb walks and the right one turns, as real touches.
+// A phone in landscape: the menu fits, a tap on 攻める shows Ringfall's touch controls, the left
+// thumb walks, the right one turns and the fire button shoots, as real touches.
 {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const ph = await ctx.newPage();
   ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
   await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
   await ph.waitForTimeout(800);
-  await ph.screenshot({ path: `${out}/12-phone-start.png` });
-  console.log("shot 12-phone-start");
-  await ph.tap("#start");
-  const a = await ph.evaluate(() => ({ ...window.keep.player() }));
+  await ph.screenshot({ path: `${out}/12-phone-menu.png` });
+  console.log("shot 12-phone-menu");
+  await ph.tap("#go");
+  await ph.waitForTimeout(300);
+  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");
+  const a = await ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo }));
   const cdp = await ctx.newCDPSession(ph);
   const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   await touch("touchStart", [{ x: 150, y: 260, id: 1 }]);
@@ -125,14 +184,23 @@ console.log(`walked ${moved.toFixed(1)} m in 3 s`);
     await touch("touchMove", [{ x: 150, y: 200, id: 1 }, { x: 600 + i * 8, y: 200, id: 2 }]);
     await ph.waitForTimeout(30);
   }
-  await ph.screenshot({ path: `${out}/13-phone-walk.png` });
-  console.log("shot 13-phone-walk");
   await touch("touchEnd", []);
-  const b = await ph.evaluate(() => window.keep.player());
+  // The fire button: held, it shoots.
+  const fire = await ph.evaluate(() => {
+    const r = document.getElementById("t-fire").getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await touch("touchStart", [{ ...fire, id: 3 }]);
+  await ph.waitForTimeout(700);
+  await ph.screenshot({ path: `${out}/13-phone-raid.png` });
+  console.log("shot 13-phone-raid");
+  await touch("touchEnd", []);
+  const b = await ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo, reloading: window.keep.state().reloading }));
   const walked = Math.hypot(b.x - a.x, b.z - a.z);
-  console.log(`phone: walked ${walked.toFixed(1)} m, turned ${(b.yaw - a.yaw).toFixed(2)} rad`);
+  console.log(`phone: walked ${walked.toFixed(1)} m, turned ${(b.yaw - a.yaw).toFixed(2)} rad, ammo ${a.ammo} -> ${b.ammo}`);
   if (walked < 5) errors.push(`phone: the stick moved the player ${walked.toFixed(1)} m`);
   if (Math.abs(b.yaw - a.yaw) < 0.1) errors.push("phone: the right half did not turn the view");
+  if (b.ammo >= a.ammo && b.reloading <= 0) errors.push("phone: the fire button shot nothing");
   await ctx.close();
 }
 

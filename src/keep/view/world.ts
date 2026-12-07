@@ -103,8 +103,25 @@ export class World {
         col.push(...rgb);
       }
     };
-    let seed = 1;
+    // A railing is drawn as what it is, a bar on posts: sight and shots pass it (sim/raid.ts).
+    const drawn: { x0: number; x1: number; z0: number; z1: number; y0: number; h: number; kind: BoxKind }[] = [];
     for (const b of BOXES) {
+      if (b.kind !== "rail") {
+        drawn.push(b);
+        continue;
+      }
+      const along = b.x1 - b.x0 >= b.z1 - b.z0 ? "x" : "z";
+      const len = along === "x" ? b.x1 - b.x0 : b.z1 - b.z0;
+      drawn.push({ ...b, y0: b.h - 0.08 });
+      const n = Math.max(1, Math.round(len / 1.5));
+      for (let i = 0; i <= n; i++) {
+        const t = Math.min(len - 0.06, (len - 0.06) * (i / n));
+        if (along === "x") drawn.push({ ...b, x0: b.x0 + t, x1: b.x0 + t + 0.06 });
+        else drawn.push({ ...b, z0: b.z0 + t, z1: b.z0 + t + 0.06 });
+      }
+    }
+    let seed = 1;
+    for (const b of drawn) {
       if (b.kind === "core") continue;
       seed = (seed * 16807) % 2147483647;
       const jit = 0.94 + ((seed % 1000) / 1000) * 0.08;
@@ -138,13 +155,33 @@ export class World {
     this.scene.add(plinth, pillar, light);
   }
 
+  /** The view's vertical angle unaimed, and how far into the aim it is (0..1). */
+  private hipFov = 70;
+  private aimT = 0;
+  /** Aiming narrows the view by this (Ringfall's rifle, about 1.5 times). */
+  aimZoom = 1.5;
+
   resize(w: number, h: number) {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Hold the view at 90 degrees across, as Ringfall does.
     const across = (90 * Math.PI) / 180;
-    this.camera.fov = Math.min(70, (2 * Math.atan(Math.tan(across / 2) / this.camera.aspect) * 180) / Math.PI);
+    this.hipFov = Math.min(70, (2 * Math.atan(Math.tan(across / 2) / this.camera.aspect) * 180) / Math.PI);
+    this.setFov();
+  }
+
+  private setFov() {
+    const t = Math.tan((this.hipFov * Math.PI) / 360) / (1 + (this.aimZoom - 1) * this.aimT);
+    this.camera.fov = (Math.atan(t) * 360) / Math.PI;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Eases the view into the aim or out of it. */
+  aim(on: boolean, dt: number) {
+    const to = on ? 1 : 0;
+    if (this.aimT === to) return;
+    this.aimT = to > this.aimT ? Math.min(1, this.aimT + dt / 0.12) : Math.max(0, this.aimT - dt / 0.12);
+    this.setFov();
   }
 
   /** Looks from (x, y, z) at yaw (0 north, toward +x as it grows) and pitch (up positive). */

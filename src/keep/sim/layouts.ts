@@ -24,8 +24,8 @@ export interface Layout {
 }
 
 const N = 0, S = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;
-/** From the watchtower toward the gate. */
-const GATE = Math.atan2(20, 13);
+/** From the watchtower toward the court inside the gate: whoever comes through it, not the open ground past it (its idle sway, 0.35, kept clear of the south way in). */
+const GATE = Math.atan2(20, -5);
 const p = (kind: Kind, x: number, y: number, z: number, yaw: number, level = 1): Placed => ({ kind, x, y, z, yaw, level });
 
 /** A few soldiers at each layer, the core held by one heavy. */

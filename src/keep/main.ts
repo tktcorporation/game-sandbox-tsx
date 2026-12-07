@@ -1,100 +1,264 @@
 import "./style.css";
 import { UI } from "../ringfall/view/palette";
-import { BOXES, CORE, ENTRIES, WORLD } from "./sim/map";
-import { eyeOf, newPlayer, stepPlayer, TICK, type Input, type Player } from "./sim/player";
 import { blockPageZoom, setupTouch } from "../ringfall/touch";
+import { KINDS, type Kind } from "./sim/kinds";
+import { LAYOUTS, type Layout } from "./sim/layouts";
+import { CORE, ENTRIES } from "./sim/map";
+import { eyeOf, TICK } from "./sim/player";
+import { alive, BODY, CAPTURE, GUN, guarded, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
+import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
+import { Soldiers } from "./view/soldiers";
 import { World } from "./view/world";
 
 /*
- * KEEP (a working title): the one area, walked in first person (docs/keep/design.md). This first
- * stage is the greybox: no robots yet, only the fort and its core, and the top-down map (M).
+ * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
+ * The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
+ * 1/60 s; the result offers another go. Ringfall's touch controls stand in for the mouse on a phone.
  */
 
 for (const [k, v] of Object.entries(UI)) document.documentElement.style.setProperty(`--${k}`, v);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const world = new World($("stage"));
-const fit = () => world.resize(window.innerWidth, window.innerHeight);
-window.addEventListener("resize", fit);
-fit();
+const soldiers = new Soldiers(world.scene);
 
+type Screen = "menu" | "raid" | "pause" | "result";
+let screen: Screen = "menu";
+let layout: Layout = LAYOUTS[0];
 let entry = 0;
-let player: Player = spawn(entry);
-const input: Input = { mx: 0, mz: 0, yaw: player.yaw, pitch: 0, jump: false, sprint: false, crouch: false };
-let prevJump = false;
+let seed = 1;
+let raid: Raid = newRaid(layout, entry, seed);
+const input: RaidInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false };
+const canvas = world.renderer.domElement;
+let touching = false;
 
-function spawn(i: number): Player {
-  const e = ENTRIES[i];
-  return newPlayer(e.x, e.z, e.yaw);
+const fit = () => {
+  world.resize(window.innerWidth, window.innerHeight);
+  if (screen === "menu") drawMenu();
+};
+window.addEventListener("resize", fit);
+
+function show(s: Screen) {
+  screen = s;
+  $("menu").hidden = s !== "menu";
+  $("hud").hidden = s === "menu";
+  $("pause").hidden = s !== "pause";
+  $("result").hidden = s !== "result";
+  $("touch").hidden = !(touching && s === "raid");
+  mapEl.hidden = true;
+  if (s !== "raid") {
+    held.clear();
+    input.fire = input.aim = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
 }
 
-// --- Keys and mouse ---------------------------------------------------------------------------
+// --- The menu: which layout, which way in --------------------------------------------------------
+
+/** A layout's soldiers counted by kind, the toughest first. */
+const count = (l: Layout) => {
+  const n = new Map<Kind, number>();
+  for (const p of l.soldiers) n.set(p.kind, (n.get(p.kind) ?? 0) + 1);
+  return [...n].sort((a, b) => KINDS[b[0]].hp - KINDS[a[0]].hp);
+};
+
+function buildMenu() {
+  const host = $("layouts");
+  host.innerHTML = "";
+  for (const l of LAYOUTS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "card";
+    b.setAttribute("role", "radio");
+    b.dataset.id = l.id;
+    b.innerHTML =
+      `<span class="head"><b>${l.name}</b><span class="stars">${"★".repeat(l.stars)}<i>${"★".repeat(3 - l.stars)}</i></span></span>` +
+      `<span class="kinds">${count(l).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("")}</span>`;
+    b.addEventListener("click", () => {
+      layout = l;
+      preview();
+    });
+    host.appendChild(b);
+  }
+  const eh = $("entries");
+  eh.innerHTML = "";
+  ENTRIES.forEach((e, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "entry";
+    b.setAttribute("role", "radio");
+    b.textContent = e.name;
+    b.addEventListener("click", () => {
+      entry = i;
+      preview();
+    });
+    eh.appendChild(b);
+  });
+}
+
+let planFrame: PlanFrame | null = null;
+function drawMenu() {
+  for (const b of Array.from($("layouts").children) as HTMLElement[]) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
+  Array.from($("entries").children).forEach((b, i) => b.setAttribute("aria-checked", String(i === entry)));
+  const box = $("menu").querySelector<HTMLElement>(".plan")!;
+  planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true });
+}
+
+/** Shows the chosen layout behind the menu, its soldiers standing at their posts. */
+function preview() {
+  raid = newRaid(layout, entry, seed);
+  soldiers.set(raid);
+  drawMenu();
+}
+
+// A click on the plan picks the nearest way in.
+$("plan").addEventListener("pointerdown", (e) => {
+  if (!planFrame) return;
+  const rect = $("plan").getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  let best = -1, bd = 40;
+  ENTRIES.forEach((en, i) => {
+    const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
+    if (d < bd) [best, bd] = [i, d];
+  });
+  if (best >= 0) {
+    entry = best;
+    preview();
+  }
+});
+
+// --- Starting, pausing, the result -----------------------------------------------------------------
+
+function start() {
+  seed = (seed * 7919 + 17) % 100000;
+  raid = newRaid(layout, entry, seed);
+  soldiers.set(raid);
+  input.yaw = raid.player.yaw;
+  input.pitch = 0;
+  endT = 0;
+  freshHud();
+  show("raid");
+}
+
+function go(pointer: string) {
+  touching = pointer === "touch" || pointer === "pen";
+  start();
+  if (!touching) canvas.requestPointerLock();
+}
+
+$("go").addEventListener("pointerup", (e) => go(e.pointerType));
+$("again").addEventListener("pointerup", (e) => go(e.pointerType));
+$("back").addEventListener("click", () => toMenu());
+$("quit").addEventListener("click", () => toMenu());
+$("resume").addEventListener("pointerup", (e) => {
+  show("raid");
+  if (e.pointerType === "mouse") canvas.requestPointerLock();
+});
+canvas.addEventListener("click", () => {
+  if (screen === "raid" && !touching && document.pointerLockElement !== canvas) canvas.requestPointerLock();
+});
+document.addEventListener("pointerlockchange", () => {
+  if (screen === "raid" && !touching && document.pointerLockElement !== canvas && !manual) show("pause");
+});
+
+function toMenu() {
+  show("menu");
+  preview();
+}
+
+let endT = 0;
+function finish() {
+  const end = raid.end ?? { won: false, time: raid.time, downs: 0 };
+  const total = raid.soldiers.length;
+  $("result-head").textContent = end.won ? "核 · 制圧" : "倒れた";
+  $("result").classList.toggle("won", end.won);
+  const m = Math.floor(end.time / 60), s = Math.floor(end.time % 60);
+  $("result-facts").innerHTML =
+    `<span class="fact"><span class="stars">${"★".repeat(layout.stars)}</span><b>${layout.name}</b></span>` +
+    `<span class="fact"><span>かかった</span><b>${m}:${String(s).padStart(2, "0")}</b></span>` +
+    `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
+    `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>`;
+  show("result");
+}
+
+// --- Keys, mouse and fingers ----------------------------------------------------------------------
 
 const held = new Set<string>();
-function nextEntry() {
-  entry = (entry + 1) % ENTRIES.length;
-  player = spawn(entry);
-  input.yaw = player.yaw;
-  input.pitch = 0;
-}
-const canvas = world.renderer.domElement;
+let jumpTicks = 0;
+let reloadPress = false;
+let aimToggle = false;
+const touchMove = { x: 0, z: 0 };
+
 window.addEventListener("keydown", (e) => {
-  if (e.code === "KeyM") toggleMap();
-  else if (e.code === "Tab") {
-    e.preventDefault();
-    nextEntry();
+  if (screen === "menu") {
+    if (e.code === "Enter") go("mouse");
+    else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+      entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
+      preview();
+    } else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+      const i = LAYOUTS.indexOf(layout);
+      layout = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
+      preview();
+    }
+    return;
   }
+  if (screen === "result" && e.code === "Enter") go("mouse");
+  if (screen !== "raid") return;
+  if (e.code === "KeyM") toggleMap();
+  if (e.code === "KeyR") reloadPress = true;
+  if (e.code === "Tab") e.preventDefault();
   held.add(e.code);
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
-window.addEventListener("blur", () => held.clear());
-// A mouse locks the pointer; a finger shows the touch controls instead (a phone has no pointer lock).
-const touchEl = $("touch");
-let touching = false;
-let jumpTicks = 0;
-const touchMove = { x: 0, z: 0 };
-$("start").addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse") {
-    canvas.requestPointerLock();
-    return;
-  }
-  e.preventDefault();
-  touching = true;
-  $("start").hidden = true;
-  touchEl.hidden = false;
+window.addEventListener("blur", () => {
+  held.clear();
+  input.fire = input.aim = false;
 });
-canvas.addEventListener("click", () => {
-  if (!touching) canvas.requestPointerLock();
+canvas.addEventListener("mousedown", (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  if (e.button === 0) input.fire = true;
+  if (e.button === 2) input.aim = true;
 });
-document.addEventListener("pointerlockchange", () => {
-  if (!touching) $("start").hidden = document.pointerLockElement === canvas;
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) input.fire = false;
+  if (e.button === 2) input.aim = false;
 });
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  const k = 0.0022 / (input.aim ? world.aimZoom : 1);
+  input.yaw += e.movementX * k;
+  input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - e.movementY * k));
+});
+
 blockPageZoom();
 /** Ringfall's touch controls (src/ringfall/touch.ts) feed the same input as the keys. */
 const LOOK = 0.0055;
 setupTouch({
   move: touchMove,
   look(dx, dy) {
-    input.yaw += dx * LOOK;
-    input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * LOOK));
+    const k = LOOK / (input.aim ? world.aimZoom : 1);
+    input.yaw += dx * k;
+    input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * k));
   },
   press(code) {
     if (code === "Space") jumpTicks = 6;
-    else if (code === "Tab") nextEntry();
+    else if (code === "KeyR") reloadPress = true;
+    else if (code === "Escape") show("pause");
   },
   hold(code, on) {
     if (on) held.add(code);
     else held.delete(code);
   },
-  fire() {},
-  toggleAds() {},
+  fire(on) {
+    input.fire = on;
+  },
+  toggleAds() {
+    aimToggle = !aimToggle;
+    $("t-ads").classList.toggle("down", aimToggle);
+  },
   map: toggleMap,
   peek() {},
-});
-document.addEventListener("mousemove", (e) => {
-  if (document.pointerLockElement !== canvas) return;
-  input.yaw += e.movementX * 0.0022;
-  input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - e.movementY * 0.0022));
 });
 
 function readKeys() {
@@ -104,66 +268,134 @@ function readKeys() {
   if (jumpTicks > 0) jumpTicks--;
   input.sprint = held.has("ShiftLeft") || held.has("ShiftRight");
   input.crouch = held.has("KeyC") || held.has("ControlLeft");
+  if (touching) input.aim = aimToggle;
+  input.reload = reloadPress;
+  reloadPress = false;
 }
 
-// --- The top-down map ------------------------------------------------------------------------
+// --- The HUD ------------------------------------------------------------------------------------
+
+const foeChips = new Map<Kind, HTMLElement>();
+function buildFoes() {
+  const host = $("foes");
+  host.innerHTML = "";
+  foeChips.clear();
+  for (const [k] of count(layout)) {
+    const el = document.createElement("span");
+    el.className = "chip";
+    el.innerHTML = `${kindIcon(k)}<b></b>`;
+    host.appendChild(el);
+    foeChips.set(k, el);
+  }
+}
+
+let hitT = 0;
+let hitKill = false;
+let hurtT = 0;
+let hurtAngle = 0;
+
+/** The HUD as a raid starts: the layout's chips, nothing hit or hurt yet. */
+function freshHud() {
+  buildFoes();
+  hitT = hurtT = 0;
+  hitKill = false;
+  aimToggle = false;
+  $("t-ads").classList.remove("down");
+}
+
+function events(evs: RaidEvent[]) {
+  soldiers.events(raid);
+  for (const e of evs) {
+    if (e.type === "hit") {
+      hitT = 0.18;
+      hitKill = e.kill || hitKill;
+    } else if (e.type === "hurt") {
+      hurtT = 0.7;
+      hurtAngle = Math.atan2(e.fx - raid.player.x, -(e.fz - raid.player.z)) - raid.player.yaw;
+    } else if (e.type === "alarm") $("alarm").hidden = false;
+  }
+}
+
+function drawHud(dt: number) {
+  const hp = Math.max(0, raid.hp) / BODY.hp;
+  $("vitals").querySelector<HTMLElement>(".bar i")!.style.width = `${hp * 100}%`;
+  $("vitals").classList.toggle("low", hp < 0.35);
+  const am = $("ammo");
+  am.querySelector("b")!.textContent = raid.reloading > 0 ? "··" : String(raid.ammo);
+  am.querySelector<HTMLElement>(".bar i")!.style.width = `${(raid.reloading > 0 ? 1 - raid.reloading / GUN.reload : raid.ammo / GUN.mag) * 100}%`;
+  am.classList.toggle("reloading", raid.reloading > 0);
+  am.classList.toggle("low", raid.ammo <= 6 && raid.reloading <= 0);
+  for (const [k, el] of foeChips) {
+    const left = raid.soldiers.filter((s) => s.kind === k && alive(s)).length;
+    el.querySelector("b")!.textContent = String(left);
+    el.classList.toggle("gone", left === 0);
+  }
+  // The core's meter: lit while on it, red while a soldier still stands by it.
+  const p = raid.player;
+  const on = Math.hypot(p.x - CORE.x, p.z - CORE.z) < CAPTURE.r && p.y < 2;
+  const core = $("core");
+  core.classList.toggle("on", on);
+  core.classList.toggle("blocked", on && guarded(raid));
+  core.querySelector<HTMLElement>(".bar i")!.style.width = `${raid.capture * 100}%`;
+  $("alarm").hidden = !raid.alarm;
+  // The hit mark, and the red arc toward whoever hit.
+  hitT = Math.max(0, hitT - dt);
+  const hm = $("hitmark");
+  hm.style.opacity = hitT > 0 ? "1" : "0";
+  hm.classList.toggle("kill", hitKill);
+  if (hitT <= 0) hitKill = false;
+  hurtT = Math.max(0, hurtT - dt);
+  const h = $("hurt");
+  h.style.opacity = String(Math.min(1, hurtT * 2));
+  h.style.setProperty("--a", `${hurtAngle}rad`);
+  $("hud").classList.toggle("dying", hp < 0.35);
+  $("hud").classList.toggle("aim", input.aim);
+}
+
+// --- The map (M) ----------------------------------------------------------------------------------
 
 const mapEl = $<HTMLCanvasElement>("map");
 function toggleMap() {
   mapEl.hidden = !mapEl.hidden;
   if (!mapEl.hidden) drawMap();
 }
-/** The fort from above: each box shaded by its height, the core, the ways in and the player. */
+/** The fort with the layout as it was placed, those down greyed, and where the player stands. */
 function drawMap() {
-  const scale = Math.min(window.innerWidth / (WORLD.x1 - WORLD.x0), window.innerHeight / (WORLD.z1 - WORLD.z0)) * 0.92;
-  mapEl.width = (WORLD.x1 - WORLD.x0) * scale;
-  mapEl.height = (WORLD.z1 - WORLD.z0) * scale;
-  const c = mapEl.getContext("2d")!;
-  const px = (x: number) => (x - WORLD.x0) * scale;
-  const pz = (z: number) => (z - WORLD.z0) * scale;
-  c.fillStyle = UI.board;
-  c.fillRect(0, 0, mapEl.width, mapEl.height);
-  for (const b of [...BOXES].sort((p, q) => p.h - q.h)) {
-    // rock is the edge of the world; built things grow lighter with height up to two storeys
-    const t = Math.min(1, b.h / 10);
-    c.fillStyle = b.kind === "core" ? UI.ring : b.kind === "rock" ? UI.parchDim : `rgb(${80 + 140 * t} ${84 + 140 * t} ${96 + 130 * t})`;
-    c.fillRect(px(b.x0), pz(b.z0), Math.max(1, (b.x1 - b.x0) * scale), Math.max(1, (b.z1 - b.z0) * scale));
-  }
-  c.fillStyle = UI.hot;
-  for (const e of ENTRIES) {
-    c.beginPath();
-    c.arc(px(e.x), pz(e.z), 6, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.fillStyle = UI.ownBright;
-  c.beginPath();
-  c.arc(px(player.x), pz(player.z), 5, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = UI.ownBright;
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(px(player.x), pz(player.z));
-  c.lineTo(px(player.x + Math.sin(player.yaw) * 8), pz(player.z - Math.cos(player.yaw) * 8));
-  c.stroke();
-  c.strokeStyle = UI.ring;
-  c.beginPath();
-  c.arc(px(CORE.x), pz(CORE.z), 8, 0, Math.PI * 2);
-  c.stroke();
+  const p = raid.player;
+  drawPlan(mapEl, window.innerWidth * 0.92, window.innerHeight * 0.92, {
+    soldiers: raid.layout.soldiers.map((s, i) => ({ ...s, down: !alive(raid.soldiers[i]) })),
+    entry: raid.entry,
+    sight: false,
+    player: { x: p.x, z: p.z, yaw: p.yaw },
+  });
 }
 
-// --- The loop --------------------------------------------------------------------------------
+// --- The loop -----------------------------------------------------------------------------------
 
 let acc = 0;
 let last = performance.now();
 let manual = false;
+let menuT = 0;
 
 function tick() {
-  stepPlayer(player, input, prevJump);
-  prevJump = input.jump;
+  stepRaid(raid, input);
+  events(raid.events);
 }
 
 function draw(dt: number) {
-  world.look(player.x, eyeOf(player), player.z, player.yaw, player.pitch);
+  if (screen === "menu") {
+    // The fort from the air, turning slowly, the layout's soldiers at their posts.
+    menuT += dt;
+    const a = menuT * 0.05;
+    const cx = Math.sin(a) * 130, cz = -30 + Math.cos(a) * 130;
+    world.look(cx, 95, cz, Math.atan2(-cx, -(-30 - cz)), -0.55);
+  } else {
+    const p = raid.player;
+    world.look(p.x, eyeOf(p), p.z, p.yaw, p.pitch);
+    world.aim(input.aim && screen === "raid", dt);
+    drawHud(dt);
+  }
+  soldiers.draw(dt);
   world.draw(dt);
   if (!mapEl.hidden) drawMap();
 }
@@ -173,51 +405,76 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (manual || document.hidden) return;
-  readKeys();
-  acc += dt;
-  while (acc >= TICK) {
-    tick();
-    acc -= TICK;
-  }
+  if (screen === "raid") {
+    readKeys();
+    acc += dt;
+    while (acc >= TICK) {
+      tick();
+      acc -= TICK;
+    }
+    if (raid.end && (endT += dt) > 1.2) finish();
+  } else acc = 0;
   draw(dt);
 }
+
+buildMenu();
+show("menu");
+preview();
+fit();
 requestAnimationFrame(frame);
 
-// --- For scripts: stand somewhere, step without the clock, draw ---------------------------------
+// --- For scripts: start a raid, step it without the clock, stand somewhere, draw ------------------
 
 declare global {
   interface Window {
     keep: {
+      raid(layoutId: string, entry: number, seed?: number): void;
+      menu(layoutId?: string, entry?: number): void;
       stand(x: number, y: number, z: number, yaw: number, pitch: number): void;
-      entry(i: number): void;
-      walk(input: Partial<Input>, ms: number): { x: number; y: number; z: number };
+      step(input: Partial<RaidInput>, ms: number): Raid;
       draw(): void;
       map(on: boolean): void;
-      player(): Player;
+      result(): void;
+      state(): Raid;
+      touch(on: boolean): void;
     };
   }
 }
 window.keep = {
-  stand(x, y, z, yaw, pitch) {
+  raid(id, e, s = 1) {
     manual = true;
-    player = newPlayer(x, z, yaw);
-    player.y = y;
-    player.pitch = pitch;
-    input.yaw = yaw;
-    input.pitch = pitch;
-  },
-  entry(i) {
-    manual = true;
-    entry = i;
-    player = spawn(i);
-    input.yaw = player.yaw;
+    layout = LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
+    entry = e;
+    seed = s;
+    raid = newRaid(layout, entry, seed);
+    soldiers.set(raid);
+    input.yaw = raid.player.yaw;
     input.pitch = 0;
+    freshHud();
+    show("raid");
   },
-  walk(inp, ms) {
+  menu(id, e) {
     manual = true;
-    Object.assign(input, { mx: 0, mz: 0, jump: false, sprint: false, crouch: false }, inp);
+    if (id) layout = LAYOUTS.find((l) => l.id === id) ?? layout;
+    if (e !== undefined) entry = e;
+    toMenu();
+  },
+  stand(x, y, z, yaw, pitch) {
+    const p = raid.player;
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    p.vx = p.vz = p.vy = 0;
+    p.yaw = input.yaw = yaw;
+    p.pitch = input.pitch = pitch;
+  },
+  step(inp, ms) {
+    manual = true;
+    Object.assign(input, { mx: 0, mz: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false }, inp);
     for (let t = 0; t < ms; t += TICK * 1000) tick();
-    return { x: player.x, y: player.y, z: player.z };
+    hitT = Math.max(0, hitT - ms / 1000);
+    hurtT = Math.max(0, hurtT - ms / 1000);
+    return raid;
   },
   draw() {
     draw(TICK);
@@ -226,5 +483,10 @@ window.keep = {
     mapEl.hidden = !on;
     if (on) drawMap();
   },
-  player: () => player,
+  result: finish,
+  state: () => raid,
+  touch(on) {
+    touching = on;
+    $("touch").hidden = !(on && screen === "raid");
+  },
 };

@@ -139,6 +139,8 @@ const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(Math.max(1e-9, r())))
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const yawTo = (dx: number, dz: number) => Math.atan2(dx, -dz);
 export const alive = (s: Soldier) => s.mode !== "down";
+/** What sight and shots pass: the core's pillar, and railings (Ringfall's fences): they stop bodies only. */
+const seeThrough = (b: { kind: string }) => b.kind === "core" || b.kind === "rail";
 /** The soldier's eye. */
 export const eyeY = (s: Soldier) => (s.kind === "drone" ? s.y : s.kind === "turret" ? s.y + 1.1 : s.y + s.spec.head);
 /** The player's chest. */
@@ -200,7 +202,7 @@ function stepGun(r: Raid, input: RaidInput) {
   d.y = Math.sin(pitch);
   d.z = -Math.cos(yaw) * c;
   const ex = p.x, ey = eyeOf(p), ez = p.z;
-  const far = GUN.range * rayHit(ex, ey, ez, ex + d.x * GUN.range, ey + d.y * GUN.range, ez + d.z * GUN.range, (b) => b.kind === "rail" && false);
+  const far = GUN.range * rayHit(ex, ey, ez, ex + d.x * GUN.range, ey + d.y * GUN.range, ez + d.z * GUN.range, seeThrough);
   let best = far, who: Soldier | null = null, head = false;
   for (const s of r.soldiers) {
     if (!alive(s)) continue;
@@ -331,8 +333,7 @@ function sees(r: Raid, s: Soldier): boolean {
   const cone = s.spec.cone + (fighting ? 0.5 : 0);
   if (d > AWARE.close && off > cone) return false;
   const ex = s.x, ey = eyeY(s), ez = s.z;
-  const notCore = (b: { kind: string }) => b.kind === "core";
-  return clear(ex, ey, ez, p.x, eyeOf(p), p.z, notCore) || clear(ex, ey, ez, p.x, chest(r), p.z, notCore);
+  return clear(ex, ey, ez, p.x, eyeOf(p), p.z, seeThrough) || clear(ex, ey, ez, p.x, chest(r), p.z, seeThrough);
 }
 
 // --- Each soldier's turn ------------------------------------------------------------------------
@@ -548,7 +549,7 @@ function stepBolts(r: Raid) {
   const keep: Bolt[] = [];
   for (const b of r.bolts) {
     const nx = b.x + b.vx * TICK, ny = b.y + b.vy * TICK, nz = b.z + b.vz * TICK;
-    const wall = rayHit(b.x, b.y, b.z, nx, ny, nz);
+    const wall = rayHit(b.x, b.y, b.z, nx, ny, nz, seeThrough);
     // Sample the path for the player's body, up to where it meets the world.
     const n = Math.max(1, Math.ceil((Math.hypot(nx - b.x, ny - b.y, nz - b.z) * wall) / 0.4));
     let hit = false;
