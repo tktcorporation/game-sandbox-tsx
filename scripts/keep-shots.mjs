@@ -1,6 +1,7 @@
 /**
  * KEEP's greybox in Chromium (docs/keep/design.md): the start screen, a walk from the south gate
- * to the core, the core hall from inside and above, the fort from the air and the map (M). Run
+ * to the core, the core hall from inside and above, the fort from the air, the map (M) and a
+ * phone's touch controls. Run
  * against the build (`npm run build`):
  *
  *   node scripts/keep-shots.mjs
@@ -98,6 +99,42 @@ const moved = await pg.evaluate(() => {
 });
 if (moved < 15) errors.push(`walking 3 s moved ${moved.toFixed(1)} m`);
 console.log(`walked ${moved.toFixed(1)} m in 3 s`);
+
+// A phone in landscape: the start screen names the tap, a tap shows Ringfall's touch controls,
+// and the left thumb walks and the right one turns, as real touches.
+{
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ph = await ctx.newPage();
+  ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
+  await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+  await ph.waitForTimeout(800);
+  await ph.screenshot({ path: `${out}/12-phone-start.png` });
+  console.log("shot 12-phone-start");
+  await ph.tap("#start");
+  const a = await ph.evaluate(() => ({ ...window.keep.player() }));
+  const cdp = await ctx.newCDPSession(ph);
+  const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [{ x: 150, y: 260, id: 1 }]);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", [{ x: 150, y: 260 - i * 6, id: 1 }]);
+    await ph.waitForTimeout(30);
+  }
+  await ph.waitForTimeout(1200);
+  await touch("touchStart", [{ x: 150, y: 200, id: 1 }, { x: 600, y: 200, id: 2 }]);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", [{ x: 150, y: 200, id: 1 }, { x: 600 + i * 8, y: 200, id: 2 }]);
+    await ph.waitForTimeout(30);
+  }
+  await ph.screenshot({ path: `${out}/13-phone-walk.png` });
+  console.log("shot 13-phone-walk");
+  await touch("touchEnd", []);
+  const b = await ph.evaluate(() => window.keep.player());
+  const walked = Math.hypot(b.x - a.x, b.z - a.z);
+  console.log(`phone: walked ${walked.toFixed(1)} m, turned ${(b.yaw - a.yaw).toFixed(2)} rad`);
+  if (walked < 5) errors.push(`phone: the stick moved the player ${walked.toFixed(1)} m`);
+  if (Math.abs(b.yaw - a.yaw) < 0.1) errors.push("phone: the right half did not turn the view");
+  await ctx.close();
+}
 
 await browser.close();
 server.close();
