@@ -115,6 +115,16 @@ function figure(s: Soldier): Figure {
 const FLASH = 0.05;
 const TRACE = 0.07;
 
+/** Lets go of what a removed object made for itself on the GPU, keeping the shared DARK. */
+function free(o: THREE.Object3D) {
+  o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.geometry) return;
+    m.geometry.dispose();
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (mat && mat !== DARK) mat.dispose();
+  });
+}
+
 export class Soldiers {
   private group = new THREE.Group();
   private figures = new Map<number, Figure>();
@@ -136,10 +146,19 @@ export class Soldiers {
 
   /** Starts drawing a raid: a figure for each of its soldiers. */
   set(r: Raid | null) {
-    for (const f of this.figures.values()) this.group.remove(f.root);
+    for (const f of this.figures.values()) {
+      this.group.remove(f.root);
+      free(f.root);
+    }
     this.figures.clear();
-    for (const t of this.traces) this.scene.remove(t.line);
-    for (const s of this.sparks) this.scene.remove(s.mesh);
+    for (const t of this.traces) {
+      this.scene.remove(t.line);
+      free(t.line);
+    }
+    for (const s of this.sparks) {
+      this.scene.remove(s.mesh);
+      free(s.mesh);
+    }
     this.traces = [];
     this.sparks = [];
     this.raid = r;
@@ -226,13 +245,14 @@ export class Soldiers {
       (t.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, t.life / TRACE) * 0.7;
       if (t.life > 0) return true;
       this.scene.remove(t.line);
-      t.line.geometry.dispose();
+      free(t.line);
       return false;
     });
     this.sparks = this.sparks.filter((s) => {
       s.life -= dt;
       if (s.life > 0) return true;
       this.scene.remove(s.mesh);
+      free(s.mesh);
       return false;
     });
   }
