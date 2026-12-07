@@ -24,6 +24,7 @@
     "test:preview-auth-contract": "node scripts/ringfall-preview-auth-contract.test.mjs",
     "cf-typegen": "cf workers types",
     "sim:ringfall": "tsx scripts/ringfall-sim.ts",
+    "measure:keep": "tsx scripts/keep-measure.ts",
     "bench:ringfall": "tsx scripts/ringfall-bench.ts",
     "perf:ringfall": "node scripts/ringfall-perf.mjs",
     "test:ringfall-quality": "tsx scripts/ringfall-quality.ts",

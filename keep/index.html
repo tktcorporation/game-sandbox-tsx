@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>KEEP</title>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <i id="cross" aria-hidden="true"></i>
+    <canvas id="map" hidden aria-label="地図"></canvas>
+    <button id="start" type="button">
+      <b>KEEP</b>
+      <span>クリックで歩く</span>
+      <span class="keys"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>M</kbd> 地図 <kbd>Tab</kbd> 入口を変える</span>
+    </button>
+    <script type="module" src="/src/keep/main.ts"></script>
+  </body>
+</html>
