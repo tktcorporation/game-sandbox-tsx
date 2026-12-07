@@ -3,7 +3,7 @@ import { UI } from "../../ringfall/view/palette";
 import { buildEnemy, haloSprite, type EnemyModel } from "../../ringfall/view/models";
 import type { EnemyKind } from "../../ringfall/sim/config";
 import type { Kind } from "../sim/kinds";
-import { alive, eyeY, type Raid, type Soldier } from "../sim/raid";
+import { alive, dropOf, eyeY, type Raid, type Soldier } from "../sim/raid";
 
 /*
  * The soldiers drawn, as Ringfall's robots (src/ringfall/view/models.ts) scaled to KEEP's bodies:
@@ -229,6 +229,16 @@ export class Soldiers {
       const stride = Math.min(0.6, sp * 0.15);
       f.legs.forEach((leg, i) => (leg.rotation.x = Math.sin(f.walk + i * Math.PI) * stride));
       f.knees.forEach((knee, i) => (knee.rotation.x = -Math.max(0, Math.cos(f.walk + i * Math.PI)) * stride * 1.6));
+      // Squatting behind its cover (DUCK): the body sinks as far as its hit volumes do and the legs
+      // fold, thigh forward and shin back, so the feet stay where they stood (Ringfall's view).
+      const drop = dropOf(s) / sc;
+      f.body.position.y = -drop;
+      if (drop > 0 && f.knees.length) {
+        const hip = f.legs[0].position.y;
+        const fold = Math.acos(Math.max(0.05, (hip - drop) / hip));
+        f.legs.forEach((leg) => (leg.rotation.x = fold));
+        f.knees.forEach((knee) => (knee.rotation.x = -2 * fold));
+      }
       // Flinch: a lean away from the last hits that springs back. Reeling: rocking on its feet.
       f.flinch *= Math.exp(-dt * 12);
       const reeling = s.reel > 0;
@@ -283,6 +293,8 @@ export class Soldiers {
   private wreck(s: Soldier, f: Figure, dt: number, sc: number) {
     if (!f.fall) f.fall = { yaw: s.yaw + Math.PI, t: FALL };
     const w = f.fall;
+    // Down from a squat: the body comes up to its legs as it goes over.
+    f.body.position.y *= Math.exp(-dt * 10);
     w.t += dt;
     if (!f.dark) {
       f.dark = true;

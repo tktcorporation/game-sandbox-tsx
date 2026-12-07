@@ -1,6 +1,6 @@
 /**
  * KEEP's feel in Chromium, for comparing two builds frame for frame: a rifle stood in the open
- * south of the gate, seen close, then shot down through the sight (the gun in the hand, its
+ * south of the gate, seen close, then shot down through the sight, the aim kept on it (the gun in the hand, its
  * flash and tracers, the sparks, the soldier flinching, reeling and going over). Run against a
  * build (`npm run build`), or another build's assets with SHOTS_ROOT:
  *
@@ -58,8 +58,15 @@ await shot("30-rifle-close");
 
 // The clip: aimed in for a moment, then the trigger held until the rifle is down and over.
 let n = 0;
+// The aim kept on the rifle's chest, as a player tracks one stepping to its cover.
 const frame = async (inp) => {
   await pg.evaluate((inp) => {
+    const r = window.keep.state(), p = r.player;
+    const s = r.soldiers.find((x) => x.kind === "rifle");
+    if (s.mode !== "down") {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      window.keep.stand(p.x, p.y, p.z, Math.atan2(s.x - p.x, -(s.z - p.z)), Math.atan2(s.y + 1.1 - s.duck * 0.8 - (p.y + 1.6), d));
+    }
     window.keep.step(inp, 1000 / 30);
     window.keep.draw();
     window.keep.draw();
@@ -77,6 +84,35 @@ for (let i = 0; i < 70; i++) {
 await pg.screenshot({ path: `${out}/32-down.png` });
 console.log(`frames ${n}, down at ${down}`);
 if (down < 0) errors.push("the rifle was not shot down in 2.3 s");
+
+// A rifle with low cover 2 m in front of it, the player 18 m off: squatting behind it through its
+// pause, then stepped out to the side to fire again.
+await pg.evaluate(() => {
+  window.keep.raid("light", 0, 3);
+  const r = window.keep.state();
+  const s = r.soldiers.find((x) => x.kind === "rifle");
+  for (const o of r.soldiers) if (o !== s) Object.assign(o, { hp: 0, mode: "down", x: 0, z: -200 });
+  Object.assign(s, { x: 25, z: 48, y: 0, yaw: Math.PI });
+  s.post = { ...s.post, x: 25, z: 48, y: 0, yaw: Math.PI };
+});
+const hold = async (sec, until) => {
+  for (let t = 0; t < sec; t += 0.1) {
+    const done = await pg.evaluate((until) => {
+      const r = window.keep.state();
+      window.keep.stand(25, 0, 66, 0, -0.03);
+      r.hp = 100;
+      window.keep.step({}, 100);
+      const s = r.soldiers.find((x) => x.kind === "rifle");
+      return until === "duck" ? s.duck > 0.95 && !s.sees : s.duck < 0.05 && s.sees && s.tele > 0;
+    }, until);
+    if (done) return true;
+  }
+  return false;
+};
+if (!(await hold(6, "duck"))) errors.push("the rifle did not squat behind its cover");
+await shot("33-cover");
+if (!(await hold(6, "peek"))) errors.push("the rifle did not step out of its cover to fire");
+await shot("34-peek");
 
 await browser.close();
 server.close();

@@ -230,6 +230,54 @@ body {
   border-bottom: 26px solid var(--alert);
   margin: -26px 0 0 -18px;
 }
+/* Damage numbers and the bars over soldiers just hit (Ringfall's .dmg and .ebar). */
+#marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.dmg {
+  position: absolute;
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--white);
+  transform: translate(-50%, -50%);
+  text-shadow: 0 2px 0 rgb(from var(--shade) r g b / 0.55);
+  white-space: nowrap;
+}
+.dmg.crit {
+  font-size: 30px;
+  color: var(--hot);
+}
+/* Into a back or before it noticed: the reward for going round. */
+.dmg.flank {
+  font-size: 30px;
+  color: var(--amber);
+}
+/* Into a front: dimmer, the armour took some. */
+.dmg.front {
+  color: var(--mist);
+}
+.dmg small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.ebar {
+  position: absolute;
+  width: 56px;
+  height: 5px;
+  margin-left: -28px;
+  background: rgb(from var(--shade) r g b / 0.55);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ebar i {
+  display: block;
+  height: 100%;
+  background: var(--alert);
+}
 #hud.dying {
   box-shadow: inset 0 0 120px rgb(from var(--blood) r g b / 0.6);
 }

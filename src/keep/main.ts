@@ -1,4 +1,5 @@
 import "./style.css";
+import * as THREE from "three";
 import { UI } from "../ringfall/view/palette";
 import { blockPageZoom, setupTouch } from "../ringfall/touch";
 import { KINDS, type Kind } from "./sim/kinds";
@@ -6,7 +7,7 @@ import { LAYOUTS, type Layout } from "./sim/layouts";
 import { CORE, ENTRIES } from "./sim/map";
 import { TICK } from "./sim/player";
 import { unlock } from "../ringfall/view/audio";
-import { alive, BODY, CAPTURE, GUN, guarded, lookScale, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
+import { alive, BODY, CAPTURE, eyeY, GUN, guarded, lookScale, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
 import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
 import { Sound } from "./view/sound";
@@ -305,6 +306,112 @@ function buildFoes() {
 
 let hitT = 0;
 let hitKill = false;
+
+/**
+ * Damage numbers and bars, after Ringfall's HUD: each hit's damage rises from where it struck, the
+ * hits on one soldier within `MERGE` s adding up into one number; a weak point's is yellow and
+ * larger, one into a back or an unaware soldier amber with its tag (背後, 奇襲), one into a front a
+ * little faded (going round pays), and a stagger that broke a wind-up adds 崩し. A soldier hit in
+ * the last `BAR_SHOW` s shows its health over its head.
+ */
+const MERGE = 0.35;
+const NUM_LIFE = 0.9;
+const BAR_SHOW = 3;
+interface Num {
+  el: HTMLElement;
+  id: number;
+  at: THREE.Vector3;
+  age: number;
+  sum: number;
+  crit: boolean;
+  tag: string;
+  front: boolean;
+}
+let nums: Num[] = [];
+const bars = new Map<number, HTMLElement>();
+const projected = new THREE.Vector3();
+
+function numText(n: Num) {
+  n.el.className = `dmg${n.crit ? " crit" : ""}${n.tag ? " flank" : ""}${n.front && !n.tag && !n.crit ? " front" : ""}`;
+  n.el.innerHTML = `${Math.round(n.sum)}${n.tag ? `<small>${n.tag}</small>` : ""}`;
+}
+
+function addNum(e: Extract<RaidEvent, { type: "hit" }>) {
+  const tag = e.ambush ? "奇襲" : e.facing === "back" ? "背後" : "";
+  const n = nums.find((m) => m.id === e.id && m.age < MERGE);
+  if (n) {
+    n.sum += e.dmg;
+    n.crit ||= e.head;
+    if (tag && !n.tag) n.tag = tag;
+    n.front &&= e.facing === "front";
+    n.at.set(e.x, e.y, e.z);
+    n.age = 0;
+    numText(n);
+    return;
+  }
+  const el = document.createElement("div");
+  $("marks").appendChild(el);
+  const m: Num = { el, id: e.id, at: new THREE.Vector3(e.x, e.y, e.z), age: 0, sum: e.dmg, crit: e.head, tag, front: e.facing === "front" };
+  numText(m);
+  nums.push(m);
+}
+
+/** Where a point of the world falls on the screen, in pixels, or null behind the camera. */
+function onScreen(v: THREE.Vector3): { x: number; y: number } | null {
+  projected.copy(v).project(world.camera);
+  if (projected.z > 1) return null;
+  return { x: (projected.x * 0.5 + 0.5) * innerWidth, y: (-projected.y * 0.5 + 0.5) * innerHeight };
+}
+
+function clearMarks() {
+  for (const n of nums) n.el.remove();
+  nums = [];
+  for (const b of bars.values()) b.remove();
+  bars.clear();
+}
+
+function drawMarks(dt: number) {
+  nums = nums.filter((n) => {
+    n.age += dt;
+    if (n.age > NUM_LIFE) {
+      n.el.remove();
+      return false;
+    }
+    const sp = onScreen(n.at);
+    n.el.hidden = !sp;
+    if (sp) {
+      n.el.style.left = `${sp.x + 18}px`;
+      n.el.style.top = `${sp.y - 20 - n.age * 50}px`;
+      n.el.style.opacity = String(Math.min(1, (NUM_LIFE - n.age) * 4));
+    }
+    return true;
+  });
+  const at = new THREE.Vector3();
+  for (const s of raid.soldiers) {
+    const show = alive(s) && s.lastHit < BAR_SHOW;
+    let el = bars.get(s.id);
+    if (!show) {
+      if (el) {
+        el.remove();
+        bars.delete(s.id);
+      }
+      continue;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "ebar";
+      el.innerHTML = "<i></i>";
+      $("marks").appendChild(el);
+      bars.set(s.id, el);
+    }
+    const sp = onScreen(at.set(s.x, eyeY(s) + 0.6, s.z));
+    el.hidden = !sp;
+    if (!sp) continue;
+    el.style.left = `${sp.x}px`;
+    el.style.top = `${sp.y}px`;
+    el.querySelector<HTMLElement>("i")!.style.width = `${(s.hp / s.maxHp) * 100}%`;
+  }
+}
 let hurtT = 0;
 let hurtAngle = 0;
 
@@ -313,6 +420,7 @@ function freshHud() {
   buildFoes();
   hitT = hurtT = 0;
   hitKill = false;
+  clearMarks();
   aimToggle = false;
   $("t-ads").classList.remove("down");
 }
@@ -325,6 +433,13 @@ function events(evs: RaidEvent[]) {
     if (e.type === "hit") {
       hitT = 0.18;
       hitKill = e.kill || hitKill;
+      addNum(e);
+    } else if (e.type === "stagger") {
+      const n = nums.find((m) => m.id === e.id && m.age < MERGE);
+      if (n && !n.tag) {
+        n.tag = "崩し";
+        numText(n);
+      }
     } else if (e.type === "hurt") {
       hurtT = 0.7;
       hurtAngle = Math.atan2(e.fx - raid.player.x, -(e.fz - raid.player.z)) - raid.player.yaw;
@@ -364,6 +479,7 @@ function drawHud(dt: number) {
   const h = $("hurt");
   h.style.opacity = String(Math.min(1, hurtT * 2));
   h.style.setProperty("--a", `${hurtAngle}rad`);
+  drawMarks(dt);
   $("hud").classList.toggle("dying", hp < 0.35);
   $("hud").classList.toggle("aim", input.aim);
 }

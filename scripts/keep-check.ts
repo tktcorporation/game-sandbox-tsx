@@ -15,6 +15,10 @@
  *    enough damage at once reels a soldier back and loses its wind-up; the rifle's climb settles
  *    back where the player aimed; forward held turns into a sprint, crouch at a run slides, and a
  *    jump out of the slide carries more speed.
+ * 10. The soldiers (Ringfall's SHOT, COVER, PURSUE): rifles that start a fight together wind up one
+ *    after another; a rifle squats behind low cover through its pause, hidden, and steps out to fire
+ *    again; a player standing still takes far more than one strafing; two rifles do more than one
+ *    but not twice as much; a rifle that loses a running player goes where they were heading.
  *
  * Exits 1 on a failure.
  */
@@ -254,6 +258,71 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   ok(p.sprinting || run > 7, `forward held for a second runs (${run.toFixed(1)} m/s)`);
   ok(slid && slide > run, `crouch at a run slides (${slide.toFixed(1)} m/s)`);
   ok(!p.ground && jumped > slide - 0.5, `a jump out of the slide carries on (${jumped.toFixed(1)} m/s)`);
+}
+
+// 10. The soldiers.
+{
+  const rifle = (x: number, z: number): Placed => ({ kind: "rifle", x, y: 0, z, yaw: Math.PI, level: 1 });
+  const many = (ss: Placed[]): Layout => ({ id: "t", name: "t", stars: 1, soldiers: ss });
+  // Held in place, never worn down, the damage it took and the wind-ups at it counted.
+  const play = (r: Raid, sec: number, mx: (t: number) => number = () => 0) => {
+    const at = { x: r.player.x, z: r.player.z };
+    let dmg = 0;
+    const first = new Map<number, number>();
+    for (let t = 0; t < sec; t += TICK) {
+      r.hp = 100;
+      const m = mx(t);
+      if (m === 0) standAt(r, at.x, at.z);
+      stepRaid(r, still({ yaw: Math.PI, mx: m }));
+      for (const e of r.events) {
+        if (e.type === "hurt") dmg += e.dmg;
+        if (e.type === "fire" && !first.has(e.id)) first.set(e.id, r.time);
+      }
+    }
+    return { dmg, first };
+  };
+
+  const three = newRaid(many([rifle(-4, 84), rifle(0, 84), rifle(4, 84)]), 0);
+  standAt(three, 0, 98);
+  const times = [...play(three, 6).first.values()].sort((a, b) => a - b);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  ok(times.length === 3 && gaps.every((g) => g >= 0.3), `three rifles wind up one after another (${times.map((t) => t.toFixed(2)).join(", ")} s)`);
+
+  // Low cover (1.2 m) 2 m in front of a rifle at (25, 48), the player 18 m beyond it.
+  const c = newRaid(one(rifle(25, 48)), 0);
+  standAt(c, 25, 66);
+  const s = c.soldiers[0];
+  let hidden = 0, out = 0;
+  const at = { x: 25, z: 66 };
+  for (let t = 0; t < 12; t += TICK) {
+    c.hp = 100;
+    standAt(c, at.x, at.z);
+    stepRaid(c, still({ yaw: Math.PI }));
+    if (s.mode === "fight" && s.duck > 0.9 && !s.sees) hidden += TICK;
+    for (const e of c.events) if (e.type === "fire") out++;
+  }
+  ok(hidden > 4 && out >= 3, `a rifle squats out of sight behind low cover (${hidden.toFixed(1)} s of 12) and steps out to fire (${out} wind-ups)`);
+
+  const solo = (() => { const r = newRaid(one(rifle(0, 84)), 0); standAt(r, 0, 98); return play(r, 20).dmg; })();
+  const strafing = (() => { const r = newRaid(one(rifle(0, 84)), 0); standAt(r, 0, 98); return play(r, 20, (t) => (Math.floor(t / 0.9) % 2 ? 1 : -1)).dmg; })();
+  const pair = (() => { const r = newRaid(many([rifle(0, 84), rifle(-6, 84)]), 0); standAt(r, 0, 98); return play(r, 20).dmg; })();
+  ok(solo > strafing * 2.5, `a rifle does ${solo.toFixed(0)} to a player standing in 20 s, ${strafing.toFixed(0)} to one strafing`);
+  ok(pair > solo * 1.1 && pair < solo * 1.8, `two rifles do ${pair.toFixed(0)} to a player standing, ${(pair / solo).toFixed(2)} times one`);
+
+  // Seen running east for a second, then gone: it goes after where they were heading.
+  const q = newRaid(one(rifle(0, 84)), 0);
+  for (let t = 0; t < 1.5; t += TICK) {
+    q.hp = 100;
+    standAt(q, 0, 98);
+    q.player.vx = 5;
+    q.player.vz = 0;
+    stepRaid(q, still({ yaw: Math.PI }));
+  }
+  const g = q.soldiers[0];
+  standAt(q, 0, -60);
+  q.player.vx = 0;
+  stepRaid(q, still({ yaw: Math.PI }));
+  ok(g.mode === "fight" && !g.sees && !!g.known && g.known.x > 5, `a rifle that loses a running player looks ahead of them (${g.known?.x.toFixed(1)} m east of where it last saw them)`);
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.
