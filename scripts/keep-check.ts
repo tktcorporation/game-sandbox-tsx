@@ -10,6 +10,7 @@
  * 5. The charger waits until the player comes near, then strikes.
  * 6. A drone that sees the player calls the soldiers round it.
  * 7. Standing on the core takes it in CAPTURE.time; a defender on it stops that.
+ * 8. A shot up or down into a body meets it through its top or bottom too.
  *
  * Exits 1 on a failure.
  */
@@ -17,7 +18,7 @@ import { BOXES, CORE, WORLD } from "../src/keep/sim/map";
 import { groundAt } from "../src/keep/sim/geom";
 import { KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
-import { alive, CAPTURE, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
+import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
 import { TICK } from "../src/keep/sim/player";
 
 const fails: string[] = [];
@@ -164,6 +165,23 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   standAt(g, CORE.x - 2, CORE.z);
   run(g, CAPTURE.time + 0.5, () => still());
   ok(!g.end?.won, `a defender on the core's ground stops it being taken`);
+}
+
+// 8. Steep shots: up at a drone's hull from 5 m off, down into a rifle's shoulders from above.
+{
+  const r = newRaid({ id: "t", name: "t", stars: 1, soldiers: [
+    { kind: "drone", x: 0, y: 0, z: 80, yaw: 0, level: 1 },
+    { kind: "rifle", x: 10, y: 0, z: 80, yaw: 0, level: 1 },
+  ] }, 0);
+  const [d, f] = r.soldiers;
+  const ray = (s: typeof d, ox: number, oy: number, oz: number, ty: number) => {
+    const dx = s.x - ox, dy = ty - oy, dz = s.z - oz, l = Math.hypot(dx, dy, dz);
+    return hitSoldier(s, ox, oy, oz, dx / l, dy / l, dz / l, 100);
+  };
+  ok(!!ray(d, d.x - 5, 1.5, d.z, d.y), `a shot up at a drone's middle from 5 m off hits it (${d.y.toFixed(1)} m up)`);
+  const sh = f.y + 1.2;
+  const down = ray(f, f.x - 0.05, f.y + 6, f.z, sh);
+  ok(!!down, `a shot straight down onto a rifle hits it`);
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

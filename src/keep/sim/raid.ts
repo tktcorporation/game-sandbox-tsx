@@ -255,11 +255,8 @@ export function hitSoldier(s: Soldier, ox: number, oy: number, oz: number, dx: n
   const top = s.spec.headR > 0 ? s.y + s.spec.head - s.spec.headR : s.y + s.spec.h;
   const bot = s.kind === "drone" ? s.y - s.spec.h / 2 : s.y;
   const topY = s.kind === "drone" ? s.y + s.spec.h / 2 : top;
-  const t = cylinder(ox - s.x, oz - s.z, dx, dz, s.spec.r);
-  if (t !== null) {
-    const y = oy + dy * t;
-    if (y >= bot && y <= topY && t < (best?.t ?? max)) best = { t, head: false };
-  }
+  const t = cylinder(ox - s.x, oy, oz - s.z, dx, dy, dz, s.spec.r, bot, topY);
+  if (t !== null && t < (best?.t ?? max)) best = { t, head: false };
   return best;
 }
 
@@ -272,15 +269,32 @@ function sphere(ox: number, oy: number, oz: number, dx: number, dy: number, dz: 
   return t >= 0 ? t : null;
 }
 
-function cylinder(ox: number, oz: number, dx: number, dz: number, r: number): number | null {
+/** A ray into an upright cylinder between `y0` and `y1`, its side and its caps both. */
+function cylinder(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, r: number, y0: number, y1: number): number | null {
+  // where the ray is within the radius
+  let t0 = -Infinity, t1 = Infinity;
   const a = dx * dx + dz * dz;
-  if (a < 1e-9) return null;
-  const b = ox * dx + oz * dz;
   const c = ox * ox + oz * oz - r * r;
-  const disc = b * b - a * c;
-  if (disc < 0) return null;
-  const t = (-b - Math.sqrt(disc)) / a;
-  return t >= 0 ? t : null;
+  if (a < 1e-9) {
+    if (c > 0) return null;
+  } else {
+    const b = ox * dx + oz * dz;
+    const disc = b * b - a * c;
+    if (disc < 0) return null;
+    const q = Math.sqrt(disc);
+    t0 = (-b - q) / a;
+    t1 = (-b + q) / a;
+  }
+  // and where it is between the caps
+  if (Math.abs(dy) < 1e-9) {
+    if (oy < y0 || oy > y1) return null;
+  } else {
+    const ta = (y0 - oy) / dy, tb = (y1 - oy) / dy;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  if (t0 > t1 || t1 < 0) return null;
+  return Math.max(t0, 0);
 }
 
 // --- What the soldiers notice ----------------------------------------------------------------------
