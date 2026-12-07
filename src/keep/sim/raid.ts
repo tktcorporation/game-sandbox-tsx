@@ -2,7 +2,7 @@ import { CORE, ENTRIES } from "./map";
 import { clear, collide, groundAt, rayHit } from "./geom";
 import { CHARGE, DRONE, KINDS, levelDmg, levelHp, type Kind, type KindSpec } from "./kinds";
 import type { Layout } from "./layouts";
-import { eyeOf, MOVE, newPlayer, stepPlayer, TICK, type Input, type Player } from "./player";
+import { eyeOf, MOVE, newPlayer, stepPlayer, TICK, type Input, type MoveEvent, type Player } from "./player";
 
 /*
  * One attack on a layout (docs/keep/design.md, 攻め): the player walks in from an entry, the
@@ -10,7 +10,33 @@ import { eyeOf, MOVE, newPlayer, stepPlayer, TICK, type Input, type Player } fro
  * long enough, lost when the player falls. Pure: `stepRaid()` once per 1/60 s.
  */
 
-export const GUN = { dmg: 15, interval: 0.1, mag: 30, reload: 1.8, range: 160, spread: 0.004, moveSpread: 0.014, aimSpread: 0.35, head: 2 };
+/**
+ * The player's rifle, after Ringfall's PIKE (src/ringfall/sim/config.ts): spread as a disc of
+ * degrees from the hip to the sight, a climb and a sideways kick along `KICK_PATTERN` that the
+ * view rides and settles over 0.12 s, and the damage falling off past 40 m.
+ */
+export const GUN = {
+  dmg: 15, interval: 0.1, mag: 30, reload: 1.8, range: 160, head: 2,
+  hipSpread: 1.3, adsSpread: 0.3, recoil: 0.32, kick: 0.32,
+  falloffStart: 40, falloffEnd: 70, falloffMin: 0.7,
+};
+/** Ringfall's spray: each shot's sideways kick along it, restarting after `KICK_RESET` s without a shot. */
+export const KICK_PATTERN = [0.3, 0.6, 0.9, 1, 0.7, 0.2, -0.4, -0.9, -1, -0.8, -0.3, 0.3, 0.8, 1, 0.6, 0, -0.6, -1, -0.9, -0.4];
+export const KICK_RESET = 0.35;
+/**
+ * Aim assist, Ringfall's (ASSIST): a shot that misses the body by less than `hipCone` to `adsCone`
+ * degrees still lands; the look slows near a soldier, and while aiming it is drawn onto it.
+ */
+export const ASSIST = { hipCone: 1.5, adsCone: 2.1, touchCone: 1.35, farPadding: 0.2, slowdown: 0.55, slowCone: 9, pull: 1.6, touchPull: 1.8, pullCone: 12, range: 70 };
+/**
+ * How a fighting rifle moves (Ringfall's DODGE): it strafes across the player's view about its
+ * post, keeps stepping through its wind-up, changes way now and then, and jinks on the first hit
+ * after a quiet spell.
+ */
+export const DODGE = { roam: 3, windup: 0.6, every: [0.4, 1.1] as const, flip: 0.65, jinkTime: 0.35, jinkSpeed: 1.5, jinkQuiet: 1.2 };
+/** Damage counts toward a stagger over this window; weak-point hits count more; then it shrugs hits off a while. */
+export const STAGGER = { window: 0.7, weak: 1.6, steady: 1.8, knock: 2.5 };
+const DEG = Math.PI / 180;
 export const BODY = { hp: 100, regenAfter: 5, regen: 12 };
 /** Taking the core: stand within `r` of it for `time` seconds; the meter falls back when off it. */
 export const CAPTURE = { r: 3.5, time: 10, decay: 0.15, guard: 5 };
@@ -25,6 +51,8 @@ export interface RaidInput extends Input {
   fire: boolean;
   aim: boolean;
   reload: boolean;
+  /** A touch screen: the hit cone is wider and the pull works from the hip too. */
+  touch?: boolean;
 }
 
 export type Mode = "idle" | "fight" | "search" | "return" | "down";
@@ -62,6 +90,19 @@ export interface Soldier {
   orbit: number;
   /** The charger's strike: wind-up left. */
   strike: number;
+  /** Damage counted toward a stagger; seconds left reeling; seconds it shrugs hits off after. */
+  stagger: number;
+  reel: number;
+  steady: number;
+  /** Which way it is knocked while reeling (unit). */
+  knockX: number;
+  knockZ: number;
+  /** Strafing: which way (±1), seconds to the next chance to turn, seconds of a jink left. */
+  strafe: number;
+  strafeT: number;
+  jink: number;
+  /** Seconds since it was last hit. */
+  lastHit: number;
 }
 
 export interface Bolt {
@@ -78,13 +119,19 @@ export interface Bolt {
 
 export type RaidEvent =
   | { type: "shot"; x: number; y: number; z: number; tx: number; ty: number; tz: number }
-  | { type: "hit"; id: number; head: boolean; kill: boolean; dmg: number; back: boolean }
+  | { type: "hit"; id: number; head: boolean; kill: boolean; dmg: number; back: boolean; x: number; y: number; z: number; fx: number; fz: number }
+  | { type: "stagger"; id: number }
   | { type: "hurt"; dmg: number; fx: number; fz: number }
   | { type: "spark"; x: number; y: number; z: number }
+  /** A soldier starts a wind-up (a rifle's aim, a charger's swing). */
   | { type: "fire"; id: number }
+  /** A soldier's bolt leaves the muzzle. */
+  | { type: "bolt"; id: number }
   | { type: "notice"; id: number }
   | { type: "alarm" }
-  | { type: "reload" };
+  | { type: "reload" }
+  | { type: "reloaded" }
+  | MoveEvent;
 
 export interface Raid {
   layout: Layout;
@@ -97,6 +144,11 @@ export interface Raid {
   ammo: number;
   reloading: number;
   shotT: number;
+  /** The rifle's climb and kick, in degrees, settling back; the spray's place and when it last fired. */
+  recoil: number;
+  recoilYaw: number;
+  spray: number;
+  lastShot: number;
   soldiers: Soldier[];
   bolts: Bolt[];
   /** 0..1 of the core taken. */
@@ -105,7 +157,6 @@ export interface Raid {
   end: null | { won: boolean; time: number; downs: number };
   events: RaidEvent[];
   rng: () => number;
-  prevJump: boolean;
 }
 
 export function rng(seed: number) {
@@ -127,11 +178,13 @@ export function newRaid(layout: Layout, entry: number, seed = 1): Raid {
       id, kind: p.kind, level: p.level, spec, x, y, z: p.z, post: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, yaw: p.yaw,
       hp, maxHp: hp, mode: "idle", aware: 0, known: null, sees: false, unseen: 0, searching: 0,
       tele: 0, burst: 0, gapT: 0, cd: 0, aimAt: null, orbit: (id * 1.7) % (Math.PI * 2), strike: 0,
+      stagger: 0, reel: 0, steady: 0, knockX: 0, knockZ: 0, strafe: id % 2 ? 1 : -1, strafeT: 0, jink: 0, lastHit: 99,
     };
   });
   return {
     layout, entry, time: 0, player: newPlayer(e.x, e.z, e.yaw), hp: BODY.hp, calm: 99, ammo: GUN.mag, reloading: 0, shotT: 0,
-    soldiers, bolts: [], capture: 0, alarm: false, end: null, events: [], rng: rng(seed), prevJump: false,
+    recoil: 0, recoilYaw: 0, spray: 0, lastShot: -9,
+    soldiers, bolts: [], capture: 0, alarm: false, end: null, events: [], rng: rng(seed),
   };
 }
 
@@ -140,7 +193,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const yawTo = (dx: number, dz: number) => Math.atan2(dx, -dz);
 export const alive = (s: Soldier) => s.mode !== "down";
 /** What sight and shots pass: the core's pillar, and railings (Ringfall's fences): they stop bodies only. */
-const seeThrough = (b: { kind: string }) => b.kind === "core" || b.kind === "rail";
+export const seeThrough = (b: { kind: string }) => b.kind === "core" || b.kind === "rail";
 /** The soldier's eye. */
 export const eyeY = (s: Soldier) => (s.kind === "drone" ? s.y : s.kind === "turret" ? s.y + 1.1 : s.y + s.spec.head);
 /** The player's chest. */
@@ -152,9 +205,12 @@ export function stepRaid(r: Raid, input: RaidInput) {
   if (r.end) return;
   r.time += TICK;
   const p = r.player;
-  stepPlayer(p, input, r.prevJump);
-  r.prevJump = input.jump;
-  if (input.sprint && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.5 && p.ground) hear(r, p.x, p.y, p.z, NOISE.sprint);
+  stepPlayer(p, input);
+  r.events.push(...p.moves);
+  if (p.sprinting && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.5) hear(r, p.x, p.y, p.z, NOISE.sprint);
+  pull(r, input);
+  r.recoil *= RECOIL_DECAY;
+  r.recoilYaw *= RECOIL_DECAY;
   stepGun(r, input);
   for (const s of r.soldiers) if (alive(s)) stepSoldier(r, s);
   stepBolts(r);
@@ -175,11 +231,16 @@ export function lookDir(p: Player) {
   return { x: Math.sin(p.yaw) * c, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * c };
 }
 
+const RECOIL_DECAY = Math.exp(-TICK / 0.12);
+
 function stepGun(r: Raid, input: RaidInput) {
   r.shotT = Math.max(0, r.shotT - TICK);
   if (r.reloading > 0) {
     r.reloading -= TICK;
-    if (r.reloading <= 0) r.ammo = GUN.mag;
+    if (r.reloading <= 0) {
+      r.ammo = GUN.mag;
+      r.events.push({ type: "reloaded" });
+    }
     return;
   }
   if ((input.reload && r.ammo < GUN.mag) || r.ammo <= 0) {
@@ -187,20 +248,19 @@ function stepGun(r: Raid, input: RaidInput) {
     r.events.push({ type: "reload" });
     return;
   }
-  if (!input.fire || r.shotT > 0) return;
+  const p = r.player;
+  // No shooting while climbing over a ledge.
+  if (!input.fire || r.shotT > 0 || p.mantle) return;
   r.shotT = GUN.interval;
   r.ammo--;
-  const p = r.player;
-  const moving = Math.hypot(p.vx, p.vz) > 1.5 || !p.ground;
-  const spread = (moving ? GUN.moveSpread : GUN.spread) * (input.aim ? GUN.aimSpread : 1) * (p.crouched && !moving ? 0.7 : 1);
-  const d = lookDir(p);
-  // Turn the look by the spread: two small angles across it.
-  const ax = gauss(r.rng) * spread, ay = gauss(r.rng) * spread;
-  const yaw = p.yaw + ax / Math.max(0.2, Math.cos(p.pitch)), pitch = p.pitch + ay;
+  // Spread as a disc round where the view, recoil and all, points.
+  const spread = (GUN.hipSpread + (GUN.adsSpread - GUN.hipSpread) * p.ads) * DEG;
+  const a = r.rng() * Math.PI * 2;
+  const k = Math.sqrt(r.rng()) * spread;
+  const yaw = p.yaw + r.recoilYaw * DEG + (Math.cos(a) * k) / Math.max(0.2, Math.cos(p.pitch));
+  const pitch = p.pitch + r.recoil * DEG + Math.sin(a) * k;
   const c = Math.cos(pitch);
-  d.x = Math.sin(yaw) * c;
-  d.y = Math.sin(pitch);
-  d.z = -Math.cos(yaw) * c;
+  const d = { x: Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c };
   const ex = p.x, ey = eyeOf(p), ez = p.z;
   const far = GUN.range * rayHit(ex, ey, ez, ex + d.x * GUN.range, ey + d.y * GUN.range, ez + d.z * GUN.range, seeThrough);
   let best = far, who: Soldier | null = null, head = false;
@@ -213,31 +273,116 @@ function stepGun(r: Raid, input: RaidInput) {
       head = h.head;
     }
   }
+  // A near miss lands on the soldier it nearly met (the hit cone), never through a wall.
+  if (!who) {
+    const near = assistTarget(r, (ASSIST.hipCone + (ASSIST.adsCone - ASSIST.hipCone) * p.ads) * (input.touch ? ASSIST.touchCone : 1), d, true);
+    if (near && near.dist < far) {
+      who = near.s;
+      best = Math.max(0, near.dist - near.s.spec.r * 0.5);
+    }
+  }
   const tx = ex + d.x * best, ty = ey + d.y * best, tz = ez + d.z * best;
   r.events.push({ type: "shot", x: ex, y: ey, z: ez, tx, ty, tz });
-  if (who) strike(r, who, head);
+  if (who) strike(r, who, head, best, tx, ty, tz);
   else if (best < GUN.range) r.events.push({ type: "spark", x: tx, y: ty, z: tz });
+  // The kick: a climb, and a sideways push along the spray; half as much through the sight.
+  const steady = 1 - 0.5 * p.ads;
+  r.recoil += GUN.recoil * steady;
+  if (r.time - r.lastShot > KICK_RESET) r.spray = 0;
+  r.recoilYaw += GUN.kick * KICK_PATTERN[r.spray % KICK_PATTERN.length] * steady;
+  r.spray++;
+  r.lastShot = r.time;
   // The shot is heard after it lands, so the first one still finds its mark unaware.
   hear(r, p.x, p.y, p.z, NOISE.shot);
 }
 
-/** The player's bullet lands on a soldier. */
-function strike(r: Raid, who: Soldier, head: boolean) {
+/** A soldier's middle, where the assist aims. */
+const middle = (s: Soldier) => (s.kind === "drone" ? s.y : s.y + Math.min(s.spec.h * 0.55, s.spec.head || s.spec.h));
+
+/**
+ * The soldier nearest the line of `dir` (the view when not given) within `cone` degrees of its
+ * body, in reach and in sight; soldiers that have not noticed the player come after those that have.
+ */
+export function assistTarget(r: Raid, cone: number, dir = lookDir(r.player), hitCone = false): { s: Soldier; dist: number } | null {
   const p = r.player;
-  // Damage by where it struck and how the soldier faced.
+  const ex = p.x, ey = eyeOf(p), ez = p.z;
+  let best: { s: Soldier; dist: number; rank: number } | null = null;
+  for (const s of r.soldiers) {
+    if (!alive(s)) continue;
+    const vx = s.x - ex, vy = middle(s) - ey, vz = s.z - ez;
+    const d = Math.hypot(vx, vy, vz);
+    if (d > ASSIST.range || d < 0.01) continue;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (vx * dir.x + vy * dir.y + vz * dir.z) / d)));
+    const pad = Math.atan(s.spec.r / Math.max(d, 1)) + (hitCone ? Math.atan(ASSIST.farPadding / Math.max(d, 1)) : 0);
+    if (ang - pad > cone * DEG) continue;
+    const rank = s.mode === "idle" && s.aware < 1 ? ang + 10 : ang;
+    if (best && rank >= best.rank) continue;
+    if (!clear(ex, ey, ez, s.x, middle(s), s.z, seeThrough)) continue;
+    best = { s, dist: d, rank };
+  }
+  return best && { s: best.s, dist: best.dist };
+}
+
+/** How much the look slows with the view near a soldier (the screen's turning is multiplied by it). */
+export function lookScale(r: Raid): number {
+  return assistTarget(r, ASSIST.slowCone) ? ASSIST.slowdown : 1;
+}
+
+/** Draws the view onto the soldier near it while aiming (on a touch screen, while firing too). */
+function pull(r: Raid, input: RaidInput) {
+  const p = r.player;
+  if (p.mantle || !(p.ads > 0.5 || (input.touch && input.fire))) return;
+  const t = assistTarget(r, ASSIST.pullCone);
+  if (!t) return;
+  const s = t.s;
+  const ey = eyeOf(p);
+  const wantYaw = yawTo(s.x - p.x, s.z - p.z);
+  const wantPitch = Math.atan2(middle(s) - ey, Math.hypot(s.x - p.x, s.z - p.z));
+  const k = Math.min(1, ASSIST.pull * (input.touch ? ASSIST.touchPull : 1) * TICK);
+  p.yaw += wrap(wantYaw - p.yaw) * k;
+  p.pitch += (wantPitch - p.pitch) * k;
+}
+
+const falloff = (d: number) =>
+  d <= GUN.falloffStart ? 1 : d >= GUN.falloffEnd ? GUN.falloffMin : 1 - ((d - GUN.falloffStart) / (GUN.falloffEnd - GUN.falloffStart)) * (1 - GUN.falloffMin);
+
+/** The player's bullet lands on a soldier `dist` off, at (x, y, z). */
+function strike(r: Raid, who: Soldier, head: boolean, dist: number, x: number, y: number, z: number) {
+  const p = r.player;
+  // Damage by where it struck, how the soldier faced and how far it flew.
   const f = Math.cos(wrap(yawTo(p.x - who.x, p.z - who.z) - who.yaw));
   const side = f > 0.5 ? FLANK.front : f < -0.3 ? FLANK.back : FLANK.side;
   const unaware = who.mode === "idle" && who.aware < 1 ? FLANK.unaware : 1;
-  const dmg = GUN.dmg * side * unaware * (head ? GUN.head : 1);
+  const dmg = GUN.dmg * side * unaware * (head ? GUN.head : 1) * falloff(dist);
   who.hp -= dmg;
   const kill = who.hp <= 0;
-  r.events.push({ type: "hit", id: who.id, head, kill, dmg, back: f < -0.3 || unaware > 1 });
+  r.events.push({ type: "hit", id: who.id, head, kill, dmg, back: f < -0.3 || unaware > 1, x, y, z, fx: p.x, fz: p.z });
   if (kill) {
     who.mode = "down";
     who.hp = 0;
-    who.tele = who.burst = 0;
+    who.tele = who.burst = who.strike = 0;
+    who.reel = 0;
     who.aimAt = null;
     return;
+  }
+  // The first hit after a quiet spell makes a strafing soldier jink the other way.
+  if (who.lastHit > DODGE.jinkQuiet && who.kind === "rifle") {
+    who.strafe = -who.strafe;
+    who.jink = DODGE.jinkTime;
+  }
+  who.lastHit = 0;
+  // Enough damage at once reels it back, and the wind-up or burst it was in is lost.
+  who.stagger += dmg * (head ? STAGGER.weak : 1);
+  if (who.steady <= 0 && who.stagger >= who.spec.stagger.share * who.maxHp) {
+    who.reel = who.spec.stagger.time;
+    who.steady = who.reel + STAGGER.steady;
+    who.stagger = 0;
+    who.tele = who.burst = who.strike = 0;
+    who.aimAt = null;
+    const kx = who.x - p.x, kz = who.z - p.z, kl = Math.hypot(kx, kz) || 1;
+    who.knockX = kx / kl;
+    who.knockZ = kz / kl;
+    r.events.push({ type: "stagger", id: who.id });
   }
   // A hit soldier knows where the shot came from and calls those near it.
   provoke(r, who);
@@ -246,16 +391,18 @@ function strike(r: Raid, who: Soldier, head: boolean) {
 /** Where a ray (unit direction) meets a soldier, within `max`: body cylinder or head sphere. */
 export function hitSoldier(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): { t: number; head: boolean } | null {
   let best: { t: number; head: boolean } | null = null;
-  if (s.spec.headR > 0) {
-    const cx = s.x, cy = s.y + s.spec.head, cz = s.z;
-    const t = sphere(ox - cx, oy - cy, oz - cz, dx, dy, dz, s.spec.headR);
+  const spec = s.spec;
+  if (spec.headR > 0) {
+    // The weak point: over the body, or on its front (the charger's, the drone's lens).
+    const fx = Math.sin(s.yaw) * spec.fwd, fz = -Math.cos(s.yaw) * spec.fwd;
+    const t = sphere(ox - (s.x + fx), oy - (s.y + spec.head), oz - (s.z + fz), dx, dy, dz, spec.headR);
     if (t !== null && t < max) best = { t, head: true };
   }
-  // The body: the drone and the turret are their whole height; others stop below the head.
-  const top = s.spec.headR > 0 ? s.y + s.spec.head - s.spec.headR : s.y + s.spec.h;
-  const bot = s.kind === "drone" ? s.y - s.spec.h / 2 : s.y;
-  const topY = s.kind === "drone" ? s.y + s.spec.h / 2 : top;
-  const t = cylinder(ox - s.x, oy, oz - s.z, dx, dy, dz, s.spec.r, bot, topY);
+  // The body: the drone is centred on its height; one with its head on top stops below it.
+  const bot = s.kind === "drone" ? s.y - spec.h / 2 : s.y;
+  const top = s.kind === "drone" ? s.y + spec.h / 2 : spec.headR > 0 && spec.head > spec.h * 0.75 ? s.y + spec.head - spec.headR : s.y + spec.h;
+  const t = cylinder(ox - s.x, oy, oz - s.z, dx, dy, dz, spec.r, bot, top);
+  // The nearer of the two; a head behind the body is behind armour.
   if (t !== null && t < (best?.t ?? max)) best = { t, head: false };
   return best;
 }
@@ -352,9 +499,15 @@ function sees(r: Raid, s: Soldier): boolean {
 
 // --- Each soldier's turn ------------------------------------------------------------------------
 
+const STAGGER_DECAY = Math.exp(-TICK / STAGGER.window);
+
 function stepSoldier(r: Raid, s: Soldier) {
   const p = r.player;
   const spec = s.spec;
+  s.lastHit += TICK;
+  s.stagger *= STAGGER_DECAY;
+  s.steady = Math.max(0, s.steady - TICK);
+  s.jink = Math.max(0, s.jink - TICK);
   s.sees = sees(r, s);
   const dx = p.x - s.x, dz = p.z - s.z;
   const dist = Math.hypot(dx, dz);
@@ -408,18 +561,30 @@ function stepSoldier(r: Raid, s: Soldier) {
   s.yaw = wrap(s.yaw + Math.max(-step, Math.min(step, turn)));
   const facing = Math.abs(wrap(yawTo(dx, dz) - s.yaw));
 
+  // Reeling from a stagger: knocked back a little, and nothing else.
+  if (s.reel > 0) {
+    s.reel -= TICK;
+    if (s.kind !== "drone" && spec.speed > 0) {
+      const k = STAGGER.knock * (s.reel / spec.stagger.time);
+      walk(s, { x: s.x + s.knockX, z: s.z + s.knockZ }, (k / spec.speed) * 1);
+    }
+    return;
+  }
+
   if (s.kind === "drone") return flyDrone(r, s);
   if (s.kind === "charger") return charge(r, s, dist);
 
-  // Walk: a rifle steps about its post in a fight, goes to look within its leash, and goes back.
+  // Walk: a rifle strafes across the player's view about its post in a fight, goes to look within
+  // its leash, and goes back.
   if (spec.speed > 0) {
-    let goal: { x: number; z: number } | null = null;
-    if (s.mode === "fight") {
-      const side = Math.sin(r.time * 0.9 + s.id * 2.1) * 1.6;
-      goal = { x: s.post.x + Math.cos(s.yaw) * side, z: s.post.z + Math.sin(s.yaw) * side };
-    } else if (s.mode === "search" && s.known) goal = leashed(s, s.known);
-    else if (s.mode === "return") goal = s.post;
-    if (goal) walk(s, goal, s.mode === "fight" ? 0.5 : 1);
+    if (s.mode === "fight" && s.sees) strafe(r, s, dx, dz);
+    else {
+      let goal: { x: number; z: number } | null = null;
+      if (s.mode === "fight") goal = leashed(s, s.post, DODGE.roam);
+      else if (s.mode === "search" && s.known) goal = leashed(s, s.known);
+      else if (s.mode === "return") goal = s.post;
+      if (goal) walk(s, goal, s.mode === "fight" ? 0.5 : 1);
+    }
     if (s.mode === "return" && Math.hypot(s.x - s.post.x, s.z - s.post.z) < 0.6) {
       s.mode = "idle";
       s.aware = Math.min(s.aware, 0.3);
@@ -462,12 +627,38 @@ function stepSoldier(r: Raid, s: Soldier) {
   }
 }
 
-/** The goal pulled back within the soldier's leash from its post. */
-function leashed(s: Soldier, g: { x: number; z: number }) {
+/** The goal pulled back within `leash` of the soldier's post. */
+function leashed(s: Soldier, g: { x: number; z: number }, leash = s.spec.leash) {
   const dx = g.x - s.post.x, dz = g.z - s.post.z;
   const d = Math.hypot(dx, dz);
-  const k = d > s.spec.leash ? s.spec.leash / d : 1;
+  const k = d > leash ? leash / d : 1;
   return { x: s.post.x + dx * k, z: s.post.z + dz * k };
+}
+
+/**
+ * A step across the player's view (Ringfall's DODGE): slower through a wind-up or burst, now and
+ * then the other way, the other way at once past `DODGE.roam` from its post or against a wall.
+ */
+function strafe(r: Raid, s: Soldier, dx: number, dz: number) {
+  s.strafeT -= TICK;
+  if (s.strafeT <= 0) {
+    s.strafeT = DODGE.every[0] + r.rng() * (DODGE.every[1] - DODGE.every[0]);
+    if (r.rng() < DODGE.flip) s.strafe = -s.strafe;
+  }
+  const d = Math.hypot(dx, dz) || 1;
+  // Across the line to the player.
+  let ax = (-dz / d) * s.strafe, az = (dx / d) * s.strafe;
+  const nx = s.x + ax - s.post.x, nz = s.z + az - s.post.z;
+  if (Math.hypot(nx, nz) > DODGE.roam) {
+    s.strafe = -s.strafe;
+    ax = -ax;
+    az = -az;
+  }
+  const pace = (s.tele > 0 || s.burst > 0 ? DODGE.windup : 1) * (s.jink > 0 ? DODGE.jinkSpeed : 1);
+  const bx = s.x, bz = s.z;
+  walk(s, { x: s.x + ax, z: s.z + az }, pace);
+  // Blocked (a wall, an edge): the other way next time.
+  if (Math.hypot(s.x - bx, s.z - bz) < s.spec.speed * pace * TICK * 0.3) s.strafe = -s.strafe;
 }
 
 /** A step toward a goal on foot: straight, sliding along what is in the way, kept on a floor. */
@@ -555,6 +746,7 @@ function fireBolt(r: Raid, s: Soldier, dmg: number, speed: number, stray: number
   dy += b;
   const l = Math.hypot(dx, dy, dz);
   r.bolts.push({ x: ox, y: oy, z: oz, vx: (dx / l) * speed, vy: (dy / l) * speed, vz: (dz / l) * speed, dmg, life: 2, from: s.id });
+  r.events.push({ type: "bolt", id: s.id });
 }
 
 function stepBolts(r: Raid) {

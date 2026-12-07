@@ -4,6 +4,7 @@ import { LENGTHS, offStreet, STREETS } from "./streets";
 import { layZips, type ZipLine } from "./ziplayout";
 import { buildTerrain, CONTROL_RING, CRATERS, type FlatShape, floorLevel, highGround, LEVEL, offshore, roadLine, steepAt, surfaceAt, terrainHeight } from "./terrain";
 import { hypot2 } from "./hypot";
+import { PROP } from "./props";
 
 /**
  * The world: four regions, a dried-up reservoir in the south and a dry harbor in the
@@ -25,8 +26,8 @@ import { hypot2 } from "./hypot";
  */
 export type BoxKind = "crate" | "container" | "wall" | "rock" | "pad" | "tower" | "slab" | "step" | "steel" | "fence" | "prop";
 
-/** What a `prop` box is, by its tint: the renderer draws each as that thing. */
-export const PROP = { pallets: 0, sandbags: 1, barrier: 2, cab: 3, bed: 4, car: 5, rubble: 6, tarp: 7, board: 8, shelf: 9, counter: 10, bench: 11, bedroll: 12 } as const;
+/** What a `prop` box is, by its tint (props.ts). */
+export { PROP };
 
 /** A solid spanning y0..h. Floors, roofs and bridges have y0 > 0 and leave open space below. */
 export interface Box {

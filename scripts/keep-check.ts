@@ -11,6 +11,10 @@
  * 6. A drone that sees the player calls the soldiers round it.
  * 7. Standing on the core takes it in CAPTURE.time; a defender on it stops that.
  * 8. A shot up or down into a body meets it through its top or bottom too.
+ * 9. The feel (Ringfall's): a near miss lands on the soldier it nearly met, a wide one does not;
+ *    enough damage at once reels a soldier back and loses its wind-up; the rifle's climb settles
+ *    back where the player aimed; forward held turns into a sprint, crouch at a run slides, and a
+ *    jump out of the slide carries more speed.
  *
  * Exits 1 on a failure.
  */
@@ -19,7 +23,7 @@ import { groundAt } from "../src/keep/sim/geom";
 import { KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
-import { TICK } from "../src/keep/sim/player";
+import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player";
 
 const fails: string[] = [];
 const ok = (cond: boolean, what: string) => {
@@ -182,6 +186,74 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   const sh = f.y + 1.2;
   const down = ray(f, f.x - 0.05, f.y + 6, f.z, sh);
   ok(!!down, `a shot straight down onto a rifle hits it`);
+}
+
+// 9. The feel.
+{
+  // A shot at a rifle 20 m off, `off` degrees to its side, from the hip with no spread.
+  const shotOff = (off: number) => {
+    const r = newRaid(one({ kind: "rifle", x: 0, y: 0, z: 84, yaw: 0, level: 1 }), 0);
+    standAt(r, 0, 104);
+    const s = r.soldiers[0];
+    const yaw = yawTo(r, s.x, s.z) + off * (Math.PI / 180);
+    const pitch = Math.atan2(s.y + 1.1 - (r.player.y + 1.6), 20);
+    r.player.yaw = yaw;
+    r.player.pitch = pitch;
+    r.rng = () => 0;
+    stepRaid(r, still({ yaw, pitch, fire: true }));
+    return s.hp < s.maxHp;
+  };
+  ok(shotOff(2.5) && !shotOff(6), `a near miss 2.5° off a rifle 20 m away hits it, one 6° off does not`);
+
+  // Headshots into a rifle winding up: it reels and loses the wind-up.
+  const r = newRaid(one({ kind: "rifle", x: 0, y: 0, z: 84, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 0, 94);
+  const s = r.soldiers[0];
+  s.mode = "fight";
+  s.aware = 1;
+  r.rng = () => 0;
+  let staggered = false, lostWindup = false;
+  for (let i = 0; i < 60 && !staggered; i++) {
+    s.tele = 0.5;
+    r.recoil = r.recoilYaw = 0;
+    const yaw = yawTo(r, s.x, s.z);
+    const pitch = Math.atan2(s.y + s.spec.head - (r.player.y + 1.6), Math.hypot(s.x - r.player.x, s.z - r.player.z));
+    r.player.yaw = yaw;
+    r.player.pitch = pitch;
+    standAt(r, 0, 94);
+    stepRaid(r, still({ yaw, pitch, fire: true }));
+    if (r.events.some((e) => e.type === "stagger")) {
+      staggered = true;
+      lostWindup = s.tele === 0 && s.reel > 0;
+    }
+  }
+  ok(staggered && lostWindup && alive(s), `headshots reel a rifle back and lose its wind-up (${(s.maxHp - s.hp).toFixed(0)} damage)`);
+
+  // A spray climbs, then settles back on its own; the aim itself stays where it was.
+  const q = newRaid(one({ kind: "rifle", x: 0, y: 0, z: -40, yaw: 0, level: 1 }), 0);
+  standAt(q, 0, 94);
+  q.player.yaw = Math.PI;
+  let peak = 0;
+  for (let i = 0; i < 10 * 6; i++) {
+    stepRaid(q, still({ yaw: Math.PI, fire: true }));
+    peak = Math.max(peak, q.recoil);
+  }
+  for (let i = 0; i < 60; i++) stepRaid(q, still({ yaw: Math.PI }));
+  ok(peak > 0.4 && q.recoil < peak * 0.05 && q.player.pitch === 0, `a spray climbs ${peak.toFixed(1)}° and settles back to ${q.recoil.toFixed(2)}° in a second`);
+
+  // Forward held runs; crouch at a run slides faster; a jump out of the slide carries on faster.
+  const p = newPlayer(0, 64, Math.PI);
+  const go = (over: Partial<Input>): Input => ({ mx: 0, mz: 1, yaw: Math.PI, pitch: 0, jump: false, sprint: false, crouch: false, ...over });
+  for (let i = 0; i < 60; i++) stepPlayer(p, go({}));
+  const run = Math.hypot(p.vx, p.vz);
+  stepPlayer(p, go({ crouch: true }));
+  const slid = p.sliding, slide = Math.hypot(p.vx, p.vz);
+  for (let i = 0; i < 6; i++) stepPlayer(p, go({ crouch: true }));
+  stepPlayer(p, go({ crouch: true, jump: true }));
+  const jumped = Math.hypot(p.vx, p.vz);
+  ok(p.sprinting || run > 7, `forward held for a second runs (${run.toFixed(1)} m/s)`);
+  ok(slid && slide > run, `crouch at a run slides (${slide.toFixed(1)} m/s)`);
+  ok(!p.ground && jumped > slide - 0.5, `a jump out of the slide carries on (${jumped.toFixed(1)} m/s)`);
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

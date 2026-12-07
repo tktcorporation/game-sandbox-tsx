@@ -24,6 +24,19 @@ export const MOVE = {
   slideStart: 10,
   slideFriction: 4.2,
   slideMin: 4.0,
+  slideMax: 15,
+  /** A jump out of a slide adds this, up to `slideJumpMax` (Ringfall's slide-jump). */
+  slideJumpBoost: 1.4,
+  slideJumpMax: 11,
+  /** Faster than the top speed and still pushing that way, the ground bleeds it off at this. */
+  overspeedDecel: 9,
+  /** A jump pressed this long before landing still jumps. */
+  jumpBuffer: 0.15,
+  /** Forward held this long without firing or aiming turns into a sprint (Ringfall's auto-sprint). */
+  autoSprintAfter: 0.2,
+  /** Aiming down sights: how long it takes, and how fast the body moves while aimed. */
+  adsTime: 0.08,
+  adsMove: 0.75,
   /** A ledge this far over the feet is climbed onto (hands, then over). */
   mantleReach: 1.9,
   mantleTime: 0.45,
@@ -38,7 +51,18 @@ export interface Input {
   jump: boolean;
   sprint: boolean;
   crouch: boolean;
+  /** Firing and aiming: they hold the run back to a walk. */
+  fire?: boolean;
+  aim?: boolean;
 }
+
+/** What the body did this tick, for the view's feel and the sound. */
+export type MoveEvent =
+  | { type: "jump" }
+  | { type: "slideJump"; speed: number }
+  | { type: "land"; speed: number }
+  | { type: "slide"; chain: boolean }
+  | { type: "mantle" };
 
 export interface Player {
   x: number;
@@ -52,19 +76,39 @@ export interface Player {
   ground: boolean;
   crouched: boolean;
   sliding: boolean;
+  sprinting: boolean;
+  /** 0..1 into the aim. */
+  ads: number;
+  /** Seconds forward has been held without firing or aiming. */
+  forwardHeld: number;
+  /** A jump pressed and not yet taken: seconds it still waits for the ground. */
+  jumpBuf: number;
+  /** Whether jump and crouch were held last tick (their presses are edges). */
+  jumpHeld: boolean;
+  crouchHeld: boolean;
   /** A mantle under way: where it ends and how long is left. */
   mantle: { x: number; y: number; z: number; left: number } | null;
+  moves: MoveEvent[];
 }
 
 export function newPlayer(x: number, z: number, yaw: number): Player {
-  return { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, ground: true, crouched: false, sliding: false, mantle: null };
+  return {
+    x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, ground: true, crouched: false, sliding: false, sprinting: false,
+    ads: 0, forwardHeld: 0, jumpBuf: 0, jumpHeld: false, crouchHeld: false, mantle: null, moves: [],
+  };
 }
 
 export const eyeOf = (p: Player) => p.y + (p.crouched ? MOVE.eyeCrouch : MOVE.eye);
 
-export function stepPlayer(p: Player, input: Input, prevJump: boolean) {
+export function stepPlayer(p: Player, input: Input) {
+  p.moves = [];
   p.yaw = input.yaw;
   p.pitch = input.pitch;
+  const jumpPress = input.jump && !p.jumpHeld;
+  const crouchPress = input.crouch && !p.crouchHeld;
+  p.jumpHeld = input.jump;
+  p.crouchHeld = input.crouch;
+  p.ads += ((input.aim && !p.mantle ? 1 : 0) - p.ads) * Math.min(1, TICK / MOVE.adsTime);
 
   if (p.mantle) {
     const m = p.mantle;
@@ -87,11 +131,6 @@ export function stepPlayer(p: Player, input: Input, prevJump: boolean) {
     return;
   }
 
-  // Crouch: stand up only where the head has room.
-  const wantCrouch = input.crouch;
-  if (wantCrouch) p.crouched = true;
-  else if (p.crouched && ceilingAt(p.x, p.z, p.y, MOVE.radius) >= p.y + MOVE.height) p.crouched = false;
-
   const f = forward(p.yaw);
   const rx = -f.z, rz = f.x;
   let wx = f.x * input.mz + rx * input.mx;
@@ -102,42 +141,83 @@ export function stepPlayer(p: Player, input: Input, prevJump: boolean) {
     wz /= wl;
   }
   const speed = Math.hypot(p.vx, p.vz);
+  p.jumpBuf = jumpPress ? MOVE.jumpBuffer : Math.max(0, p.jumpBuf - TICK);
 
-  // Slide: crouching at a run keeps the speed and bleeds it slowly.
-  if (p.ground && p.crouched && !p.sliding && speed > MOVE.walk && input.mz > 0) {
+  // Running: forward held a moment without firing or aiming runs by itself; Shift runs at once.
+  if (input.mz > 0.5 && !input.fire && p.ads < 0.1) p.forwardHeld += TICK;
+  else p.forwardHeld = 0;
+  p.sprinting = p.ground && !p.sliding && !input.crouch && input.mz > 0.5 && !input.fire && p.ads < 0.1 && (input.sprint || p.forwardHeld > MOVE.autoSprintAfter);
+
+  // Slide: the crouch pressed at a run keeps the speed (at least `slideStart`) and bleeds it slowly.
+  if (crouchPress && p.ground && !p.sliding && speed > MOVE.walk + 0.3) {
     p.sliding = true;
-    const s = Math.max(speed, MOVE.slideStart);
-    p.vx = (p.vx / speed) * s;
-    p.vz = (p.vz / speed) * s;
+    const k = Math.max(speed, MOVE.slideStart) / Math.max(speed, 0.01);
+    p.vx *= k;
+    p.vz *= k;
+    p.moves.push({ type: "slide", chain: false });
   }
-  if (p.sliding && (!p.crouched || !p.ground || speed < MOVE.slideMin)) p.sliding = !p.ground ? p.sliding : false;
 
-  if (p.sliding && p.ground) {
-    const s = Math.max(0, speed - MOVE.slideFriction * TICK);
-    if (speed > 1e-6) {
-      p.vx = (p.vx / speed) * s;
-      p.vz = (p.vz / speed) * s;
+  // Crouch (and slide) keep the body low; stand up only where the head has room.
+  if (input.crouch || p.sliding) p.crouched = true;
+  else if (p.crouched && ceilingAt(p.x, p.z, p.y, MOVE.radius) >= p.y + MOVE.height) p.crouched = false;
+
+  if (p.sliding) {
+    const sp = Math.hypot(p.vx, p.vz);
+    const ns = Math.min(MOVE.slideMax, Math.max(0, sp - MOVE.slideFriction * TICK));
+    if (sp > 0) {
+      p.vx = (p.vx / sp) * ns + wx * 3 * TICK;
+      p.vz = (p.vz / sp) * ns + wz * 3 * TICK;
     }
+    if (ns < MOVE.slideMin || !input.crouch || !p.ground) p.sliding = false;
   } else {
-    const top = p.crouched ? MOVE.crouch : input.sprint && input.mz > 0 ? MOVE.sprint : MOVE.walk;
-    const tx = wx * top, tz = wz * top;
-    const a = (p.ground ? MOVE.accel : MOVE.airAccel) * TICK;
-    const dx = tx - p.vx, dz = tz - p.vz;
-    const dl = Math.hypot(dx, dz);
-    if (dl <= a) {
-      p.vx = tx;
-      p.vz = tz;
-    } else if (p.ground || wl > 0.1) {
-      p.vx += (dx / dl) * a;
-      p.vz += (dz / dl) * a;
+    let top = p.crouched ? MOVE.crouch : p.sprinting ? MOVE.sprint : MOVE.walk;
+    if (p.ads > 0.5) top *= MOVE.adsMove;
+    if (p.ground) {
+      // Faster than the top speed (out of a slide-jump) and still pushing that way: the speed
+      // bleeds off over a moment, so a jump or a slide on landing keeps it.
+      const along = speed > 0.01 && wl > 0.01 ? (p.vx * wx + p.vz * wz) / (speed * Math.min(1, wl)) : 0;
+      const wk = Math.min(1, wl);
+      if (wk > 0.01 && speed > Math.max(top, MOVE.sprint) * wk + 0.05 && along > 0.7) top = Math.max(top * wk, speed - MOVE.overspeedDecel * TICK) / wk;
+      const tx = wx * top - p.vx, tz = wz * top - p.vz;
+      const tl = Math.hypot(tx, tz);
+      const a = MOVE.accel * TICK;
+      if (tl <= a) {
+        p.vx += tx;
+        p.vz += tz;
+      } else {
+        p.vx += (tx / tl) * a;
+        p.vz += (tz / tl) * a;
+      }
+    } else {
+      // Air: steer, but never gain speed past the take-off speed (a slide-jump keeps its own).
+      const cap = Math.max(speed, top);
+      p.vx += wx * MOVE.airAccel * TICK;
+      p.vz += wz * MOVE.airAccel * TICK;
+      const ns = Math.hypot(p.vx, p.vz);
+      if (ns > cap) {
+        p.vx *= cap / ns;
+        p.vz *= cap / ns;
+      }
     }
   }
 
-  // Jump, on the press.
-  if (input.jump && !prevJump && p.ground) {
+  // Jump: a press waits `jumpBuffer` for the ground. Out of a slide it carries the slide on, faster.
+  if (p.jumpBuf > 0 && p.ground) {
+    p.jumpBuf = 0;
     p.vy = MOVE.jump;
     p.ground = false;
+    if (p.sliding) {
+      const sp = Math.hypot(p.vx, p.vz);
+      const ns = Math.max(sp, Math.min(MOVE.slideJumpMax, sp + MOVE.slideJumpBoost));
+      if (sp > 0.01) {
+        p.vx *= ns / sp;
+        p.vz *= ns / sp;
+      }
+      p.moves.push({ type: "slideJump", speed: ns });
+    }
     p.sliding = false;
+    if (!input.crouch && ceilingAt(p.x, p.z, p.y, MOVE.radius) >= p.y + MOVE.height) p.crouched = false;
+    p.moves.push({ type: "jump" });
   }
 
   // Move, then stand on what is underfoot.
@@ -151,9 +231,13 @@ export function stepPlayer(p: Player, input: Input, prevJump: boolean) {
     p.vx = (p.x - bx) / TICK;
     p.vz = (p.z - bz) / TICK;
     if (wl > 0.1 && (input.mz > 0 || input.jump)) tryMantle(p, f);
-    if (p.mantle) return;
+    if (p.mantle) {
+      p.moves.push({ type: "mantle" });
+      return;
+    }
   }
 
+  const wasGround = p.ground;
   p.vy -= MOVE.gravity * TICK;
   p.y += p.vy * TICK;
   const head = ceilingAt(p.x, p.z, p.y, MOVE.radius * 0.8);
@@ -163,6 +247,15 @@ export function stepPlayer(p: Player, input: Input, prevJump: boolean) {
   }
   const g = groundAt(p.x, p.z, Math.max(p.y, p.y - p.vy * TICK), MOVE.radius, p.ground ? STEP_UP : 0.05);
   if (p.y <= g) {
+    if (!wasGround) {
+      if (p.vy < -5) p.moves.push({ type: "land", speed: -p.vy });
+      // Landing with the crouch held at speed slides on, keeping the air's speed.
+      if (input.crouch && Math.hypot(p.vx, p.vz) > MOVE.walk + 0.3) {
+        p.sliding = true;
+        p.crouched = true;
+        p.moves.push({ type: "slide", chain: true });
+      }
+    }
     p.y = g;
     p.vy = 0;
     p.ground = true;

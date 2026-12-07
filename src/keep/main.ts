@@ -4,10 +4,12 @@ import { blockPageZoom, setupTouch } from "../ringfall/touch";
 import { KINDS, type Kind } from "./sim/kinds";
 import { LAYOUTS, type Layout } from "./sim/layouts";
 import { CORE, ENTRIES } from "./sim/map";
-import { eyeOf, TICK } from "./sim/player";
-import { alive, BODY, CAPTURE, GUN, guarded, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
+import { TICK } from "./sim/player";
+import { unlock } from "../ringfall/view/audio";
+import { alive, BODY, CAPTURE, GUN, guarded, lookScale, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
 import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
+import { Sound } from "./view/sound";
 import { World } from "./view/world";
 
 /*
@@ -21,6 +23,9 @@ for (const [k, v] of Object.entries(UI)) document.documentElement.style.setPrope
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const world = new World($("stage"));
 const soldiers = new Soldiers(world.scene);
+const sound = new Sound();
+addEventListener("pointerdown", unlock);
+addEventListener("keydown", unlock);
 
 type Screen = "menu" | "raid" | "pause" | "result";
 let screen: Screen = "menu";
@@ -108,6 +113,7 @@ function drawMenu() {
 function preview() {
   raid = newRaid(layout, entry, seed);
   soldiers.set(raid);
+  world.clear();
   drawMenu();
 }
 
@@ -133,9 +139,11 @@ function start() {
   seed = (seed * 7919 + 17) % 100000;
   raid = newRaid(layout, entry, seed);
   soldiers.set(raid);
+  world.clear();
+  sound.reset();
   input.yaw = raid.player.yaw;
   input.pitch = 0;
-  endT = 0;
+  endT = hitstop = 0;
   freshHud();
   show("raid");
 }
@@ -226,10 +234,16 @@ window.addEventListener("mouseup", (e) => {
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
-  const k = 0.0022 / (input.aim ? world.aimZoom : 1);
+  const k = 0.0022 * lookSlow();
   input.yaw += e.movementX * k;
   input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - e.movementY * k));
 });
+
+/** How far the view turns for a move of the mouse or finger: less through the sight, and less with a soldier under the crosshair (aim assist's slowdown, sim/raid.ts). */
+function lookSlow() {
+  if (screen !== "raid") return 1;
+  return lookScale(raid) / (1 + (world.aimZoom - 1) * raid.player.ads);
+}
 
 blockPageZoom();
 /** Ringfall's touch controls (src/ringfall/touch.ts) feed the same input as the keys. */
@@ -237,7 +251,7 @@ const LOOK = 0.0055;
 setupTouch({
   move: touchMove,
   look(dx, dy) {
-    const k = LOOK / (input.aim ? world.aimZoom : 1);
+    const k = LOOK * lookSlow();
     input.yaw += dx * k;
     input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * k));
   },
@@ -269,6 +283,7 @@ function readKeys() {
   input.sprint = held.has("ShiftLeft") || held.has("ShiftRight") || (touchMove.z > 0.7 && Math.hypot(touchMove.x, touchMove.z) > 0.9);
   input.crouch = held.has("KeyC") || held.has("ControlLeft");
   if (touching) input.aim = aimToggle;
+  input.touch = touching;
   input.reload = reloadPress;
 }
 
@@ -304,6 +319,8 @@ function freshHud() {
 
 function events(evs: RaidEvent[]) {
   soldiers.events(raid);
+  sound.events(raid);
+  hitstop = Math.max(hitstop, world.events(raid));
   for (const e of evs) {
     if (e.type === "hit") {
       hitT = 0.18;
@@ -372,12 +389,17 @@ function drawMap() {
 // --- The loop -----------------------------------------------------------------------------------
 
 let acc = 0;
+/** Seconds the game holds still after a kill, so it lands. */
+let hitstop = 0;
 let last = performance.now();
 let manual = false;
 let menuT = 0;
 
 function tick() {
   stepRaid(raid, input);
+  // The aim's pull turns the body: the next tick's look starts from where it left it.
+  input.yaw = raid.player.yaw;
+  input.pitch = raid.player.pitch;
   events(raid.events);
   // A press holds until a tick has taken it: frames come faster than ticks on a quick screen.
   if (reloadPress) reloadPress = input.reload = false;
@@ -392,9 +414,8 @@ function draw(dt: number) {
     const cx = Math.sin(a) * 130, cz = -30 + Math.cos(a) * 130;
     world.look(cx, 95, cz, Math.atan2(-cx, -(-30 - cz)), -0.55);
   } else {
-    const p = raid.player;
-    world.look(p.x, eyeOf(p), p.z, p.yaw, p.pitch);
-    world.aim(input.aim && screen === "raid", dt);
+    world.follow(raid, dt);
+    sound.frame(raid, world.camera, dt);
     drawHud(dt);
   }
   soldiers.draw(dt);
@@ -409,7 +430,8 @@ function frame(now: number) {
   if (manual || document.hidden) return;
   if (screen === "raid") {
     readKeys();
-    acc += dt;
+    if (hitstop > 0) hitstop -= dt;
+    else acc += dt;
     while (acc >= TICK) {
       tick();
       acc -= TICK;
@@ -450,6 +472,8 @@ window.keep = {
     seed = s;
     raid = newRaid(layout, entry, seed);
     soldiers.set(raid);
+    world.clear();
+    sound.reset();
     input.yaw = raid.player.yaw;
     input.pitch = 0;
     freshHud();
