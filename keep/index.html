@@ -11,9 +11,19 @@
     <canvas id="map" hidden aria-label="地図"></canvas>
     <button id="start" type="button">
       <b>KEEP</b>
-      <span>クリックで歩く</span>
-      <span class="keys"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>M</kbd> 地図 <kbd>Tab</kbd> 入口を変える</span>
+      <span class="mouse">クリックで歩く</span>
+      <span class="finger">タップで歩く</span>
+      <span class="keys mouse"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>M</kbd> 地図 <kbd>Tab</kbd> 入口を変える</span>
     </button>
+    <div id="touch" hidden>
+      <div id="t-zone-move"></div>
+      <div id="t-zone-look"></div>
+      <div id="t-stick-base"><i id="t-stick-knob"></i></div>
+      <button type="button" class="tb" id="t-jump" data-act="Space" aria-label="跳ぶ"><b>跳ぶ</b></button>
+      <button type="button" class="tb" id="t-crouch" data-act="crouch" aria-label="しゃがむ"><b>しゃがむ</b></button>
+      <button type="button" class="tb small" id="t-entry" data-act="Tab" aria-label="入口を変える"><b>入口</b></button>
+      <button type="button" class="tb small" id="t-map" data-act="map" aria-label="地図"><b>地図</b></button>
+    </div>
     <script type="module" src="/src/keep/main.ts"></script>
   </body>
 </html>

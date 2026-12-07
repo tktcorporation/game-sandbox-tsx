@@ -72,3 +72,107 @@ kbd {
   border-radius: 4px;
   font: inherit;
 }
+
+/* Phones: the start screen names the tap, the touch controls stand over the game. */
+#start .finger {
+  display: none;
+}
+@media (pointer: coarse) {
+  #start .mouse {
+    display: none;
+  }
+  #start .finger {
+    display: block;
+  }
+}
+/* Ringfall's touch controls (src/ringfall/touch.ts), laid out for KEEP's few buttons. */
+#touch {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  --edge-r: max(24px, env(safe-area-inset-right));
+  --edge-b: max(18px, env(safe-area-inset-bottom));
+}
+#touch[hidden] {
+  display: none;
+}
+#t-zone-move,
+#t-zone-look {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  touch-action: none;
+}
+#t-zone-move {
+  left: 0;
+  width: 45%;
+}
+#t-zone-look {
+  right: 0;
+  width: 55%;
+}
+#t-stick-base {
+  display: none;
+  position: absolute;
+  width: 124px;
+  height: 124px;
+  margin: -62px 0 0 -62px;
+  border-radius: 50%;
+  border: 3px solid rgb(from var(--white) r g b / 0.55);
+  background: rgb(from var(--ink) r g b / 0.25);
+  pointer-events: none;
+}
+#t-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgb(from var(--white) r g b / 0.85);
+  transform: translate(-50%, -50%);
+}
+.tb {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid rgb(from var(--white) r g b / 0.75);
+  background: rgb(from var(--ink) r g b / 0.45);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb.small {
+  width: 50px;
+  height: 50px;
+  font-size: 11px;
+}
+.tb.down {
+  background: rgb(from var(--white) r g b / 0.85);
+  color: var(--ink);
+}
+#t-jump {
+  right: var(--edge-r);
+  bottom: var(--edge-b);
+  width: 84px;
+  height: 84px;
+  font-size: 15px;
+}
+#t-crouch {
+  right: calc(var(--edge-r) + 104px);
+  bottom: var(--edge-b);
+}
+#t-map {
+  right: var(--edge-r);
+  bottom: calc(var(--edge-b) + 104px);
+}
+#t-entry {
+  right: calc(var(--edge-r) + 70px);
+  bottom: calc(var(--edge-b) + 104px);
+}
