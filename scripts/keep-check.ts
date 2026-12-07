@@ -1,0 +1,181 @@
+/**
+ * KEEP's rules played headless (docs/keep/design.md, 兵士・攻め):
+ *
+ *   npx tsx scripts/keep-check.ts
+ *
+ * 1. Every soldier of every layout stands on a floor at its y, inside the world, in no box.
+ * 2. A rifle in the open shoots a player standing in its sight; one behind a wall does not.
+ * 3. A hit from behind does more than one from the front; an unaware soldier takes more.
+ * 4. The sniper cannot fire inside its blind spot; the turret cannot fire behind its arc.
+ * 5. The charger waits until the player comes near, then strikes.
+ * 6. A drone that sees the player calls the soldiers round it.
+ * 7. Standing on the core takes it in CAPTURE.time; a defender on it stops that.
+ *
+ * Exits 1 on a failure.
+ */
+import { BOXES, CORE, WORLD } from "../src/keep/sim/map";
+import { groundAt } from "../src/keep/sim/geom";
+import { KINDS } from "../src/keep/sim/kinds";
+import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
+import { alive, CAPTURE, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
+import { TICK } from "../src/keep/sim/player";
+
+const fails: string[] = [];
+const ok = (cond: boolean, what: string) => {
+  console.log(`${cond ? "ok  " : "FAIL"} ${what}`);
+  if (!cond) fails.push(what);
+};
+
+// 1. Placements.
+for (const l of LAYOUTS) {
+  let bad = 0;
+  for (const s of l.soldiers) {
+    const spec = KINDS[s.kind];
+    const why: string[] = [];
+    if (s.x < WORLD.x0 || s.x > WORLD.x1 || s.z < WORLD.z0 || s.z > WORLD.z1) why.push("outside");
+    const floor = groundAt(s.x, s.z, s.y + 0.01, spec.r, 0.05);
+    if (Math.abs(floor - s.y) > 0.02) why.push(`floor ${floor} not ${s.y}`);
+    const h = s.kind === "drone" ? 0.5 : spec.h;
+    const y0 = s.kind === "drone" ? s.y + 7.5 : s.y + 0.46;
+    for (const b of BOXES) {
+      if (s.x + spec.r <= b.x0 || s.x - spec.r >= b.x1 || s.z + spec.r <= b.z0 || s.z - spec.r >= b.z1) continue;
+      if (b.h <= y0 || b.y0 >= s.y + (s.kind === "drone" ? 8.5 : h)) continue;
+      why.push(`in a ${b.kind} ${b.x0},${b.z0}..${b.x1},${b.z1} y${b.y0}..${b.h}`);
+    }
+    if (why.length) {
+      bad++;
+      console.log(`  ${l.name} ${spec.name} (${s.x},${s.y},${s.z}): ${why.join("; ")}`);
+    }
+  }
+  const slots = l.soldiers.reduce((n, s) => n + KINDS[s.kind].slots, 0);
+  ok(bad === 0, `${l.name}: ${l.soldiers.length} soldiers (${slots} slots) stand on floors`);
+}
+
+// A layout of one soldier, and a raid on it with the player stood somewhere.
+const one = (s: Placed): Layout => ({ id: "t", name: "t", stars: 1, soldiers: [s] });
+const still = (over: Partial<RaidInput> = {}): RaidInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false, ...over });
+function standAt(r: Raid, x: number, z: number, y = 0) {
+  r.player.x = x;
+  r.player.z = z;
+  r.player.y = y;
+}
+function run(r: Raid, sec: number, input: (r: Raid) => RaidInput = () => still()) {
+  for (let t = 0; t < sec && !r.end; t += TICK) {
+    const inp = input(r);
+    r.player.yaw = inp.yaw;
+    stepRaid(r, inp);
+    // Keep the player where the test put them (no regen into the numbers).
+  }
+}
+const yawTo = (r: Raid, x: number, z: number) => Math.atan2(x - r.player.x, -(z - r.player.z));
+
+// 2. Sight: open ground south of the fort (y 0 at z 80, nothing between x -10..10, z 62..90).
+{
+  const r = newRaid(one({ kind: "rifle", x: 0, y: 0, z: 84, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 0, 104 - 10 - 0); // 10 m behind? no: in front, the rifle faces south (+z)
+  standAt(r, 0, 94);
+  run(r, 6);
+  ok(r.hp < 100, `a rifle in the open hits a player 10 m in front of it (hp ${r.hp.toFixed(0)})`);
+}
+{
+  // Behind the south outer wall (z 40), the rifle inside the front court facing it.
+  const r = newRaid(one({ kind: "rifle", x: 20, y: 0, z: 34, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 20, 46);
+  run(r, 6);
+  ok(r.hp >= 100 && r.soldiers[0].mode !== "fight", `a rifle does not see or hit a player behind a wall (hp ${r.hp.toFixed(0)}, ${r.soldiers[0].mode})`);
+}
+
+// 3. Flanks: one shot into a rifle's back against its front, and into an unaware one.
+function oneShot(soldierYaw: number, wake: boolean) {
+  const r = newRaid(one({ kind: "rifle", x: 0, y: 0, z: 84, yaw: soldierYaw, level: 1 }), 0);
+  standAt(r, 0, 92);
+  const s = r.soldiers[0];
+  if (wake) {
+    s.mode = "fight";
+    s.aware = 1;
+  }
+  const yaw = yawTo(r, s.x, s.z);
+  // Aim at the chest, from the player's eye.
+  const pitch = Math.atan2(s.y + 1.2 - (r.player.y + 1.6), Math.hypot(s.x - r.player.x, s.z - r.player.z));
+  r.player.yaw = yaw;
+  r.player.pitch = pitch;
+  r.rng = () => 0.5; // no spread
+  stepRaid(r, still({ yaw, pitch, fire: true }));
+  return s.maxHp - s.hp;
+}
+const front = oneShot(Math.PI, true), back = oneShot(0, true), unaware = oneShot(0, false);
+ok(back > front, `a shot in the back (${back.toFixed(1)}) does more than one in the front (${front.toFixed(1)})`);
+ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than an aware one (${back.toFixed(1)})`);
+
+// 4. Blind spots.
+{
+  const r = newRaid(one({ kind: "sniper", x: 0, y: 0, z: 84, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 0, 90);
+  run(r, 8);
+  ok(r.hp >= 100, `the sniper does not fire inside its blind spot (hp ${r.hp.toFixed(0)})`);
+  standAt(r, 0, 84 - 0.01);
+  const r2 = newRaid(one({ kind: "sniper", x: 0, y: 0, z: 62, yaw: Math.PI, level: 1 }), 0);
+  standAt(r2, 0, 96);
+  run(r2, 8);
+  ok(r2.hp < 100, `the sniper hits a player 34 m off (hp ${r2.hp.toFixed(0)})`);
+}
+{
+  const r = newRaid(one({ kind: "turret", x: 0, y: 0, z: 84, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 0, 76); // behind it
+  run(r, 6);
+  ok(r.hp >= 100, `the turret does not fire behind its arc (hp ${r.hp.toFixed(0)})`);
+  standAt(r, 0, 94);
+  run(r, 6);
+  ok(r.hp < 100, `the turret fires across its arc (hp ${r.hp.toFixed(0)})`);
+}
+
+// 5. The charger.
+{
+  const r = newRaid(one({ kind: "charger", x: 0, y: 0, z: 70, yaw: Math.PI, level: 1 }), 0);
+  standAt(r, 0, 88);
+  run(r, 4);
+  ok(r.soldiers[0].mode === "idle" && Math.hypot(r.soldiers[0].x, r.soldiers[0].z - 70) < 0.1, `the charger waits while the player is 18 m off`);
+  standAt(r, 0, 79);
+  run(r, 4);
+  ok(r.hp < 100, `the charger rushes and strikes a player who comes within ${9} m (hp ${r.hp.toFixed(0)})`);
+}
+
+// 6. The drone's call: a rifle facing away 30 m from the player learns where they are.
+{
+  const l: Layout = { id: "t", name: "t", stars: 1, soldiers: [
+    { kind: "drone", x: 0, y: 0, z: 80, yaw: 0, level: 1 },
+    { kind: "rifle", x: 30, y: 0, z: 66, yaw: 0, level: 1 },
+  ] };
+  const r = newRaid(l, 0);
+  standAt(r, 0, 86);
+  run(r, 3);
+  ok(r.soldiers[0].mode === "fight" && r.soldiers[1].mode !== "idle", `a drone that sees the player calls a rifle 30 m away (${r.soldiers[0].mode}, ${r.soldiers[1].mode})`);
+}
+
+// 7. The core.
+{
+  const r = newRaid({ id: "t", name: "t", stars: 1, soldiers: [] }, 0);
+  standAt(r, CORE.x + 2, CORE.z);
+  run(r, CAPTURE.time + 0.5);
+  ok(!!r.end?.won, `standing on the core takes it in ${CAPTURE.time} s`);
+  const g = newRaid(one({ kind: "heavy", x: CORE.x, y: 0, z: CORE.z + 3, yaw: 0, level: 1 }), 0);
+  g.soldiers[0].hp = 1e9;
+  g.hp = 1e9;
+  standAt(g, CORE.x - 2, CORE.z);
+  run(g, CAPTURE.time + 0.5, () => still());
+  ok(!g.end?.won, `a defender on the core's ground stops it being taken`);
+}
+
+// Each AI layout against a player who stands still at its entry: nobody fires at the start.
+for (const l of LAYOUTS) {
+  const r = newRaid(l, 0);
+  run(r, 3);
+  ok(r.hp >= 100 && r.soldiers.every((s) => s.mode !== "fight"), `${l.name}: nothing sees the player at the south entry`);
+  void alive;
+}
+
+if (fails.length) {
+  console.error(`\n${fails.length} failed`);
+  process.exit(1);
+}
+console.log("\nすべて規則どおり");
