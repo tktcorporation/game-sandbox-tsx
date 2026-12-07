@@ -1,7 +1,8 @@
 /**
  * KEEP in Chromium (docs/keep/design.md): the menu (layout and way in), the fort's places with
  * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
- * hit), the core held and taken, the result, the map (M), and a phone's menu and touch controls
+ * hit), the core held and taken, the result and what it paid, the barracks (a level started, its
+ * bar, the level standing once its time has passed), the map (M), and a phone's menu and touch controls
  * as real touches. Run
  * against the build (`npm run build`):
  *
@@ -143,6 +144,25 @@ if (!f.end?.won) errors.push("core: 11 s on it did not win");
 await pg.evaluate(() => (window.keep.result(), window.keep.draw()));
 await shot("26-result");
 
+// The barracks: the 資材 the raid above paid, a level started and its bar, then the level standing
+// once its time has passed by the clock (window.keep.skip moves the clock on).
+const paid = await pg.evaluate(() => window.keep.profile().res);
+console.log(`paid ${paid}`);
+if (paid <= 0) errors.push("result: the raid paid no 資材");
+await pg.evaluate(() => (window.keep.menu(), window.keep.tab("troops"), window.keep.draw()));
+await shot("27-troops");
+await pg.click('.troop[data-kind="rifle"] button');
+await pg.evaluate(() => (window.keep.skip(100_000), window.keep.draw()));
+await shot("28-troops-training");
+const training = await pg.evaluate(() => window.keep.profile());
+if (training.up?.kind !== "rifle" || training.res >= paid) errors.push(`troops: Lv2 of the rifle did not start (${JSON.stringify(training.up)}, ${training.res})`);
+if (!(await pg.$('.troop[data-kind="heavy"] button:disabled'))) errors.push("troops: another kind could be raised while one trains");
+await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
+await shot("29-troops-risen");
+const risen = await pg.evaluate(() => window.keep.profile());
+if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
+await pg.evaluate(() => window.keep.tab("attack"));
+
 await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
 await shot("11-map");
 
@@ -167,6 +187,10 @@ console.log(`walked ${moved.toFixed(1)} m in 3 s`);
   await ph.waitForTimeout(800);
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
   console.log("shot 12-phone-menu");
+  await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/12b-phone-troops.png` });
+  console.log("shot 12b-phone-troops");
+  await ph.evaluate(() => window.keep.tab("attack"));
   await ph.tap("#go");
   await ph.waitForTimeout(300);
   if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");

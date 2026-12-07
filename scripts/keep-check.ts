@@ -19,6 +19,9 @@
  *    after another; a rifle squats behind low cover through its pause, hidden, and steps out to fire
  *    again; a player standing still takes far more than one strafing; two rifles do more than one
  *    but not twice as much; a rifle that loses a running player goes where they were heading.
+ * 11. The barracks (meta/profile.ts): a raid pays for each soldier downed by its slots and level and
+ *    for the core; a level is paid when it starts, one at a time, and stands only once its time has
+ *    passed; a broken save reads back as a sound profile.
  *
  * Exits 1 on a failure.
  */
@@ -28,6 +31,7 @@ import { KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
 import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player";
+import { cannotUpgrade, finishUpgrade, newProfile, parseProfile, PAY, raidPay, settle, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
 
 const fails: string[] = [];
 const ok = (cond: boolean, what: string) => {
@@ -323,6 +327,38 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   q.player.vx = 0;
   stepRaid(q, still({ yaw: Math.PI }));
   ok(g.mode === "fight" && !g.sees && !!g.known && g.known.x > 5, `a rifle that loses a running player looks ahead of them (${g.known?.x.toFixed(1)} m east of where it last saw them)`);
+}
+
+// 11. The barracks.
+{
+  const light = LAYOUTS.find((l) => l.id === "light")!;
+  const r = newRaid(light, 0);
+  const slots = r.soldiers.reduce((n, s) => n + s.spec.slots * s.level, 0);
+  for (const s of r.soldiers) s.mode = "down";
+  r.end = { won: true, time: 60, downs: 0 };
+  const pay = raidPay(r, light);
+  ok(pay.downed === PAY.perSlot * slots && pay.core === PAY.core[light.stars], `a cleared ${light.name} pays ${pay.downed} for its soldiers and ${pay.core} for the core`);
+  const lost = newRaid(light, 0);
+  lost.soldiers[0].mode = "down";
+  lost.end = { won: false, time: 30, downs: 0 };
+  const lp = raidPay(lost, light);
+  ok(lp.core === 0 && lp.downed === PAY.perSlot * lost.soldiers[0].spec.slots * lost.soldiers[0].level, `a lost raid still pays for the soldiers downed (${lp.total})`);
+
+  const t0 = 1_000_000;
+  let p = settle(newProfile(), { downed: 0, core: 0, total: upgradeCost("heavy", 2) - 1 });
+  ok(cannotUpgrade(p, "heavy") === "short" && startUpgrade(p, "heavy", t0) === p, "a heavy's level is refused one 資材 short");
+  p = settle(p, { downed: 0, core: 0, total: upgradeCost("rifle", 2) });
+  const before = p.res;
+  p = startUpgrade(p, "rifle", t0);
+  ok(p.res === before - upgradeCost("rifle", 2) && p.up?.to === 2 && p.levels.rifle === 1, "a rifle's level 2 is paid when it starts");
+  ok(cannotUpgrade(p, "heavy") === "busy", "a second kind waits while one is rising");
+  ok(finishUpgrade(p, t0 + upgradeMs(2) - 1) === p, "a level does not stand a moment early");
+  const done = finishUpgrade(p, t0 + upgradeMs(2));
+  ok(done.levels.rifle === 2 && done.up === null, "a level stands once its time has passed");
+  const back = parseProfile(JSON.parse(JSON.stringify(p)));
+  ok(back.res === p.res && back.up?.done === p.up?.done, "a profile with a level rising reads back the same");
+  const broken = parseProfile({ res: -5, levels: { rifle: 9, heavy: "x" }, up: { kind: "rifle", to: 7, from: 0, done: 1 } });
+  ok(broken.res === 0 && broken.levels.rifle === 5 && broken.levels.heavy === 1 && broken.up === null, "a broken save reads back as a sound profile");
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

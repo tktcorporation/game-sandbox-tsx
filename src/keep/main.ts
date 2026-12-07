@@ -12,11 +12,14 @@ import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
 import { Sound } from "./view/sound";
 import { World } from "./view/world";
+import { finishUpgrade, newProfile, parseProfile, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
+import { renderTroops, resIcon } from "./view/troops";
 
 /*
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
  * The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
- * 1/60 s; the result offers another go. Ringfall's touch controls stand in for the mouse on a phone.
+ * 1/60 s; the result pays 資材 and offers another go. The menu's 兵士 tab raises the kinds' levels
+ * with it (src/keep/meta/profile.ts), saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
  */
 
 for (const [k, v] of Object.entries(UI)) document.documentElement.style.setProperty(`--${k}`, v);
@@ -59,7 +62,52 @@ function show(s: Screen) {
   }
 }
 
+// --- The profile: 資材 and the kinds' levels, kept in localStorage ---------------------------------
+
+const SAVE = "keep.profile";
+/** Shifts the clock, for scripts that look at a level some minutes on (window.keep.skip). */
+let skew = 0;
+const now = () => Date.now() + skew;
+let profile: Profile = (() => {
+  try {
+    return parseProfile(JSON.parse(localStorage.getItem(SAVE) ?? "null"));
+  } catch {
+    return newProfile();
+  }
+})();
+function keepProfile(p: Profile) {
+  profile = p;
+  try {
+    localStorage.setItem(SAVE, JSON.stringify(p));
+  } catch {
+    // A private window without storage plays on without saving.
+  }
+}
+/** A level whose time has come stands; the menu's 資材 and cards follow. */
+function look() {
+  const p = finishUpgrade(profile, now());
+  if (p !== profile) keepProfile(p);
+  $("res").innerHTML = `${resIcon()}<b>${profile.res}</b>`;
+  if (tab === "troops") renderTroops($("troops"), profile, now(), (k) => {
+    keepProfile(startUpgrade(profile, k, now()));
+    look();
+  });
+}
+
 // --- The menu: which layout, which way in --------------------------------------------------------
+
+type Tab = "attack" | "troops";
+let tab: Tab = "attack";
+function showTab(t: Tab) {
+  tab = t;
+  $("attack").hidden = t !== "attack";
+  $("troops").hidden = t !== "troops";
+  $("tab-attack").setAttribute("aria-selected", String(t === "attack"));
+  $("tab-troops").setAttribute("aria-selected", String(t === "troops"));
+  look();
+}
+$("tab-attack").addEventListener("click", () => showTab("attack"));
+$("tab-troops").addEventListener("click", () => showTab("troops"));
 
 /** A layout's soldiers counted by kind, the toughest first. */
 const count = (l: Layout) => {
@@ -173,11 +221,19 @@ document.addEventListener("pointerlockchange", () => {
 function toMenu() {
   show("menu");
   preview();
+  look();
 }
 
 let endT = 0;
+/** The raid already paid for, so a second look at its result does not pay twice. */
+let paid: { raid: Raid; pay: Pay } | null = null;
 function finish() {
   const end = raid.end ?? { won: false, time: raid.time, downs: 0 };
+  if (paid?.raid !== raid) {
+    paid = { raid, pay: raidPay(raid, layout) };
+    keepProfile(settle(finishUpgrade(profile, now()), paid.pay));
+  }
+  const pay = paid.pay;
   const total = raid.soldiers.length;
   $("result-head").textContent = end.won ? "核 · 制圧" : "倒れた";
   $("result").classList.toggle("won", end.won);
@@ -186,7 +242,8 @@ function finish() {
     `<span class="fact"><span class="stars">${"★".repeat(layout.stars)}</span><b>${layout.name}</b></span>` +
     `<span class="fact"><span>かかった</span><b>${m}:${String(s).padStart(2, "0")}</b></span>` +
     `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
-    `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>`;
+    `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
+    `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`;
   show("result");
 }
 
@@ -524,6 +581,7 @@ function tick() {
 
 function draw(dt: number) {
   if (screen === "menu") {
+    if (Math.floor(menuT) !== Math.floor(menuT + dt)) look();
     // The fort from the air, turning slowly, the layout's soldiers at their posts.
     menuT += dt;
     const a = menuT * 0.05;
@@ -559,6 +617,7 @@ function frame(now: number) {
 
 buildMenu();
 show("menu");
+showTab("attack");
 preview();
 fit();
 requestAnimationFrame(frame);
@@ -577,6 +636,9 @@ declare global {
       result(): void;
       state(): Raid;
       touch(on: boolean): void;
+      profile(p?: unknown): Profile;
+      skip(ms: number): void;
+      tab(t: "attack" | "troops"): void;
     };
   }
 }
@@ -631,4 +693,14 @@ window.keep = {
     touching = on;
     $("touch").hidden = !(on && screen === "raid");
   },
+  profile(p) {
+    if (p !== undefined) keepProfile(parseProfile(p));
+    look();
+    return profile;
+  },
+  skip(ms) {
+    skew += ms;
+    look();
+  },
+  tab: showTab,
 };

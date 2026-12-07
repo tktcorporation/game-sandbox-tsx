@@ -347,6 +347,174 @@ body:has(#touch:not([hidden])) #core .bar {
   letter-spacing: 0.12em;
   line-height: 1;
 }
+#menu .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.chip.res {
+  font-size: 16px;
+  padding: 4px 10px 4px 6px;
+}
+.chip.res.short b {
+  color: var(--alert);
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+.tabs button {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  color: var(--paper);
+  border-bottom-color: var(--hot);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pane[hidden] {
+  display: none;
+}
+/* The barracks: a card a kind, its pips, was → now, the cost and the button (or the bar). */
+#troops {
+  gap: 8px;
+}
+.troop {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+}
+.troop .head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.troop .head b {
+  font-size: 16px;
+}
+.troop .lv {
+  margin-left: auto;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--hot);
+}
+.pips {
+  display: flex;
+  gap: 3px;
+}
+.pips i {
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--slateDim);
+}
+.pips i.on {
+  background: var(--hot);
+}
+.pips i.rising {
+  background: var(--hot);
+  animation: blink 1s steps(2) infinite;
+}
+.troop .gauges {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--mist);
+}
+.troop .g i {
+  font-style: normal;
+  margin-right: 5px;
+}
+.troop .g b {
+  color: var(--paper);
+}
+.troop .g em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--hot);
+}
+.troop .cost {
+  display: flex;
+  gap: 4px;
+}
+.troop .cost .chip {
+  background: rgb(from var(--night) r g b / 0.9);
+  font-size: 13px;
+}
+.troop .cost .chip.res b {
+  margin-right: 1px;
+}
+.troop button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ring);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+.troop button:disabled {
+  background: var(--slateDim);
+  color: var(--mist);
+  cursor: default;
+}
+.troop .busy {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.troop .busy .bar {
+  flex: 1;
+}
+.troop .busy .bar i {
+  background: var(--hot);
+}
+.troop.top .gauges em {
+  display: none;
+}
+.fact.pay {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+}
+.fact.pay > b {
+  color: var(--hot);
+  font-size: 24px;
+}
+.core-pay {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-weight: 800;
+}
+.core-pay .core-mark {
+  width: 12px;
+  height: 12px;
+}
 #layouts {
   display: flex;
   flex-direction: column;
