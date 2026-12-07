@@ -57,6 +57,8 @@ interface Figure {
   fall: { yaw: number; t: number } | null;
   /** Its lights put out and its armour darkened, once down. */
   dark: boolean;
+  /** The materials made for this figure alone, let go with it (the flat() cache and DARK are shared). */
+  owned: THREE.Material[];
 }
 
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
@@ -85,6 +87,7 @@ function figure(s: Soldier): Figure {
   let body: THREE.Object3D, eye: THREE.MeshBasicMaterial, eyeMesh: THREE.Object3D, halo: THREE.Sprite | null = null;
   let mats: THREE.MeshLambertMaterial[], legs: THREE.Object3D[] = [], knees: THREE.Object3D[] = [];
   let rotor: THREE.Object3D | null = null, haloSize = 0;
+  const owned: THREE.Material[] = [muzzle.material];
   if (spec) {
     const m: EnemyModel = buildEnemy(spec.kind);
     m.shield.visible = false;
@@ -96,6 +99,7 @@ function figure(s: Soldier): Figure {
     halo = m.eyeHalo;
     haloSize = m.eyeHalo.scale.x;
     mats = m.mats;
+    owned.push(...m.mats, eye, m.eyeHalo.material, m.shield.material as THREE.Material);
     legs = m.legs;
     knees = m.knees;
     if (s.kind === "sniper") {
@@ -114,6 +118,7 @@ function figure(s: Soldier): Figure {
     const mat = new THREE.MeshLambertMaterial({ color: 0x55504c, flatShading: true });
     eyeMesh = turret(s, g, eye, mat);
     mats = [mat];
+    owned.push(eye, mat);
     muzzle.position.set(0, 1.0, -1.4);
     g.add(muzzle);
   }
@@ -126,11 +131,12 @@ function figure(s: Soldier): Figure {
   if (s.kind === "sniper") {
     laser = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a18, transparent: true, opacity: 0.8, toneMapped: false }));
     laser.visible = false;
+    owned.push(laser.material as THREE.Material);
     root.add(laser);
   }
   return {
     kind: s.kind, root, body, eye, eyeMesh, halo, haloSize, mats, legs, knees, muzzle, laser, rotor,
-    walk: 0, flinch: 0, pushYaw: 0, flash: 0, last: { x: s.x, z: s.z }, fall: null, dark: false,
+    walk: 0, flinch: 0, pushYaw: 0, flash: 0, last: { x: s.x, z: s.z }, fall: null, dark: false, owned,
   };
 }
 
@@ -140,9 +146,13 @@ function lean(body: THREE.Object3D, yaw: number, towardYaw: number, amount: numb
   body.rotation.set(-Math.cos(rel) * amount, -yaw, -Math.sin(rel) * amount);
 }
 
-/** Lets go of a removed figure's geometry (materials may be shared with other figures, as Ringfall's are). */
-function free(o: THREE.Object3D) {
-  o.traverse((c) => c instanceof THREE.Mesh && c.geometry.dispose());
+/**
+ * Lets go of a removed figure: its meshes' geometry and the materials made for it alone. The
+ * shared ones stay: Ringfall's flat() cache, DARK, the sprites' geometry and the halo's texture.
+ */
+function free(f: Figure) {
+  f.root.traverse((c) => c instanceof THREE.Mesh && c.geometry.dispose());
+  for (const m of f.owned) m.dispose();
 }
 
 export class Soldiers {
@@ -166,7 +176,7 @@ export class Soldiers {
   set(r: Raid | null) {
     for (const f of this.figures.values()) {
       this.group.remove(f.root);
-      free(f.root);
+      free(f);
     }
     this.figures.clear();
     this.flashes.clear();
