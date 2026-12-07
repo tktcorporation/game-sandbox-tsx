@@ -299,6 +299,8 @@ const touchMove = { x: 0, z: 0 };
 
 window.addEventListener("keydown", (e) => {
   if (screen === "menu") {
+    // The menu's keys are the attack tab's, and a focused control keeps its own Enter.
+    if (tab !== "attack" || (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a"))) return;
     if (e.code === "Enter") go("mouse");
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
