@@ -495,6 +495,104 @@ body:has(#touch:not([hidden])) #core .bar {
 .troop.top .gauges em {
   display: none;
 }
+/* The defence: the barracks' room as cells, the six kinds to put on the chosen post, the test. */
+#defence {
+  gap: 10px;
+}
+#defence .slots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+#defence .slots span {
+  color: var(--mist);
+  font-weight: 400;
+}
+#defence .cells {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+}
+#defence .cells i {
+  flex: 1;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--slateDim);
+}
+#defence .cells i.on {
+  background: var(--hot);
+}
+.kinds-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.kinds-pick .kind {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kinds-pick .kind svg {
+  grid-row: 1 / 3;
+}
+.kinds-pick .kind b {
+  font-size: 14px;
+}
+.kinds-pick .kind .room {
+  display: flex;
+  gap: 2px;
+}
+.kinds-pick .kind .room i {
+  width: 8px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--hot);
+}
+.kinds-pick .kind[aria-pressed="true"] {
+  background: var(--hot);
+  color: var(--night);
+}
+.kinds-pick .kind[aria-pressed="true"] .room i {
+  background: var(--night);
+}
+.kinds-pick .kind:disabled {
+  color: var(--slate);
+  cursor: default;
+}
+.kinds-pick .kind:disabled .room i {
+  background: var(--slate);
+}
+.kinds-pick .clear {
+  grid-column: 1 / -1;
+  display: block;
+  text-align: center;
+  border-color: var(--slateDim);
+  background: transparent;
+}
+.kinds-pick .clear:disabled {
+  border-color: transparent;
+}
+#defence .kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#defence .test:disabled {
+  background: var(--slateDim);
+  color: var(--mist);
+  cursor: default;
+}
 .fact.pay {
   justify-content: flex-start;
   align-items: center;
@@ -581,6 +679,7 @@ body:has(#touch:not([hidden])) #core .bar {
   color: var(--white);
 }
 #go,
+#defence .test,
 .sheet button {
   padding: 12px 0;
   border: 0;

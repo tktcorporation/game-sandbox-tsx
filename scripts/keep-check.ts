@@ -22,16 +22,22 @@
  * 11. The barracks (meta/profile.ts): a raid pays for each soldier downed by its slots and level and
  *    for the core; a level is paid when it starts, one at a time, and stands only once its time has
  *    passed; a broken save reads back as a sound profile.
+ * 12. The player's own defence: a new profile holds the light layout on its posts; a soldier is
+ *    refused past the barracks' room; the defence attacked stands each soldier at its kind's level
+ *    and pays nothing; a save's posts no longer known and room past the barracks' are dropped; no
+ *    kind a post allows sees a player at any way in for 3 s, and each kind it refuses would.
  *
  * Exits 1 on a failure.
  */
-import { BOXES, CORE, WORLD } from "../src/keep/sim/map";
+import { BOXES, CORE, ENTRIES, WORLD } from "../src/keep/sim/map";
 import { groundAt } from "../src/keep/sim/geom";
 import { KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
 import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player";
-import { cannotUpgrade, finishUpgrade, newProfile, parseProfile, PAY, raidPay, settle, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
+import { BARRACKS, cannotPlace, cannotUpgrade, finishUpgrade, newProfile, ownLayout, parseProfile, PAY, place, raidPay, settle, slotsUsed, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
+import { SEES_IN, SPOTS } from "../src/keep/sim/spots";
+import type { Kind } from "../src/keep/sim/kinds";
 
 const fails: string[] = [];
 const ok = (cond: boolean, what: string) => {
@@ -359,6 +365,51 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   ok(back.res === p.res && back.up?.done === p.up?.done, "a profile with a level rising reads back the same");
   const broken = parseProfile({ res: -5, levels: { rifle: 9, heavy: "x" }, up: { kind: "rifle", to: 7, from: 0, done: 1 } });
   ok(broken.res === 0 && broken.levels.rifle === 5 && broken.levels.heavy === 1 && broken.up === null, "a broken save reads back as a sound profile");
+}
+
+// 12. The player's own defence.
+{
+  let p = newProfile();
+  const light = LAYOUTS.find((l) => l.id === "light")!;
+  ok(Object.keys(p.defence).length === light.soldiers.length, `a new defence holds the light layout's ${light.soldiers.length} soldiers on ${SPOTS.length} posts`);
+  const empty = SPOTS.filter((s) => !p.defence[s.id]);
+  let i = 0;
+  while (slotsUsed(p.defence) + 2 <= BARRACKS.slots) p = place(p, empty[i++].id, "heavy");
+  const full = p;
+  p = place(p, empty[i].id, "heavy");
+  ok(p === full && cannotPlace(full, empty[i].id, "heavy") === "room" && slotsUsed(full.defence) <= BARRACKS.slots, `a heavy past the barracks' ${BARRACKS.slots} slots is refused`);
+  p = { ...full, levels: { ...full.levels, heavy: 3 } };
+  const own = ownLayout(p);
+  const r = newRaid(own, 0);
+  ok(r.soldiers.length === Object.keys(p.defence).length && r.soldiers.filter((s) => s.spec.name === KINDS.heavy.name).every((s) => s.level === 3), "the defence attacked stands each soldier at its kind's level");
+  for (const s of r.soldiers) s.mode = "down";
+  r.end = { won: true, time: 60, downs: 0 };
+  ok(raidPay(r, own).total === 0, "a test of the player's own defence pays nothing");
+  const save = JSON.parse(JSON.stringify(full));
+  save.defence["9:9:9"] = "rifle";
+  save.defence[empty[i].id] = "turret";
+  const back = parseProfile(save);
+  ok(!back.defence["9:9:9"] && slotsUsed(back.defence) <= BARRACKS.slots, "a save's unknown post and room past the barracks' are dropped");
+  const old = parseProfile({ v: 1, res: 10, levels: {}, up: null });
+  ok(Object.keys(old.defence).length === light.soldiers.length && old.res === 10, "a save from before the defence starts with the light layout's");
+
+  // Every post and kind alone, at every way in, the player standing still for 3 s.
+  const kinds: Kind[] = ["rifle", "heavy", "charger", "drone", "sniper", "turret"];
+  const sees: Record<string, Kind[]> = {};
+  for (const s of SPOTS) {
+    for (const k of kinds) {
+      for (let e = 0; e < ENTRIES.length; e++) {
+        const t = newRaid({ id: "t", name: "t", stars: 0, soldiers: [{ kind: k, x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: 1 }] }, e);
+        run(t, 3);
+        if (t.hp < 100 || t.soldiers.some((q) => q.mode === "fight")) {
+          (sees[s.id] ??= []).push(k);
+          break;
+        }
+      }
+    }
+  }
+  const same = JSON.stringify(Object.entries(sees).sort()) === JSON.stringify(Object.entries(SEES_IN).sort());
+  ok(same, `the kinds each post refuses are those that would see a way in at once (${Object.entries(sees).map(([id, k]) => `${id} ${k.join("+")}`).join(", ")})`);
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

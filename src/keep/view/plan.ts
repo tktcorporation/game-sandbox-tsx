@@ -68,6 +68,9 @@ export interface PlanView {
   /** Shows each soldier's sight as a faint wedge. */
   sight: boolean;
   player?: { x: number; z: number; yaw: number };
+  /** The posts of the player's own defence: those empty as hollow rings, the chosen one ringed. */
+  posts?: { x: number; z: number; empty: boolean }[];
+  pick?: number;
 }
 
 export interface PlanFrame {
@@ -123,6 +126,26 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
   c.strokeStyle = UI.white;
   c.lineWidth = 1.5;
   c.stroke();
+  // The posts: the chosen one ringed under its soldier, empty ones hollow.
+  if (v.posts) {
+    v.posts.forEach((q, i) => {
+      if (i === v.pick) {
+        c.beginPath();
+        c.arc(px(q.x), pz(q.z), s * 2.4, 0, Math.PI * 2);
+        c.fillStyle = `${UI.hot}40`;
+        c.fill();
+        c.lineWidth = 2.5;
+        c.strokeStyle = UI.hot;
+        c.stroke();
+      }
+      if (!q.empty) return;
+      c.beginPath();
+      c.arc(px(q.x), pz(q.z), s * 0.9, 0, Math.PI * 2);
+      c.lineWidth = 1.5;
+      c.strokeStyle = UI.mist;
+      c.stroke();
+    });
+  }
   // The soldiers: their mark, a tick the way they face, the level as dots.
   for (const p of v.soldiers) {
     const x = px(p.x), y = pz(p.z);

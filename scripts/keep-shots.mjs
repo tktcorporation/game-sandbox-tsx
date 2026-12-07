@@ -2,7 +2,8 @@
  * KEEP in Chromium (docs/keep/design.md): the menu (layout and way in), the fort's places with
  * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
  * hit), the core held and taken, the result and what it paid, the barracks (a level started, its
- * bar, the level standing once its time has passed), the map (M), and a phone's menu and touch controls
+ * bar, the level standing once its time has passed), the defence (a soldier put on a post, the
+ * player's own defence attacked as a test), the map (M), and a phone's menu and touch controls
  * as real touches. Run
  * against the build (`npm run build`):
  *
@@ -161,7 +162,31 @@ await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
 await shot("29-troops-risen");
 const risen = await pg.evaluate(() => window.keep.profile());
 if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
-await pg.evaluate(() => window.keep.tab("attack"));
+
+// The defence: the light layout's posts filled at first, a heavy put on the first empty post, then
+// the player's own defence attacked as a test, its rifles at the barracks' Lv2, paying nothing.
+await pg.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
+await shot("30-defence");
+const unplaced = await pg.evaluate(() => window.keep.profile());
+await pg.click('.kinds-pick .kind[data-kind="heavy"]');
+await pg.evaluate(() => window.keep.draw());
+await shot("31-defence-placed");
+const placed = await pg.evaluate(() => window.keep.profile());
+const count = (d) => Object.keys(d).length;
+if (count(placed.defence) !== count(unplaced.defence) + 1 || !Object.values(placed.defence).includes("heavy")) errors.push("defence: the heavy was not placed");
+const own = await pg.evaluate(() => {
+  window.keep.raid("own", 0);
+  const r = window.keep.state();
+  window.keep.step({}, 500);
+  window.keep.result();
+  return { n: r.soldiers.length, rifle: r.soldiers.find((s) => s.spec.name === "歩兵")?.level, res: window.keep.profile().res };
+});
+if (own.n !== count(placed.defence) || own.rifle !== 2) errors.push(`defence: the test stood ${own.n} soldiers, rifles at Lv${own.rifle}`);
+if (own.res !== placed.res) errors.push(`defence: the test paid ${own.res - placed.res}`);
+await pg.evaluate(() => (window.keep.raid("own", 0), window.keep.map(true), window.keep.draw()));
+await shot("32-defence-test");
+await pg.evaluate(() => window.keep.map(false));
+await pg.evaluate(() => (window.keep.menu("light"), window.keep.tab("attack")));
 
 await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
 await shot("11-map");
@@ -190,6 +215,9 @@ console.log(`walked ${moved.toFixed(1)} m in 3 s`);
   await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
   await ph.screenshot({ path: `${out}/12b-phone-troops.png` });
   console.log("shot 12b-phone-troops");
+  await ph.evaluate(() => (window.keep.tab("defence"), window.keep.pick(3), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
+  console.log("shot 12c-phone-defence");
   await ph.evaluate(() => window.keep.tab("attack"));
   await ph.tap("#go");
   await ph.waitForTimeout(300);

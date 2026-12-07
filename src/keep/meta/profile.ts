@@ -1,6 +1,7 @@
 import { CHARGE, KINDS, levelDmg, levelHp, type Kind } from "../sim/kinds";
-import type { Layout } from "../sim/layouts";
+import { LAYOUTS, type Layout, type Placed } from "../sim/layouts";
 import { alive, type Raid } from "../sim/raid";
+import { SPOTS, spotById } from "../sim/spots";
 
 /*
  * The player's side between raids (docs/keep/design.md, 育てる): the 資材 won from raids and each
@@ -37,17 +38,71 @@ export interface Upgrade {
   done: number;
 }
 
+/**
+ * The player's own defence, after Clash of Clans' army camps: soldiers on the fort's posts (`SPOTS`)
+ * up to `slots` of the barracks' room, each kind taking its `KINDS[].slots`, standing at the level
+ * the barracks has raised it to. A new profile starts with the AI's light layout, its posts filled.
+ */
+export const BARRACKS = { slots: 16 };
+
 export interface Profile {
-  v: 1;
+  v: 2;
   res: number;
   levels: Record<Kind, number>;
   up: Upgrade | null;
+  /** Which kind stands on each post, by the post's id; a post not named stands empty. */
+  defence: Record<string, Kind>;
+}
+
+/** The light layout's posts, as a new profile's defence. */
+function firstDefence(): Record<string, Kind> {
+  const d: Record<string, Kind> = {};
+  for (const p of LAYOUTS[0].soldiers) {
+    const s = SPOTS.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.5 && Math.abs(q.y - p.y) < 1);
+    if (s) d[s.id] = p.kind;
+  }
+  return d;
 }
 
 export function newProfile(): Profile {
   const levels = {} as Record<Kind, number>;
   for (const k of KIND_ORDER) levels[k] = 1;
-  return { v: 1, res: 0, levels, up: null };
+  return { v: 2, res: 0, levels, up: null, defence: firstDefence() };
+}
+
+/** The barracks' room a defence takes. */
+export const slotsUsed = (d: Record<string, Kind>) => Object.values(d).reduce((n, k) => n + KINDS[k].slots, 0);
+
+/** Why `kind` cannot stand on post `id` now (its room, a kind the post refuses, or a post unknown), or null when it can. */
+export function cannotPlace(p: Profile, id: string, kind: Kind | null): "room" | "post" | "seen" | null {
+  const spot = spotById(id);
+  if (!spot) return "post";
+  if (!kind) return null;
+  if (spot.not.includes(kind)) return "seen";
+  const now = p.defence[id];
+  const used = slotsUsed(p.defence) - (now ? KINDS[now].slots : 0);
+  return used + KINDS[kind].slots > BARRACKS.slots ? "room" : null;
+}
+
+/** The profile with `kind` on post `id` (null empties it); the same profile when it cannot be. */
+export function place(p: Profile, id: string, kind: Kind | null): Profile {
+  if (cannotPlace(p, id, kind) || p.defence[id] === (kind ?? undefined)) return p;
+  const defence = { ...p.defence };
+  if (kind) defence[id] = kind;
+  else delete defence[id];
+  return { ...p, defence };
+}
+
+export const OWN = "own";
+
+/** The player's own defence as a layout to attack, each soldier at its kind's level. */
+export function ownLayout(p: Profile): Layout {
+  const soldiers: Placed[] = [];
+  for (const s of SPOTS) {
+    const kind = p.defence[s.id];
+    if (kind) soldiers.push({ kind, x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: p.levels[kind] });
+  }
+  return { id: OWN, name: "自分の守り", stars: 0, soldiers };
 }
 
 /** A stored profile read back, anything missing or broken taken from a new one. */
@@ -59,6 +114,15 @@ export function parseProfile(raw: unknown): Profile {
   for (const k of KIND_ORDER) {
     const l = o.levels?.[k];
     if (typeof l === "number" && Number.isInteger(l)) p.levels[k] = Math.min(UPGRADE.max, Math.max(1, l));
+  }
+  if (o.defence && typeof o.defence === "object") {
+    // Version 1 had no defence: it keeps the new profile's. Posts no longer known and room past the
+    // barracks' are dropped, in the posts' order.
+    p.defence = {};
+    for (const s of SPOTS) {
+      const k = (o.defence as Record<string, unknown>)[s.id];
+      if (typeof k === "string" && KIND_ORDER.includes(k as Kind) && !cannotPlace(p, s.id, k as Kind)) p.defence[s.id] = k as Kind;
+    }
   }
   const u = o.up;
   if (u && KIND_ORDER.includes(u.kind) && u.to === p.levels[u.kind] + 1 && u.to <= UPGRADE.max && Number.isFinite(u.from) && Number.isFinite(u.done)) {
@@ -105,8 +169,9 @@ export interface Pay {
   total: number;
 }
 
-/** What a finished raid on `layout` pays. */
+/** What a finished raid on `layout` pays; a test of the player's own defence pays nothing. */
 export function raidPay(r: Raid, layout: Layout): Pay {
+  if (layout.id === OWN) return { downed: 0, core: 0, total: 0 };
   let downed = 0;
   for (const s of r.soldiers) if (!alive(s)) downed += PAY.perSlot * s.spec.slots * s.level;
   const core = r.end?.won ? PAY.core[layout.stars] ?? 0 : 0;

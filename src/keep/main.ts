@@ -12,14 +12,17 @@ import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
 import { Sound } from "./view/sound";
 import { World } from "./view/world";
-import { finishUpgrade, newProfile, parseProfile, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
+import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
+import { SPOTS } from "./sim/spots";
+import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
 
 /*
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
  * The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
  * 1/60 s; the result pays 資材 and offers another go. The menu's 兵士 tab raises the kinds' levels
- * with it (src/keep/meta/profile.ts), saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
+ * with it (src/keep/meta/profile.ts), and its 守り tab places the player's own soldiers on the
+ * fort's posts and attacks them as a test, all saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
  */
 
 for (const [k, v] of Object.entries(UI)) document.documentElement.style.setProperty(`--${k}`, v);
@@ -34,6 +37,8 @@ addEventListener("keydown", unlock);
 type Screen = "menu" | "raid" | "pause" | "result";
 let screen: Screen = "menu";
 let layout: Layout = LAYOUTS[0];
+/** The AI's layout chosen on the attack tab, which the defence tab's test does not forget. */
+let chosen: Layout = LAYOUTS[0];
 let entry = 0;
 let seed = 1;
 let raid: Raid = newRaid(layout, entry, seed);
@@ -92,22 +97,45 @@ function look() {
     keepProfile(startUpgrade(profile, k, now()));
     look();
   });
+  if (tab === "defence") renderDefence($("defence"), profile, pick, {
+    put(k) {
+      const p = place(profile, SPOTS[pick].id, k);
+      if (p === profile) return;
+      keepProfile(p);
+      layout = ownLayout(profile);
+      preview();
+      look();
+    },
+    test(pointer) {
+      layout = ownLayout(profile);
+      go(pointer);
+    },
+  });
 }
+
+/** The post chosen on the defence tab: at first the first one empty. */
+let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
 
 // --- The menu: which layout, which way in --------------------------------------------------------
 
-type Tab = "attack" | "troops";
+type Tab = "attack" | "defence" | "troops";
+const TABS: Tab[] = ["attack", "defence", "troops"];
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
-  $("attack").hidden = t !== "attack";
-  $("troops").hidden = t !== "troops";
-  $("tab-attack").setAttribute("aria-selected", String(t === "attack"));
-  $("tab-troops").setAttribute("aria-selected", String(t === "troops"));
+  for (const u of TABS) {
+    $(u).hidden = t !== u;
+    $(`tab-${u}`).setAttribute("aria-selected", String(t === u));
+  }
+  // The defence tab shows the player's own soldiers behind it; the others the AI's layout chosen.
+  const want = t === "defence" ? ownLayout(profile) : chosen;
+  if (want.id !== layout.id || t === "defence") {
+    layout = want;
+    preview();
+  }
   look();
 }
-$("tab-attack").addEventListener("click", () => showTab("attack"));
-$("tab-troops").addEventListener("click", () => showTab("troops"));
+for (const u of TABS) $(`tab-${u}`).addEventListener("click", () => showTab(u));
 
 /** A layout's soldiers counted by kind, the toughest first. */
 const count = (l: Layout) => {
@@ -129,7 +157,7 @@ function buildMenu() {
       `<span class="head"><b>${l.name}</b><span class="stars">${"★".repeat(l.stars)}<i>${"★".repeat(3 - l.stars)}</i></span></span>` +
       `<span class="kinds">${count(l).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("")}</span>`;
     b.addEventListener("click", () => {
-      layout = l;
+      layout = chosen = l;
       preview();
     });
     host.appendChild(b);
@@ -155,7 +183,8 @@ function drawMenu() {
   for (const b of Array.from($("layouts").children) as HTMLElement[]) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
   Array.from($("entries").children).forEach((b, i) => b.setAttribute("aria-checked", String(i === entry)));
   const box = $("menu").querySelector<HTMLElement>(".plan")!;
-  planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true });
+  const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
+  planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
 }
 
 /** Shows the chosen layout behind the menu, its soldiers standing at their posts. */
@@ -166,11 +195,24 @@ function preview() {
   drawMenu();
 }
 
-// A click on the plan picks the nearest way in.
+// A click on the plan picks the nearest way in, or on the defence tab the nearest post.
 $("plan").addEventListener("pointerdown", (e) => {
   if (!planFrame) return;
   const rect = $("plan").getBoundingClientRect();
   const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (tab === "defence") {
+    let near = -1, nd = 30;
+    SPOTS.forEach((s, i) => {
+      const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
+      if (d < nd) [near, nd] = [i, d];
+    });
+    if (near >= 0) {
+      pick = near;
+      drawMenu();
+      look();
+    }
+    return;
+  }
   let best = -1, bd = 40;
   ENTRIES.forEach((en, i) => {
     const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
@@ -243,7 +285,7 @@ function finish() {
     `<span class="fact"><span>かかった</span><b>${m}:${String(s).padStart(2, "0")}</b></span>` +
     `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
     `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
-    `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`;
+    (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`);
   show("result");
 }
 
@@ -261,9 +303,9 @@ window.addEventListener("keydown", (e) => {
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
       preview();
-    } else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+    } else if (tab === "attack" && (e.code === "ArrowUp" || e.code === "ArrowDown")) {
       const i = LAYOUTS.indexOf(layout);
-      layout = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
+      layout = chosen = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
       preview();
     }
     return;
@@ -638,14 +680,15 @@ declare global {
       touch(on: boolean): void;
       profile(p?: unknown): Profile;
       skip(ms: number): void;
-      tab(t: "attack" | "troops"): void;
+      tab(t: "attack" | "defence" | "troops"): void;
+      pick(i: number): void;
     };
   }
 }
 window.keep = {
   raid(id, e, s = 1) {
     manual = true;
-    layout = LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
+    layout = id === OWN ? ownLayout(profile) : LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
     entry = e;
     seed = s;
     raid = newRaid(layout, entry, seed);
@@ -703,4 +746,9 @@ window.keep = {
     look();
   },
   tab: showTab,
+  pick(i) {
+    pick = i;
+    drawMenu();
+    look();
+  },
 };
