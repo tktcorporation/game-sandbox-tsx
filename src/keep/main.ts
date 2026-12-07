@@ -81,8 +81,9 @@ function drawMap() {
   c.fillStyle = UI.board;
   c.fillRect(0, 0, mapEl.width, mapEl.height);
   for (const b of [...BOXES].sort((p, q) => p.h - q.h)) {
-    const t = Math.min(1, b.h / 12);
-    c.fillStyle = b.kind === "core" ? UI.ring : `rgb(${90 + 150 * t} ${90 + 150 * t} ${100 + 140 * t})`;
+    // rock is the edge of the world; built things grow lighter with height up to two storeys
+    const t = Math.min(1, b.h / 10);
+    c.fillStyle = b.kind === "core" ? UI.ring : b.kind === "rock" ? UI.parchDim : `rgb(${80 + 140 * t} ${84 + 140 * t} ${96 + 130 * t})`;
     c.fillRect(px(b.x0), pz(b.z0), Math.max(1, (b.x1 - b.x0) * scale), Math.max(1, (b.z1 - b.z0) * scale));
   }
   c.fillStyle = UI.hot;
