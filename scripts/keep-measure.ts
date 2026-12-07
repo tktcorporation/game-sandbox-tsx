@@ -161,12 +161,12 @@ function walk(from: number[], extra = new Set<number>()) {
 
 const near1 = (x: number, z: number, r: number) =>
   nodes.flatMap((n, id) => (Math.hypot(cx(n.i) - x, cz(n.k) - z) <= r && n.y < 0.5 ? [id] : []));
-const coreNodes = new Set(near1(CORE.x, CORE.z, CORE.r + 1.2));
-const fromCore = walk([...coreNodes]);
+const coreNodes = [...new Set(near1(CORE.x, CORE.z, CORE.r + 1.2))];
 console.log(`\n歩く距離（${MANTLE ? "よじ登りあり" : "段差 " + STEP_UP + " m まで"}）`);
 for (const e of ENTRIES) {
-  const ids = near1(e.x, e.z, 1.5);
-  const d = Math.min(...ids.map((id) => fromCore.dist[id]));
+  // the steps go one way (a drop is taken, a climb only up to the step), so walk from the entry
+  const fromEntry = walk(near1(e.x, e.z, 1.5));
+  const d = Math.min(...coreNodes.map((id) => fromEntry.dist[id]));
   const ok = d >= 140 && d < Infinity;
   console.log(`  ${e.name}: ${d === Infinity ? "届かない" : d.toFixed(0) + " m"}${ok ? "" : "  ✗"}`);
   if (!ok) fail(`${e.name} から核まで ${d === Infinity ? "届かない" : d.toFixed(0) + " m"}（140 m 以上）`);
