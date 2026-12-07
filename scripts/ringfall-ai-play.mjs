@@ -406,7 +406,11 @@ for (const [i, step] of scenario.steps.entries()) {
   rec.moved = dist(before, rec.state);
   records.push(rec);
   console.log(`[${i}] ${step.do}${rec.setup ? " (setup)" : ""} -> ${brief(rec.state)}${rec.moved ? ` moved=${rec.moved}m` : ""}${rec.error ? ` ERROR ${rec.error}` : ""}`);
-  if (rec.error) break;
+  // A failed probe read must not kill the rest of the scenario: eval only reads state,
+  // and the state shape legitimately differs per screen (e.g. objective is null on the
+  // results screen). Anything else failing still aborts: a broken action leaves the
+  // steps after it meaningless.
+  if (rec.error && step.do !== "eval") break;
 }
 
 await writeFile(join(out, "report.json"), JSON.stringify({ base, scenario: scenarioPath, at: new Date().toISOString(), steps: records, errors }, null, 1));
