@@ -81,7 +81,7 @@ await stand(-36, 5, 38.4, [-10, 14], -0.15);
 await shot("13-rampart");
 await stand(-60, 3.6, -55, [-30, -74], -0.1);
 await shot("14-west-terrace");
-await stand(95, 10, -66, [76, -34], -0.12);
+await stand(101, 10, -66, [70, -30], -0.1);
 await shot("15-ne-table");
 await stand(50, 4.8, -10, [78, -34], -0.1);
 await shot("16-barracks-roof");
