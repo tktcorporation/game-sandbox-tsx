@@ -144,7 +144,7 @@ add(96, -88, 120, -66, 0, 22, "rock");
 // South: berms and rocks a long way out, closer cover near the gate.
 add(-46, 74, -18, 78, 0, 1.8, "ground");
 add(14, 66, 44, 70, 0, 1.6, "ground");
-add(-70, 60, -58, 70, 0, 4.5, "rock");
+add(-70, 58, -58, 72, 0, 4.5, "rock"); // the first step up the south-west table
 add(60, 52, 72, 60, 0, 3.6, "rock");
 add(-30, 54, -24, 58, 0, 1.2, "cover");
 add(22, 50, 28, 53, 0, 1.2, "cover");
@@ -160,7 +160,7 @@ add(-90, -40, -84, -34, 0, 1.2, "cover");
 add(92, -4, 110, -1, 0, 1.4, "cover");
 add(86, -36, 96, -28, 0, 3.2, "wall");
 add(98, 10, 104, 20, 0, 4.4, "rock");
-add(84, -56, 90, -50, 0, 1.2, "cover");
+add(78, -50, 84, -46, 0, 1.2, "cover");
 
 // --- The outer wall ------------------------------------------------------------------------------
 
@@ -219,7 +219,7 @@ wall("z", -30, -32, 12, 0, 5, 1, [{ from: -14, to: -8 }]);
 add(-70, -8, -64, -2, 0, 2.6, "cover");
 add(-44, 0, -38, 2, 0, 1.2, "cover");
 add(-40, -60, -36, -54, 0, 1.6, "cover");
-add(-70, -70, -62, -64, 0, 2.6, "cover");
+add(-70, -70, -62, -66, 3.6, 4.8, "cover"); // on the west terrace
 add(-54, -80, -48, -76, 0, 1.2, "cover");
 
 // --- The east court ------------------------------------------------------------------------------
@@ -242,6 +242,41 @@ add(40, -40, 46, -34, 0, 2.6, "cover");
 add(62, -46, 68, -44, 0, 1.2, "cover");
 add(40, -82, 46, -78, 0, 1.6, "cover");
 add(66, -24, 72, -18, 0, 1.2, "cover");
+
+// --- High ground ----------------------------------------------------------------------------------
+// Sizes after Apex's Skull Town (docs/keep/design.md): tables of rock 8 to 15 m high round the
+// place, climbed in steps; inside, ground a storey up that looks over a way in.
+
+// South-west of the gate: a table 9 m high, up from its west by a step of 4.5 m. It looks over the
+// outer wall into the front court, and the watchtower looks back at it.
+add(-58, 56, -38, 72, 0, 9, "rock");
+stairs(-79, 65, "+x", 3, 0, 4.5);
+stairs(-67, 65, "+x", 3, 4.5, 4.5);
+add(-46, 56, -38, 57, 9, 10.1, "cover"); // a lip on its north edge
+
+// North-east, outside the east wall: a table 10 m high on a step of 5 m, up from the south.
+add(86, -62, 110, -50, 0, 5, "rock");
+add(88, -86, 110, -62, 0, 10, "rock");
+stairs(104, -39.8, "-z", 3, 0, 5);
+stairs(94, -51.8, "-z", 3, 5, 5);
+add(88, -64, 96, -62, 10, 11.1, "cover"); // a lip toward the culvert
+
+// The south rampart: a walk along the inside of the outer wall, its top a parapet.
+for (const side of [-1, 1]) {
+  add(side * 10.5, 37.4, side * 70, 39.4, 4.7, 5, "floor");
+  stairs(side * 64, 27.2, "+z", 2, 0, 5);
+}
+
+// The barracks' roof, up an outside stair on its west: it looks down the culvert's way in.
+stairs(36.4, -10, "+x", 2, 0, 4.8);
+
+// The west court's north end is a terrace 3.6 m up over the keep's west door and the breach's
+// way in, climbed from the south and from the east; a low wall along its south edge.
+add(-75.4, -87.4, -56, -52, 0, 3.6, "ground");
+stairs(-68, -44.8, "-z", 3, 0, 3.6);
+stairs(-48.8, -70, "-x", 3, 0, 3.6);
+add(-64, -52, -56, -51.4, 3.6, 4.7, "cover");
+add(-75.4, -52, -70, -51.4, 3.6, 4.7, "cover");
 
 // --- The keep's yard -------------------------------------------------------------------------
 

@@ -74,6 +74,17 @@ await stand(-31, 5, -52, [-30, -66], -0.1);
 await shot("09-walkway");
 await stand(0, 150, 105, 0, -0.85);
 await shot("10-air");
+// The high ground: the tables of rock outside, the rampart, the west terrace, the barracks' roof.
+await stand(-46, 9, 62, [0, 10], -0.12);
+await shot("12-sw-table");
+await stand(-36, 5, 38.4, [-10, 14], -0.15);
+await shot("13-rampart");
+await stand(-60, 3.6, -55, [-30, -74], -0.1);
+await shot("14-west-terrace");
+await stand(95, 10, -66, [76, -34], -0.12);
+await shot("15-ne-table");
+await stand(50, 4.8, -10, [78, -34], -0.1);
+await shot("16-barracks-roof");
 await pg.evaluate(() => (window.keep.entry(1), window.keep.map(true), window.keep.draw()));
 await shot("11-map");
 

@@ -172,6 +172,25 @@ for (const e of ENTRIES) {
   if (!ok) fail(`${e.name} から核まで ${d === Infinity ? "届かない" : d.toFixed(0) + " m"}（140 m 以上）`);
 }
 
+// High ground: the share of the ground outside the keep where one can stand 3 m or more up
+// (no rule, a number to compare against Apex's places; docs/keep/design.md).
+{
+  const reached = walk(ENTRIES.flatMap((e) => near1(e.x, e.z, 1.5))).dist;
+  let cells = 0, high = 0, top = 0;
+  for (let k = 0; k < NZ; k++)
+    for (let i = 0; i < NX; i++) {
+      const x = cx(i), z = cz(k);
+      if (!out(x, z) || x < -100 || x > 100 || z < -88 || z > 96) continue;
+      const ys = at[k * NX + i].filter((id) => reached[id] < Infinity).map((id) => nodes[id].y);
+      if (!ys.length) continue;
+      cells++;
+      const y = Math.max(...ys);
+      if (y >= 3) high++;
+      top = Math.max(top, y);
+    }
+  console.log(`\n高所: 砦の外の歩いて行ける所のうち 3 m 以上 ${((100 * high) / cells).toFixed(1)}%、いちばん高い所 ${top.toFixed(1)} m`);
+}
+
 // --- 3. Openings per layer ----------------------------------------------------------------------
 
 console.log("\n層の入り口");
