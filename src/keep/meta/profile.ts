@@ -74,11 +74,11 @@ export function newProfile(): Profile {
 export const slotsUsed = (d: Record<string, Kind>) => Object.values(d).reduce((n, k) => n + KINDS[k].slots, 0);
 
 /** Why `kind` cannot stand on post `id` now (its room, a kind the post refuses, or a post unknown), or null when it can. */
-export function cannotPlace(p: Profile, id: string, kind: Kind | null): "room" | "post" | "seen" | null {
+export function cannotPlace(p: Profile, id: string, kind: Kind | null): "room" | "post" | "here" | null {
   const spot = spotById(id);
   if (!spot) return "post";
   if (!kind) return null;
-  if (spot.not.includes(kind)) return "seen";
+  if (spot.not.includes(kind)) return "here";
   const now = p.defence[id];
   const used = slotsUsed(p.defence) - (now ? KINDS[now].slots : 0);
   return used + KINDS[kind].slots > BARRACKS.slots ? "room" : null;

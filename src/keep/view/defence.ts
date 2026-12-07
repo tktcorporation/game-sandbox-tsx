@@ -25,7 +25,7 @@ export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: De
   const slots = Array.from({ length: BARRACKS.slots }, (_, i) => `<i class="${i < used ? "on" : ""}"></i>`).join("");
   const kinds = KIND_ORDER.map((k) => {
     const why = cannotPlace(p, spot?.id ?? "", k);
-    const room = why === "room" || why === "seen";
+    const room = why === "room" || why === "here";
     const dots = `<span class="room">${"<i></i>".repeat(KINDS[k].slots)}</span>`;
     return (
       `<button type="button" class="kind" data-kind="${k}" aria-pressed="${on === k}"${room ? " disabled" : ""}>` +

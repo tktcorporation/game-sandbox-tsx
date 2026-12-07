@@ -162,6 +162,10 @@ await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
 await shot("29-troops-risen");
 const risen = await pg.evaluate(() => window.keep.profile());
 if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
+// Enter belongs to the attack tab: on the barracks, with a button focused, it starts no raid.
+await pg.focus('.troop[data-kind="heavy"] button');
+await pg.keyboard.press("Enter");
+if (await pg.evaluate(() => document.getElementById("menu").hidden)) errors.push("troops: Enter on a barracks button started a raid");
 
 // The defence: the light layout's posts filled at first, a heavy put on the first empty post, then
 // the player's own defence attacked as a test, its rifles at the barracks' Lv2, paying nothing.

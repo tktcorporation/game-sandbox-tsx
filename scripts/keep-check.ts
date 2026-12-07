@@ -31,12 +31,12 @@
  */
 import { BOXES, CORE, ENTRIES, WORLD } from "../src/keep/sim/map";
 import { groundAt } from "../src/keep/sim/geom";
-import { KINDS } from "../src/keep/sim/kinds";
+import { DRONE, KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
 import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player";
 import { BARRACKS, cannotPlace, cannotUpgrade, finishUpgrade, newProfile, ownLayout, parseProfile, PAY, place, raidPay, settle, slotsUsed, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
-import { SEES_IN, SPOTS } from "../src/keep/sim/spots";
+import { ORBIT_HITS, SEES_IN, SPOTS } from "../src/keep/sim/spots";
 import type { Kind } from "../src/keep/sim/kinds";
 
 const fails: string[] = [];
@@ -393,23 +393,49 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   const old = parseProfile({ v: 1, res: 10, levels: {}, up: null });
   ok(Object.keys(old.defence).length === light.soldiers.length && old.res === 10, "a save from before the defence starts with the light layout's");
 
-  // Every post and kind alone, at every way in, the player standing still for 3 s.
+  // Every post and kind alone, at every way in, the player standing still for 3 s, at each of the
+  // idle glances and loop starts a soldier's id gives (a defence holds at most one soldier a slot).
   const kinds: Kind[] = ["rifle", "heavy", "charger", "drone", "sniper", "turret"];
   const sees: Record<string, Kind[]> = {};
+  const phase = (t: Raid, id: number) => {
+    const q = t.soldiers[0];
+    q.id = id;
+    q.orbit = (id * 1.7) % (Math.PI * 2);
+  };
   for (const s of SPOTS) {
     for (const k of kinds) {
-      for (let e = 0; e < ENTRIES.length; e++) {
-        const t = newRaid({ id: "t", name: "t", stars: 0, soldiers: [{ kind: k, x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: 1 }] }, e);
-        run(t, 3);
-        if (t.hp < 100 || t.soldiers.some((q) => q.mode === "fight")) {
-          (sees[s.id] ??= []).push(k);
-          break;
+      seen: for (let id = 0; id < BARRACKS.slots; id++) {
+        for (let e = 0; e < ENTRIES.length; e++) {
+          const t = newRaid({ id: "t", name: "t", stars: 0, soldiers: [{ kind: k, x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: 1 }] }, e);
+          phase(t, id);
+          run(t, 3);
+          if (t.hp < 100 || t.soldiers.some((q) => q.mode === "fight")) {
+            (sees[s.id] ??= []).push(k);
+            break seen;
+          }
         }
       }
     }
   }
   const same = JSON.stringify(Object.entries(sees).sort()) === JSON.stringify(Object.entries(SEES_IN).sort());
   ok(same, `the kinds each post refuses are those that would see a way in at once (${Object.entries(sees).map(([id, k]) => `${id} ${k.join("+")}`).join(", ")})`);
+
+  // A drone flown a whole loop from each post, nobody near: where it would pass through a box.
+  const hits: string[] = [];
+  const loop = (Math.PI * 2 * DRONE.radius) / KINDS.drone.speed + 2;
+  for (const s of SPOTS) {
+    const t = newRaid({ id: "t", name: "t", stars: 0, soldiers: [{ kind: "drone", x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: 1 }] }, 0);
+    const d = t.soldiers[0];
+    const r = KINDS.drone.r;
+    let hit = false;
+    for (let time = 0; time < loop && !hit; time += TICK) {
+      standAt(t, WORLD.x1 + 200, WORLD.z1 + 200);
+      stepRaid(t, still());
+      hit = BOXES.some((b) => b.kind !== "core" && d.x > b.x0 - r && d.x < b.x1 + r && d.z > b.z0 - r && d.z < b.z1 + r && d.y > b.y0 - r && d.y < b.h + r);
+    }
+    if (hit) hits.push(s.id);
+  }
+  ok(JSON.stringify(hits.sort()) === JSON.stringify([...ORBIT_HITS].sort()), `a drone is refused where its loop would pass through the fort (${hits.join(", ")})`);
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

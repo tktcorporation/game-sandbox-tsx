@@ -305,7 +305,7 @@ window.addEventListener("keydown", (e) => {
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
       preview();
-    } else if (tab === "attack" && (e.code === "ArrowUp" || e.code === "ArrowDown")) {
+    } else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
       const i = LAYOUTS.indexOf(layout);
       layout = chosen = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
       preview();

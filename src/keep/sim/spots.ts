@@ -10,8 +10,10 @@ import { LAYOUTS } from "./layouts";
  * added or one moved elsewhere.
  *
  * As with the AI's layouts, nobody may see a player at a way in for the first seconds: a kind that
- * would from a post is not placed there (`Spot.not`, from `SEES_IN`, which `scripts/keep-check.ts`
- * plays every post and kind against and keeps exact).
+ * would from a post is not placed there (`Spot.not`, from `SEES_IN`). Nor is a drone whose loop
+ * would pass through the fort's masonry (`ORBIT_HITS`: its flight takes no notice of walls).
+ * `scripts/keep-check.ts` plays every post and kind against both, at every phase a soldier's idle
+ * glance and loop may start at, and keeps them exact.
  */
 
 /** The kinds that would see a way in at once from each post: the snipers' sight reaches past the gate. */
@@ -20,7 +22,11 @@ export const SEES_IN: Record<string, Kind[]> = {
   "0:0:20": ["sniper"],
   "30:5:38.4": ["sniper"],
   "-60:0:2": ["sniper"],
+  "-40:5:38.4": ["sniper"],
 };
+
+/** The posts where a drone's loop would cross a solid box. */
+export const ORBIT_HITS: string[] = ["10:0:-36", "-24:0:-84", "0:0:-41", "24:0:-52", "12:0:-24", "-8:0:-78"];
 
 export interface Spot {
   id: string;
@@ -38,7 +44,7 @@ export const SPOTS: Spot[] = (() => {
     for (const p of l.soldiers) {
       if (out.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 1.5 && Math.abs(s.y - p.y) < 1)) continue;
       const id = `${p.x}:${p.y}:${p.z}`;
-      out.push({ id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, not: SEES_IN[id] ?? [] });
+      out.push({ id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, not: [...(SEES_IN[id] ?? []), ...(ORBIT_HITS.includes(id) ? (["drone"] as Kind[]) : [])] });
     }
   }
   return out;
