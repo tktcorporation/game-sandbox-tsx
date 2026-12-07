@@ -265,13 +265,11 @@ function readKeys() {
   input.mz = Math.max(-1, Math.min(1, (held.has("KeyW") ? 1 : 0) - (held.has("KeyS") ? 1 : 0) + touchMove.z));
   input.mx = Math.max(-1, Math.min(1, (held.has("KeyD") ? 1 : 0) - (held.has("KeyA") ? 1 : 0) + touchMove.x));
   input.jump = held.has("Space") || jumpTicks > 0;
-  if (jumpTicks > 0) jumpTicks--;
   // the touch stick pushed to its edge ahead runs, as the design says
   input.sprint = held.has("ShiftLeft") || held.has("ShiftRight") || (touchMove.z > 0.7 && Math.hypot(touchMove.x, touchMove.z) > 0.9);
   input.crouch = held.has("KeyC") || held.has("ControlLeft");
   if (touching) input.aim = aimToggle;
   input.reload = reloadPress;
-  reloadPress = false;
 }
 
 // --- The HUD ------------------------------------------------------------------------------------
@@ -381,6 +379,9 @@ let menuT = 0;
 function tick() {
   stepRaid(raid, input);
   events(raid.events);
+  // A press holds until a tick has taken it: frames come faster than ticks on a quick screen.
+  if (reloadPress) reloadPress = input.reload = false;
+  if (jumpTicks > 0) jumpTicks--;
 }
 
 function draw(dt: number) {
