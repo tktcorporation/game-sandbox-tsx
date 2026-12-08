@@ -4,8 +4,9 @@
  * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
  * hit), the core held and taken, the result and what it paid, the barracks (a level started, its
  * bar, the level standing once its time has passed), the defence (a soldier put on a post, the
- * player's own defence attacked as a test), the map (M), and a phone's menu and touch controls
- * as real touches. Run
+ * player's own defence attacked as a test), another player's defence found, attacked and its
+ * result read by its owner (/api/keep/ answered by the Worker's own handler on an in-memory
+ * SQLite), the map (M), and a phone's menu and touch controls as real touches. Run
  * against the build (`npm run build`):
  *
  *   node scripts/keep-shots.mjs
@@ -13,13 +14,34 @@
  * Writes to shots/keep/. Fails on a page error.
  */
 import { createServer } from "node:http";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, readdir } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import { tsImport } from "tsx/esm/api";
 import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
 
 const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+// The Worker's API, on an in-memory SQLite with migrations/ applied as the Worker applies them.
+const { handleApi } = await tsImport("../worker/api.ts", import.meta.url);
+const { SqliteD1 } = await tsImport("./sqlite-d1.ts", import.meta.url);
+const migrations = new URL("../migrations/", import.meta.url);
+const MIGRATIONS = await Promise.all((await readdir(migrations)).filter((f) => f.endsWith(".sql")).sort().map(async (name) => ({ name, sql: await readFile(new URL(name, migrations), "utf8") })));
+const apiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS };
+/** A request to the API as a player, from the script itself. */
+const api = async (who, method, path, body) => {
+  const res = await handleApi(new Request(`http://x/api/keep/${path}`, { method, headers: { authorization: `Bearer ${who}`, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), apiEnv);
+  return res.json();
+};
+
 const server = createServer(async (req, res) => {
+  if (req.url.startsWith("/api/")) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    const r = await handleApi(new Request(`http://x${req.url}`, { method: req.method, headers: req.headers, body }), apiEnv);
+    return res.writeHead(r?.status ?? 404, { "content-type": "application/json" }).end(r ? Buffer.from(await r.arrayBuffer()) : "");
+  }
   let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
   if (path.endsWith("/")) path += "index.html";
   let body;
@@ -62,6 +84,14 @@ const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
 }, [inp, ms]);
 const draw = () => pg.evaluate(() => window.keep.draw());
 
+// Two other players' defences kept before the page opens, to be found from its attack tab.
+const MINATO = "5a1e0c9d-2b7f-4c3a-9e11-0d6f8a7b4c21";
+const HARU = "7c3b9e2a-41d6-4f8e-a2b5-6e9d1c0f3a87";
+await api(MINATO, "PUT", "defence", { name: "ミナト", soldiers: [
+  { spot: "2:0:24", kind: "rifle", level: 3 }, { spot: "64:0:-30", kind: "heavy", level: 2 }, { spot: "8:0:-16", kind: "sniper", level: 2 },
+  { spot: "0:0:-61", kind: "heavy", level: 2 }, { spot: "-20:6.8:27", kind: "drone", level: 1 }, { spot: "0:0:-41", kind: "charger", level: 2 },
+] });
+await api(HARU, "PUT", "defence", { name: "ハル", soldiers: [{ spot: "0:0:20", kind: "rifle", level: 1 }, { spot: "10:0:-36", kind: "rifle", level: 1 }, { spot: "-8:0:-16", kind: "turret", level: 1 }] });
 await pg.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
 
 // The camp: the page opens in the core hall; each station within reach shows its prompt, and the
@@ -267,6 +297,64 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await pg.waitForTimeout(2000);
   const after = await pg.evaluate((n) => (window.keep.draw(), eval(n)()), `(${lv2})`);
   if (after <= before) errors.push(`camp: an upgrade finished in the hall left its soldier's level as it was (Lv2 tags ${before} → ${after})`);
+}
+
+// Another player's defence: found on the attack tab (the card at its head), 次の相手 finds the other,
+// the one found attacked and its core taken, the result's trophies, then the owner's defence tab in
+// a second window under their id, the attack in its record and a shield up.
+{
+  await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
+  await pg.waitForFunction(() => window.keep.versus().rival);
+  await pg.evaluate(() => window.keep.draw());
+  await shot("50-rival");
+  const first = await pg.evaluate(() => window.keep.versus().rival.id);
+  await pg.click("#rival .next");
+  await pg.waitForFunction((f) => window.keep.versus().rival && window.keep.versus().rival.id !== f, first);
+  const second = await pg.evaluate(() => window.keep.versus().rival.id);
+  if (second === first) errors.push("rival: 次の相手 found the same player");
+  if (await pg.evaluate(() => window.keep.versus().trophies) !== 0) errors.push("rival: a new player's trophies are not 0");
+  // Attack MINATO: found again if the second was HARU.
+  if (second !== MINATO) {
+    await pg.click("#rival .next");
+    await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO);
+  }
+  await pg.click("#rival .card");
+  await pg.evaluate(() => window.keep.draw());
+  await shot("51-rival-chosen");
+  const won = await pg.evaluate((m) => {
+    window.keep.raid("rival:" + m, 0);
+    const r = window.keep.state();
+    const n = r.soldiers.length;
+    for (const s of r.soldiers) {
+      s.hp = 0;
+      s.mode = "down";
+    }
+    window.keep.stand(2.2, 0, -70, Math.PI, 0);
+    window.keep.step({}, 12000);
+    window.keep.result();
+    window.keep.draw();
+    return { n, end: r.end };
+  }, MINATO);
+  if (won.n !== 6 || !won.end?.won) errors.push(`rival: the attack stood ${won.n} soldiers and ended ${JSON.stringify(won.end)}`);
+  await pg.waitForFunction(() => window.keep.versus().trophies === 30).catch(() => errors.push("rival: the attacker's trophies did not reach 30"));
+  if (await pg.evaluate(() => !document.getElementById("again").hidden)) errors.push("rival: もう一度 offered on another player's defence");
+  await shot("52-rival-result");
+
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript((id) => localStorage.setItem("keep.me", JSON.stringify({ id, name: "ミナト" })), MINATO);
+  const owner = await ctx.newPage();
+  owner.on("pageerror", (e) => errors.push(`owner pageerror: ${e.message}`));
+  owner.on("console", (m) => m.type() === "error" && !/fonts\.g|net::/.test(m.text()) && errors.push(`owner console: ${m.text()}`));
+  await owner.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+  await owner.evaluate(() => (window.keep.menu(), window.keep.tab("defence")));
+  await owner.waitForFunction(() => window.keep.versus().attacked.length > 0).catch(() => errors.push("rival: the owner read no attack on their defence"));
+  await owner.waitForTimeout(300);
+  await owner.evaluate(() => window.keep.draw());
+  await owner.screenshot({ path: `${out}/53-attacked.png` });
+  console.log("shot 53-attacked");
+  const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector(".log-head .chip.shield") }));
+  if (seen.trophies !== 0 || !seen.attacked[0]?.won || !seen.shield) errors.push(`rival: the owner read ${JSON.stringify(seen)}`);
+  await ctx.close();
 }
 
 // A phone in landscape: the menu fits, a tap on 攻める shows Ringfall's touch controls, the left

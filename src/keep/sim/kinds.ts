@@ -112,3 +112,13 @@ export const CHARGE = { wake: 11, reach: 1.7, windup: 0.32, dmg: 28, cooldown: 1
 /** A level's gain: health and damage grow a little each level. */
 export const levelHp = (level: number) => 1 + 0.12 * (level - 1);
 export const levelDmg = (level: number) => 1 + 0.08 * (level - 1);
+
+/**
+ * The player's own defence, after Clash of Clans' army camps: soldiers on the fort's posts (`SPOTS`)
+ * up to `slots` of the barracks' room, each kind taking its `KINDS[].slots`, standing at the level
+ * the barracks has raised it to. A new profile starts with the AI's light layout, its posts filled.
+ */
+export const BARRACKS = { slots: 16 };
+
+/** The highest level a kind is raised to (the barracks' `UPGRADE`). */
+export const LEVEL_MAX = 5;

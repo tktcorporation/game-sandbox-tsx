@@ -19,7 +19,8 @@
 import { islandDay } from "../src/ringfall/meta/days";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { handleApi, MAX_BODY, parseIslandPost, type ApiEnv, type Db, type DbStatement, type IslandNamespace } from "../worker/api";
+import { SqliteD1 } from "./sqlite-d1";
+import { handleApi, MAX_BODY, parseIslandPost, type ApiEnv, type IslandNamespace } from "../worker/api";
 import { islandOp, NODE_IDS, type IslandOp, type IslandState } from "../worker/island";
 import { NODES } from "../src/ringfall/sim/map";
 import { rivalHold } from "../src/ringfall/sim/holds";
@@ -31,54 +32,6 @@ import { defaultName, loadIdentity, parseIdentity } from "../src/ringfall/meta/i
 import { NEIGHBOUR_SLOTS, parseNeighbours } from "../src/ringfall/meta/neighbours";
 import { picksAreMutual, type PairPick } from "../worker/neighbour-pair";
 import { LEAGUE_PERIOD, parseBoard, periodOf } from "../src/ringfall/meta/leagues";
-
-/** D1's statement over node:sqlite: bind, then run / first / all. */
-class Statement implements DbStatement {
-  constructor(
-    private db: DatabaseSync,
-    private sql: string,
-    private values: unknown[] = [],
-  ) {}
-  bind(...values: unknown[]) {
-    return new Statement(this.db, this.sql, values);
-  }
-  private params() {
-    return this.values as (string | number | null)[];
-  }
-  async run() {
-    const r = this.db.prepare(this.sql).run(...this.params());
-    return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
-  }
-  async first<T = Record<string, unknown>>(): Promise<T | null> {
-    return (this.db.prepare(this.sql).get(...this.params()) as T | undefined) ?? null;
-  }
-  async all<T = Record<string, unknown>>() {
-    return { success: true, results: this.db.prepare(this.sql).all(...this.params()) as T[] };
-  }
-  /** The statement run synchronously, inside a batch's transaction. */
-  runNow() {
-    this.db.prepare(this.sql).run(...this.params());
-  }
-}
-
-/** D1's database over node:sqlite; `batch()` runs its statements in one transaction, as D1 does. */
-class SqliteD1 implements Db {
-  constructor(readonly db: DatabaseSync) {}
-  prepare(sql: string) {
-    return new Statement(this.db, sql);
-  }
-  async batch(statements: DbStatement[]) {
-    this.db.exec("BEGIN");
-    try {
-      for (const s of statements) (s as Statement).runNow();
-      this.db.exec("COMMIT");
-    } catch (e) {
-      this.db.exec("ROLLBACK");
-      throw e;
-    }
-    return statements.map(() => ({ success: true }));
-  }
-}
 
 const errors: string[] = [];
 const check = (ok: boolean, what: string) => {
