@@ -50,7 +50,8 @@ let raid: Raid = newRaid(layout, entry, seed);
 let camp: Raid = newCamp(newProfile().levels);
 const input: RaidInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false };
 const canvas = world.renderer.domElement;
-let touching = false;
+/** Whether the controls are touch: a coarse pointer from the start, then whichever pointer was last pressed in the camp. */
+let touching = matchMedia("(pointer: coarse)").matches;
 
 const fit = () => {
   world.resize(window.innerWidth, window.innerHeight);
@@ -68,7 +69,10 @@ function show(s: Screen) {
   $("result").hidden = s !== "result";
   $("touch").hidden = !(touching && (s === "raid" || s === "camp"));
   props.show(s === "camp");
-  if (s !== "camp") hideTags();
+  if (s !== "camp") {
+    hideTags();
+    $("use").hidden = $("lock").hidden = true;
+  }
   mapEl.hidden = true;
   if (s !== "raid" && s !== "camp") {
     held.clear();
@@ -265,6 +269,18 @@ $("resume").addEventListener("pointerup", (e) => {
   show("raid");
   if (e.pointerType === "mouse") canvas.requestPointerLock();
 });
+// In the camp the controls follow the pointer pressed: a phone's first touch brings the stick and 使う.
+addEventListener(
+  "pointerdown",
+  (e) => {
+    const t = e.pointerType === "touch" || e.pointerType === "pen";
+    if (screen === "camp" && t !== touching) {
+      touching = t;
+      show("camp");
+    }
+  },
+  true,
+);
 canvas.addEventListener("click", () => {
   if ((screen === "raid" || screen === "camp") && !touching && document.pointerLockElement !== canvas) canvas.requestPointerLock();
 });

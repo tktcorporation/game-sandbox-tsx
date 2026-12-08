@@ -96,6 +96,7 @@ await shot("01b-menu-heavy-west");
 
 // The places, with the middle layout's soldiers standing at their posts.
 await pg.evaluate(() => (window.keep.raid("middle", 0), window.keep.draw()));
+if (await pg.evaluate(() => !document.getElementById("use").hidden || !document.getElementById("lock").hidden)) errors.push("raid: the camp's prompt still shows");
 await shot("02-south-entry");
 await stand(0, 0, 34, 0);
 await shot("03-gate-inner-wall");
@@ -242,7 +243,9 @@ console.log(`walked ${moved.toFixed(1)} m in 3 s`);
   await ph.waitForTimeout(800);
   // The camp on a phone: walking with the stick, a 使う button in place of the fire button.
   // (no window.keep.camp() here: it stops the clock, which the raid's touches below need running)
-  await ph.evaluate(() => (window.keep.touch(true), window.keep.stand(-7.4, 0, -70, -Math.PI / 2, -0.5), window.keep.draw()));
+  // A phone opens with the touch controls already up: nothing but the stick reaches a station.
+  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: the camp opened with no touch controls");
+  await ph.evaluate(() => (window.keep.stand(-7.4, 0, -70, -Math.PI / 2, -0.5), window.keep.draw()));
   await ph.screenshot({ path: `${out}/14-phone-camp.png` });
   console.log("shot 14-phone-camp");
   if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
