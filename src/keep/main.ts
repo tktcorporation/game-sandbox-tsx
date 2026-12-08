@@ -176,8 +176,9 @@ async function findOpponent(skip?: string) {
   if (r === null) return versusOff();
   if (r === "none") versus.none = true;
   else versus.rival = r;
-  // Only while the menu still shows an opponent chosen: never into a raid started meanwhile.
-  if (was && screen === "menu" && chosen.id.startsWith(RIVAL)) {
+  // Only while an opponent is still chosen and no raid is under way (in the menu or back in the
+  // camp): never into a raid started meanwhile, and never leaving the old one chosen.
+  if (was && chosen.id.startsWith(RIVAL) && (screen === "menu" || screen === "camp")) {
     layout = chosen = versus.rival ? rivalLayout(versus.rival) : LAYOUTS[0];
     if (screen === "menu" && tab === "attack") preview();
   }
