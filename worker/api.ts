@@ -7,6 +7,7 @@ import { NODE_IDS, parseHolds, parseLayoutsBody, parseParcels, parseRetaken, par
 import type { ApiError } from "../src/ringfall/meta/island-errors";
 import { ensureSchema, type Migration } from "./schema";
 import { planMutualPicks, type PairCandidate, type PairPick } from "./neighbour-pair";
+import { handleKeep } from "./keep";
 
 /*
  * RINGFALL's API under /api/ (docs/ringfall/multiplayer.md, サーバー). A plain handler of a request
@@ -554,6 +555,7 @@ export async function handleApi(request: Request, env: ApiEnv, now = Date.now(),
     } catch {
       // Tried again on the next request.
     }
+  if (pathname.startsWith("/api/keep/")) return handleKeep(request, env, now);
   if (pathname === "/api/islands" || pathname.startsWith("/api/islands/")) return handleIslands(request, env, now, url, draw);
   if (pathname === "/api/neighbours") {
     if (request.method !== "GET") return notAllowed("GET");

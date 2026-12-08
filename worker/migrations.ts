@@ -3,6 +3,7 @@ import init from "../migrations/0001_init.sql?raw";
 import islands from "../migrations/0002_islands.sql?raw";
 import trophies from "../migrations/0003_trophies_contested.sql?raw";
 import leagues from "../migrations/0004_leagues.sql?raw";
+import keep from "../migrations/0005_keep.sql?raw";
 
 /**
  * Every migration in migrations/, in order, as the Worker applies them (worker/schema.ts). A new
@@ -13,4 +14,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: "0002_islands.sql", sql: islands },
   { name: "0003_trophies_contested.sql", sql: trophies },
   { name: "0004_leagues.sql", sql: leagues },
+  { name: "0005_keep.sql", sql: keep },
 ];

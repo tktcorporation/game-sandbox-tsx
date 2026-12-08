@@ -1,4 +1,4 @@
-import { CHARGE, KINDS, levelDmg, levelHp, type Kind } from "../sim/kinds";
+import { BARRACKS, CHARGE, LEVEL_MAX, KINDS, levelDmg, levelHp, type Kind } from "../sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../sim/layouts";
 import { alive, type Raid } from "../sim/raid";
 import { SPOTS, spotById } from "../sim/spots";
@@ -19,7 +19,7 @@ export const KIND_ORDER: Kind[] = ["rifle", "heavy", "charger", "drone", "sniper
  * `max`. The minutes follow Ringfall's workshop (5 min, 30 min, 2 h, 6 h).
  */
 export const UPGRADE = {
-  max: 5,
+  max: LEVEL_MAX,
   cost: [0, 0, 250, 700, 1800, 4500],
   minutes: [0, 0, 5, 30, 120, 360],
 };
@@ -38,12 +38,7 @@ export interface Upgrade {
   done: number;
 }
 
-/**
- * The player's own defence, after Clash of Clans' army camps: soldiers on the fort's posts (`SPOTS`)
- * up to `slots` of the barracks' room, each kind taking its `KINDS[].slots`, standing at the level
- * the barracks has raised it to. A new profile starts with the AI's light layout, its posts filled.
- */
-export const BARRACKS = { slots: 16 };
+export { BARRACKS };
 
 export interface Profile {
   v: 2;

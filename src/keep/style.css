@@ -670,6 +670,157 @@ body:has(#touch:not([hidden])) #core .bar {
   background: rgb(from var(--night) r g b / 0.9);
   font-size: 13px;
 }
+#ai,
+#rival {
+  display: flex;
+  gap: 8px;
+}
+#ai {
+  flex-direction: column;
+}
+#rival[hidden] {
+  display: none;
+}
+#rival .card {
+  flex: 1;
+  border-left: 5px solid var(--rival);
+}
+#rival .card[aria-checked="true"] {
+  border-color: var(--hot);
+  border-left-color: var(--rival);
+}
+.rival-card .head {
+  gap: 8px;
+  align-items: center;
+}
+.rival-card .head > b {
+  color: var(--rivalLight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rival-card .head .stars {
+  margin-left: auto;
+}
+.rival-card[aria-disabled="true"] {
+  cursor: default;
+  min-height: 62px;
+  justify-content: center;
+}
+.dots {
+  display: flex;
+  gap: 5px;
+}
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mist);
+  animation: dots 1s infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes dots {
+  50% {
+    opacity: 0.25;
+  }
+}
+#rival .next {
+  width: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(from var(--rival) r g b / 0.85);
+  cursor: pointer;
+}
+#rival .next:disabled {
+  background: var(--slateDim);
+  cursor: default;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+}
+.chip.cups {
+  font-size: 16px;
+  padding: 4px 10px 4px 6px;
+}
+.card .chip.cups,
+.attacked .chip.cups {
+  font-size: 13px;
+  padding: 3px 8px 3px 5px;
+}
+.fact.cups > b {
+  color: var(--hot);
+}
+.fact.cups.down > b {
+  color: var(--alert);
+}
+#go:disabled {
+  background: var(--slateDim);
+  color: var(--mist);
+  cursor: default;
+}
+.attacked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.log-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--mist);
+}
+.log-head .chip {
+  margin-left: auto;
+}
+.attacked ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.attacked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  border-left: 4px solid var(--ownBright);
+  font-size: 14px;
+}
+.attacked li.taken {
+  border-left-color: var(--alert);
+}
+.attacked li .core-mark {
+  width: 12px;
+  height: 12px;
+}
+.attacked li b {
+  flex: 1;
+  color: var(--rivalLight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attacked li time {
+  color: var(--mist);
+  font-size: 12px;
+  min-width: 52px;
+  text-align: right;
+}
 #entries {
   display: flex;
   gap: 8px;

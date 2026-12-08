@@ -144,7 +144,7 @@ Clash of Clans の陣地の編集と軍キャンプに寄せた。メニュー�
 |---|---|---|---|
 | ![守り](img/defence/30-defence.png) | ![置いた後](img/defence/31-defence-placed.png) | ![試す](img/defence/32-defence-test.png) | ![スマホ](img/defence/12c-phone-defence.png) |
 
-まだ: 兵舎の枠は増えない（CoC は町の段で増える）。ほかのプレイヤーの守りを攻めるのは後。
+まだ: 兵舎の枠は増えない（CoC は町の段で増える）。ほかのプレイヤーの守りを攻めるのは 5 段目。
 
 ## 自陣（核＝キャンプ、4 段目）
 
@@ -167,6 +167,29 @@ Clash of Clans の陣地の編集と軍キャンプに寄せた。メニュー�
 
 まだ: 拡張後に、どの核を自陣にするかを選ぶ。広間の飾り（兵が歩く、取った資材が積まれる）は後。
 
+## 他の人の守りを攻める（5 段目）
+
+自分の守りをサーバーに置き、ほかのプレイヤーがそれを攻める。攻めるときに相手がいる必要はない（非同期）。Clash of Clans のマルチプレイ戦に倣った。
+
+- 守りは置いたときの写しがサーバーに残る。持ち場か兵種のレベルが変わるたびに送り直す（`PUT /api/keep/defence`）。攻める側は見つけた時点の写しを攻めるので、守る側がその後に置き直しても、始まった攻めには届かない。
+- 相手はトロフィーが近い 10 人から無作為に一人（`POST /api/keep/match`）。攻めタブの頭に緑のカードで出て、隣の » で次の相手。自分、盾のある人、1 時間以内に自分が攻めた人、30 日触っていない人、守りが空の人は出ない。
+- 結果を送れるのは、サーバーがその人に 30 分以内に見つけた相手だけ（`POST /api/keep/attacks`）。一度送ると使い切り。核を取ると攻めた側 +30、守った側 −20（0 より下がらない）。取れないと −10 と +10。資材は AI の守りと同じく倒した数と星で入る。同じ相手を「もう一度」は出さない。
+- 核を取られた守りには 1 時間の盾が付き、その間は誰にも見つからない（CoC の盾を短くしたもの）。
+- 守りタブの下に「攻められた記録」: 誰が・核を取ったか（赤）守りきったか（青）・倒した数・トロフィー・いつ。盾が残っていれば残り時間。
+- 誰かは端末ごとの秘密の id（`localStorage` の `keep.me`）。サーバーはそのハッシュ（公開 id）だけを持ち、相手として見せるのも公開 id。名前は id から作る「守り手NNNN」。
+- サーバーは Ringfall と同じ Worker と D1（`worker/keep.ts`、`migrations/0005_keep.sql` は Worker が自分で当てる）。新しいインフラは要らない。サーバーが無い・DB が無いときは 202 `no-database` が返り、画面からは相手のカードとトロフィーが消えて AI の守りだけで遊べる。
+- 確かめる: `npm run check:keep` の `scripts/keep-versus.ts`（本物の handler を node:sqlite で動かす）。撮る: `node scripts/keep-shots.mjs` の 50〜53（同じ handler を撮影用のサーバーに載せ、二つ目の窓で守った側を開く）。
+
+| 相手のカード | 選んだところ | 結果 | 守った側の記録 |
+|---|---|---|---|
+| ![相手](img/versus/50-rival.png) | ![選んだ](img/versus/51-rival-chosen.png) | ![結果](img/versus/52-rival-result.png) | ![記録](img/versus/53-attacked.png) |
+
+前例:
+- [Clash of Clans: Town Hall 11 update, how shields work](https://toucharcade.com/2015/11/24/clash-of-clans-town-hall-11-update-specifics-on-how-shields-work/)（攻められた後の盾、ログイン中は攻められない）
+- [The nuances of matchmaking in Kingdom Clash](https://azurgames.com/blog/the-nuances-of-matchmaking-in-kingdom-clash-finding-balance-and-fighting-exploits)（トロフィーの近さで相手を選ぶ、仕返しの悪用）
+
+KISS で外したもの: 攻められている最中の守りを止める鍵（同時に二人が同じ守りを攻めても、二つとも記録する）、オンライン中は攻められないこと、名前の変更、リプレイ、仕返し。どれも遊ばれ方を見てから足す。
+
 ## スマホ
 
 Ringfall のタッチ操作（`src/ringfall/touch.ts`）をそのまま使う。左半分が移動のスティック（端まで倒して前なら走る）、右半分が視点、右下に撃つ・跳ぶ・しゃがむ・覗く・装填、右上に地図と止める。メニューの「攻める」をタップすると出る。広間では撃つ・覗く・装填・地図・止めるが隠れ、撃つの場所に「使う」が出る。
@@ -177,3 +200,4 @@ Ringfall のタッチ操作（`src/ringfall/touch.ts`）をそのまま使う。
 2. 兵士の種類と配置、攻めて核を取る
 3. 兵士のレベルと育てる時間、資源（3a 兵舎と資材、3b 自分の配置を兵舎の枠で置いて試す）
 4. 核の広間をキャンプにする（広間を歩き、台と門から今のタブへ）
+5. 他の人の守りを攻める（守りの写しをサーバーに置き、トロフィーの近い相手を見つけて攻める）

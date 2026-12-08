@@ -16,6 +16,9 @@ import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay
 import { SPOTS } from "./sim/spots";
 import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
+import { findRival, readMe, reportAttack, sendDefence } from "./net";
+import { postDefence, RIVAL, rivalLayout, trophyMove, type Attacked, type Rival } from "./meta/versus";
+import { attackedHtml, cupIcon, rivalHtml, signed } from "./view/versus";
 import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
 import { CampProps } from "./view/camp";
 
@@ -109,6 +112,7 @@ function look() {
   const p = finishUpgrade(profile, now());
   if (p !== profile) keepProfile(p);
   $("res").innerHTML = `${resIcon()}<b>${profile.res}</b>`;
+  syncDefence();
   if (tab === "troops") renderTroops($("troops"), profile, now(), (k) => {
     keepProfile(startUpgrade(profile, k, now()));
     look();
@@ -126,7 +130,92 @@ function look() {
       layout = ownLayout(profile);
       go(pointer);
     },
+  }, versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "");
+}
+
+// --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
+
+/** What the server told of other players. `on` goes false once it is not there (no server, no
+ * database, offline), and the screens show none of it: the AI's layouts play as ever. */
+const versus = { on: true, rival: null as Rival | null, finding: false, none: false, trophies: null as number | null, attacked: [] as Attacked[], shield: 0 };
+let sentDefence = "";
+let sending: Promise<unknown> = Promise.resolve();
+function versusOff() {
+  versus.on = false;
+  versus.rival = null;
+  versus.finding = false;
+  drawVersus();
+}
+/** The defence sent whenever it changed (a post, a level), so others attack what was last placed. */
+function syncDefence(): Promise<unknown> {
+  if (!versus.on) return sending;
+  const posted = postDefence(profile.defence, profile.levels);
+  const sig = JSON.stringify(posted);
+  if (sig === sentDefence) return sending;
+  sentDefence = sig;
+  sending = sendDefence(posted).then((t) => {
+    if (t === null) return versusOff();
+    versus.trophies = t;
+    drawVersus();
   });
+  return sending;
+}
+/** An opponent other than `skip`, the defence sent first so that the server knows the player; the
+ * one found chosen when the last one was. */
+async function findOpponent(skip?: string) {
+  if (!versus.on || versus.finding) return;
+  const was = chosen.id.startsWith(RIVAL);
+  versus.finding = true;
+  versus.none = false;
+  versus.rival = null;
+  drawVersus();
+  await syncDefence();
+  const r = versus.on ? await findRival(skip) : null;
+  versus.finding = false;
+  if (r === null) return versusOff();
+  if (r === "none") versus.none = true;
+  else versus.rival = r;
+  if (was) {
+    layout = chosen = versus.rival ? rivalLayout(versus.rival) : LAYOUTS[0];
+    if (screen === "menu" && tab === "attack") preview();
+  }
+  drawVersus();
+}
+/** The attack tab opened: an opponent found unless one is waiting. */
+function wantOpponent() {
+  if (tab === "attack" && !versus.rival && !versus.finding) findOpponent();
+}
+/** The defence tab opened: the attacks on the player's defence read afresh. */
+async function readAttacked() {
+  await syncDefence();
+  const m = versus.on ? await readMe() : null;
+  if (!m) return;
+  versus.trophies = m.trophies;
+  versus.attacked = m.attacked;
+  versus.shield = m.shield;
+  drawVersus();
+  look();
+}
+function drawVersus() {
+  const cups = $("cups");
+  cups.hidden = !versus.on || versus.trophies === null;
+  cups.innerHTML = `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`;
+  const host = $("rival");
+  host.hidden = !versus.on;
+  ($("go") as HTMLButtonElement).disabled = versus.finding && chosen.id.startsWith(RIVAL);
+  if (!versus.on) return;
+  const html = rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival } : versus.none ? { state: "none" } : { state: "wait" });
+  if (host.dataset.html !== html) {
+    host.dataset.html = html;
+    host.innerHTML = html;
+    host.querySelector(".rival-card[role=radio]")?.addEventListener("click", () => {
+      if (!versus.rival) return;
+      layout = chosen = rivalLayout(versus.rival);
+      preview();
+    });
+    host.querySelector(".next")!.addEventListener("click", () => findOpponent(versus.rival?.id));
+  }
+  if (screen === "menu") drawMenu();
 }
 
 /** The post chosen on the defence tab: at first the first one empty. */
@@ -150,6 +239,8 @@ function showTab(t: Tab) {
     preview();
   }
   look();
+  wantOpponent();
+  if (t === "defence") readAttacked();
 }
 for (const u of TABS) $(`tab-${u}`).addEventListener("click", () => showTab(u));
 
@@ -161,7 +252,7 @@ const count = (l: Layout) => {
 };
 
 function buildMenu() {
-  const host = $("layouts");
+  const host = $("ai");
   host.innerHTML = "";
   for (const l of LAYOUTS) {
     const b = document.createElement("button");
@@ -196,7 +287,7 @@ function buildMenu() {
 
 let planFrame: PlanFrame | null = null;
 function drawMenu() {
-  for (const b of Array.from($("layouts").children) as HTMLElement[]) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
+  for (const b of Array.from($("layouts").querySelectorAll<HTMLElement>(".card[data-id]"))) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
   Array.from($("entries").children).forEach((b, i) => b.setAttribute("aria-checked", String(i === entry)));
   const box = $("menu").querySelector<HTMLElement>(".plan")!;
   const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
@@ -294,6 +385,7 @@ function toMenu() {
   show("menu");
   preview();
   look();
+  wantOpponent();
 }
 
 /** A level that stood since the row was set (while a panel was open, or while walking the camp): the row stands
@@ -349,15 +441,27 @@ function use() {
 
 let endT = 0;
 /** The raid already paid for, so a second look at its result does not pay twice. */
-let paid: { raid: Raid; pay: Pay } | null = null;
+let paid: { raid: Raid; pay: Pay; cups: number } | null = null;
 function finish() {
   const end = raid.end ?? { won: false, time: raid.time, downs: 0 };
+  const total = raid.soldiers.length;
+  const rival = layout.id.startsWith(RIVAL);
   if (paid?.raid !== raid) {
-    paid = { raid, pay: raidPay(raid, layout) };
+    paid = { raid, pay: raidPay(raid, layout), cups: rival ? trophyMove(end.won).attacker : 0 };
     keepProfile(settle(finishUpgrade(profile, now()), paid.pay));
+    if (rival) {
+      // Another player's defence is attacked once: its result goes to the server, and the next go finds another.
+      reportAttack(layout.id.slice(RIVAL.length), end.won, end.downs, total).then((t) => {
+        if (t === null) return;
+        versus.trophies = t;
+        drawVersus();
+      });
+      versus.rival = null;
+      if (chosen === layout) chosen = LAYOUTS[0];
+    }
   }
   const pay = paid.pay;
-  const total = raid.soldiers.length;
+  $("again").hidden = rival;
   $("result-head").textContent = end.won ? "核 · 制圧" : "倒れた";
   $("result").classList.toggle("won", end.won);
   const m = Math.floor(end.time / 60), s = Math.floor(end.time % 60);
@@ -366,7 +470,8 @@ function finish() {
     `<span class="fact"><span>かかった</span><b>${m}:${String(s).padStart(2, "0")}</b></span>` +
     `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
     `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
-    (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`);
+    (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`) +
+    (rival ? `<span class="fact pay cups${paid.cups < 0 ? " down" : ""}">${cupIcon(18)}<b>${signed(paid.cups)}</b></span>` : "");
   show("result");
 }
 
@@ -403,7 +508,7 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (screen === "result" && e.code === "Enter") go("mouse");
+  if (screen === "result" && e.code === "Enter" && !$("again").hidden) go("mouse");
   if (screen !== "raid") return;
   if (e.code === "KeyM") toggleMap();
   if (e.code === "KeyR") reloadPress = true;
@@ -882,13 +987,15 @@ declare global {
       camp(back?: boolean): void;
       use(): void;
       near(): Station | null;
+      versus(): { on: boolean; rival: Rival | null; trophies: number | null; attacked: Attacked[] };
+      find(skip?: string): Promise<void>;
     };
   }
 }
 window.keep = {
   raid(id, e, s = 1) {
     manual = true;
-    layout = id === OWN ? ownLayout(profile) : LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
+    layout = id === OWN ? ownLayout(profile) : id.startsWith(RIVAL) && versus.rival ? rivalLayout(versus.rival) : LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
     entry = e;
     seed = s;
     raid = newRaid(layout, entry, seed);
@@ -961,4 +1068,6 @@ window.keep = {
   },
   use,
   near: () => stationNear(camp)?.id ?? null,
+  versus: () => ({ on: versus.on, rival: versus.rival, trophies: versus.trophies, attacked: versus.attacked }),
+  find: (skip) => findOpponent(skip),
 };
