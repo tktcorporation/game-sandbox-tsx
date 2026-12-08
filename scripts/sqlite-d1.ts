@@ -26,9 +26,10 @@ export class Statement implements DbStatement {
   async all<T = Record<string, unknown>>() {
     return { success: true, results: this.db.prepare(this.sql).all(...this.params()) as T[] };
   }
-  /** The statement run synchronously, inside a batch's transaction. */
+  /** The statement run synchronously, inside a batch's transaction; its result as D1's batch gives it. */
   runNow() {
-    this.db.prepare(this.sql).run(...this.params());
+    const r = this.db.prepare(this.sql).run(...this.params());
+    return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
   }
 }
 
@@ -40,13 +41,14 @@ export class SqliteD1 implements Db {
   }
   async batch(statements: DbStatement[]) {
     this.db.exec("BEGIN");
+    let results;
     try {
-      for (const s of statements) (s as Statement).runNow();
+      results = statements.map((s) => (s as Statement).runNow());
       this.db.exec("COMMIT");
     } catch (e) {
       this.db.exec("ROLLBACK");
       throw e;
     }
-    return statements.map(() => ({ success: true }));
+    return results;
   }
 }

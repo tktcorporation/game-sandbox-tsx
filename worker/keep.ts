@@ -3,8 +3,9 @@ import type { Db } from "./api";
 
 /*
  * KEEP's API under /api/keep/ (docs/keep/design.md, 他の人の守りを攻める), on the same D1 as
- * RINGFALL's (migrations/0005_keep.sql). The player is named by their secret id in the
- * Authorization header, as RINGFALL's neighbours are.
+ * RINGFALL's (migrations/0005_keep.sql). The player sends their secret id in the Authorization
+ * header; the tables hold only its public id (`publicId()`, a hash the secret cannot be read back
+ * from), which is what other players are shown as an opponent's id.
  *
  * - `PUT /api/keep/defence` { name, soldiers }: the defence as now placed, kept as the snapshot an attack plays.
  * - `GET /api/keep/me`: the player's trophies, shield and the attacks on their defence, newest first.
@@ -49,6 +50,12 @@ interface PlayerRow {
   shield_until: number;
 }
 
+/** A secret id's public id: the first 16 bytes of its SHA-256, written as a UUID. */
+export async function publicId(secret: string): Promise<string> {
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
 const one = async <T>(db: Db, sql: string, ...v: unknown[]) => (await db.prepare(sql).bind(...v).all<T>()).results[0] ?? null;
 
 /** The routes under /api/keep/; `pick(n)` draws an index below n (Math.random by default, fixed in checks). */
@@ -58,10 +65,11 @@ export async function handleKeep(request: Request, env: KeepEnv, now: number, pi
   const method = routes[path];
   if (!method) return fail(404, "not-found");
   if (request.method !== method) return new Response(JSON.stringify({ ok: false, error: "method-not-allowed" }), { status: 405, headers: { allow: method, "content-type": "application/json" } });
-  const player = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
-  if (!UUID.test(player)) return fail(401, "unauthorized");
+  const secret = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
+  if (!UUID.test(secret)) return fail(401, "unauthorized");
   const db = env.DB;
   if (!db) return json(202, { ok: false, error: "no-database" });
+  const player = await publicId(secret);
   const b = method === "GET" ? { raw: {} } : await body(request);
   if (b instanceof Response) return b;
   if (!isObj(b.raw)) return fail(400, "bad-request");
@@ -123,22 +131,28 @@ async function match(db: Db, player: string, raw: Record<string, unknown>, now: 
   return json(200, { ok: true, rival });
 }
 
+/** Whether a batch's statement changed a row (D1's result: `meta.changes`). */
+const changed = (r: unknown) => isObj(r) && isObj(r.meta) && Number(r.meta.changes) > 0;
+
 const count = (v: unknown, hi: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= hi;
 
 async function attacks(db: Db, player: string, raw: Record<string, unknown>, now: number) {
   const { defender, won, downs, total } = raw;
   if (typeof defender !== "string" || !UUID.test(defender) || typeof won !== "boolean" || !count(total, 64) || !count(downs, total as number)) return fail(400, "bad-request");
-  const found = await one<{ at: number }>(db, "SELECT at FROM keep_matches WHERE attacker = ?1 AND defender = ?2", player, defender);
-  if (!found || found.at < now - VERSUS.matchMs) return fail(409, "no-match");
   const move = trophyMove(won);
-  await db.batch([
-    db.prepare("DELETE FROM keep_matches WHERE attacker = ?1 AND defender = ?2").bind(player, defender),
-    db.prepare("UPDATE keep_players SET trophies = MAX(0, trophies + ?2) WHERE id = ?1").bind(player, move.attacker),
-    db.prepare("UPDATE keep_players SET trophies = MAX(0, trophies + ?2), shield_until = CASE WHEN ?3 THEN ?4 ELSE shield_until END WHERE id = ?1").bind(defender, move.defender, won ? 1 : 0, now + VERSUS.shieldMs),
+  // One transaction: every change waits on the match still standing, and the match is taken last, so
+  // of two reports of one match the second finds it gone and changes nothing.
+  const fresh = "EXISTS (SELECT 1 FROM keep_matches WHERE attacker = ?1 AND defender = ?2 AND at >= ?3)";
+  const cut = now - VERSUS.matchMs;
+  const done = await db.batch([
+    db.prepare(`UPDATE keep_players SET trophies = MAX(0, trophies + ?4) WHERE id = ?1 AND ${fresh}`).bind(player, defender, cut, move.attacker),
+    db.prepare(`UPDATE keep_players SET trophies = MAX(0, trophies + ?4), shield_until = CASE WHEN ?5 THEN ?6 ELSE shield_until END WHERE id = ?2 AND ${fresh}`).bind(player, defender, cut, move.defender, won ? 1 : 0, now + VERSUS.shieldMs),
     db
-      .prepare("INSERT INTO keep_attacks (attacker, defender, won, downs, total, attacker_delta, defender_delta, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-      .bind(player, defender, won ? 1 : 0, downs, total, move.attacker, move.defender, now),
+      .prepare(`INSERT INTO keep_attacks (attacker, defender, won, downs, total, attacker_delta, defender_delta, at) SELECT ?1, ?2, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${fresh}`)
+      .bind(player, defender, cut, won ? 1 : 0, downs, total, move.attacker, move.defender, now),
+    db.prepare("DELETE FROM keep_matches WHERE attacker = ?1 AND defender = ?2 AND at >= ?3").bind(player, defender, cut),
   ]);
+  if (!changed(done[3])) return fail(409, "no-match");
   const row = await one<{ trophies: number }>(db, "SELECT trophies FROM keep_players WHERE id = ?1", player);
   return json(200, { ok: true, trophies: row?.trophies ?? 0, delta: move.attacker });
 }

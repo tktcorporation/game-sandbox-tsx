@@ -3,7 +3,7 @@
 
 -- Each player's defence as last placed (a snapshot an attack plays), their trophies and shield.
 CREATE TABLE IF NOT EXISTS keep_players (
-  id TEXT PRIMARY KEY,            -- the browser's secret id (a UUID)
+  id TEXT PRIMARY KEY,            -- the player's public id (a hash of their secret id, worker/keep.ts publicId())
   name TEXT NOT NULL,
   trophies INTEGER NOT NULL DEFAULT 0,
   defence TEXT NOT NULL,          -- JSON: [{ spot, kind, level }] (src/keep/meta/versus.ts)

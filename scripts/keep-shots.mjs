@@ -25,6 +25,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 // The Worker's API, on an in-memory SQLite with migrations/ applied as the Worker applies them.
 const { handleApi } = await tsImport("../worker/api.ts", import.meta.url);
 const { SqliteD1 } = await tsImport("./sqlite-d1.ts", import.meta.url);
+const { publicId } = await tsImport("../worker/keep.ts", import.meta.url);
 const migrations = new URL("../migrations/", import.meta.url);
 const MIGRATIONS = await Promise.all((await readdir(migrations)).filter((f) => f.endsWith(".sql")).sort().map(async (name) => ({ name, sql: await readFile(new URL(name, migrations), "utf8") })));
 const apiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS };
@@ -86,6 +87,8 @@ const draw = () => pg.evaluate(() => window.keep.draw());
 
 // Two other players' defences kept before the page opens, to be found from its attack tab.
 const MINATO = "5a1e0c9d-2b7f-4c3a-9e11-0d6f8a7b4c21";
+// MINATO as other players are shown them (the secret above is MINATO's own browser's).
+const MINATO_ID = await publicId(MINATO);
 const HARU = "7c3b9e2a-41d6-4f8e-a2b5-6e9d1c0f3a87";
 await api(MINATO, "PUT", "defence", { name: "ミナト", soldiers: [
   { spot: "2:0:24", kind: "rifle", level: 3 }, { spot: "64:0:-30", kind: "heavy", level: 2 }, { spot: "8:0:-16", kind: "sniper", level: 2 },
@@ -314,9 +317,9 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   if (second === first) errors.push("rival: 次の相手 found the same player");
   if (await pg.evaluate(() => window.keep.versus().trophies) !== 0) errors.push("rival: a new player's trophies are not 0");
   // Attack MINATO: found again if the second was HARU.
-  if (second !== MINATO) {
+  if (second !== MINATO_ID) {
     await pg.click("#rival .next");
-    await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO);
+    await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO_ID);
   }
   await pg.click("#rival .card");
   await pg.evaluate(() => window.keep.draw());
@@ -334,7 +337,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
     window.keep.result();
     window.keep.draw();
     return { n, end: r.end };
-  }, MINATO);
+  }, MINATO_ID);
   if (won.n !== 6 || !won.end?.won) errors.push(`rival: the attack stood ${won.n} soldiers and ended ${JSON.stringify(won.end)}`);
   await pg.waitForFunction(() => window.keep.versus().trophies === 30).catch(() => errors.push("rival: the attacker's trophies did not reach 30"));
   if (await pg.evaluate(() => !document.getElementById("again").hidden)) errors.push("rival: もう一度 offered on another player's defence");
