@@ -43,7 +43,9 @@ let now = 1_800_000_000_000;
 async function call(who: string, method: string, path: string, body?: unknown, e: ApiEnv = env) {
   const init: RequestInit = { method, headers: { authorization: `Bearer ${who}`, "content-type": "application/json" } };
   if (body !== undefined) init.body = JSON.stringify(body);
-  const res = await handleApi(new Request(`https://keep.test/api/keep/${path}`, init), e, now);
+  const req = new Request(`https://keep.test/api/keep/${path}`, init);
+  // The opponent is drawn at random among the nearest: the checks draw the nearest, so they read the same every run.
+  const res = path === "match" && e.DB ? await handleKeep(req, e, now, () => 0) : await handleApi(req, e, now);
   return { status: res?.status ?? 0, body: (await res?.json()) as Record<string, unknown> };
 }
 
@@ -130,18 +132,17 @@ const c = await call(C, "GET", "me");
 check(c.body.trophies === 500 + VERSUS.held && c.body.shield === 0, `report: the defender who held has ${JSON.stringify(c.body)}`);
 // An hour on, the shield is gone and B is found again.
 now += VERSUS.shieldMs + 1;
-const seenB = new Set<string>();
-for (let i = 0; i < 8; i++) seenB.add(((await call(D, "POST", "match", { skip: C })).body.rival as Rival)?.id);
-check(seenB.has(B), `shield: an hour on B is still not found (${[...seenB]})`);
+const again = (await call(D, "POST", "match", { skip: C })).body.rival as Rival;
+check(again?.id === B, `shield: an hour on, D (0 trophies) found ${again?.id}, not B (0 trophies)`);
 // A report past matchMs is refused.
 await call(D, "POST", "match", { skip: C });
 now += VERSUS.matchMs + 1;
 check((await call(D, "POST", "attacks", { defender: B, won: true, downs: 1, total: 2 })).status === 409, "report: one past the match's time was taken");
 
-// The pick is drawn among the nearest: a fixed draw picks by its index.
+// A draw past the nearest is held to those found.
 {
-  const r = await handleKeep(new Request("https://keep.test/api/keep/match", { method: "POST", headers: { authorization: `Bearer ${D}` }, body: "{}" }), env, now, () => 0);
-  check(r.status === 200, "pick: a fixed draw failed");
+  const r = await handleKeep(new Request("https://keep.test/api/keep/match", { method: "POST", headers: { authorization: `Bearer ${D}` }, body: "{}" }), env, now, () => 99);
+  check(r.status === 200 && !!((await r.json()) as { rival?: Rival }).rival, "pick: a draw past the list found no one");
 }
 
 console.log(`keep versus: ${errors.length ? errors.length + " wrong" : "すべて規則どおり"}`);
