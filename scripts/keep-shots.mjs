@@ -247,6 +247,28 @@ const leftOver = await pg.evaluate(() => {
 });
 if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp: the raid's HUD came back to the hall ${JSON.stringify(leftOver)}`);
 
+// An upgrade that finishes while the player walks the hall stands its soldier at the new level there,
+// with no panel opened and shut: a heavy's Lv2 started, due a moment later, then the hall drawn after it.
+{
+  await pg.evaluate(() => {
+    window.keep.profile({ ...window.keep.profile(), res: 99999 });
+    window.keep.menu();
+    window.keep.tab("troops");
+  });
+  await pg.click('.troop[data-kind="heavy"] button');
+  const lv2 = () => [...document.querySelectorAll("#marks .stag.lv b")].filter((b) => b.textContent === "Lv2").length;
+  const before = await pg.evaluate((n) => {
+    const p = window.keep.profile();
+    window.keep.profile({ ...p, up: { ...p.up, done: p.up.from + 1500 } });
+    window.keep.camp(true);
+    window.keep.draw();
+    return eval(n)();
+  }, `(${lv2})`);
+  await pg.waitForTimeout(2000);
+  const after = await pg.evaluate((n) => (window.keep.draw(), eval(n)()), `(${lv2})`);
+  if (after <= before) errors.push(`camp: an upgrade finished in the hall left its soldier's level as it was (Lv2 tags ${before} → ${after})`);
+}
+
 // A phone in landscape: the menu fits, a tap on 攻める shows Ringfall's touch controls, the left
 // thumb walks, the right one turns and the fire button shoots, as real touches.
 {

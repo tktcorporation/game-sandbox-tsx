@@ -294,6 +294,16 @@ function toMenu() {
   look();
 }
 
+/** A level that stood since the row was set (while a panel was open, or while walking the camp): the row stands
+ * again at it, the player where they were. Whether it did. */
+function campRow(): boolean {
+  if (!camp.soldiers.some((s) => s.level !== (profile.levels[s.kind] ?? 1))) return false;
+  const was = camp.player;
+  camp = newCamp(profile.levels);
+  camp.player = was;
+  return true;
+}
+
 /**
  * Into the camp: as it was left, or afresh (the barracks' row at the levels as they stand now),
  * standing at the gate when back from a raid.
@@ -303,12 +313,7 @@ function toCamp(fresh = false, back = false) {
     camp = newCamp(profile.levels, back);
     for (const el of levelTags.values()) el.remove();
     levelTags.clear();
-  } else if (camp.soldiers.some((s) => s.level !== (profile.levels[s.kind] ?? 1))) {
-    // A level stood while a panel was open: the row stands again at it, the player where they were.
-    const was = camp.player;
-    camp = newCamp(profile.levels);
-    camp.player = was;
-  }
+  } else campRow();
   // What the raid left on the HUD (the low-health edge, a hit's arc, numbers and bars over robots) goes.
   clearMarks();
   hitT = hurtT = 0;
@@ -805,6 +810,10 @@ function draw(dt: number) {
     const cx = Math.sin(a) * 130, cz = -30 + Math.cos(a) * 130;
     world.look(cx, 95, cz, Math.atan2(-cx, -(-30 - cz)), -0.55);
   } else if (screen === "camp") {
+    // An upgrade finishing while the player walks the camp stands its soldier at the new level there and then.
+    const p = finishUpgrade(profile, now());
+    if (p !== profile) keepProfile(p);
+    if (campRow()) soldiers.set(camp);
     world.follow(camp, dt, true);
     sound.frame(camp, world.camera, dt);
     drawCamp(dt);
