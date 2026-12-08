@@ -20,6 +20,8 @@
       <div id="ammo" aria-label="弾"><b>30</b><span>/ 30</span><div class="bar"><i></i></div></div>
       <div id="hurt" aria-hidden="true"></div>
       <div id="marks" aria-hidden="true"></div>
+      <button id="use" type="button" hidden></button>
+      <div id="lock" hidden><i class="mouse" aria-hidden="true"></i><b>クリック</b></div>
     </div>
     <canvas id="map" hidden aria-label="地図"></canvas>
 
@@ -28,7 +30,7 @@
         <canvas id="plan" aria-label="守りの配置"></canvas>
       </div>
       <div class="side">
-        <div class="top"><h1>KEEP</h1><span id="res" class="chip res" aria-label="資材"></span></div>
+        <div class="top"><button id="home" type="button" aria-label="広間へ戻る"><i aria-hidden="true"></i>広間</button><h1>KEEP</h1><span id="res" class="chip res" aria-label="資材"></span></div>
         <div class="tabs" role="tablist">
           <button id="tab-attack" type="button" role="tab">攻める</button>
           <button id="tab-defence" type="button" role="tab">守り</button>
@@ -48,14 +50,14 @@
     <section id="pause" class="sheet" hidden>
       <b>止めています</b>
       <button id="resume" type="button">続ける</button>
-      <button id="quit" type="button" class="quiet">配置を選び直す</button>
+      <button id="quit" type="button" class="quiet">広間へ戻る</button>
     </section>
 
     <section id="result" class="sheet" hidden>
       <b id="result-head"></b>
       <div id="result-facts"></div>
       <button id="again" type="button">もう一度</button>
-      <button id="back" type="button" class="quiet">配置を選び直す</button>
+      <button id="back" type="button" class="quiet">広間へ戻る</button>
     </section>
 
     <div id="touch" hidden>
@@ -69,6 +71,7 @@
       <button type="button" class="tb small" id="t-reload" data-act="KeyR" aria-label="装填"><b>装填</b></button>
       <button type="button" class="tb small" id="t-map" data-act="map" aria-label="地図"><b>地図</b></button>
       <button type="button" class="tb small" id="t-pause" data-act="Escape" aria-label="止める"><b>止める</b></button>
+      <button type="button" class="tb" id="t-use" data-act="KeyE" aria-label="使う"><b>使う</b></button>
     </div>
     <script type="module" src="/src/keep/main.ts"></script>
   </body>

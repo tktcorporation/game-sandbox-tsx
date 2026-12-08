@@ -16,10 +16,13 @@ import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay
 import { SPOTS } from "./sim/spots";
 import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
+import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
+import { CampProps } from "./view/camp";
 
 /*
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
- * The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
+ * The game opens in the camp, the keep's core hall walked with the rifle lowered (sim/camp.ts):
+ * its plan table, barracks table and sortie gate open the menu's tabs by the use key. The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
  * 1/60 s; the result pays 資材 and offers another go. The menu's 兵士 tab raises the kinds' levels
  * with it (src/keep/meta/profile.ts), and its 守り tab places the player's own soldiers on the
  * fort's posts and attacks them as a test, all saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
@@ -30,18 +33,21 @@ for (const [k, v] of Object.entries(UI)) document.documentElement.style.setPrope
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const world = new World($("stage"));
 const soldiers = new Soldiers(world.scene);
+const props = new CampProps(world.scene);
 const sound = new Sound();
 addEventListener("pointerdown", unlock);
 addEventListener("keydown", unlock);
 
-type Screen = "menu" | "raid" | "pause" | "result";
-let screen: Screen = "menu";
+type Screen = "camp" | "menu" | "raid" | "pause" | "result";
+let screen: Screen = "camp";
 let layout: Layout = LAYOUTS[0];
 /** The AI's layout chosen on the attack tab, which the defence tab's test does not forget. */
 let chosen: Layout = LAYOUTS[0];
 let entry = 0;
 let seed = 1;
 let raid: Raid = newRaid(layout, entry, seed);
+/** The camp as it stands: the player keeps their place in the hall while a station's panel is open. */
+let camp: Raid = newCamp(newProfile().levels);
 const input: RaidInput = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false };
 const canvas = world.renderer.domElement;
 let touching = false;
@@ -56,11 +62,15 @@ function show(s: Screen) {
   screen = s;
   $("menu").hidden = s !== "menu";
   $("hud").hidden = s === "menu";
+  $("hud").classList.toggle("camp", s === "camp");
+  $("touch").classList.toggle("camp", s === "camp");
   $("pause").hidden = s !== "pause";
   $("result").hidden = s !== "result";
-  $("touch").hidden = !(touching && s === "raid");
+  $("touch").hidden = !(touching && (s === "raid" || s === "camp"));
+  props.show(s === "camp");
+  if (s !== "camp") hideTags();
   mapEl.hidden = true;
-  if (s !== "raid") {
+  if (s !== "raid" && s !== "camp") {
     held.clear();
     input.fire = input.aim = false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -247,14 +257,16 @@ function go(pointer: string) {
 
 $("go").addEventListener("pointerup", (e) => go(e.pointerType));
 $("again").addEventListener("pointerup", (e) => go(e.pointerType));
-$("back").addEventListener("click", () => toMenu());
-$("quit").addEventListener("click", () => toMenu());
+$("back").addEventListener("click", () => toCamp(true, true));
+$("quit").addEventListener("click", () => toCamp(true, true));
+$("home").addEventListener("click", () => toCamp());
+$("use").addEventListener("click", () => use());
 $("resume").addEventListener("pointerup", (e) => {
   show("raid");
   if (e.pointerType === "mouse") canvas.requestPointerLock();
 });
 canvas.addEventListener("click", () => {
-  if (screen === "raid" && !touching && document.pointerLockElement !== canvas) canvas.requestPointerLock();
+  if ((screen === "raid" || screen === "camp") && !touching && document.pointerLockElement !== canvas) canvas.requestPointerLock();
 });
 document.addEventListener("pointerlockchange", () => {
   if (screen === "raid" && !touching && document.pointerLockElement !== canvas && !manual) show("pause");
@@ -264,6 +276,46 @@ function toMenu() {
   show("menu");
   preview();
   look();
+}
+
+/**
+ * Into the camp: as it was left, or afresh (the barracks' row at the levels as they stand now),
+ * standing at the gate when back from a raid.
+ */
+function toCamp(fresh = false, back = false) {
+  if (fresh) {
+    camp = newCamp(profile.levels, back);
+    for (const el of levelTags.values()) el.remove();
+    levelTags.clear();
+  } else if (camp.soldiers.some((s) => s.level !== (profile.levels[s.kind] ?? 1))) {
+    // A level stood while a panel was open: the row stands again at it, the player where they were.
+    const was = camp.player;
+    camp = newCamp(profile.levels);
+    camp.player = was;
+  }
+  soldiers.set(camp);
+  world.clear();
+  sound.reset();
+  props.setPlan(ownLayout(profile).soldiers);
+  input.yaw = camp.player.yaw;
+  input.pitch = camp.player.pitch;
+  aimToggle = false;
+  show("camp");
+  look();
+}
+
+/** A station's panel: the menu on its tab, over the fort turning. */
+function openStation(id: Station) {
+  if (document.pointerLockElement) document.exitPointerLock();
+  show("menu");
+  showTab(id);
+  preview();
+}
+
+/** The use key in the camp: the station within reach, if any. */
+function use() {
+  const st = screen === "camp" ? stationNear(camp) : null;
+  if (st) openStation(st.id);
 }
 
 let endT = 0;
@@ -298,6 +350,16 @@ let aimToggle = false;
 const touchMove = { x: 0, z: 0 };
 
 window.addEventListener("keydown", (e) => {
+  if (screen === "menu" && e.code === "Escape") {
+    toCamp();
+    return;
+  }
+  if (screen === "camp") {
+    if (e.code === "KeyE") use();
+    if (e.code === "Tab") e.preventDefault();
+    held.add(e.code);
+    return;
+  }
   if (screen === "menu") {
     // The menu's keys are the attack tab's, and a focused control keeps its own Enter.
     if (tab !== "attack" || (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a"))) return;
@@ -325,7 +387,7 @@ window.addEventListener("blur", () => {
   input.fire = input.aim = false;
 });
 canvas.addEventListener("mousedown", (e) => {
-  if (document.pointerLockElement !== canvas) return;
+  if (document.pointerLockElement !== canvas || screen !== "raid") return;
   if (e.button === 0) input.fire = true;
   if (e.button === 2) input.aim = true;
 });
@@ -358,7 +420,8 @@ setupTouch({
     input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * k));
   },
   press(code) {
-    if (code === "Space") jumpTicks = 6;
+    if (code === "KeyE") use();
+    else if (code === "Space") jumpTicks = 6;
     else if (code === "KeyR") reloadPress = true;
     else if (code === "Escape") show("pause");
   },
@@ -585,6 +648,83 @@ function drawHud(dt: number) {
   $("hud").classList.toggle("aim", input.aim);
 }
 
+// --- The camp's HUD: the station within reach, and each station's name over it -----------------
+
+const tags = new Map<Station, HTMLElement>();
+const TAG_AT: { id: Station; name: string; x: number; y: number; z: number }[] = [
+  ...TABLES.map((t) => ({ id: t.id, name: t.name, x: (t.x0 + t.x1) / 2, y: 1.7, z: (t.z0 + t.z1) / 2 })),
+  { id: GATE.id, name: GATE.name, x: GATE.x, y: 3.7, z: GATE.z },
+];
+/** Within this far a station's name shows over it. */
+const TAG_FAR = 22;
+const ICON: Record<Station, string> = {
+  defence: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="13" cy="12" r="1.6"/></svg>`,
+  troops: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17 C4 11 16 11 16 17 Z"/></svg>`,
+  attack: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3 H13 V17 H4 Z M13 10 H18 M15 7 L18 10 L15 13"/></svg>`,
+};
+
+function drawCamp(dt: number) {
+  const near = stationNear(camp);
+  props.draw(dt, near?.id ?? null);
+  const u = $("use");
+  u.hidden = !near;
+  if (near && u.dataset.id !== near.id) {
+    u.dataset.id = near.id;
+    u.innerHTML = `<kbd>E</kbd>${ICON[near.id]}<b>${near.name}</b>`;
+  }
+  $("lock").hidden = touching || document.pointerLockElement === canvas || !!near;
+  const at = new THREE.Vector3();
+  const p = camp.player;
+  for (const t of TAG_AT) {
+    let el = tags.get(t.id);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "stag";
+      el.innerHTML = `${ICON[t.id]}<b>${t.name}</b>`;
+      $("marks").appendChild(el);
+      tags.set(t.id, el);
+    }
+    const far = Math.hypot(t.x - p.x, t.z - p.z);
+    const sp = far < TAG_FAR && near?.id !== t.id ? onScreen(at.set(t.x, t.y, t.z)) : null;
+    el.hidden = !sp;
+    if (!sp) continue;
+    el.style.left = `${sp.x}px`;
+    el.style.top = `${sp.y}px`;
+    el.style.opacity = String(Math.min(1, (TAG_FAR - far) / 6));
+  }
+  drawRow();
+}
+
+function hideTags() {
+  for (const el of tags.values()) el.hidden = true;
+  for (const el of levelTags.values()) el.hidden = true;
+}
+
+/** Each kind in the barracks' row, its level over its head while the player is near the row. */
+const levelTags = new Map<number, HTMLElement>();
+const ROW_NEAR = 10;
+function drawRow() {
+  const at = new THREE.Vector3();
+  const p = camp.player;
+  for (const s of camp.soldiers) {
+    let el = levelTags.get(s.id);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "stag lv";
+      $("marks").appendChild(el);
+      levelTags.set(s.id, el);
+    }
+    const text = `${kindIcon(s.kind, UI.ownLight)}<b>Lv${s.level}</b>`;
+    if (el.dataset.text !== text) el.innerHTML = el.dataset.text = text;
+    const far = Math.hypot(s.x - p.x, s.z - p.z);
+    const sp = far < ROW_NEAR ? onScreen(at.set(s.x, eyeY(s) + 0.7, s.z)) : null;
+    el.hidden = !sp;
+    if (!sp) continue;
+    el.style.left = `${sp.x}px`;
+    el.style.top = `${sp.y}px`;
+  }
+}
+
 // --- The map (M) ----------------------------------------------------------------------------------
 
 const mapEl = $<HTMLCanvasElement>("map");
@@ -612,6 +752,17 @@ let last = performance.now();
 let manual = false;
 let menuT = 0;
 
+/** One tick of the camp: walking only, no fight; a landing still dips the view. */
+function campTick() {
+  stepCamp(camp, input);
+  input.yaw = camp.player.yaw;
+  input.pitch = camp.player.pitch;
+  sound.events(camp);
+  world.events(camp);
+  if (reloadPress) reloadPress = input.reload = false;
+  if (jumpTicks > 0) jumpTicks--;
+}
+
 function tick() {
   stepRaid(raid, input);
   // The aim's pull turns the body: the next tick's look starts from where it left it.
@@ -631,6 +782,10 @@ function draw(dt: number) {
     const a = menuT * 0.05;
     const cx = Math.sin(a) * 130, cz = -30 + Math.cos(a) * 130;
     world.look(cx, 95, cz, Math.atan2(-cx, -(-30 - cz)), -0.55);
+  } else if (screen === "camp") {
+    world.follow(camp, dt, true);
+    sound.frame(camp, world.camera, dt);
+    drawCamp(dt);
   } else {
     world.follow(raid, dt);
     sound.frame(raid, world.camera, dt);
@@ -655,14 +810,21 @@ function frame(now: number) {
       acc -= TICK;
     }
     if (raid.end && (endT += dt) > 1.2) finish();
+  } else if (screen === "camp") {
+    readKeys();
+    acc += dt;
+    while (acc >= TICK) {
+      campTick();
+      acc -= TICK;
+    }
   } else acc = 0;
   draw(dt);
 }
 
 buildMenu();
-show("menu");
 showTab("attack");
 preview();
+toCamp(true);
 fit();
 requestAnimationFrame(frame);
 
@@ -684,6 +846,9 @@ declare global {
       skip(ms: number): void;
       tab(t: "attack" | "defence" | "troops"): void;
       pick(i: number): void;
+      camp(back?: boolean): void;
+      use(): void;
+      near(): Station | null;
     };
   }
 }
@@ -709,7 +874,7 @@ window.keep = {
     toMenu();
   },
   stand(x, y, z, yaw, pitch) {
-    const p = raid.player;
+    const p = (screen === "camp" ? camp : raid).player;
     p.x = x;
     p.y = y;
     p.z = z;
@@ -720,7 +885,8 @@ window.keep = {
   step(inp, ms) {
     manual = true;
     Object.assign(input, { mx: 0, mz: 0, jump: false, sprint: false, crouch: false, fire: false, aim: false, reload: false }, inp);
-    for (let t = 0; t < ms; t += TICK * 1000) tick();
+    for (let t = 0; t < ms; t += TICK * 1000) (screen === "camp" ? campTick : tick)();
+    if (screen === "camp") return camp;
     hitT = Math.max(0, hitT - ms / 1000);
     hurtT = Math.max(0, hurtT - ms / 1000);
     return raid;
@@ -733,10 +899,10 @@ window.keep = {
     if (on) drawMap();
   },
   result: finish,
-  state: () => raid,
+  state: () => (screen === "camp" ? camp : raid),
   touch(on) {
     touching = on;
-    $("touch").hidden = !(on && screen === "raid");
+    $("touch").hidden = !(on && (screen === "raid" || screen === "camp"));
   },
   profile(p) {
     if (p !== undefined) keepProfile(parseProfile(p));
@@ -747,10 +913,19 @@ window.keep = {
     skew += ms;
     look();
   },
-  tab: showTab,
+  tab(t) {
+    if (screen === "menu") showTab(t);
+    else openStation(t);
+  },
   pick(i) {
     pick = i;
     drawMenu();
     look();
   },
+  camp(back = false) {
+    manual = true;
+    toCamp(true, back);
+  },
+  use,
+  near: () => stationNear(camp)?.id ?? null,
 };

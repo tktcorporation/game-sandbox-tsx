@@ -26,6 +26,10 @@
  *    refused past the barracks' room; the defence attacked stands each soldier at its kind's level
  *    and pays nothing; a save's posts no longer known and room past the barracks' are dropped; no
  *    kind a post allows sees a player at any way in for 3 s, and each kind it refuses would.
+ * 13. The camp (sim/camp.ts): its tables stand clear of the fort's boxes in the hall; walked from
+ *    where the camp starts, each station comes within reach and opens its tab, the gate round the
+ *    hall's baffle; a table stops the body; the barracks' row stands one of each kind at its level,
+ *    still, and nothing hurts the player.
  *
  * Exits 1 on a failure.
  */
@@ -38,6 +42,8 @@ import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player"
 import { BARRACKS, cannotPlace, cannotUpgrade, finishUpgrade, newProfile, ownLayout, parseProfile, PAY, place, raidPay, settle, slotsUsed, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
 import { ORBIT_HITS, SEES_IN, SPOTS } from "../src/keep/sim/spots";
 import type { Kind } from "../src/keep/sim/kinds";
+import { CAMP_START, GATE, inHall, newCamp, stationNear, stepCamp, TABLES, type Station } from "../src/keep/sim/camp";
+import { MOVE } from "../src/keep/sim/player";
 
 const fails: string[] = [];
 const ok = (cond: boolean, what: string) => {
@@ -436,6 +442,58 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
     if (hit) hits.push(s.id);
   }
   ok(JSON.stringify(hits.sort()) === JSON.stringify([...ORBIT_HITS].sort()), `a drone is refused where its loop would pass through the fort (${hits.join(", ")})`);
+}
+
+// 13. The camp.
+{
+  for (const t of TABLES) {
+    ok(inHall(t.x0, t.z0) && inHall(t.x1, t.z1), `${t.name} stands in the hall`);
+    const m = MOVE.radius * 2 + 0.2;
+    const hit = BOXES.find((b) => b.h > 0.05 && b.y0 < 2 && b.x1 > t.x0 - m && b.x0 < t.x1 + m && b.z1 > t.z0 - m && b.z0 < t.z1 + m);
+    ok(!hit, `${t.name} leaves room round it (${hit ? `${hit.kind} ${hit.x0},${hit.z0}` : ""})`);
+  }
+  // Walks the camp through waypoints, turning toward each; returns the stations it came within reach of.
+  const walk = (pts: [number, number][], sec = 12) => {
+    const r = newCamp(newProfile().levels);
+    const met = new Set<Station>();
+    let i = 0;
+    for (let t = 0; t < sec && i < pts.length; t += TICK) {
+      const p = r.player;
+      const [x, z] = pts[i];
+      if (Math.hypot(x - p.x, z - p.z) < 0.6) {
+        i++;
+        continue;
+      }
+      stepCamp(r, { mx: 0, mz: 1, yaw: Math.atan2(x - p.x, -(z - p.z)), pitch: 0, jump: false, sprint: false, crouch: false });
+      const st = stationNear(r);
+      if (st) met.add(st.id);
+    }
+    return { r, met, done: i >= pts.length };
+  };
+  const plan = walk([[-7.6, -70]]);
+  ok(plan.done && plan.met.has("defence"), "the plan table is walked to from the camp's start and within reach");
+  const bar = walk([[8.2, -70]]);
+  ok(bar.done && bar.met.has("troops"), "the barracks table is walked to and within reach");
+  const gate = walk([[1.8, -50], [1.8, -46], [GATE.x, -45.4]]);
+  ok(gate.done && gate.met.has("attack"), "the sortie gate is walked to round the hall's baffle and within reach");
+  // Into a table head on: the body stays out of it.
+  const into = walk([[-10, -70]], 4);
+  const tb = TABLES[0], p = into.r.player;
+  const inside = p.x > tb.x0 - MOVE.radius + 0.01 && p.x < tb.x1 + MOVE.radius - 0.01 && p.z > tb.z0 - MOVE.radius + 0.01 && p.z < tb.z1 + MOVE.radius - 0.01;
+  ok(!inside, `a table stops the body (stood at ${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+  // From the start, nothing is within reach.
+  ok(stationNear(newCamp(newProfile().levels)) === null, "the camp starts with no station within reach");
+  ok(Math.hypot(CAMP_START.x - CORE.x, CAMP_START.z - CORE.z) < 20, "the camp starts in sight of the core");
+  // The row: one of each kind at the profile's level, standing still; the player unhurt.
+  const levels = { ...newProfile().levels, rifle: 3, sniper: 2 };
+  const r = newCamp(levels);
+  const kinds = r.soldiers.map((s) => s.kind);
+  ok(new Set(kinds).size === Object.keys(KINDS).length && kinds.length === Object.keys(KINDS).length, "the barracks' row stands one of each kind");
+  ok(r.soldiers.every((s) => s.level === levels[s.kind]), "each kind in the row stands at its level");
+  ok(r.soldiers.every((s) => inHall(s.x, s.z) && s.y < 4), "the row stands in the hall, the drone under its ceiling");
+  const before = r.soldiers.map((s) => `${s.x},${s.z}`).join(";");
+  for (let t = 0; t < 10; t += TICK) stepCamp(r, { mx: 1, mz: 1, yaw: 0.5, pitch: 0, jump: true, sprint: true, crouch: false, fire: true } as Input);
+  ok(r.hp === 100 && !r.end && r.soldiers.map((s) => `${s.x},${s.z}`).join(";") === before, "nothing fights in the camp");
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.

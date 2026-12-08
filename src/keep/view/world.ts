@@ -302,8 +302,8 @@ export class World {
     return hitstop;
   }
 
-  /** The camera and the gun on the player, as the raid stands. */
-  follow(r: Raid, dt: number) {
+  /** The camera and the gun on the player, as the raid stands; in the camp the rifle is lowered. */
+  follow(r: Raid, dt: number, holstered = false) {
     this.firstPerson = true;
     const p = r.player;
     this.eye += ((p.crouched ? MOVE.eyeCrouch : MOVE.eye) - this.eye) * Math.min(1, dt * 12);
@@ -334,7 +334,7 @@ export class World {
     // tipped down for a reload, low while climbing or down.
     this.gunKick += (0 - this.gunKick) * Math.min(1, dt * 14);
     const reloading = r.reloading > 0;
-    const lowered = !!p.mantle || (!!r.end && !r.end.won);
+    const lowered = holstered || !!p.mantle || (!!r.end && !r.end.won);
     const ads = (this.ads = p.ads);
     const gy = -0.2 + 0.07 * ads - (lowered ? 0.4 : 0) - (reloading ? 0.08 : 0) + Math.sin(this.bob * 2) * 0.01 * (1 - ads);
     this.gun.position.set(0.2 * (1 - ads) + Math.cos(this.bob) * 0.01 * (1 - ads), gy, -0.5 + Math.max(0, this.gunKick) * 0.05);

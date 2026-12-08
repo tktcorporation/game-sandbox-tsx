@@ -913,3 +913,149 @@ kbd {
 #t-pause {
   right: var(--edge-r);
 }
+
+/* --- The camp: the hall walked with the rifle lowered, its stations' names over them --------- */
+#hud.camp #foes,
+#hud.camp #core,
+#hud.camp #vitals,
+#hud.camp #ammo,
+#hud.camp #alarm {
+  display: none;
+}
+.stag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 6px;
+  background: rgb(from var(--ink) r g b / 0.72);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.stag[hidden] {
+  display: none;
+}
+.stag svg,
+#use svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--hot);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#use {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 46px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 10px;
+  border: 2px solid var(--hot);
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  color: var(--white);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#use[hidden] {
+  display: none;
+}
+#use kbd {
+  margin: 0;
+  padding: 1px 7px;
+  border-color: var(--hot);
+  color: var(--hot);
+}
+#use svg {
+  width: 20px;
+  height: 20px;
+}
+#lock {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.7);
+  font-weight: 800;
+  font-size: 15px;
+}
+#lock[hidden] {
+  display: none;
+}
+#lock .mouse {
+  width: 14px;
+  height: 20px;
+  border: 2px solid var(--paper);
+  border-radius: 8px;
+  background: linear-gradient(var(--hot), var(--hot)) 5px 3px / 2px 6px no-repeat;
+}
+#home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border: 2px solid var(--mist);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+#home i {
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid var(--paper);
+  border-bottom: 2px solid var(--paper);
+  transform: rotate(45deg);
+}
+#t-use {
+  display: none;
+}
+#touch.camp #t-use {
+  display: block;
+  right: calc(var(--edge-r) + 4px);
+  bottom: calc(var(--edge-b) + 90px);
+  width: 84px;
+  height: 84px;
+  border-color: var(--hot);
+  background: rgb(from var(--hot) r g b / 0.25);
+  font-size: 15px;
+}
+#touch.camp #t-fire,
+#touch.camp #t-ads,
+#touch.camp #t-reload,
+#touch.camp #t-map,
+#touch.camp #t-pause {
+  display: none;
+}
+body:has(#touch:not([hidden])) #use kbd {
+  display: none;
+}
+.stag.lv {
+  padding: 2px 7px 2px 4px;
+  font-size: 12px;
+}
+.stag.lv svg {
+  stroke: none;
+  fill: var(--ownLight);
+  width: 13px;
+  height: 13px;
+}

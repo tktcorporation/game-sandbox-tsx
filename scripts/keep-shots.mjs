@@ -1,5 +1,6 @@
 /**
- * KEEP in Chromium (docs/keep/design.md): the menu (layout and way in), the fort's places with
+ * KEEP in Chromium (docs/keep/design.md): the camp (the core hall walked, each station within
+ * reach and opening its tab), the menu (layout and way in), the fort's places with
  * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
  * hit), the core held and taken, the result and what it paid, the barracks (a level started, its
  * bar, the level standing once its time has passed), the defence (a soldier put on a post, the
@@ -62,6 +63,31 @@ const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
 const draw = () => pg.evaluate(() => window.keep.draw());
 
 await pg.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+
+// The camp: the page opens in the core hall; each station within reach shows its prompt, and the
+// use key opens the menu on its tab.
+if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("camp: the page opened on the menu");
+await pg.evaluate(() => (window.keep.camp(), window.keep.draw()));
+await shot("40-camp");
+const stations = [
+  ["defence", "41-camp-plan", -7.4, -70, [-10, -70], -0.55],
+  ["troops", "42-camp-barracks", 7.4, -70, [12.6, -70], -0.12],
+  ["attack", "43-camp-gate", 7.2, -46.6, [10.5, -44], 0.05],
+];
+for (const [id, name, x, z, look, pitch] of stations) {
+  await stand(x, 0, z, look, pitch);
+  const near = await pg.evaluate(() => window.keep.near());
+  if (near !== id) errors.push(`camp: at ${name} the station within reach is ${near}`);
+  if (await pg.evaluate(() => document.getElementById("use").hidden)) errors.push(`camp: at ${name} no prompt shows`);
+  await shot(name);
+}
+await pg.keyboard.press("KeyE");
+await pg.evaluate(() => window.keep.draw());
+const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: document.querySelector('[role="tab"][aria-selected="true"]')?.id }));
+if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gate opened ${JSON.stringify(opened)}`);
+await shot("44-camp-gate-opened");
+await pg.click("#home");
+if (await pg.evaluate(() => document.getElementById("hud").hidden || !document.getElementById("menu").hidden)) errors.push("camp: 広間 did not go back to the hall");
 await pg.waitForTimeout(800);
 await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
 await shot("01-menu");
@@ -214,6 +240,15 @@ console.log(`walked ${moved.toFixed(1)} m in 3 s`);
   ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
   await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
   await ph.waitForTimeout(800);
+  // The camp on a phone: walking with the stick, a 使う button in place of the fire button.
+  // (no window.keep.camp() here: it stops the clock, which the raid's touches below need running)
+  await ph.evaluate(() => (window.keep.touch(true), window.keep.stand(-7.4, 0, -70, -Math.PI / 2, -0.5), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/14-phone-camp.png` });
+  console.log("shot 14-phone-camp");
+  if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
+  await ph.tap("#t-use");
+  if (await ph.evaluate(() => document.getElementById("menu").hidden || document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
+  await ph.evaluate(() => (window.keep.tab("attack"), window.keep.draw()));
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
   console.log("shot 12-phone-menu");
   await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
