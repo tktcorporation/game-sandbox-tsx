@@ -153,7 +153,8 @@ function syncDefence(): Promise<unknown> {
   const sig = JSON.stringify(posted);
   if (sig === sentDefence) return sending;
   sentDefence = sig;
-  sending = sendDefence(posted).then((t) => {
+  // In order, one after another: an older placement never lands after a newer one.
+  sending = sending.then(() => sendDefence(posted)).then((t) => {
     if (t === null) return versusOff();
     versus.trophies = t;
     drawVersus();
@@ -175,7 +176,9 @@ async function findOpponent(skip?: string) {
   if (r === null) return versusOff();
   if (r === "none") versus.none = true;
   else versus.rival = r;
-  if (was) {
+  // Only while an opponent is still chosen and no raid is under way (in the menu or back in the
+  // camp): never into a raid started meanwhile, and never leaving the old one chosen.
+  if (was && chosen.id.startsWith(RIVAL) && (screen === "menu" || screen === "camp")) {
     layout = chosen = versus.rival ? rivalLayout(versus.rival) : LAYOUTS[0];
     if (screen === "menu" && tab === "attack") preview();
   }
