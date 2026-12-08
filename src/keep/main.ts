@@ -1,7 +1,7 @@
 import "./style.css";
 import * as THREE from "three";
 import { UI } from "../ringfall/view/palette";
-import { blockPageZoom, setupTouch } from "../ringfall/touch";
+import { blockPageGestures, setupTouch } from "../ringfall/touch";
 import { KINDS, type Kind } from "./sim/kinds";
 import { LAYOUTS, type Layout } from "./sim/layouts";
 import { CORE, ENTRIES } from "./sim/map";
@@ -61,6 +61,8 @@ window.addEventListener("resize", fit);
 
 function show(s: Screen) {
   screen = s;
+  // A finger down as the screen changes lets go: nothing walks or fires on into the next one.
+  fingers.release();
   $("menu").hidden = s !== "menu";
   $("hud").hidden = s === "menu";
   $("hud").classList.toggle("camp", s === "camp");
@@ -436,10 +438,10 @@ function lookSlow() {
   return lookScale(raid) / (1 + (world.aimZoom - 1) * raid.player.ads);
 }
 
-blockPageZoom();
+blockPageGestures();
 /** Ringfall's touch controls (src/ringfall/touch.ts) feed the same input as the keys. */
 const LOOK = 0.0055;
-setupTouch({
+const fingers = setupTouch({
   move: touchMove,
   look(dx, dy) {
     const k = LOOK * lookSlow();

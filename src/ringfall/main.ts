@@ -51,7 +51,7 @@ import { sortieStart, type SortieTarget } from "./meta/sortie";
 import { Hud, setRevenge } from "./view/hud";
 import { sightZoom, World } from "./view/world";
 import { Governor, loadChoice, pickTier, QUALITY, saveChoice, type Level, type QualityChoice, type Tier } from "./view/quality";
-import { blockPageZoom, setupTouch } from "./touch";
+import { blockPageGestures, setupTouch } from "./touch";
 import { BIND, bound, keysHtml, type Action } from "./view/keys";
 import "./style.css";
 
@@ -147,8 +147,8 @@ function enableTouch() {
 }
 if (touchMode) enableTouch();
 addEventListener("pointerdown", (e) => e.pointerType === "touch" && !touchMode && enableTouch());
-blockPageZoom();
-setupTouch({
+blockPageGestures();
+const fingers = setupTouch({
   move: stick,
   look: (dx, dy) => {
     look.x += dx * TOUCH_LOOK * sens;
@@ -979,7 +979,7 @@ function openPanel(id: StationId) {
   // Only a station the camp has (a removed one's id, from an old script, opens nothing).
   if (!CAMP.spots.some((c) => c.id === id)) return false;
   keys.clear();
-  stick.x = stick.z = 0;
+  fingers.release();
   fire = ads = adsLatch = false;
   hub.open(id);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1002,7 +1002,7 @@ function askDepart(walk: boolean) {
   }
   departing = { walk, back: walk ? inside : null };
   keys.clear();
-  stick.x = stick.z = 0;
+  fingers.release();
   fire = ads = adsLatch = false;
   picker.show(true);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1239,7 +1239,10 @@ function setPaused(on: boolean) {
   if (!(running || (camping && !campFrozen())) || bot || manual) return;
   paused = on;
   $("pause").hidden = !on;
-  if (on) fire = ads = adsLatch = false;
+  if (on) {
+    fire = ads = adsLatch = false;
+    fingers.release();
+  }
 }
 
 /** When the pointer was last freed: the Esc that freed it is the browser's, which already paused. */

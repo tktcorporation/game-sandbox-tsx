@@ -331,7 +331,49 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   if (walked < 5) errors.push(`phone: the stick moved the player ${walked.toFixed(1)} m`);
   if (Math.abs(b.yaw - a.yaw) < 0.1) errors.push("phone: the right half did not turn the view");
   if (b.ammo >= a.ammo && b.reloading <= 0) errors.push("phone: the fire button shot nothing");
+  // A thumb held on the stick and the fire button as the page loses focus (a call, the app
+  // switcher): both let go, and nothing walks or fires on while the fingers stay down.
+  const pos = () => ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo }));
+  await touch("touchStart", [{ x: 150, y: 260, id: 4 }, { ...fire, id: 5 }]);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", [{ x: 150, y: 260 - i * 6, id: 4 }, { ...fire, id: 5 }]);
+    await ph.waitForTimeout(20);
+  }
+  await ph.evaluate(() => dispatchEvent(new Event("blur")));
+  const c = await pos();
+  await ph.waitForTimeout(700);
+  const d = await pos();
+  await touch("touchEnd", []);
+  const drift = Math.hypot(d.x - c.x, d.z - c.z);
+  console.log(`phone: after the page lost focus with the fingers down, walked ${drift.toFixed(2)} m, ammo ${c.ammo} -> ${d.ammo}`);
+  if (drift > 0.3) errors.push(`phone: the stick stayed held after the page lost focus (walked ${drift.toFixed(2)} m)`);
+  if (d.ammo < c.ammo) errors.push("phone: the fire button stayed held after the page lost focus");
+  // A long press on the controls selects no text and opens no callout.
+  const guards = await ph.evaluate(() => {
+    const s = getComputedStyle(document.getElementById("t-fire"));
+    return { select: s.userSelect || s.webkitUserSelect, callout: getComputedStyle(document.body).webkitTouchCallout };
+  });
+  if (guards.select !== "none") errors.push(`phone: the touch buttons' text can be selected (user-select ${guards.select})`);
+  if (guards.callout && guards.callout !== "none") errors.push(`phone: a long press opens the callout (${guards.callout})`);
   await ctx.close();
+}
+
+// A drag of the mouse over the menu's text selects none of it (a selection, or the drag of it,
+// takes the mouse from the game and can swallow the button's release).
+{
+  await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
+  await pg.waitForTimeout(150);
+  const r = await pg.evaluate(() => {
+    const k = document.querySelector("#attack .keys").getBoundingClientRect();
+    return { x0: k.left + 2, x1: k.right - 2, y: k.top + k.height / 2 };
+  });
+  await pg.mouse.move(r.x0, r.y);
+  await pg.mouse.down();
+  await pg.mouse.move(r.x1, r.y, { steps: 8 });
+  await pg.mouse.up();
+  await pg.mouse.dblclick(r.x0 + 40, r.y);
+  const picked = await pg.evaluate(() => getSelection().toString());
+  if (picked) errors.push(`menu: a drag over its text selected "${picked}"`);
 }
 
 await browser.close();

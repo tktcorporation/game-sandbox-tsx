@@ -7,6 +7,17 @@ body {
   color: var(--paper);
   font-family: "M PLUS 1p", system-ui, sans-serif;
   touch-action: none;
+  /* A long press or a drag over the page's text would select it, and iOS's selection
+     then takes the finger from the controls (src/ringfall/touch.ts guards the rest). */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 #stage,
 #stage canvas {

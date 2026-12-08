@@ -120,12 +120,21 @@ body {
   font-family: var(--jp);
   user-select: none;
   -webkit-user-select: none;
+  /* and a long press opens no iOS callout over the HUD */
+  -webkit-touch-callout: none;
   /* Nothing on the page scrolls, so the browser's own gestures (pinch and
      double-tap zoom, pull to refresh) only get in the way of play. */
   touch-action: none;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The fields typed in (the island code, the name) still select their text. */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 #stage,
