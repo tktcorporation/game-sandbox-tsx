@@ -233,6 +233,20 @@ const moved = await pg.evaluate(() => {
 if (moved < 15) errors.push(`walking 3 s moved ${moved.toFixed(1)} m`);
 console.log(`walked ${moved.toFixed(1)} m in 3 s`);
 
+// Back to the hall from a raid gone badly: none of the raid's HUD comes along.
+const leftOver = await pg.evaluate(() => {
+  window.keep.raid("middle", 0);
+  window.keep.state().hp = 10;
+  window.keep.stand(0, 0, 34, 0, 0);
+  window.keep.step({ fire: true }, 1500);
+  window.keep.draw();
+  window.keep.camp(true);
+  window.keep.draw();
+  const hud = document.getElementById("hud");
+  return { dying: hud.classList.contains("dying"), marks: [...document.querySelectorAll("#marks > :not(.stag):not([hidden])")].length, hurt: getComputedStyle(document.getElementById("hurt")).opacity };
+});
+if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp: the raid's HUD came back to the hall ${JSON.stringify(leftOver)}`);
+
 // A phone in landscape: the menu fits, a tap on 攻める shows Ringfall's touch controls, the left
 // thumb walks, the right one turns and the fire button shoots, as real touches.
 {

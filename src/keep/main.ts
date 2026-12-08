@@ -309,6 +309,12 @@ function toCamp(fresh = false, back = false) {
     camp = newCamp(profile.levels);
     camp.player = was;
   }
+  // What the raid left on the HUD (the low-health edge, a hit's arc, numbers and bars over robots) goes.
+  clearMarks();
+  hitT = hurtT = 0;
+  hitKill = false;
+  $("hitmark").style.opacity = $("hurt").style.opacity = "0";
+  $("hud").classList.remove("dying", "aim");
   soldiers.set(camp);
   world.clear();
   sound.reset();
