@@ -23,17 +23,35 @@ export interface TouchSink {
 
 const STICK_RADIUS = 56;
 
+/** A field the player types in, where selecting text is still wanted. */
+const editable = (t: EventTarget | null) => {
+  const el = t instanceof Element ? t : t instanceof Node ? t.parentElement : null;
+  return !!el?.closest("input, textarea, [contenteditable]");
+};
+
 /**
- * Keep the page at 1:1 on phones. iOS Safari ignores `user-scalable=no` and
- * still zooms on a pinch, so its gesture events are cancelled here; `touch-action`
- * in the stylesheet covers double-tap zoom and the other browsers.
+ * Keeps the browser's own page gestures out of play. iOS Safari ignores
+ * `user-scalable=no` and still zooms on a pinch, so its gesture events are
+ * cancelled here; `touch-action` in the stylesheet covers double-tap zoom and
+ * the other browsers. A long press or a drag over the page's text would start
+ * selecting it (the stylesheet's `user-select: none` is the first guard,
+ * `selectstart` the second), and a drag of selected text or a picture starts
+ * the browser's drag and drop, which swallows the mouse's release and leaves
+ * the button held: neither starts.
  */
-export function blockPageZoom() {
+export function blockPageGestures() {
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
   document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+  document.addEventListener("selectstart", (e) => editable(e.target) || e.preventDefault());
+  document.addEventListener("dragstart", (e) => e.preventDefault());
 }
 
-export function setupTouch(sink: TouchSink) {
+/**
+ * Sets up the touch controls. What it returns lets every finger go at once (the
+ * stick back to the middle, nothing held), for a screen that takes the controls
+ * away mid-press; the page's losing focus or going hidden does the same by itself.
+ */
+export function setupTouch(sink: TouchSink): { release(): void } {
   const $ = (id: string) => document.getElementById(id)!;
   const root = $("touch");
   const stickBase = $("t-stick-base");
@@ -62,9 +80,15 @@ export function setupTouch(sink: TouchSink) {
     fingers.set(e.pointerId, { role: "look", x: e.clientX, y: e.clientY, ox: 0, oy: 0 });
   });
 
+  // Holding a control must not start the browser's own long press (selecting the
+  // buttons' text, its loupe or callout), which takes the finger from the game.
+  root.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+
   const onMove = (e: PointerEvent) => {
     const f = fingers.get(e.pointerId);
     if (!f) return;
+    // A pointer with nothing pressed lifted where the page did not hear it.
+    if (e.buttons === 0) return up(e.pointerId);
     e.preventDefault();
     if (f.role === "move") {
       let dx = e.clientX - f.ox;
@@ -83,19 +107,22 @@ export function setupTouch(sink: TouchSink) {
     f.x = e.clientX;
     f.y = e.clientY;
   };
-  const onUp = (e: PointerEvent) => {
-    const f = fingers.get(e.pointerId);
+  function up(id: number) {
+    const f = fingers.get(id);
     if (!f) return;
-    fingers.delete(e.pointerId);
+    fingers.delete(id);
     if (f.role === "move") {
       sink.move.x = sink.move.z = 0;
       stickBase.style.display = "none";
     }
     if (f.role === "fire" && ![...fingers.values()].some((o) => o.role === "fire")) sink.fire(false);
-  };
+  }
   root.addEventListener("pointermove", onMove);
-  root.addEventListener("pointerup", onUp);
-  root.addEventListener("pointercancel", onUp);
+  // A capture lost without its pointerup (the element hidden or taken away mid-press) ends the press too.
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) root.addEventListener(type, (e) => up((e as PointerEvent).pointerId));
+
+  /** What a button lets go of when its finger lifts; for the latch (`ads`) nothing. */
+  const releases: (() => void)[] = [];
 
   for (const btn of Array.from(root.querySelectorAll<HTMLElement>("[data-act]"))) {
     const act = btn.dataset.act!;
@@ -129,8 +156,8 @@ export function setupTouch(sink: TouchSink) {
       if (act === "crouch") sink.hold("KeyC", false);
       if (act === "bag") sink.peek(false);
     };
-    btn.addEventListener("pointerup", release);
-    btn.addEventListener("pointercancel", release);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(type, release);
+    if (act !== "ads") releases.push(release);
   }
 
   // Tapping a weapon card selects it (a page without the cards, as KEEP's, has none).
@@ -140,4 +167,14 @@ export function setupTouch(sink: TouchSink) {
       sink.press(`Digit${i + 1}`);
     });
   }
+
+  /** Lets every finger go: the stick to the middle, the fire, crouch and bag let go. */
+  const release = () => {
+    for (const id of [...fingers.keys()]) up(id);
+    for (const r of releases) r();
+  };
+  addEventListener("blur", release);
+  addEventListener("pagehide", release);
+  document.addEventListener("visibilitychange", () => document.hidden && release());
+  return { release };
 }
