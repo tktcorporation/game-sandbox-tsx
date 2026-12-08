@@ -4651,6 +4651,268 @@ const LAUNCH_WAYSIDE: Hamlet[] = [
   }),
 ];
 
+/**
+ * The reservoir's wayside places (docs/ringfall/world-rebuild.md, stage 2): small unnamed places on
+ * the walks out of the reservoir, one about every 150 m where no bin stood within 30 m of the way,
+ * each a thing the dried lake's farms, roads and works would leave and none like another. Written
+ * in the world's frame, each round its own middle on ground at 0, and placed as hamlets
+ * (`HAMLET_FRAMES`), flat at the level under its middle.
+ */
+const RESERVOIR_WAYSIDE: Hamlet[] = [
+  // Between the supply depot and the quarry, in the dunes: a bus left at its stop, sanded to the
+  // wheel arches, and the stop's shelter.
+  {
+    name: "砂に埋もれたバス停",
+    x: -186,
+    z: 286,
+    boxes: [
+      box(0, -3, 11, 2.6, 2.2, "steel", 3, -0.6),
+      box(0, -3, 10.6, 2.4, 2.9, "steel", 1, 2.2),
+      box(2, 5.6, 4.2, 0.25, 2.4, "wall", 1),
+      box(0.1, 4.5, 0.25, 2.2, 2.4, "wall", 1),
+      box(2, 4.6, 4.4, 2.4, 2.6, "slab", 1, 2.4),
+      box(2.4, 5.1, 2.4, 0.5, 0.45, "prop", PROP.bench),
+      box(5.2, 3, 0.15, 0.15, 2.6, "steel", 2),
+      box(-7, 3, 3.2, 1.4, 1.2, "prop", PROP.rubble),
+    ],
+    bins: [{ x: 2.2, z: 3.8, table: "supply" }],
+  },
+  // Between the supply depot and the relay: an irrigation pump house, its main running east on low
+  // saddles, and the empty sump it drew from.
+  {
+    name: "用水のポンプ小屋",
+    x: 140,
+    z: 283,
+    boxes: [
+      ...building(0, 0, 5, 4, 3.2, { doors: ["s"], windows: ["e", "w"] }),
+      ...[4, 8, 12, 16].map((x) => box(x, 0.5, 0.5, 1.4, 0.4, "wall", 1)),
+      rect(2.5, 0.05, 18, 0.95, 0.4, 1.3, "steel", 2),
+      box(18.4, 0.5, 0.8, 1.6, 1.8, "steel", 3),
+      box(-6.5, -3, 0.4, 5, 1.0, "wall", 1),
+      box(-11.5, -3, 0.4, 5, 1.0, "wall", 1),
+      box(-9, -5.3, 5, 0.4, 1.0, "wall", 1),
+      box(-9, -0.7, 5, 0.4, 1.0, "wall", 1),
+    ],
+    bins: [{ x: -1, z: -0.5, table: "supply" }],
+  },
+  // On the quarry's rim where the ways to the pass and the canyon part: the bucket-wheel's spare
+  // buckets, a stack of track pads, the fitters' cabin on blocks and a fuel bowser.
+  {
+    name: "替えのバケット置き場",
+    x: -283,
+    z: 17,
+    boxes: [
+      box(-5, -3, 3.4, 3, 2.8, "steel", 3),
+      box(-1, -3.5, 3.4, 3, 2.8, "steel", 3),
+      box(-3, 3, 3.4, 3, 2.8, "steel", 3),
+      box(4, -4, 2.4, 1.6, 0.7, "steel", 2),
+      box(4, -4, 2.4, 1.6, 1.4, "steel", 1, 0.7),
+      box(4, 4, 6.2, 2.5, 2.9, "container", 4, 0.4),
+      box(9, -1, 2.0, 4.6, 2.2, "steel", 2),
+    ],
+    bins: [{ x: 4, z: 1.8, table: "quarry" }],
+  },
+  // On the fields below the pass: an open cattle shed on posts, a feed wall down its middle, bales
+  // under tarps, a dry-stone paddock.
+  {
+    name: "牛舎",
+    x: -181,
+    z: -111,
+    boxes: [
+      ...[-6, -2, 2, 6].flatMap((x) => [box(x, -4, 0.3, 0.3, 3.6, "steel", 2), box(x, 4, 0.3, 0.3, 3.6, "steel", 2)]),
+      box(0, 0, 13, 8.6, 3.9, "slab", 1, 3.6),
+      box(0, 0, 10, 0.4, 1.1, "wall", 1),
+      box(-3, 2.2, 2.6, 1.6, 1.3, "prop", PROP.tarp),
+      box(-3, 2.2, 1.6, 1.6, 2.5, "prop", PROP.tarp, 1.3),
+      box(10.5, -9, 0.5, 10, 1.15, "wall", 1),
+      box(4.5, -13.8, 12, 0.5, 1.15, "wall", 1),
+    ],
+    bins: [{ x: 3, z: -2, table: "quarry" }],
+  },
+  // On the slope up to the pass: a wayside shrine on a stone platform, its gate and lanterns, a
+  // boulder behind it.
+  {
+    name: "峠下の祠",
+    x: -99,
+    z: -228,
+    boxes: [
+      rect(-5, -5, 5, 4, 0, 1.0, "wall", 1),
+      ...stairs(0, 4, "s", 2.4, 1.0, 1),
+      ...building(0, -1.5, 3.2, 3.2, 2.9, { doors: ["s"] }).map((b) => ({ ...b, y0: b.y0 + 1.0, h: b.h + 1.0 })),
+      box(-1.6, 9, 0.35, 0.35, 3.4, "steel", 3),
+      box(1.6, 9, 0.35, 0.35, 3.4, "steel", 3),
+      box(0, 9, 4.6, 0.4, 3.8, "steel", 3, 3.3),
+      box(-3, 6.5, 0.6, 0.6, 1.6, "wall", 1),
+      box(3, 6.5, 0.6, 0.6, 1.6, "wall", 1),
+      box(-6, -8, 4.5, 3.5, 3.2, "rock", 0),
+    ],
+    bins: [{ x: 3.5, z: 6.5, table: "quarry" }],
+  },
+  // Under the relay's mesa: its stores yard, mast sections laid on sleepers, a crane truck, the
+  // storeman's container.
+  {
+    name: "中継塔の資材置き場",
+    x: 212,
+    z: 70,
+    boxes: [
+      ...[-5, -1, 3].map((z) => box(-2, z, 9, 1.8, 1.9, "steel", 2, 0.3)),
+      box(-6, -1, 0.4, 10, 0.3, "wall", 1),
+      box(2, -1, 0.4, 10, 0.3, "wall", 1),
+      box(7, -4, 2.5, 2.6, 3.0, "prop", PROP.cab),
+      box(7, 1.2, 2.5, 7.4, 2.3, "prop", PROP.bed),
+      box(-3, 8, 6.2, 2.5, 2.6, "container", 2),
+    ],
+    bins: [{ x: -3, z: 5.8, table: "relay" }],
+  },
+  // On the way north from the relay: a field left fallow, hay stacked under tarps, a tractor and
+  // its trailer, a lean-to by a dry-stone wall.
+  {
+    name: "干し草の休耕地",
+    x: 197,
+    z: -95,
+    boxes: [
+      box(-4, -3, 6, 2.6, 1.4, "prop", PROP.tarp),
+      box(-4, -3, 4, 2.6, 2.8, "prop", PROP.tarp, 1.4),
+      box(4, 2, 2.2, 2.6, 2.6, "prop", PROP.cab),
+      box(4, 6.4, 2.2, 4.6, 1.6, "prop", PROP.bed),
+      ...[[-6, 4], [-1, 4], [-6, 8], [-1, 8]].map(([x, z]) => box(x, z, 0.3, 0.3, z === 4 ? 2.9 : 2.3, "steel", 2)),
+      box(-3.5, 6, 6, 4.6, 3.1, "slab", 1, 2.8),
+      box(-3.5, 9.4, 12, 0.5, 1.15, "wall", 1),
+    ],
+    bins: [{ x: -3.5, z: 6, table: "relay" }],
+  },
+  // By the railway's embankment below the pass: a signal gantry that came down across the way, one
+  // leg still standing, and the relay cabinet's hut.
+  {
+    name: "倒れた信号橋",
+    x: 174,
+    z: -273,
+    boxes: [
+      box(-6, 0, 0.6, 0.6, 7, "steel", 2),
+      box(1, 0, 13, 0.9, 1.6, "steel", 2, 0.4),
+      box(7.5, 0.8, 0.6, 3, 0.6, "steel", 2),
+      box(-6, 0, 2.6, 0.9, 7.6, "steel", 2, 6.8),
+      ...building(0, 6, 3.4, 2.6, 2.8, { doors: ["s"] }),
+      rect(-9, -3.2, 9, -2.6, 0, 0.6, "wall", 1),
+    ],
+    bins: [{ x: 0, z: 6.2, table: "relay" }],
+  },
+  // East of the relay: a dry irrigation channel between concrete walls, its sluice gate's frame
+  // across it and the keeper's hut.
+  {
+    name: "涸れ用水の水門",
+    x: 388,
+    z: 82,
+    boxes: [
+      box(-1.8, 0, 0.5, 22, 1.6, "wall", 1),
+      box(1.8, 0, 0.5, 22, 1.6, "wall", 1),
+      box(-2.6, 0, 0.6, 0.6, 4.4, "steel", 2),
+      box(2.6, 0, 0.6, 0.6, 4.4, "steel", 2),
+      box(0, 0, 5.8, 0.7, 4.8, "steel", 2, 4.0),
+      box(0, 0, 3.1, 0.3, 1.8, "steel", 3),
+      ...building(6.5, 5, 3.4, 3, 2.8, { doors: ["w"], windows: ["s"] }),
+    ],
+    bins: [{ x: 6.5, z: 5.2, table: "relay" }],
+  },
+  // On the east shore over the strait: an old coastal battery, a gun pit walled half round, its
+  // barrel rusted level, and the shell store sunk under a mound.
+  {
+    name: "砲台跡",
+    x: 463,
+    z: 38,
+    boxes: [
+      box(0, -5, 8, 0.8, 1.4, "wall", 1),
+      box(-4.6, -2, 0.8, 6, 1.4, "wall", 1),
+      box(4.6, -2, 0.8, 6, 1.4, "wall", 1),
+      box(-3.4, 1.6, 2.4, 0.8, 1.4, "wall", 1),
+      box(3.4, 1.6, 2.4, 0.8, 1.4, "wall", 1),
+      box(0, -1, 2, 2, 1.2, "steel", 2),
+      box(0, -5.5, 0.6, 8, 1.6, "steel", 3, 1.0),
+      ...walls(0, 9, 5, 4, 0, 2.4, ["n"], [], HOUSE),
+      box(0, 9, 5, 4, 2.7, "slab", 1, 2.4),
+      rect(-4.5, 10.5, 4.5, 13, 0, 2.0, "rock", 0),
+    ],
+    bins: [{ x: 0, z: 9.5, table: "relay" }],
+  },
+  // By the road to the strait's bridge: the old toll plaza, three booths on their islands under a
+  // canopy, a barrier left down, a car left at it.
+  {
+    name: "旧料金所",
+    x: 539,
+    z: -1,
+    boxes: [
+      ...[-6, 0, 6].flatMap((x) => [box(x, 0, 1.2, 9, 0.3, "wall", 1), ...building(x, 0, 2, 3, 2.8, { doors: ["n", "s"] })]),
+      ...[[-6, -4], [6, -4], [-6, 4], [6, 4]].map(([x, z]) => box(x, z, 0.5, 0.5, 5.2, "steel", 2)),
+      box(0, 0, 15, 9.4, 5.6, "slab", 1, 5.2),
+      box(-3, -4.2, 4.6, 0.2, 1.1, "prop", PROP.barrier),
+      box(3, 6, 1.9, 4.5, 1.5, "prop", PROP.car),
+    ],
+    bins: [{ x: 0, z: 0.4, table: "relay" }],
+  },
+  // On the fields toward the canyon: two silos, the feed shed at their feet, a stack of sacks.
+  {
+    name: "牧草地のサイロ",
+    x: -441,
+    z: -21,
+    boxes: [
+      ...tank(-4, -4, 3, 14, "e", 2),
+      ...tank(3, -5, 2.4, 11, "w", 3),
+      ...building(0, 5, 7, 5, 3.6, { doors: ["s", "e"], windows: ["w"] }),
+      box(7, 3, 2.4, 1.6, 1.2, "prop", PROP.pallets),
+    ],
+    bins: [{ x: -1, z: 5, table: "quarry" }],
+  },
+  // On the dunes south of the observatory: a lifeguard's tower on legs, climbed by its stair, two
+  // beach huts and a boat turned over.
+  {
+    name: "浜の監視塔",
+    x: -311,
+    z: 264,
+    boxes: [
+      ...[[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([x, z]) => box(x, z, 0.3, 0.3, 4.3, "steel", 2)),
+      box(0, 0, 3.4, 3.4, 4.3, "slab", 1, 4.0),
+      ...walls(0, 0, 3.4, 3.4, 4.3, 6.4, ["s"], ["n", "e", "w"], HOUSE),
+      box(0, 0, 3.8, 3.8, 6.7, "slab", 1, 6.4),
+      ...stairs(0.6, 1.7, "s", 1.0, 4.3, 2),
+      ...building(-7, 6, 3, 2.5, 2.6, { doors: ["e"] }),
+      ...building(-7, -1, 3, 2.5, 2.6, { doors: ["e"] }),
+      box(6, 7, 1.6, 4.8, 0.9, "steel", 3),
+    ],
+    bins: [{ x: -7, z: 6, table: "station" }],
+  },
+  // On the plain west of the observatory: a light plane come down short of a field, a wing torn
+  // off behind it, its cargo spilled.
+  {
+    name: "不時着した軽飛行機",
+    x: -407,
+    z: 193,
+    boxes: [
+      box(0, 0, 8, 1.4, 1.8, "steel", 1, 0.2),
+      box(0.5, 2.3, 1.6, 4.4, 1.6, "steel", 1, 1.2),
+      box(-4.4, 0, 1.2, 0.3, 3.4, "steel", 3, 1.6),
+      box(-4.2, 0, 1.4, 3.2, 1.9, "steel", 1, 1.7),
+      box(4.6, 0, 1.2, 1.4, 1.5, "steel", 2),
+      box(-8, -5, 1.6, 5, 0.6, "steel", 1),
+      box(6.5, -3.5, 1.2, 1.2, 1.0, "crate"),
+      box(5, -5, 1.2, 1.2, 1.0, "crate"),
+    ],
+    bins: [{ x: 3, z: -2.4, table: "station" }],
+  },
+  // On the canyon's east rim: a surveyors' tower of open steel, climbed inside to its two decks, a
+  // tent and their marker posts.
+  {
+    name: "測量の櫓",
+    x: -561,
+    z: 55,
+    boxes: [
+      ...lattice(0, 0, 6.4, 4, 2, 7.6),
+      box(-7, 4, 3, 4, 2.0, "prop", PROP.tarp),
+      ...[[-4, -6], [5, -6], [6, 5]].map(([x, z]) => box(x, z, 0.2, 0.2, 1.4, "steel", 3)),
+    ],
+    bins: [{ x: -4.6, z: 4, table: "station" }],
+  },
+];
+
 const HAMLET_FRAMES: Hamlet[] = [
   // --- the reservoir
   {
@@ -4734,6 +4996,7 @@ const HAMLET_FRAMES: Hamlet[] = [
     ],
     bins: [{ x: -2, z: 1.5, table: "relay" }],
   },
+  ...RESERVOIR_WAYSIDE,
   // --- the harbor
   {
     name: "西の漁村",
