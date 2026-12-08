@@ -1,0 +1,342 @@
+/**
+ * KEEP in Chromium (docs/keep/design.md): the camp (the core hall walked, each station within
+ * reach and opening its tab), the menu (layout and way in), the fort's places with
+ * a layout's soldiers standing in them, a fight (a burst winding up, the sniper's laser, being
+ * hit), the core held and taken, the result and what it paid, the barracks (a level started, its
+ * bar, the level standing once its time has passed), the defence (a soldier put on a post, the
+ * player's own defence attacked as a test), the map (M), and a phone's menu and touch controls
+ * as real touches. Run
+ * against the build (`npm run build`):
+ *
+ *   node scripts/keep-shots.mjs
+ *
+ * Writes to shots/keep/. Fails on a page error.
+ */
+import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { chromium } from "playwright-core";
+
+const root = process.env.SHOTS_ROOT ?? ".cloudflare/output/v1/workers/default/assets";
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const server = createServer(async (req, res) => {
+  let path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (path.endsWith("/")) path += "index.html";
+  let body;
+  try {
+    body = await readFile(path);
+  } catch {
+    return res.writeHead(404).end();
+  }
+  res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" }).end(body);
+}).listen(0);
+const port = server.address().port;
+const out = "shots/keep";
+await mkdir(out, { recursive: true });
+
+const errors = [];
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const pg = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+pg.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+pg.on("console", (m) => m.type() === "error" && !/fonts\.g|net::/.test(m.text()) && errors.push(`console: ${m.text()}`));
+const shot = async (name) => {
+  await pg.waitForTimeout(150);
+  await pg.screenshot({ path: `${out}/${name}.png` });
+  console.log("shot", name);
+};
+/** Stands the eye at (x, z) on a floor y, looking toward (tx, tz) or along yaw. */
+const stand = async (x, y, z, look, pitch = 0) => {
+  const yaw = typeof look === "number" ? look : Math.atan2(look[0] - x, -(look[1] - z));
+  await pg.evaluate(([x, y, z, yaw, pitch]) => {
+    window.keep.stand(x, y, z, yaw, pitch);
+    window.keep.draw();
+  }, [x, y, z, yaw, pitch]);
+};
+
+const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
+  const r = window.keep.step(inp, ms);
+  return { hp: r.hp, ammo: r.ammo, capture: r.capture, end: r.end, alarm: r.alarm, fights: r.soldiers.filter((s) => s.mode === "fight").length, tele: r.soldiers.filter((s) => s.tele > 0).map((s) => s.kind) };
+}, [inp, ms]);
+const draw = () => pg.evaluate(() => window.keep.draw());
+
+await pg.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+
+// The camp: the page opens in the core hall; each station within reach shows its prompt, and the
+// use key opens the menu on its tab.
+if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("camp: the page opened on the menu");
+await pg.evaluate(() => (window.keep.camp(), window.keep.draw()));
+await shot("40-camp");
+const stations = [
+  ["defence", "41-camp-plan", -7.4, -70, [-10, -70], -0.55],
+  ["troops", "42-camp-barracks", 7.4, -70, [12.6, -70], -0.12],
+  ["attack", "43-camp-gate", 7.2, -46.6, [10.5, -44], 0.05],
+];
+for (const [id, name, x, z, look, pitch] of stations) {
+  await stand(x, 0, z, look, pitch);
+  const near = await pg.evaluate(() => window.keep.near());
+  if (near !== id) errors.push(`camp: at ${name} the station within reach is ${near}`);
+  if (await pg.evaluate(() => document.getElementById("use").hidden)) errors.push(`camp: at ${name} no prompt shows`);
+  await shot(name);
+}
+await pg.keyboard.press("KeyE");
+await pg.evaluate(() => window.keep.draw());
+const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: document.querySelector('[role="tab"][aria-selected="true"]')?.id }));
+if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gate opened ${JSON.stringify(opened)}`);
+await shot("44-camp-gate-opened");
+await pg.click("#home");
+if (await pg.evaluate(() => document.getElementById("hud").hidden || !document.getElementById("menu").hidden)) errors.push("camp: 広間 did not go back to the hall");
+await pg.waitForTimeout(800);
+await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
+await shot("01-menu");
+await pg.evaluate(() => (window.keep.menu("heavy", 1), window.keep.draw()));
+await shot("01b-menu-heavy-west");
+
+// The places, with the middle layout's soldiers standing at their posts.
+await pg.evaluate(() => (window.keep.raid("middle", 0), window.keep.draw()));
+if (await pg.evaluate(() => !document.getElementById("use").hidden || !document.getElementById("lock").hidden)) errors.push("raid: the camp's prompt still shows");
+await shot("02-south-entry");
+await stand(0, 0, 34, 0);
+await shot("03-gate-inner-wall");
+await stand(-46.5, 0, 8, [-20, -40]);
+await shot("04-west-court");
+await stand(4, 0, -14, [0, -32]);
+await shot("05-keep-front");
+await stand(0, 0, -34.6, 0);
+await shot("06-lobby-turret");
+await stand(9.5, 0, -49, [0, -70]);
+await shot("07-hall-core");
+await stand(0, 5, -59, 0, -0.55);
+await shot("08-atrium");
+await stand(0, 150, 105, 0, -0.85);
+await shot("10-air");
+
+// A fight: walk in from the south and stand in the open until a rifle winds up.
+await pg.evaluate(() => window.keep.raid("light", 0, 3));
+await stand(2, 0, 44, Math.PI * 2);
+let f = await step({}, 400);
+for (let i = 0; i < 40 && !f.tele.length; i++) f = await step({}, 100);
+await draw();
+await shot("20-fight-windup");
+if (!f.fights) errors.push("fight: nothing fought a player standing in the open at the gate");
+await step({}, 1500);
+f = await step({}, 0);
+await draw();
+await shot("21-hurt");
+console.log(`fight: ${f.fights} fighting, hp ${f.hp.toFixed(0)}`);
+if (f.hp >= 100) errors.push("fight: the player stood 2 s in a rifle's sight unhurt");
+// Shooting back: the ammo falls and the hit mark shows.
+const before = f.ammo;
+f = await step({ fire: true, aim: true }, 600);
+await draw();
+await shot("22-shoot-back");
+if (f.ammo >= before) errors.push("fire: holding fire spent no rounds");
+
+// The sniper's laser: through the gate, in the watchtower sniper's sight.
+await pg.evaluate(() => window.keep.raid("middle", 0, 5));
+await stand(0, 0, 36, [-20, 27], 0.1);
+f = await step({}, 300);
+for (let i = 0; i < 60 && !f.tele.includes("sniper"); i++) f = await step({}, 100);
+await draw();
+await shot("23-sniper-laser");
+if (!f.tele.includes("sniper")) errors.push("sniper: no wind-up seen inside the gate");
+
+// The core: no meter while a soldier stands by it (the hall's heavy brought over to it), taken once
+// it is down.
+await pg.evaluate(() => {
+  window.keep.raid("light", 0, 7);
+  const h = window.keep.state().soldiers.find((s) => s.kind === "heavy");
+  h.x = h.post.x = 0;
+  h.z = h.post.z = -66;
+});
+await stand(2.2, 0, -70, Math.PI, -0.05);
+f = await step({}, 800);
+await draw();
+await shot("24-core-blocked");
+if (f.capture > 0) errors.push("core: taken with a heavy standing by it");
+await pg.evaluate(() => {
+  for (const s of window.keep.state().soldiers) {
+    s.hp = 0;
+    s.mode = "down";
+  }
+});
+await stand(2.2, 0, -70, Math.PI);
+f = await step({}, 4000);
+await draw();
+await shot("25-core-taking");
+if (f.capture <= 0.3) errors.push(`core: ${f.capture.toFixed(2)} taken after 4 s on it`);
+f = await step({}, 7000);
+if (!f.end?.won) errors.push("core: 11 s on it did not win");
+await pg.evaluate(() => (window.keep.result(), window.keep.draw()));
+await shot("26-result");
+
+// The barracks: the 資材 the raid above paid, a level started and its bar, then the level standing
+// once its time has passed by the clock (window.keep.skip moves the clock on).
+const paid = await pg.evaluate(() => window.keep.profile().res);
+console.log(`paid ${paid}`);
+if (paid <= 0) errors.push("result: the raid paid no 資材");
+await pg.evaluate(() => (window.keep.menu(), window.keep.tab("troops"), window.keep.draw()));
+await shot("27-troops");
+await pg.click('.troop[data-kind="rifle"] button');
+await pg.evaluate(() => (window.keep.skip(100_000), window.keep.draw()));
+await shot("28-troops-training");
+const training = await pg.evaluate(() => window.keep.profile());
+if (training.up?.kind !== "rifle" || training.res >= paid) errors.push(`troops: Lv2 of the rifle did not start (${JSON.stringify(training.up)}, ${training.res})`);
+if (!(await pg.$('.troop[data-kind="heavy"] button:disabled'))) errors.push("troops: another kind could be raised while one trains");
+await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
+await shot("29-troops-risen");
+const risen = await pg.evaluate(() => window.keep.profile());
+if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
+// Enter belongs to the attack tab: on the barracks, with a button focused, it starts no raid.
+await pg.focus('.troop[data-kind="heavy"] button');
+await pg.keyboard.press("Enter");
+if (await pg.evaluate(() => document.getElementById("menu").hidden)) errors.push("troops: Enter on a barracks button started a raid");
+
+// The defence: the light layout's posts filled at first, a heavy put on the first empty post, then
+// the player's own defence attacked as a test, its rifles at the barracks' Lv2, paying nothing.
+await pg.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
+await shot("30-defence");
+const unplaced = await pg.evaluate(() => window.keep.profile());
+await pg.click('.kinds-pick .kind[data-kind="heavy"]');
+await pg.evaluate(() => window.keep.draw());
+await shot("31-defence-placed");
+const placed = await pg.evaluate(() => window.keep.profile());
+const count = (d) => Object.keys(d).length;
+if (count(placed.defence) !== count(unplaced.defence) + 1 || !Object.values(placed.defence).includes("heavy")) errors.push("defence: the heavy was not placed");
+const own = await pg.evaluate(() => {
+  window.keep.raid("own", 0);
+  const r = window.keep.state();
+  window.keep.step({}, 500);
+  window.keep.result();
+  return { n: r.soldiers.length, rifle: r.soldiers.find((s) => s.spec.name === "歩兵")?.level, res: window.keep.profile().res };
+});
+if (own.n !== count(placed.defence) || own.rifle !== 2) errors.push(`defence: the test stood ${own.n} soldiers, rifles at Lv${own.rifle}`);
+if (own.res !== placed.res) errors.push(`defence: the test paid ${own.res - placed.res}`);
+await pg.evaluate(() => (window.keep.raid("own", 0), window.keep.map(true), window.keep.draw()));
+await shot("32-defence-test");
+await pg.evaluate(() => window.keep.map(false));
+await pg.evaluate(() => (window.keep.menu("light"), window.keep.tab("attack")));
+
+await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
+await shot("11-map");
+
+// Walking: from the south way in, a few seconds forward moves the player.
+const moved = await pg.evaluate(() => {
+  window.keep.map(false);
+  window.keep.raid("light", 0);
+  const a = { ...window.keep.state().player };
+  const b = window.keep.step({ mz: 1, sprint: true }, 3000).player;
+  return Math.hypot(b.x - a.x, b.z - a.z);
+});
+if (moved < 15) errors.push(`walking 3 s moved ${moved.toFixed(1)} m`);
+console.log(`walked ${moved.toFixed(1)} m in 3 s`);
+
+// Back to the hall from a raid gone badly: none of the raid's HUD comes along.
+const leftOver = await pg.evaluate(() => {
+  window.keep.raid("middle", 0);
+  window.keep.state().hp = 10;
+  window.keep.stand(0, 0, 34, 0, 0);
+  window.keep.step({ fire: true }, 1500);
+  window.keep.draw();
+  window.keep.camp(true);
+  window.keep.draw();
+  const hud = document.getElementById("hud");
+  return { dying: hud.classList.contains("dying"), marks: [...document.querySelectorAll("#marks > :not(.stag):not([hidden])")].length, hurt: getComputedStyle(document.getElementById("hurt")).opacity };
+});
+if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp: the raid's HUD came back to the hall ${JSON.stringify(leftOver)}`);
+
+// An upgrade that finishes while the player walks the hall stands its soldier at the new level there,
+// with no panel opened and shut: a heavy's Lv2 started, due a moment later, then the hall drawn after it.
+{
+  await pg.evaluate(() => {
+    window.keep.profile({ ...window.keep.profile(), res: 99999 });
+    window.keep.menu();
+    window.keep.tab("troops");
+  });
+  await pg.click('.troop[data-kind="heavy"] button');
+  const lv2 = () => [...document.querySelectorAll("#marks .stag.lv b")].filter((b) => b.textContent === "Lv2").length;
+  const before = await pg.evaluate((n) => {
+    const p = window.keep.profile();
+    window.keep.profile({ ...p, up: { ...p.up, done: p.up.from + 1500 } });
+    window.keep.camp(true);
+    window.keep.draw();
+    return eval(n)();
+  }, `(${lv2})`);
+  await pg.waitForTimeout(2000);
+  const after = await pg.evaluate((n) => (window.keep.draw(), eval(n)()), `(${lv2})`);
+  if (after <= before) errors.push(`camp: an upgrade finished in the hall left its soldier's level as it was (Lv2 tags ${before} → ${after})`);
+}
+
+// A phone in landscape: the menu fits, a tap on 攻める shows Ringfall's touch controls, the left
+// thumb walks, the right one turns and the fire button shoots, as real touches.
+{
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ph = await ctx.newPage();
+  ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
+  await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+  await ph.waitForTimeout(800);
+  // The camp on a phone: walking with the stick, a 使う button in place of the fire button.
+  // (no window.keep.camp() here: it stops the clock, which the raid's touches below need running)
+  // A phone opens with the touch controls already up: nothing but the stick reaches a station.
+  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: the camp opened with no touch controls");
+  await ph.evaluate(() => (window.keep.stand(-7.4, 0, -70, -Math.PI / 2, -0.5), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/14-phone-camp.png` });
+  console.log("shot 14-phone-camp");
+  if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
+  await ph.tap("#t-use");
+  if (await ph.evaluate(() => document.getElementById("menu").hidden || document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
+  await ph.evaluate(() => (window.keep.tab("attack"), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/12-phone-menu.png` });
+  console.log("shot 12-phone-menu");
+  await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/12b-phone-troops.png` });
+  console.log("shot 12b-phone-troops");
+  await ph.evaluate(() => (window.keep.tab("defence"), window.keep.pick(3), window.keep.draw()));
+  await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
+  console.log("shot 12c-phone-defence");
+  await ph.evaluate(() => window.keep.tab("attack"));
+  await ph.tap("#go");
+  await ph.waitForTimeout(300);
+  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");
+  const a = await ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo }));
+  const cdp = await ctx.newCDPSession(ph);
+  const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [{ x: 150, y: 260, id: 1 }]);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", [{ x: 150, y: 260 - i * 6, id: 1 }]);
+    await ph.waitForTimeout(30);
+  }
+  await ph.waitForTimeout(1200);
+  await touch("touchStart", [{ x: 150, y: 200, id: 1 }, { x: 600, y: 200, id: 2 }]);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", [{ x: 150, y: 200, id: 1 }, { x: 600 + i * 8, y: 200, id: 2 }]);
+    await ph.waitForTimeout(30);
+  }
+  await touch("touchEnd", []);
+  // The fire button: held, it shoots.
+  const fire = await ph.evaluate(() => {
+    const r = document.getElementById("t-fire").getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await touch("touchStart", [{ ...fire, id: 3 }]);
+  await ph.waitForTimeout(700);
+  await ph.screenshot({ path: `${out}/13-phone-raid.png` });
+  console.log("shot 13-phone-raid");
+  await touch("touchEnd", []);
+  const b = await ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo, reloading: window.keep.state().reloading }));
+  const walked = Math.hypot(b.x - a.x, b.z - a.z);
+  console.log(`phone: walked ${walked.toFixed(1)} m, turned ${(b.yaw - a.yaw).toFixed(2)} rad, ammo ${a.ammo} -> ${b.ammo}`);
+  if (walked < 5) errors.push(`phone: the stick moved the player ${walked.toFixed(1)} m`);
+  if (Math.abs(b.yaw - a.yaw) < 0.1) errors.push("phone: the right half did not turn the view");
+  if (b.ammo >= a.ammo && b.reloading <= 0) errors.push("phone: the fire button shot nothing");
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+if (errors.length) {
+  console.error(errors.join("\n"));
+  process.exit(1);
+}

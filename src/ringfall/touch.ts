@@ -133,9 +133,9 @@ export function setupTouch(sink: TouchSink) {
     btn.addEventListener("pointercancel", release);
   }
 
-  // Tapping a weapon card selects it.
+  // Tapping a weapon card selects it (a page without the cards, as KEEP's, has none).
   for (const i of [0, 1]) {
-    $(`slot-${i}`).addEventListener("pointerdown", (e) => {
+    document.getElementById(`slot-${i}`)?.addEventListener("pointerdown", (e) => {
       stop(e);
       sink.press(`Digit${i + 1}`);
     });

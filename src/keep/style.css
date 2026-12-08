@@ -1,0 +1,1061 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--deep);
+  color: var(--paper);
+  font-family: "M PLUS 1p", system-ui, sans-serif;
+  touch-action: none;
+}
+#stage,
+#stage canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* --- The raid's HUD -------------------------------------------------------------------------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#hud[hidden] {
+  display: none;
+}
+#cross {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--shade);
+}
+#hud.aim #cross {
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+}
+/* The hit mark: an X round the dot, red on a kill. */
+#hitmark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 46%, var(--white) 46% 54%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, var(--white) 46% 54%, transparent 54%);
+  mask: radial-gradient(circle, transparent 5px, var(--shade) 6px);
+}
+#hitmark.kill {
+  background:
+    linear-gradient(45deg, transparent 44%, var(--alert) 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, var(--alert) 44% 56%, transparent 56%);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 6px;
+  background: rgb(from var(--ink) r g b / 0.7);
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--white);
+}
+.chip svg {
+  display: block;
+}
+.chip.gone {
+  opacity: 0.35;
+}
+#foes {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 40vw;
+}
+.bar {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(from var(--ink) r g b / 0.7);
+  overflow: hidden;
+}
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--white);
+}
+.core-mark {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ring);
+  box-shadow: 0 0 0 2px var(--white);
+}
+#core {
+  position: absolute;
+  left: 50%;
+  top: max(14px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgb(from var(--ink) r g b / 0.55);
+}
+#core .bar {
+  width: 180px;
+}
+#core .bar i {
+  background: var(--ring);
+}
+#core.on {
+  background: rgb(from var(--ring) r g b / 0.4);
+}
+#core.on .bar i {
+  background: var(--hot);
+}
+/* A soldier still stands by the core: the plate turns red and the core's mark blinks. */
+#core.blocked {
+  background: rgb(from var(--alert) r g b / 0.7);
+}
+#core.blocked .core-mark {
+  animation: blink 0.5s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+#alarm {
+  position: absolute;
+  left: 50%;
+  top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  border-radius: 6px;
+  background: var(--alert);
+  color: var(--white);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+}
+#alarm[hidden] {
+  display: none;
+}
+/* The vitals and the rounds sit on plates: a pale floor or wall behind them must not swallow them. */
+#vitals,
+#ammo {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(from var(--ink) r g b / 0.6);
+}
+#vitals {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 240px;
+}
+#vitals .bar {
+  height: 12px;
+  border-radius: 6px;
+  background: rgb(from var(--shade) r g b / 0.5);
+}
+#vitals.low .bar i {
+  background: var(--alert);
+}
+#ammo {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-weight: 800;
+}
+#ammo b {
+  font-size: 34px;
+  line-height: 1;
+  text-align: right;
+  min-width: 2ch;
+}
+#ammo span {
+  font-size: 14px;
+  color: var(--mist);
+}
+#ammo .bar {
+  grid-column: 1 / 3;
+  height: 4px;
+  background: rgb(from var(--shade) r g b / 0.5);
+}
+#ammo.low b {
+  color: var(--amber);
+}
+#ammo.reloading .bar i {
+  background: var(--amber);
+}
+/* Hurt: the screen's edge reddens, most on the side the shot came from. */
+#hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(from var(--blood) r g b / 0.45) 100%);
+}
+#hurt::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--a, 0rad)) translateY(-38vmin);
+  border: 18px solid transparent;
+  border-bottom: 26px solid var(--alert);
+  margin: -26px 0 0 -18px;
+}
+/* Damage numbers and the bars over soldiers just hit (Ringfall's .dmg and .ebar). */
+#marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.dmg {
+  position: absolute;
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--white);
+  transform: translate(-50%, -50%);
+  text-shadow: 0 2px 0 rgb(from var(--shade) r g b / 0.55);
+  white-space: nowrap;
+}
+.dmg.crit {
+  font-size: 30px;
+  color: var(--hot);
+}
+/* Into a back or before it noticed: the reward for going round. */
+.dmg.flank {
+  font-size: 30px;
+  color: var(--amber);
+}
+/* Into a front: dimmer, the armour took some. */
+.dmg.front {
+  color: var(--mist);
+}
+.dmg small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.ebar {
+  position: absolute;
+  width: 56px;
+  height: 5px;
+  margin-left: -28px;
+  background: rgb(from var(--shade) r g b / 0.55);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ebar i {
+  display: block;
+  height: 100%;
+  background: var(--alert);
+}
+#hud.dying {
+  box-shadow: inset 0 0 120px rgb(from var(--blood) r g b / 0.6);
+}
+/* The touch controls sit over the HUD's corners: lift the bars clear of the stick and buttons. */
+body:has(#touch:not([hidden])) #vitals {
+  bottom: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  width: 180px;
+}
+body:has(#touch:not([hidden])) #ammo {
+  right: auto;
+  left: calc(max(18px, env(safe-area-inset-left)) + 196px);
+  bottom: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 34px);
+}
+body:has(#touch:not([hidden])) #ammo b {
+  font-size: 22px;
+}
+body:has(#touch:not([hidden])) #core .bar {
+  width: 120px;
+}
+
+#map {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+/* --- The menu: the plan on the left, the layouts and ways in on the right ---------------------- */
+#menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 340px);
+  gap: 20px;
+  padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: rgb(from var(--deep) r g b / 0.6);
+  box-sizing: border-box;
+}
+#menu[hidden] {
+  display: none;
+}
+#menu .plan {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#plan {
+  border-radius: 10px;
+  cursor: pointer;
+}
+#menu .side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+#menu h1 {
+  margin: 0;
+  font-size: 40px;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+#menu .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.chip.res {
+  font-size: 16px;
+  padding: 4px 10px 4px 6px;
+}
+.chip.res.short b {
+  color: var(--alert);
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+.tabs button {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  color: var(--paper);
+  border-bottom-color: var(--hot);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pane[hidden] {
+  display: none;
+}
+/* The barracks: a card a kind, its pips, was → now, the cost and the button (or the bar). */
+#troops {
+  gap: 8px;
+}
+.troop {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+}
+.troop .head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.troop .head b {
+  font-size: 16px;
+}
+.troop .lv {
+  margin-left: auto;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--hot);
+}
+.pips {
+  display: flex;
+  gap: 3px;
+}
+.pips i {
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--slateDim);
+}
+.pips i.on {
+  background: var(--hot);
+}
+.pips i.rising {
+  background: var(--hot);
+  animation: blink 1s steps(2) infinite;
+}
+.troop .gauges {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--mist);
+}
+.troop .g i {
+  font-style: normal;
+  margin-right: 5px;
+}
+.troop .g b {
+  color: var(--paper);
+}
+.troop .g em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--hot);
+}
+.troop .cost {
+  display: flex;
+  gap: 4px;
+}
+.troop .cost .chip {
+  background: rgb(from var(--night) r g b / 0.9);
+  font-size: 13px;
+}
+.troop .cost .chip.res b {
+  margin-right: 1px;
+}
+.troop button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ring);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+.troop button:disabled {
+  background: var(--slateDim);
+  color: var(--mist);
+  cursor: default;
+}
+.troop .busy {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.troop .busy .bar {
+  flex: 1;
+}
+.troop .busy .bar i {
+  background: var(--hot);
+}
+.troop.top .gauges em {
+  display: none;
+}
+/* The defence: the barracks' room as cells, the six kinds to put on the chosen post, the test. */
+#defence {
+  gap: 10px;
+}
+#defence .slots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+#defence .slots span {
+  color: var(--mist);
+  font-weight: 400;
+}
+#defence .cells {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+}
+#defence .cells i {
+  flex: 1;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--slateDim);
+}
+#defence .cells i.on {
+  background: var(--hot);
+}
+.kinds-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.kinds-pick .kind {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kinds-pick .kind svg {
+  grid-row: 1 / 3;
+}
+.kinds-pick .kind b {
+  font-size: 14px;
+}
+.kinds-pick .kind .room {
+  display: flex;
+  gap: 2px;
+}
+.kinds-pick .kind .room i {
+  width: 8px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--hot);
+}
+.kinds-pick .kind[aria-pressed="true"] {
+  background: var(--hot);
+  color: var(--night);
+}
+.kinds-pick .kind[aria-pressed="true"] .room i {
+  background: var(--night);
+}
+.kinds-pick .kind:disabled {
+  color: var(--slate);
+  cursor: default;
+}
+.kinds-pick .kind:disabled .room i {
+  background: var(--slate);
+}
+.kinds-pick .clear {
+  grid-column: 1 / -1;
+  display: block;
+  text-align: center;
+  border-color: var(--slateDim);
+  background: transparent;
+}
+.kinds-pick .clear:disabled {
+  border-color: transparent;
+}
+#defence .kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#defence .test:disabled {
+  background: var(--slateDim);
+  color: var(--mist);
+  cursor: default;
+}
+.fact.pay {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+}
+.fact.pay > b {
+  color: var(--hot);
+  font-size: 24px;
+}
+.core-pay {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-weight: 800;
+}
+.core-pay .core-mark {
+  width: 12px;
+  height: 12px;
+}
+#layouts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.card[aria-checked="true"] {
+  border-color: var(--hot);
+}
+.card .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.card .head b {
+  font-size: 18px;
+}
+.stars {
+  color: var(--hot);
+  letter-spacing: 0.08em;
+}
+.stars i {
+  font-style: normal;
+  color: var(--slateDim);
+}
+.card .kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.card .chip {
+  background: rgb(from var(--night) r g b / 0.9);
+  font-size: 13px;
+}
+#entries {
+  display: flex;
+  gap: 8px;
+}
+.entry {
+  flex: 1;
+  padding: 8px 0;
+  border: 2px solid var(--ownBright);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.entry[aria-checked="true"] {
+  background: var(--ownBright);
+  color: var(--white);
+}
+#go,
+#defence .test,
+.sheet button {
+  padding: 12px 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ring);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+}
+.sheet button.quiet {
+  background: transparent;
+  border: 2px solid var(--mist);
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+#menu .keys {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mist);
+  line-height: 1.9;
+}
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px 0 8px;
+  border: 1px solid var(--mist);
+  border-radius: 4px;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  #menu .keys {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  #menu {
+    gap: 14px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #menu .side {
+    gap: 8px;
+  }
+  #menu h1 {
+    font-size: 26px;
+  }
+  .card {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .card .head b {
+    font-size: 15px;
+  }
+  .entry {
+    padding: 5px 0;
+  }
+  #go {
+    padding: 9px 0;
+  }
+}
+
+/* --- Pause and the result: a sheet in the middle -------------------------------------------- */
+.sheet {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(340px, 86vw);
+  padding: 22px;
+  border-radius: 14px;
+  background: rgb(from var(--ink) r g b / 0.92);
+}
+.sheet[hidden] {
+  display: none;
+}
+.sheet > b {
+  font-size: 30px;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+#result.won > b {
+  color: var(--hot);
+}
+#result-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--mist);
+  font-size: 14px;
+}
+.fact b {
+  color: var(--paper);
+  font-size: 18px;
+}
+.core-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.core-left .bar {
+  flex: 1;
+}
+.core-left .bar i {
+  background: var(--ring);
+}
+
+/* Ringfall's touch controls (src/ringfall/touch.ts), laid out for KEEP's few buttons. */
+#touch {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  --edge-r: max(24px, env(safe-area-inset-right));
+  --edge-b: max(18px, env(safe-area-inset-bottom));
+}
+#touch[hidden] {
+  display: none;
+}
+#t-zone-move,
+#t-zone-look {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  touch-action: none;
+}
+#t-zone-move {
+  left: 0;
+  width: 45%;
+}
+#t-zone-look {
+  right: 0;
+  width: 55%;
+}
+#t-stick-base {
+  display: none;
+  position: absolute;
+  width: 124px;
+  height: 124px;
+  margin: -62px 0 0 -62px;
+  border-radius: 50%;
+  border: 3px solid rgb(from var(--white) r g b / 0.55);
+  background: rgb(from var(--ink) r g b / 0.25);
+  pointer-events: none;
+}
+#t-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgb(from var(--white) r g b / 0.85);
+  transform: translate(-50%, -50%);
+}
+.tb {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid rgb(from var(--white) r g b / 0.75);
+  background: rgb(from var(--ink) r g b / 0.45);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb.small {
+  width: 50px;
+  height: 50px;
+  font-size: 11px;
+}
+.tb.down {
+  background: rgb(from var(--white) r g b / 0.85);
+  color: var(--ink);
+}
+#t-fire {
+  right: var(--edge-r);
+  bottom: calc(var(--edge-b) + 78px);
+  width: 92px;
+  height: 92px;
+  border-color: var(--ring);
+  background: rgb(from var(--ring) r g b / 0.35);
+  font-size: 16px;
+}
+#t-fire.down {
+  background: var(--ring);
+  color: var(--white);
+}
+#t-jump {
+  right: var(--edge-r);
+  bottom: var(--edge-b);
+  width: 64px;
+  height: 64px;
+}
+#t-crouch {
+  right: calc(var(--edge-r) + 104px);
+  bottom: var(--edge-b);
+}
+#t-ads {
+  right: calc(var(--edge-r) + 108px);
+  bottom: calc(var(--edge-b) + 82px);
+}
+#t-reload {
+  right: calc(var(--edge-r) + 108px);
+  bottom: calc(var(--edge-b) + 148px);
+}
+#t-map,
+#t-pause {
+  top: max(12px, env(safe-area-inset-top));
+  width: 44px;
+  height: 44px;
+  font-size: 10px;
+}
+#t-map {
+  right: calc(var(--edge-r) + 54px);
+}
+#t-pause {
+  right: var(--edge-r);
+}
+
+/* --- The camp: the hall walked with the rifle lowered, its stations' names over them --------- */
+#hud.camp #foes,
+#hud.camp #core,
+#hud.camp #vitals,
+#hud.camp #ammo,
+#hud.camp #alarm {
+  display: none;
+}
+.stag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 6px;
+  background: rgb(from var(--ink) r g b / 0.72);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.stag[hidden] {
+  display: none;
+}
+.stag svg,
+#use svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--hot);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#use {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 46px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 10px;
+  border: 2px solid var(--hot);
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.85);
+  color: var(--white);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#use[hidden] {
+  display: none;
+}
+#use kbd {
+  margin: 0;
+  padding: 1px 7px;
+  border-color: var(--hot);
+  color: var(--hot);
+}
+#use svg {
+  width: 20px;
+  height: 20px;
+}
+#lock {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 10px;
+  background: rgb(from var(--ink) r g b / 0.7);
+  font-weight: 800;
+  font-size: 15px;
+}
+#lock[hidden] {
+  display: none;
+}
+#lock .mouse {
+  width: 14px;
+  height: 20px;
+  border: 2px solid var(--paper);
+  border-radius: 8px;
+  background: linear-gradient(var(--hot), var(--hot)) 5px 3px / 2px 6px no-repeat;
+}
+#home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border: 2px solid var(--mist);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+#home i {
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid var(--paper);
+  border-bottom: 2px solid var(--paper);
+  transform: rotate(45deg);
+}
+#t-use {
+  display: none;
+}
+#touch.camp #t-use {
+  display: block;
+  right: calc(var(--edge-r) + 4px);
+  bottom: calc(var(--edge-b) + 90px);
+  width: 84px;
+  height: 84px;
+  border-color: var(--hot);
+  background: rgb(from var(--hot) r g b / 0.25);
+  font-size: 15px;
+}
+#touch.camp #t-fire,
+#touch.camp #t-ads,
+#touch.camp #t-reload,
+#touch.camp #t-map,
+#touch.camp #t-pause {
+  display: none;
+}
+body:has(#touch:not([hidden])) #use kbd {
+  display: none;
+}
+.stag.lv {
+  padding: 2px 7px 2px 4px;
+  font-size: 12px;
+}
+.stag.lv svg {
+  stroke: none;
+  fill: var(--ownLight);
+  width: 13px;
+  height: 13px;
+}

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ENEMIES, type EnemyKind, type HealKind, type AmmoKind, type Rarity, type ValuableKind, type WeaponKind } from "../sim/config";
 import type { LootKind } from "../sim/state";
-import { PROP, type Box } from "../sim/map";
+import type { Box } from "../sim/map";
+import { PROP } from "../sim/props";
 import type { TrimPiece } from "./trim";
 
 /*
