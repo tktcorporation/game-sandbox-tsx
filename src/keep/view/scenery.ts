@@ -4,6 +4,7 @@ import { trimBox, type TrimPiece, type TrimSite } from "../../ringfall/view/trim
 import type { Box as RBox } from "../../ringfall/sim/map";
 import { PROP } from "../../ringfall/sim/props";
 import { BOXES, KEEP, WORLD, type Box } from "../sim/map";
+import { DUNES, duneAt, WASH, washDistance } from "../sim/terrain";
 
 /*
  * The fort as it is seen (docs/keep/look.md): the light, sky and haze of Ringfall's desert, the
@@ -54,6 +55,10 @@ const COL = {
   wood: C(PROP_PAL.wood),
   rockTop: mix(PAL.sandstone, PAL.sand, 0.55),
   rockUnder: mix(PAL.rock, PAL.sandstone, 0.3).multiplyScalar(0.55),
+  dune: mix(PAL.dune, PAL.sand, 0.45),
+  duneDark: mix(PAL.duneDark, PAL.sandDark, 0.4),
+  gravel: mix(PAL.gravel, PAL.sandDark, 0.25),
+  gravelDark: mix(PAL.gravelDark, PAL.sandDark, 0.15),
 };
 
 // --- What covers a point, for the light left under roofs ------------------------------------------
@@ -685,6 +690,25 @@ function groundColour(x: number, z: number, out: THREE.Color): THREE.Color {
     return path ? out.lerp(COL.sandDark, 0.35) : out;
   }
   out.copy(COL.sand).lerp(COL.sandDark, k * 0.8);
+  // A dune is clean blown sand, paler toward its crest, rippled across the wind (sim/terrain.ts).
+  const h = duneAt(x, z);
+  if (h > 0) {
+    const d = DUNES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    const v = -(x - d.x) * Math.sin(d.a) + (z - d.z) * Math.cos(d.a);
+    const ripple = 0.5 + 0.5 * Math.sin(v * 1.1 + noise(x * 0.3, z * 0.3) * 3);
+    const rise = Math.min(1, h / 0.8);
+    // The lee side (+v), its sand loose and steeper, a shade darker than the windward slope.
+    const lee = v > 0 ? Math.min(1, v / d.rz[1] * 2) * 0.35 : 0;
+    out.lerp(COL.dune, rise * rise * (3 - 2 * rise) * (0.6 + 0.4 * (h / d.h))).lerp(COL.duneDark, rise * (ripple * 0.3 + lee));
+    return out;
+  }
+  // The dry wash: gravel down its bed, its banks blurred into the sand.
+  const w = washDistance(x, z) + (noise(x * 0.4, z * 0.4) - 0.5) * 1.6;
+  if (w < WASH.half + 1) {
+    const bed = 1 - Math.max(0, Math.min(1, (w - WASH.half + 1) / 2));
+    const g = noise(x * 0.9 + 11, z * 0.9);
+    return out.lerp(COL.gravel, bed).lerp(COL.gravelDark, bed * g * 0.6);
+  }
   const s = noise(x * 0.11 + 31, z * 0.11);
   if (s > 0.62) out.lerp(COL.scrub, Math.min(1, (s - 0.62) * 4) * 0.55);
   const r = byRock(x, z);
@@ -693,8 +717,8 @@ function groundColour(x: number, z: number, out: THREE.Color): THREE.Color {
 }
 
 /**
- * The ground as a plane painted vertex by vertex: every 2.5 m over the world, and every 8 m out
- * to the haze a hand's breadth under it.
+ * The ground as a plane painted vertex by vertex, raised over the dunes: every 1.5 m over the
+ * world, and every 16 m out to the haze a hand's breadth under it.
  */
 function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, step: number, y: number): THREE.Mesh {
   const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step);
@@ -706,6 +730,7 @@ function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1:
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
+    p.setY(i, y + duneAt(x, z));
     groundColour(x, z, c);
     const light = coverAt(x, 0.02, z);
     col.set([c.r * light, c.g * light, c.b * light], i * 3);
@@ -713,6 +738,7 @@ function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1:
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("surf", new THREE.BufferAttribute(surf, 1));
+  g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat);
   m.receiveShadow = true;
   return m;
@@ -734,18 +760,21 @@ function scatter(): THREE.Group {
       const inCourt = courts(px, pz);
       const r = byRock(px, pz);
       const roll = hash(px, pz, 3);
-      // Stones: thick at the foot of rock, a few on the open ground, fewer in the swept courts.
-      if (roll < (inCourt ? 0.05 : 0.08 + r * 0.6)) {
+      const y = duneAt(px, pz);
+      const wash = !inCourt && washDistance(px, pz) < WASH.half;
+      // Stones: thick at the foot of rock and down the wash, a few on the open ground, fewer in the
+      // swept courts, and none on the blown sand of a dune.
+      if (y > 0.05 ? roll < 0.01 : roll < (inCourt ? 0.05 : wash ? 0.22 : 0.08 + r * 0.6)) {
         const size = (0.12 + 0.3 * hash(px, pz, 4) ** 2) * (1 + r * 1.2);
         e.set(hash(px, pz, 5) * 3, hash(px, pz, 6) * 6, 0);
         q.setFromEuler(e);
-        stones.push(new THREE.Matrix4().compose(v.set(px, size * 0.25, pz), q, s.set(size * (0.9 + hash(px, 7) * 0.6), size * 0.7, size)));
-        stoneCol.push(r > 0.3 ? mix(PAL.sandstone, PAL.rock, hash(px, pz, 8)) : mix(PAL.stone, PAL.sandDark, hash(px, pz, 8)));
-      } else if (!inCourt && roll > 0.78 && noise(px * 0.11 + 31, pz * 0.11) > 0.4) {
+        stones.push(new THREE.Matrix4().compose(v.set(px, y + size * 0.25, pz), q, s.set(size * (0.9 + hash(px, 7) * 0.6), size * 0.7, size)));
+        stoneCol.push(r > 0.3 ? mix(PAL.sandstone, PAL.rock, hash(px, pz, 8)) : wash ? mix(PAL.gravel, PAL.stone, hash(px, pz, 8)) : mix(PAL.stone, PAL.sandDark, hash(px, pz, 8)));
+      } else if (!inCourt && !wash && roll > (y > 0.05 ? 0.93 : 0.78) && noise(px * 0.11 + 31, pz * 0.11) > 0.4) {
         const size = 0.35 + 0.45 * hash(px, pz, 9);
         e.set(0, hash(px, pz, 10) * 6, 0);
         q.setFromEuler(e);
-        tufts.push(new THREE.Matrix4().compose(v.set(px, 0, pz), q, s.set(size, size * (0.8 + hash(px, 11) * 0.5), size)));
+        tufts.push(new THREE.Matrix4().compose(v.set(px, y - 0.05, pz), q, s.set(size, size * (0.8 + hash(px, 11) * 0.5), size)));
         tuftCol.push(C(PAL.scrub).lerp(C(PAL.scrubDark), hash(px, pz, 12)).lerp(COL.sand, 0.15 * hash(pz, 13)));
       }
     }
@@ -830,7 +859,7 @@ export function buildScenery(scene: THREE.Scene): { sun: THREE.DirectionalLight 
   scene.add(sun, sun.target);
 
   const mat = fortMaterial();
-  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 3, 0));
+  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 1.5, 0));
   scene.add(groundMesh(mat, WORLD.x0 - 300, WORLD.x1 + 300, WORLD.z0 - 300, WORLD.z1 + 300, 16, -0.03));
 
   const m = new Mesher();

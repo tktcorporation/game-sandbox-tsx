@@ -1,7 +1,10 @@
+import { CLEAR, duneOver } from "./terrain";
+
 /*
  * The one area: a walled fort whose core stands deep inside its keep (docs/keep/design.md).
- * Metres; x east, z south, y up; the ground is flat at 0 and everything on it is an axis-aligned
- * box spanning y0..h (floors and roofs float). North (-z) is the cliff at the fort's back.
+ * Metres; x east, z south, y up; the ground is at 0 but on the dunes outside the walls
+ * (terrain.ts), and everything on it is an axis-aligned box spanning y0..h (floors and roofs
+ * float). North (-z) is the cliff at the fort's back.
  *
  * The layers, outside in: the open ground round the fort (`apron`), the outer wall with three
  * ways in (the south gate, the west breach, the east culvert), the courts behind it (the front
@@ -420,7 +423,9 @@ add(CORE.x - CORE.r, CORE.z - CORE.r, CORE.x + CORE.r, CORE.z + CORE.r, 0, CORE.
     (!(n.x1 > FORT.x0 && n.x0 < FORT.x1 && n.z1 > FORT.z0 && n.z0 < FORT.z1) || n.z1 <= FORT.z0 + 3.5) &&
     built.every((b) => gapTo(n, b) >= gap) &&
     ENTRIES.every((e) => Math.max(n.x0 - e.x, e.x - n.x1, n.z0 - e.z, e.z - n.z1) >= 10) &&
-    boxes.every((b) => b.kind !== "rock" || gapTo(n, b) >= 0);
+    boxes.every((b) => b.kind !== "rock" || gapTo(n, b) >= 0) &&
+    // Nor on the dunes, which keep clear of every box on the ground.
+    duneOver(n.x0 - CLEAR, n.z0 - CLEAR, n.x1 + CLEAR, n.z1 + CLEAR) === 0;
   const out: Box[] = [];
   authored.forEach((r, i) => {
     const big = r.h >= 18;

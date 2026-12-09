@@ -10,6 +10,7 @@
 import { BOXES, CORE, ENTRIES, KEEP, LAYERS, WORLD, type Box } from "../src/keep/sim/map";
 import { clear, near, STEP_UP } from "../src/keep/sim/geom";
 import { MOVE } from "../src/keep/sim/player";
+import { duneAt } from "../src/keep/sim/terrain";
 
 const MANTLE = process.argv.includes("--mantle");
 const UP = MANTLE ? MOVE.mantleReach : STEP_UP;
@@ -34,7 +35,7 @@ const eyes: [number, number, number][] = [];
 for (let x = WORLD.x0 + 1; x < WORLD.x1; x += 2)
   for (let z = WORLD.z0 + 1; z < WORLD.z1; z += 2) {
     if (!out(x, z)) continue;
-    const tops = [0, ...near(x, z, 0).filter((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1).map((b) => b.h)];
+    const tops = [duneAt(x, z), ...near(x, z, 0).filter((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1).map((b) => b.h)];
     for (const y of new Set(tops)) eyes.push([x, y + 1.6, z]);
   }
 const aims: [number, number, number][] = [];
@@ -69,7 +70,7 @@ function fits(x: number, z: number, y: number, from = y) {
 for (let k = 0; k < NZ; k++)
   for (let i = 0; i < NX; i++) {
     const x = cx(i), z = cz(k);
-    const ys = new Set([0]);
+    const ys = new Set([duneAt(x, z)]);
     // the top of anything under the body's footprint
     for (const b of near(x, z, R)) if (x + R > b.x0 && x - R < b.x1 && z + R > b.z0 && z - R < b.z1 && b.kind !== "rail") ys.add(b.h);
     const ids: number[] = [];
@@ -189,6 +190,44 @@ for (const e of ENTRIES) {
       top = Math.max(top, y);
     }
   console.log(`\n高所: 砦の外の歩いて行ける所のうち 3 m 以上 ${((100 * high) / cells).toFixed(1)}%、いちばん高い所 ${top.toFixed(1)} m`);
+}
+
+// The approach in sight (no rule, numbers to compare a change by; docs/keep/look.md, 地面の起伏):
+// on the open ground round the outer wall, the share of places two bodies 25 to 80 m apart see
+// each other's chest (long open lanes, which Apex's ground breaks up), and the share of it that
+// someone on the fort's high places (3 m or more up) sees a chest on.
+{
+  const reached = walk(ENTRIES.flatMap((e) => near1(e.x, e.z, 1.5))).dist;
+  const wall = LAYERS[0];
+  const inFort = (x: number, z: number) => x > wall.x0 && x < wall.x1 && z > wall.z0 && z < wall.z1;
+  const eyes: [number, number, number][] = [];
+  for (let k = 0; k < NZ; k += 8)
+    for (let i = 0; i < NX; i += 8) {
+      const x = cx(i), z = cz(k);
+      if (!inFort(x, z)) continue;
+      const tops = at[k * NX + i].map((id) => nodes[id].y).filter((y) => y >= 3);
+      if (tops.length) eyes.push([x, Math.max(...tops) + 1.6, z]);
+    }
+  const pts: [number, number, number][] = [];
+  for (let k = 0; k < NZ; k += 8)
+    for (let i = 0; i < NX; i += 8) {
+      const x = cx(i), z = cz(k);
+      if (inFort(x, z) || z < wall.z0) continue;
+      const ids = at[k * NX + i].filter((id) => reached[id] < Infinity && nodes[id].y < 3);
+      if (ids.length) pts.push([x, nodes[ids[0]].y + 1.1, z]);
+    }
+  let pairs = 0, open = 0, fromWall = 0;
+  for (let a = 0; a < pts.length; a++) {
+    const [x, y, z] = pts[a];
+    if (eyes.some(([ex, ey, ez]) => Math.hypot(ex - x, ez - z) < 95 && clear(ex, ey, ez, x, y, z))) fromWall++;
+    for (let b = a + 1; b < pts.length; b++) {
+      const d = Math.hypot(pts[b][0] - x, pts[b][2] - z);
+      if (d < 25 || d > 80) continue;
+      pairs++;
+      if (clear(x, y, z, pts[b][0], pts[b][1], pts[b][2])) open++;
+    }
+  }
+  console.log(`\n外の見通し: 25〜80 m 離れた二人が見える割合 ${((100 * open) / pairs).toFixed(1)}%、砦の高い所から胸が見える外の地面 ${((100 * fromWall) / pts.length).toFixed(1)}%`);
 }
 
 // --- 3. Openings per layer ----------------------------------------------------------------------

@@ -3,6 +3,7 @@ import type { Kind } from "../sim/kinds";
 import { KINDS } from "../sim/kinds";
 import type { Placed } from "../sim/layouts";
 import { BOXES, CORE, ENTRIES, WORLD } from "../sim/map";
+import { DUNES } from "../sim/terrain";
 
 /*
  * The fort from above, for the menu (the layout to attack, with each soldier's mark and what it
@@ -94,6 +95,23 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
   const pz = (z: number) => (z - WORLD.z0) * scale;
   c.fillStyle = UI.board;
   c.fillRect(0, 0, cw, ch);
+  // The dunes as two contour lines each, the inner one about half their height.
+  c.strokeStyle = UI.parchDim;
+  c.lineWidth = 1;
+  for (const d of DUNES)
+    for (const [q, a] of [[0.85, 0.35], [0.45, 0.6]] as const) {
+      c.globalAlpha = a;
+      c.beginPath();
+      for (let k = 0; k <= 48; k++) {
+        const t = (k / 48) * Math.PI * 2;
+        const u = Math.cos(t) * d.rx * q, v = Math.sin(t) * (Math.sin(t) < 0 ? d.rz[0] : d.rz[1]) * q;
+        const x = d.x + u * Math.cos(d.a) - v * Math.sin(d.a), z = d.z + u * Math.sin(d.a) + v * Math.cos(d.a);
+        if (k) c.lineTo(px(x), pz(z));
+        else c.moveTo(px(x), pz(z));
+      }
+      c.stroke();
+    }
+  c.globalAlpha = 1;
   for (const b of [...BOXES].sort((p, q) => p.h - q.h)) {
     if (b.kind === "core") continue;
     // rock is the edge of the world; built things grow lighter with height up to two storeys
