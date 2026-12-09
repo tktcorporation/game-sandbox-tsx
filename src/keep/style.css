@@ -320,21 +320,46 @@ body:has(#touch:not([hidden])) #core .bar {
   pointer-events: none;
 }
 
-/* --- The menu: the plan on the left, the layouts and ways in on the right ---------------------- */
+/* --- A station's screen: its title across the top, then laid out for what it is for ------------
+   攻める: the target's plan, the targets and ways in beside it. 守り: the own plan, the attacks on it
+   beside it and a tray of soldiers under it, as an edit mode. 兵士: the barracks' cards, no plan. */
 #menu {
+  --station: var(--ring);
   position: fixed;
   inset: 0;
   display: grid;
   grid-template-columns: 1fr minmax(260px, 340px);
-  gap: 20px;
-  padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "top top" "plan pane";
+  gap: 14px 20px;
+  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   background: rgb(from var(--deep) r g b / 0.6);
   box-sizing: border-box;
 }
 #menu[hidden] {
   display: none;
 }
+#menu[data-station="defence"] {
+  --station: var(--ownBright);
+  grid-template-columns: 1fr minmax(240px, 300px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top" "plan log" "pane pane";
+}
+#menu[data-station="defence"]:has(#defence-log[hidden]) {
+  grid-template-columns: 1fr;
+  grid-template-areas: "top" "plan" "pane";
+}
+#menu[data-station="troops"] {
+  --station: var(--hot);
+  grid-template-columns: 1fr;
+  grid-template-areas: "top" "pane";
+  background: rgb(from var(--deep) r g b / 0.82);
+}
+#menu[data-station="troops"] .plan {
+  display: none;
+}
 #menu .plan {
+  grid-area: plan;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -346,22 +371,45 @@ body:has(#touch:not([hidden])) #core .bar {
   cursor: pointer;
 }
 #menu .side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: contents;
+}
+#menu .pane {
+  grid-area: pane;
   min-height: 0;
   overflow-y: auto;
 }
+#defence-log {
+  grid-area: log;
+  min-height: 0;
+  overflow-y: auto;
+}
+#defence-log[hidden] {
+  display: none;
+}
 #menu h1 {
-  margin: 0;
-  font-size: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 0 16px;
+  font-size: 30px;
   letter-spacing: 0.12em;
   line-height: 1;
 }
+#menu h1 svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: var(--station);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
 #menu .top {
+  grid-area: top;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--station);
 }
 .chip.res {
   font-size: 16px;
@@ -369,26 +417,6 @@ body:has(#touch:not([hidden])) #core .bar {
 }
 .chip.res.short b {
   color: var(--alert);
-}
-.tabs {
-  display: flex;
-  gap: 6px;
-}
-.tabs button {
-  flex: 1;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--mist);
-  font: inherit;
-  font-weight: 800;
-  font-size: 16px;
-  cursor: pointer;
-}
-.tabs button[aria-selected="true"] {
-  color: var(--paper);
-  border-bottom-color: var(--hot);
 }
 .pane {
   display: flex;
@@ -401,6 +429,15 @@ body:has(#touch:not([hidden])) #core .bar {
 /* The barracks: a card a kind, its pips, was → now, the cost and the button (or the bar). */
 #troops {
   gap: 8px;
+}
+#troops:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  gap: 12px;
+}
+#troops .troop {
+  padding: 14px 16px;
 }
 .troop {
   display: grid;
@@ -509,6 +546,33 @@ body:has(#touch:not([hidden])) #core .bar {
 /* The defence: the barracks' room as cells, the six kinds to put on the chosen post, the test. */
 #defence {
   gap: 10px;
+}
+/* 守り's tray: the room left and the count by kind over the six kinds in a row, the test at its end. */
+#defence:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "slots kinds" "pick test";
+  align-items: center;
+  gap: 8px 14px;
+  overflow: visible;
+}
+#defence .slots {
+  grid-area: slots;
+}
+#defence .kinds {
+  grid-area: kinds;
+}
+#defence .kinds-pick {
+  grid-area: pick;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#defence .kinds-pick .clear {
+  grid-column: auto;
+}
+#defence .test {
+  grid-area: test;
+  align-self: stretch;
+  padding: 0 28px;
 }
 #defence .slots {
   display: flex;
@@ -881,15 +945,40 @@ kbd {
 }
 @media (max-height: 480px) {
   #menu {
-    gap: 14px;
-    padding-top: max(12px, env(safe-area-inset-top));
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 8px 14px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
-  #menu .side {
+  #menu .pane {
     gap: 8px;
   }
+  #menu .top {
+    padding-bottom: 6px;
+  }
   #menu h1 {
-    font-size: 26px;
+    font-size: 20px;
+  }
+  #menu h1 svg {
+    width: 22px;
+    height: 22px;
+  }
+  #troops:not([hidden]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #troops .troop {
+    padding: 8px 10px;
+  }
+  #defence .kinds-pick .kind {
+    padding: 5px 6px;
+  }
+  #defence .kinds-pick .kind b {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  #defence .test {
+    padding: 0 18px;
+    font-size: 18px;
   }
   .card {
     padding: 6px 10px;

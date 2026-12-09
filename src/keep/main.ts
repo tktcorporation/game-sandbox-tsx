@@ -146,7 +146,13 @@ function look() {
       layout = ownLayout(profile);
       go(pointer);
     },
-  }, versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "");
+  });
+  if (tab === "defence") {
+    // The attacks on the defence stand beside its plan, in a column of their own.
+    const log = $("defence-log"), html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
+    log.hidden = !html;
+    if (log.dataset.html !== html) log.innerHTML = log.dataset.html = html;
+  }
 }
 
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
@@ -280,15 +286,20 @@ let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
 
 // --- The menu: which layout, which way in --------------------------------------------------------
 
+// Each station opens a screen of its own, laid out for what it is for (docs/keep/design.md, 広間の導線):
+// 攻める the target's plan with the targets beside it, 守り the own plan with a tray of soldiers under it,
+// 兵士 the barracks' cards across the screen. None switches to another: back to the hall and on from there.
 type Tab = "attack" | "defence" | "troops";
 const TABS: Tab[] = ["attack", "defence", "troops"];
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
-  for (const u of TABS) {
-    $(u).hidden = t !== u;
-    $(`tab-${u}`).setAttribute("aria-selected", String(t === u));
-  }
+  for (const u of TABS) $(u).hidden = t !== u;
+  $("defence-log").hidden = true;
+  const menu = $("menu");
+  menu.dataset.station = t;
+  const bar = BAR.find((b) => b.id === t)!;
+  $("menu-title").innerHTML = `${bar.icon}<b>${bar.name}</b>`;
   // The defence tab shows the player's own soldiers behind it; the others the AI's layout chosen.
   const want = t === "defence" ? ownLayout(profile) : target();
   if (want.id !== layout.id || t === "defence") {
@@ -298,8 +309,9 @@ function showTab(t: Tab) {
   look();
   wantOpponent();
   if (t === "defence") readAttacked();
+  // Each screen lays the plan out at its own size: draw it again at this one's.
+  drawMenu();
 }
-for (const u of TABS) $(`tab-${u}`).addEventListener("click", () => showTab(u));
 function setMode(m: Mode) {
   mode = m;
   layout = target();
@@ -358,6 +370,8 @@ function drawMenu() {
   for (const b of Array.from($("layouts").querySelectorAll<HTMLElement>(".card[data-id]"))) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
   Array.from($("entries").children).forEach((b, i) => b.setAttribute("aria-checked", String(i === entry)));
   const box = $("menu").querySelector<HTMLElement>(".plan")!;
+  // The barracks' screen has no plan.
+  if (tab === "troops") return void (planFrame = null);
   const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
   planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
 }

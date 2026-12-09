@@ -116,7 +116,7 @@ for (const [id, name, x, z, look, pitch] of stations) {
 }
 await pg.keyboard.press("KeyE");
 await pg.evaluate(() => window.keep.draw());
-const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: document.querySelector('[role="tab"][aria-selected="true"]')?.id }));
+const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: `tab-${document.getElementById("menu").dataset.station}` }));
 if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gate opened ${JSON.stringify(opened)}`);
 await shot("44-camp-gate-opened");
 await pg.click("#home");
@@ -127,7 +127,7 @@ for (const [btn, key, tab] of [["#cb-attack", "Digit1", "tab-attack"], ["#cb-def
   for (const how of ["click", "key"]) {
     if (how === "click") await pg.click(btn);
     else await pg.keyboard.press(key);
-    const t = await pg.evaluate(() => !document.getElementById("menu").hidden && document.querySelector('[role="tab"][aria-selected="true"]')?.id);
+    const t = await pg.evaluate(() => !document.getElementById("menu").hidden && `tab-${document.getElementById("menu").dataset.station}`);
     if (t !== tab) errors.push(`camp: ${how} on ${btn} opened ${t}`);
     await pg.click("#home");
   }
@@ -390,7 +390,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await owner.keyboard.press("Digit2");
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
-  if (await owner.evaluate(() => document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("rival: 2 in the hall did not open the defence tab");
+  if (await owner.evaluate(() => `tab-${document.getElementById("menu").dataset.station}` !== "tab-defence")) errors.push("rival: 2 in the hall did not open the defence tab");
   await owner.screenshot({ path: `${out}/53-attacked.png` });
   console.log("shot 53-attacked");
   const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector(".log-head .chip.shield") }));
@@ -415,7 +415,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   console.log("shot 14-phone-camp");
   if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
   await ph.tap("#t-use");
-  if (await ph.evaluate(() => document.getElementById("menu").hidden || document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
+  if (await ph.evaluate(() => document.getElementById("menu").hidden || `tab-${document.getElementById("menu").dataset.station}` !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
   await ph.evaluate(() => window.keep.tab("attack"));
   await ph.waitForFunction(() => window.keep.versus().rival).catch(() => errors.push("phone: 対戦 found no opponent"));
   await ph.evaluate(() => window.keep.draw());

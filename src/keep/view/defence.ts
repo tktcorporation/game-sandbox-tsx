@@ -5,7 +5,7 @@ import { BARRACKS, cannotPlace, KIND_ORDER, slotsUsed, type Profile } from "../m
 import { kindIcon } from "./plan";
 
 /*
- * The defence tab (docs/keep/design.md, 自分の守り): the barracks' room as a bar of slots, the
+ * The defence screen's tray (docs/keep/design.md, 自分の守り): the barracks' room as a bar of slots, the
  * chosen post's kind picked from a row of the six (each with the room it takes and its level), and
  * the test. The posts themselves are picked on the plan, where the chosen one is ringed.
  */
@@ -17,8 +17,8 @@ export interface DefenceHandlers {
 
 const drawn = new WeakMap<HTMLElement, string>();
 
-/** Draws the tab into `host` for post `pick` (an index into SPOTS), `log` (the attacks on it, as html) under the test. */
-export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: DefenceHandlers, log = "") {
+/** Draws the screen's tray into `host` for post `pick` (an index into SPOTS). */
+export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: DefenceHandlers) {
   const spot = SPOTS[pick];
   const on = spot ? p.defence[spot.id] : undefined;
   const used = slotsUsed(p.defence);
@@ -40,8 +40,7 @@ export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: De
     `<div class="kinds-pick" role="radiogroup" aria-label="持ち場に置く兵">${kinds}` +
     `<button type="button" class="kind clear" data-kind=""${on ? "" : " disabled"}><b>空ける</b></button></div>` +
     `<div class="kinds">${chips}</div>` +
-    `<button type="button" class="test"${used ? "" : " disabled"}>攻めて試す</button>` +
-    log;
+    `<button type="button" class="test"${used ? "" : " disabled"}>攻めて試す</button>`;
   if (drawn.get(host) === html) return;
   drawn.set(host, html);
   host.innerHTML = html;

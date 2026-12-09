@@ -30,21 +30,17 @@
         <canvas id="plan" aria-label="守りの配置"></canvas>
       </div>
       <div class="side">
-        <div class="top"><button id="home" type="button" aria-label="広間へ戻る"><i aria-hidden="true"></i>広間</button><h1>KEEP</h1><span class="chips"><span id="cups" class="chip cups" aria-label="トロフィー" hidden></span><span id="res" class="chip res" aria-label="資材"></span></span></div>
-        <div class="tabs" role="tablist">
-          <button id="tab-attack" type="button" role="tab">攻める</button>
-          <button id="tab-defence" type="button" role="tab">守り</button>
-          <button id="tab-troops" type="button" role="tab">兵士</button>
-        </div>
-        <div id="attack" class="pane" role="tabpanel">
+        <div class="top"><button id="home" type="button" aria-label="広間へ戻る"><i aria-hidden="true"></i>広間</button><h1 id="menu-title"></h1><span class="chips"><span id="cups" class="chip cups" aria-label="トロフィー" hidden></span><span id="res" class="chip res" aria-label="資材"></span></span></div>
+        <div id="attack" class="pane">
           <div id="modes" class="modes" role="tablist" aria-label="攻め先" hidden><button id="mode-versus" type="button" role="tab"></button><button id="mode-practice" type="button" role="tab"></button></div>
           <div id="layouts" role="radiogroup" aria-label="攻める守り"><div id="rival" hidden></div><div id="ai"></div></div>
           <div id="entries" role="radiogroup" aria-label="入口"></div>
           <button id="go" type="button">攻める</button>
           <p class="keys mouse"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>左</kbd> 撃つ <kbd>右</kbd> 覗く <kbd>R</kbd> 装填 <kbd>M</kbd> 地図</p>
         </div>
-        <div id="defence" class="pane" role="tabpanel" hidden></div>
-        <div id="troops" class="pane" role="tabpanel" hidden></div>
+        <div id="defence" class="pane" hidden></div>
+        <div id="defence-log" hidden></div>
+        <div id="troops" class="pane" hidden></div>
       </div>
     </section>
 
