@@ -1159,6 +1159,7 @@ window.keep = {
     return raid;
   },
   draw() {
+    world.shadowsNow();
     draw(TICK);
   },
   map(on) {
