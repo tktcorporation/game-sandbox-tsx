@@ -422,6 +422,9 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 // thumb walks, the right one turns and the fire button shoots, as real touches.
 {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // Drawn in software at twice the pixels while the first page draws on too, a frame here takes
+  // about a second, and the first after a screen changes several: more than the default 30 s.
+  ctx.setDefaultTimeout(60_000);
   const ph = await ctx.newPage();
   ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
   await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });

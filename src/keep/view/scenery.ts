@@ -94,11 +94,16 @@ const SITE: TrimSite = { floor: floorAt, cover: coverAt, ground: () => 0 };
 
 /**
  * How a face is painted per pixel, carried in the `surf` attribute: 0 plain, 1 + how far up a
- * face of rock the point is (beds, joints, a dark foot and a pale cap), -1 masonry (courses of
- * blocks), -2 floor tiles.
+ * face of rock the point is (beds, joints, a dark foot and a pale cap; exactly 1 on rock's top),
+ * -2 floor tiles, and for a wall a code less its top: -20 masonry out in the weather (courses of
+ * blocks), -60 masonry indoors, -100 cast concrete in the weather (shuttered panels), -140 cast
+ * concrete indoors. A face out in the weather is streaked down from its top.
  */
-const MASON = -1;
 const TILES = -2;
+const MASON = -20;
+const CAST = -100;
+/** How much lower a wall's code is for a face indoors. */
+const INDOORS = -40;
 
 interface Paint {
   side: THREE.Color;
@@ -107,6 +112,10 @@ interface Paint {
   /** A face of rock from `foot` to `lip`. */
   rock?: [number, number];
   mason?: boolean;
+  /** Cast concrete, in shuttered panels. */
+  cast?: boolean;
+  /** The top of the wall the face belongs to, where its streaks start (its own top by default). */
+  crown?: number;
   tiles?: boolean;
   /** Rock that hangs over open air: its underside is drawn. */
   hangs?: boolean;
@@ -118,14 +127,17 @@ class Mesher {
   col: number[] = [];
   surf: number[] = [];
 
-  private quad(v: number[][], n: number[], c: THREE.Color, s: (y: number) => number) {
+  private quad(v: number[][], n: number[], c: THREE.Color, s: (y: number, open: boolean) => number) {
+    // Whether the face looks out under the sky, or into a room or under a roof.
+    const mx = (v[0][0] + v[2][0]) / 2 + n[0] * 0.4, my = (v[0][1] + v[2][1]) / 2, mz = (v[0][2] + v[2][2]) / 2 + n[2] * 0.4;
+    const open = !indoors(mx, mz) && coverAt(mx, my, mz) === 1;
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const p = v[i];
       this.pos.push(p[0], p[1], p[2]);
       this.nor.push(n[0], n[1], n[2]);
       const light = coverAt(p[0] + n[0] * 0.2, p[1] + n[1] * 0.2 + 0.02, p[2] + n[2] * 0.2);
       this.col.push(c.r * light, c.g * light, c.b * light);
-      this.surf.push(s(p[1]));
+      this.surf.push(s(p[1], open));
     }
   }
 
@@ -133,8 +145,15 @@ class Mesher {
     if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3 || z1 - z0 < 1e-3) return;
     const top = p.top ?? p.side;
     const under = p.under ?? p.side;
-    const side = p.rock ? (y: number) => 1 + Math.min(1, Math.max(0, (y - p.rock![0]) / Math.max(0.5, p.rock![1] - p.rock![0]))) : p.mason ? () => MASON : () => 0;
-    const flat = p.tiles ? () => TILES : () => 0;
+    const crown = p.crown ?? y1;
+    const side = p.rock
+      ? (y: number) => 1 + Math.min(1, Math.max(0, (y - p.rock![0]) / Math.max(0.5, p.rock![1] - p.rock![0])))
+      : p.mason
+        ? (_: number, open: boolean) => MASON + (open ? 0 : INDOORS) - crown
+        : p.cast
+          ? (_: number, open: boolean) => CAST + (open ? 0 : INDOORS) - crown
+          : () => 0;
+    const flat = p.tiles ? () => TILES : p.rock ? () => 1 : () => 0;
     this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], top, flat);
     // Nothing looks up at a face lying on the ground or on the bed under it.
     if (y0 > 0.01 && (!p.rock || p.hangs)) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], under, () => 0);
@@ -159,6 +178,7 @@ class Mesher {
 export function fortMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   const dust = COL.sandDark;
+  const pale = mix(PAL.sand, PAL.stone, 0.45);
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vWPos;\nvarying vec3 vWNorm;")
@@ -180,6 +200,19 @@ float kNoise(vec2 p) {
   float c = kHash(i.x + (i.y + 1.0) * 57.0);
   float d = kHash(i.x + 1.0 + (i.y + 1.0) * 57.0);
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+// The gap between the nearest two of points scattered one to a cell: near 0 on the line
+// between two cells, so the lines net the plane into plates.
+float kEdge(vec2 p) {
+  vec2 i = floor(p);
+  float d1 = 9.0, d2 = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = i + vec2(float(x), float(y));
+    vec2 q = c + vec2(kHash(c.x * 7.1 + c.y * 113.0), kHash(c.x * 31.7 + c.y * 17.0 + 4.0)) * 0.8 + 0.1;
+    float d = length(p - q);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return d2 - d1;
 }
 float rockAmt;
 float rockH;`,
@@ -222,15 +255,73 @@ if (vSurf > 0.5 && upright) {
   shade = mix(shade, 1.12, cap) * mix(1.0, 0.66, smoothstep(0.82, 0.88, up) * (1.0 - cap));
   diffuseColor.rgb *= shade;
   rockH = nearBy * (seamDepth * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t)) - joint * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.92, 1.0, t))) * 0.22;
-} else if (vSurf < -0.5 && vSurf > -1.5 && upright) {
-  // Masonry: courses 0.6 m high of blocks 1.4 m long, every other course set over by half.
-  float course = floor(vWPos.y / 0.6);
-  float a = along / 1.4 + 0.5 * mod(course, 2.0);
-  float block = floor(a);
-  float aa = max(fwidth(vWPos.y / 0.6), fwidth(a));
-  float seam = max(1.0 - smoothstep(0.0, max(0.06, aa * 1.5), fract(vWPos.y / 0.6)), 1.0 - smoothstep(0.0, max(0.04, aa * 1.5), fract(a)));
-  diffuseColor.rgb *= mix(0.9, 1.06, kHash(block * 7.1 + course * 13.3)) * mix(1.0, 0.72, seam * (1.0 - smoothstep(0.2, 0.5, aa)));
-} else if (vSurf < -1.5 && !upright) {
+} else if (vSurf > 0.5 && !upright) {
+  // The top of rock: bare stone washed pale, sand lying in its hollows, dark cracks wandering
+  // across it, and pits where the softer beds weathered out.
+  vec2 w = vWPos.xz;
+  float aa = fwidth(w.x * 0.4);
+  float nearBy = 1.0 - smoothstep(0.1, 0.35, aa);
+  float drift = smoothstep(0.5, 0.68, kNoise(w * 0.07 + 17.0) * 0.65 + kNoise(w * 0.5) * 0.35);
+  diffuseColor.rgb *= mix(0.84, 1.08, kNoise(w * 0.6 + 4.0)) * mix(0.94, 1.04, kNoise(w * 2.3 + 1.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${pale.r.toFixed(3)}, ${pale.g.toFixed(3)}, ${pale.b.toFixed(3)}), drift * 0.8);
+  // Cracks: the stone parted into plates a few metres across, the lines bent a little, and a
+  // finer net inside some plates; fading out far off and under the sand.
+  // The nets cost the most of any surface, so only near and where no sand lies over them.
+  float bare = nearBy * (1.0 - drift) * (1.0 - smoothstep(45.0, 70.0, distance(vWPos, cameraPosition)));
+  if (bare > 0.01) {
+    vec2 wq = w + 1.2 * vec2(kNoise(w * 0.3), kNoise(w * 0.3 + 5.0));
+    float crack = 1.0 - smoothstep(0.03, 0.09, kEdge(wq / 4.5) * 4.5);
+    if (kNoise(w * 0.18 + 9.0) > 0.55) crack = max(crack, 0.55 * (1.0 - smoothstep(0.02, 0.05, kEdge(wq / 1.6 + 7.0) * 1.6)));
+    diffuseColor.rgb *= mix(1.0, 0.6, crack * bare);
+    // Pits where softer stone weathered out: small dark hollows.
+    float pit = kNoise(w * 1.7 + 7.0) * 0.7 + kNoise(w * 5.0) * 0.3;
+    diffuseColor.rgb *= mix(1.0, 0.8, smoothstep(0.74, 0.8, pit) * bare);
+  }
+} else if (vSurf < -19.5 && upright) {
+  // Which wall (the code in steps of 40 under -20) and its top.
+  float code = floor((-vSurf - 20.0) / 40.0 + 0.001);
+  float top = -vSurf - 20.0 - 40.0 * code;
+  float below = top - vWPos.y;
+  if (code < 1.5) {
+    // Masonry: courses 0.6 m high of blocks 1.4 m long, every other course set over by half.
+    float course = floor(vWPos.y / 0.6);
+    float a = along / 1.4 + 0.5 * mod(course, 2.0);
+    float block = floor(a);
+    float aa = max(fwidth(vWPos.y / 0.6), fwidth(a));
+    float seam = max(1.0 - smoothstep(0.0, max(0.06, aa * 1.5), fract(vWPos.y / 0.6)), 1.0 - smoothstep(0.0, max(0.04, aa * 1.5), fract(a)));
+    diffuseColor.rgb *= mix(0.9, 1.06, kHash(block * 7.1 + course * 13.3)) * mix(1.0, 0.72, seam * (1.0 - smoothstep(0.2, 0.5, aa)));
+    // A few blocks spalled or patched in a paler stone.
+    diffuseColor.rgb *= mix(1.0, 1.1, step(0.93, kHash(block * 3.7 + course * 5.9 + 2.0)));
+  } else {
+    // Cast concrete: shuttered in panels 2.4 m by 1.2 m, each poured a shade apart, a faint joint
+    // between them and the form ties' holes in rows across each panel.
+    vec2 pnl = vec2(along / 2.4, vWPos.y / 1.2);
+    vec2 cell = floor(pnl);
+    vec2 f = fract(pnl);
+    float aa = max(fwidth(pnl.x), fwidth(pnl.y));
+    float nearBy = 1.0 - smoothstep(0.05, 0.2, aa);
+    diffuseColor.rgb *= mix(0.95, 1.04, kHash(cell.x * 5.3 + cell.y * 11.9));
+    float jt = max(1.0 - smoothstep(0.0, max(0.008, aa * 1.5), min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.0, max(0.016, aa * 1.5), min(f.y, 1.0 - f.y)));
+    diffuseColor.rgb *= mix(1.0, 0.86, jt * nearBy);
+    vec2 tie = abs(fract(vec2(along / 0.6, vWPos.y / 0.6) + 0.5) - 0.5) * 0.6;
+    diffuseColor.rgb *= mix(1.0, 0.62, (1.0 - smoothstep(0.016, 0.026, length(tie))) * nearBy);
+  }
+  if (mod(code, 2.0) < 0.5) {
+    // Out in the weather: a darker band under the top, and streaks run down from it where the
+    // rain came off, each its own length, soft at its sides.
+    float sx = along / 0.45;
+    float sCol = floor(sx);
+    float fx = fract(sx);
+    float sAA = fwidth(sx);
+    float wet = step(0.5, kHash(sCol * 1.7 + floor(top) * 3.1)) * smoothstep(0.0, 0.35, fx) * (1.0 - smoothstep(0.55, 1.0, fx));
+    float len = 1.0 + 5.0 * kHash(sCol * 3.3 + top);
+    float run = wet * (1.0 - smoothstep(0.2, len, below)) * (0.55 + 0.45 * kNoise(vec2(sx, vWPos.y * 0.8)));
+    diffuseColor.rgb *= 1.0 - 0.36 * run * (1.0 - smoothstep(0.3, 1.0, sAA));
+    // A broad wash of the same under each top, and the top's own shadow line.
+    diffuseColor.rgb *= mix(0.9, 1.0, smoothstep(0.0, 2.5 + 2.0 * kNoise(vec2(along * 0.15, top)), below));
+    diffuseColor.rgb *= mix(0.84, 1.0, smoothstep(0.04, 0.4, below));
+  }
+} else if (vSurf < -1.5 && vSurf > -2.5 && !upright) {
   // Floor tiles 2 m square, each a shade apart, dark joints between them.
   vec2 g = vWPos.xz / 2.0;
   vec2 cell = floor(g);
@@ -388,12 +479,40 @@ function wall(m: Mesher, b: Box, trim: TrimPiece[]) {
     return;
   }
   const shed = b.x0 >= 85 && b.z1 <= -27;
-  m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concrete, top: shed ? COL.rust : COL.concreteDark });
+  m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concrete, top: shed ? COL.rust : COL.concreteDark, cast: true });
   if (shed) {
     for (let x = b.x0 + 0.3; x < b.x1; x += 0.6) m.box(x - 0.05, x + 0.05, b.h, b.h + 0.06, b.z0 - 0.1, b.z1 + 0.1, { side: COL.rust.clone().multiplyScalar(0.8) });
     return;
   }
   trimBox(rbox(b, "wall", 0), trim, SITE);
+}
+
+/**
+ * The keep's slabs seen from below: downstand beams every 4 m across the room, a hand's span in
+ * from the slab's edge, and a light fitting hung between every other pair. They hang 0.45 m under
+ * a ceiling 4.7 m up, far over any head or shot across the room.
+ */
+function beams(m: Mesher, b: Box) {
+  if (b.y0 < 3.5) return;
+  const w = b.x1 - b.x0, d = b.z1 - b.z0;
+  if (Math.min(w, d) < 2) return;
+  const across = w >= d;
+  const len = across ? w : d;
+  const n = Math.max(1, Math.round(len / 4));
+  const y = b.y0;
+  const beam = mix(PAL.concrete, PAL.concreteDark, 0.55);
+  for (let k = 1; k < n; k++) {
+    const at = (across ? b.x0 : b.z0) + (len * k) / n;
+    if (across) m.box(at - 0.18, at + 0.18, y - 0.45, y, b.z0 + 0.6, b.z1 - 0.6, { side: beam, under: beam });
+    else m.box(b.x0 + 0.6, b.x1 - 0.6, y - 0.45, y, at - 0.18, at + 0.18, { side: beam, under: beam });
+    if (k % 2 || (across ? d : w) < 5) continue;
+    // A strip light between this beam and the last, its diffuser lit.
+    const mid = at - len / n / 2;
+    const c = across ? (b.z0 + b.z1) / 2 : (b.x0 + b.x1) / 2;
+    const lamp = { side: COL.steelDark, under: C(0xfff3d8).multiplyScalar(1.6) };
+    if (across) m.box(mid - 0.2, mid + 0.2, y - 0.3, y - 0.22, c - 1.2, c + 1.2, lamp);
+    else m.box(c - 1.2, c + 1.2, y - 0.3, y - 0.22, mid - 0.2, mid + 0.2, lamp);
+  }
 }
 
 function floor(m: Mesher, b: Box) {
@@ -406,6 +525,7 @@ function floor(m: Mesher, b: Box) {
   }
   if (inside(b, KEEP) && t >= 0.25) {
     m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concreteDark, top: COL.floor, under: COL.concrete, tiles: true });
+    beams(m, b);
     return;
   }
   // Walkways and the rampart: a steel deck on a darker frame, a rust edge.
@@ -429,6 +549,7 @@ function roof(m: Mesher, b: Box) {
   m.box(b.x0 - 0.1, b.x0 + 0.5, b.h, b.h + 0.25, b.z0, b.z1, { side: c });
   m.box(b.x1 - 0.5, b.x1 + 0.1, b.h, b.h + 0.25, b.z0, b.z1, { side: c });
   if (inside(b, KEEP)) {
+    beams(m, { ...b, x0: b.x0 + 0.8, x1: b.x1 - 0.8, z0: b.z0 + 0.8, z1: b.z1 - 0.8 });
     for (const [x, z] of [[-18, -74], [-6, -52], [14, -80], [20, -56]]) m.box(x - 1.4, x + 1.4, b.h, b.h + 0.9, z - 1, z + 1, { side: COL.steel, top: COL.steelDark });
   }
 }
