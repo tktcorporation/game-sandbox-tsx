@@ -264,14 +264,13 @@ if (vSurf > 0.5 && upright) {
   float drift = smoothstep(0.5, 0.68, kNoise(w * 0.07 + 17.0) * 0.65 + kNoise(w * 0.5) * 0.35);
   diffuseColor.rgb *= mix(0.84, 1.08, kNoise(w * 0.6 + 4.0)) * mix(0.94, 1.04, kNoise(w * 2.3 + 1.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${pale.r.toFixed(3)}, ${pale.g.toFixed(3)}, ${pale.b.toFixed(3)}), drift * 0.8);
-  // Cracks: the stone parted into plates a few metres across, the lines bent a little, and a
-  // finer net inside some plates; fading out far off and under the sand.
+  // Cracks: the stone parted into plates a few metres across, the lines bent a little; fading
+  // out under the sand and past 35 m, where they would cost a frame most and show least.
   // The nets cost the most of any surface, so only near and where no sand lies over them.
-  float bare = nearBy * (1.0 - drift) * (1.0 - smoothstep(45.0, 70.0, distance(vWPos, cameraPosition)));
+  float bare = nearBy * (1.0 - drift) * (1.0 - smoothstep(20.0, 35.0, distance(vWPos, cameraPosition)));
   if (bare > 0.01) {
     vec2 wq = w + 1.2 * vec2(kNoise(w * 0.3), kNoise(w * 0.3 + 5.0));
     float crack = 1.0 - smoothstep(0.03, 0.09, kEdge(wq / 4.5) * 4.5);
-    if (kNoise(w * 0.18 + 9.0) > 0.55) crack = max(crack, 0.55 * (1.0 - smoothstep(0.02, 0.05, kEdge(wq / 1.6 + 7.0) * 1.6)));
     diffuseColor.rgb *= mix(1.0, 0.6, crack * bare);
     // Pits where softer stone weathered out: small dark hollows.
     float pit = kNoise(w * 1.7 + 7.0) * 0.7 + kNoise(w * 5.0) * 0.3;
@@ -315,7 +314,7 @@ if (vSurf > 0.5 && upright) {
     float sAA = fwidth(sx);
     float wet = step(0.5, kHash(sCol * 1.7 + floor(top) * 3.1)) * smoothstep(0.0, 0.35, fx) * (1.0 - smoothstep(0.55, 1.0, fx));
     float len = 1.0 + 5.0 * kHash(sCol * 3.3 + top);
-    float run = wet * (1.0 - smoothstep(0.2, len, below)) * (0.55 + 0.45 * kNoise(vec2(sx, vWPos.y * 0.8)));
+    float run = wet * (1.0 - smoothstep(0.2, len, below));
     diffuseColor.rgb *= 1.0 - 0.36 * run * (1.0 - smoothstep(0.3, 1.0, sAA));
     // A broad wash of the same under each top, and the top's own shadow line.
     diffuseColor.rgb *= mix(0.9, 1.0, smoothstep(0.0, 2.5 + 2.0 * kNoise(vec2(along * 0.15, top)), below));
