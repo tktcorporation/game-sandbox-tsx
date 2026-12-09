@@ -1399,3 +1399,75 @@ body:has(#touch:not([hidden])) #camp-bar .cb-build button svg {
   max-height: 40vh;
   overflow: auto;
 }
+
+/* The attack tab's two: 対戦 (another player's defence) and 練習 (the AI's), as Clash of Clans'
+   battle menu parts multiplayer from single player. */
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(from var(--ink) r g b / 0.85);
+}
+.modes[hidden],
+#ai[hidden] {
+  display: none;
+}
+.modes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.modes button[aria-selected="true"] {
+  background: var(--rival);
+  color: var(--white);
+}
+#mode-practice[aria-selected="true"] {
+  background: var(--slate);
+}
+.modes button svg path {
+  fill: currentColor;
+}
+.stakes {
+  display: flex;
+  gap: 6px;
+}
+.stake {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--white);
+}
+.stake .core-mark {
+  width: 12px;
+  height: 12px;
+}
+.stake.win {
+  background: rgb(from var(--rival) r g b / 0.35);
+}
+.stake.lose {
+  background: rgb(from var(--foe) r g b / 0.3);
+}
+/* The opponent found is what 攻める attacks: lit as a card chosen is. */
+#rival .rival-card {
+  cursor: default;
+}
+#rival .rival-card:not([aria-disabled]) {
+  border-color: var(--hot);
+  border-left-color: var(--rival);
+}

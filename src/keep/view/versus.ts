@@ -1,6 +1,6 @@
 import { UI } from "../../ringfall/view/palette";
 import { KINDS, type Kind } from "../sim/kinds";
-import { RIVAL, rivalStars, type Attacked, type Rival } from "../meta/versus";
+import { RIVAL, rivalStars, trophyMove, type Attacked, type Rival } from "../meta/versus";
 import { kindIcon } from "./plan";
 
 /*
@@ -30,7 +30,7 @@ const kindsOf = (r: Rival) => {
 
 export type RivalView = { state: "wait" } | { state: "none" } | { state: "ready"; rival: Rival };
 
-/** The opponent's row: the card (a radio among the layouts) and 次の相手 beside it. */
+/** The opponent found on 対戦: the card (who, how hard, who stands, the trophies a core taken or not would move) and 次の相手 beside it. */
 export function rivalHtml(v: RivalView): string {
   const next = `<button type="button" class="next" aria-label="次の相手"${v.state === "wait" ? " disabled" : ""}><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="none" stroke="${UI.paper}" stroke-width="2.4" stroke-linejoin="round" d="M4 4l6 6-6 6M10 4l6 6-6 6"/></svg></button>`;
   if (v.state !== "ready") {
@@ -39,11 +39,13 @@ export function rivalHtml(v: RivalView): string {
   }
   const r = v.rival;
   const stars = rivalStars(r.soldiers);
+  const won = trophyMove(true).attacker, lost = trophyMove(false).attacker;
   return (
-    `<button type="button" class="card rival-card" role="radio" data-id="${RIVAL}${r.id}">` +
+    `<div class="card rival-card" data-id="${RIVAL}${r.id}">` +
     `<span class="head"><b>${escape(r.name)}</b><span class="chip cups">${cupIcon(13)}<b>${r.trophies}</b></span><span class="stars">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></span></span>` +
     `<span class="kinds">${kindsOf(r).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("")}</span>` +
-    `</button>${next}`
+    `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` +
+    `</div>${next}`
   );
 }
 

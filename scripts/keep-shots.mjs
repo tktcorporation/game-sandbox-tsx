@@ -319,7 +319,11 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 // a second window under their id, the attack in its record and a shield up.
 {
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
+  // The attack tab is two (Clash of Clans' battle menu): 対戦 finds another player, 練習 the AI's.
+  await pg.click("#mode-versus");
   await pg.waitForFunction(() => window.keep.versus().rival);
+  const split = await pg.evaluate(() => ({ ai: !document.getElementById("ai").hidden, rival: !document.getElementById("rival").hidden, go: document.getElementById("go").disabled }));
+  if (split.ai || !split.rival || split.go) errors.push(`rival: 対戦 showed ${JSON.stringify(split)}`);
   await pg.evaluate(() => window.keep.draw());
   await shot("50-rival");
   const first = await pg.evaluate(() => window.keep.versus().rival.id);
@@ -333,9 +337,15 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
     await pg.click("#rival .next");
     await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO_ID);
   }
-  await pg.click("#rival .card");
   await pg.evaluate(() => window.keep.draw());
   await shot("51-rival-chosen");
+  await pg.click("#mode-practice");
+  await pg.evaluate(() => window.keep.draw());
+  const practice = await pg.evaluate(() => ({ ai: !document.getElementById("ai").hidden, rival: !document.getElementById("rival").hidden, id: window.keep.state().layout?.id }));
+  if (!practice.ai || practice.rival) errors.push(`rival: 練習 showed ${JSON.stringify(practice)}`);
+  await shot("56-practice");
+  await pg.click("#mode-versus");
+  if (await pg.evaluate((m) => window.keep.versus().rival?.id !== m, MINATO_ID)) errors.push("rival: back on 対戦 the opponent found was lost");
   const won = await pg.evaluate((m) => {
     window.keep.raid("rival:" + m, 0);
     const r = window.keep.state();
@@ -406,7 +416,9 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
   await ph.tap("#t-use");
   if (await ph.evaluate(() => document.getElementById("menu").hidden || document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
-  await ph.evaluate(() => (window.keep.tab("attack"), window.keep.draw()));
+  await ph.evaluate(() => window.keep.tab("attack"));
+  await ph.waitForFunction(() => window.keep.versus().rival).catch(() => errors.push("phone: 対戦 found no opponent"));
+  await ph.evaluate(() => window.keep.draw());
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
   console.log("shot 12-phone-menu");
   await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
@@ -416,6 +428,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
   console.log("shot 12c-phone-defence");
   await ph.evaluate(() => window.keep.tab("attack"));
+  await ph.tap("#mode-practice");
   await ph.tap("#go");
   await ph.waitForTimeout(300);
   if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");

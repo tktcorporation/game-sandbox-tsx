@@ -45,8 +45,21 @@ addEventListener("keydown", unlock);
 type Screen = "camp" | "news" | "menu" | "raid" | "pause" | "result";
 let screen: Screen = "camp";
 let layout: Layout = LAYOUTS[0];
-/** The AI's layout chosen on the attack tab, which the defence tab's test does not forget. */
-let chosen: Layout = LAYOUTS[0];
+/**
+ * The attack tab is two, as Clash of Clans' battle menu: 対戦, another player's defence found by
+ * trophies (next or attack), and 練習, the AI's layouts. Without a server there is only 練習.
+ */
+type Mode = "versus" | "practice";
+let mode: Mode = "versus";
+/** The AI's layout chosen on 練習, which the defence tab's test does not forget. */
+let practice: Layout = LAYOUTS[0];
+/** 対戦 while no opponent is found yet: nobody behind the plan, and nothing to attack. */
+const SEEKING: Layout = { id: RIVAL, name: "", stars: 0, soldiers: [] };
+/** What the attack tab attacks: the opponent found on 対戦, else the AI's layout on 練習. */
+function target(): Layout {
+  if (mode === "practice" || !versus.on) return practice;
+  return versus.rival ? rivalLayout(versus.rival) : SEEKING;
+}
 let entry = 0;
 let seed = 1;
 let raid: Raid = newRaid(layout, entry, seed);
@@ -147,6 +160,10 @@ function versusOff() {
   versus.on = false;
   versus.rival = null;
   versus.finding = false;
+  if (screen === "menu" && tab === "attack" && layout.id.startsWith(RIVAL)) {
+    layout = target();
+    preview();
+  }
   drawVersus();
 }
 /** The defence sent whenever it changed (a post, a level), so others attack what was last placed. */
@@ -165,10 +182,9 @@ function syncDefence(): Promise<unknown> {
   return sending;
 }
 /** An opponent other than `skip`, the defence sent first so that the server knows the player; the
- * one found chosen when the last one was. */
+ * one found shown behind 対戦. */
 async function findOpponent(skip?: string) {
   if (!versus.on || versus.finding) return;
-  const was = chosen.id.startsWith(RIVAL);
   versus.finding = true;
   versus.none = false;
   versus.rival = null;
@@ -179,17 +195,16 @@ async function findOpponent(skip?: string) {
   if (r === null) return versusOff();
   if (r === "none") versus.none = true;
   else versus.rival = r;
-  // Only while an opponent is still chosen and no raid is under way (in the menu or back in the
-  // camp): never into a raid started meanwhile, and never leaving the old one chosen.
-  if (was && chosen.id.startsWith(RIVAL) && (screen === "menu" || screen === "camp")) {
-    layout = chosen = versus.rival ? rivalLayout(versus.rival) : LAYOUTS[0];
-    if (screen === "menu" && tab === "attack") preview();
+  // Only on 対戦 in the menu: never into a raid started meanwhile.
+  if (screen === "menu" && tab === "attack" && mode === "versus") {
+    layout = target();
+    preview();
   }
   drawVersus();
 }
 /** The attack tab opened: an opponent found unless one is waiting. */
 function wantOpponent() {
-  if (tab === "attack" && !versus.rival && !versus.finding) findOpponent();
+  if (tab === "attack" && mode === "versus" && !versus.rival && !versus.finding) findOpponent();
 }
 /**
  * The attacks on the player's defence read afresh: as the defence tab opens, where they are read
@@ -245,17 +260,16 @@ function drawVersus() {
   cups.innerHTML = `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`;
   const host = $("rival");
   host.hidden = !versus.on;
-  ($("go") as HTMLButtonElement).disabled = versus.finding && chosen.id.startsWith(RIVAL);
+  $("modes").hidden = !versus.on;
+  for (const m of ["versus", "practice"] as const) $(`mode-${m}`).setAttribute("aria-selected", String(m === mode));
+  host.hidden = !versus.on || mode !== "versus";
+  $("ai").hidden = versus.on && mode === "versus";
+  ($("go") as HTMLButtonElement).disabled = target() === SEEKING;
   if (!versus.on) return;
   const html = rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival } : versus.none ? { state: "none" } : { state: "wait" });
   if (host.dataset.html !== html) {
     host.dataset.html = html;
     host.innerHTML = html;
-    host.querySelector(".rival-card[role=radio]")?.addEventListener("click", () => {
-      if (!versus.rival) return;
-      layout = chosen = rivalLayout(versus.rival);
-      preview();
-    });
     host.querySelector(".next")!.addEventListener("click", () => findOpponent(versus.rival?.id));
   }
   if (screen === "menu") drawMenu();
@@ -276,7 +290,7 @@ function showTab(t: Tab) {
     $(`tab-${u}`).setAttribute("aria-selected", String(t === u));
   }
   // The defence tab shows the player's own soldiers behind it; the others the AI's layout chosen.
-  const want = t === "defence" ? ownLayout(profile) : chosen;
+  const want = t === "defence" ? ownLayout(profile) : target();
   if (want.id !== layout.id || t === "defence") {
     layout = want;
     preview();
@@ -286,6 +300,17 @@ function showTab(t: Tab) {
   if (t === "defence") readAttacked();
 }
 for (const u of TABS) $(`tab-${u}`).addEventListener("click", () => showTab(u));
+function setMode(m: Mode) {
+  mode = m;
+  layout = target();
+  preview();
+  wantOpponent();
+  drawVersus();
+}
+$("mode-versus").innerHTML = `${cupIcon(16)}<b>対戦</b>`;
+$("mode-practice").innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/></svg><b>練習</b>`;
+$("mode-versus").addEventListener("click", () => setMode("versus"));
+$("mode-practice").addEventListener("click", () => setMode("practice"));
 
 /** A layout's soldiers counted by kind, the toughest first. */
 const count = (l: Layout) => {
@@ -307,7 +332,7 @@ function buildMenu() {
       `<span class="head"><b>${l.name}</b><span class="stars">${"★".repeat(l.stars)}<i>${"★".repeat(3 - l.stars)}</i></span></span>` +
       `<span class="kinds">${count(l).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("")}</span>`;
     b.addEventListener("click", () => {
-      layout = chosen = l;
+      layout = practice = l;
       preview();
     });
     host.appendChild(b);
@@ -390,6 +415,7 @@ function start() {
 }
 
 function go(pointer: string) {
+  if (layout === SEEKING) return;
   touching = pointer === "touch" || pointer === "pen";
   start();
   if (!touching) canvas.requestPointerLock();
@@ -501,7 +527,6 @@ function finish() {
         drawVersus();
       });
       versus.rival = null;
-      if (chosen === layout) chosen = LAYOUTS[0];
     }
   }
   const pay = paid.pay;
@@ -551,11 +576,11 @@ window.addEventListener("keydown", (e) => {
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
       preview();
-    } else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
-      const i = LAYOUTS.indexOf(layout);
-      layout = chosen = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
+    } else if ((e.code === "ArrowUp" || e.code === "ArrowDown") && target() === practice) {
+      const i = LAYOUTS.indexOf(practice);
+      layout = practice = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
       preview();
-    }
+    } else if (e.code === "KeyN" && target() !== practice && versus.rival) findOpponent(versus.rival.id);
     return;
   }
   if (screen === "result" && e.code === "Enter" && !$("again").hidden) go("mouse");
@@ -1097,7 +1122,10 @@ window.keep = {
   },
   menu(id, e) {
     manual = true;
-    if (id) layout = LAYOUTS.find((l) => l.id === id) ?? layout;
+    if (id) {
+      mode = "practice";
+      layout = practice = LAYOUTS.find((l) => l.id === id) ?? practice;
+    }
     if (e !== undefined) entry = e;
     toMenu();
   },
