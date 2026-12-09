@@ -364,12 +364,13 @@ function wall(m: Mesher, b: Box, trim: TrimPiece[]) {
   if (inside(b, TANK, 0.1)) {
     // The water tower: a concrete shaft, a riveted rust tank over it, a ladder up its south face.
     const cx = (b.x0 + b.x1) / 2;
-    m.box(b.x0 + 1.2, b.x1 - 1.2, 0, 9, b.z0 + 1.2, b.z1 - 1.2, { side: COL.concrete });
+    // The shaft fills the whole footprint, so what is seen stops bodies and shots where the box does.
+    m.box(b.x0, b.x1, 0, 9, b.z0, b.z1, { side: COL.concrete });
     m.box(b.x0, b.x1, 9, 9.5, b.z0, b.z1, { side: COL.concreteDark });
     m.box(b.x0 + 0.3, b.x1 - 0.3, 9.5, 14, b.z0 + 0.3, b.z1 - 0.3, { side: COL.rust.clone().lerp(COL.concreteDark, 0.3), top: COL.steelDark });
     for (let y = 10.4; y < 14; y += 1.2) m.box(b.x0 + 0.25, b.x1 - 0.25, y, y + 0.12, b.z0 + 0.25, b.z1 - 0.25, { side: COL.rust.clone().multiplyScalar(0.78) });
-    for (const x of [cx - 0.3, cx + 0.3]) m.box(x - 0.04, x + 0.04, 0, 9, b.z1 - 1.2, b.z1 - 1.1, { side: COL.steel });
-    for (let y = 0.4; y < 9; y += 0.4) m.box(cx - 0.3, cx + 0.3, y, y + 0.04, b.z1 - 1.18, b.z1 - 1.12, { side: COL.steel });
+    for (const x of [cx - 0.3, cx + 0.3]) m.box(x - 0.04, x + 0.04, 0, 9, b.z1, b.z1 + 0.1, { side: COL.steel });
+    for (let y = 0.4; y < 9; y += 0.4) m.box(cx - 0.3, cx + 0.3, y, y + 0.04, b.z1 + 0.02, b.z1 + 0.08, { side: COL.steel });
     return;
   }
   if (isMasonry(b)) {
