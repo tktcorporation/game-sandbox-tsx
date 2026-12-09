@@ -1221,3 +1221,181 @@ body:has(#touch:not([hidden])) #use kbd {
   width: 13px;
   height: 13px;
 }
+
+/* --- The camp's bar, after Clash of Clans' home: 攻める bottom left, 守り and 兵士 bottom right,
+   the trophies top left, the shield and 資材 top right. Above the touch controls. ------------- */
+#camp-bar {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --cb-x: max(18px, env(safe-area-inset-left));
+  --cb-r: max(18px, env(safe-area-inset-right));
+  --cb-t: max(14px, env(safe-area-inset-top));
+  --cb-b: max(16px, env(safe-area-inset-bottom));
+}
+#camp-bar[hidden] {
+  display: none;
+}
+#camp-bar .chip {
+  font-size: 16px;
+  white-space: nowrap;
+  padding: 5px 10px;
+  background: rgb(from var(--ink) r g b / 0.8);
+}
+#cb-cups {
+  position: absolute;
+  left: var(--cb-x);
+  top: var(--cb-t);
+}
+#cb-cups[hidden],
+#cb-shield[hidden],
+.cb-busy[hidden] {
+  display: none;
+}
+.cb-right {
+  position: absolute;
+  right: var(--cb-r);
+  top: var(--cb-t);
+  display: flex;
+  gap: 8px;
+}
+#camp-bar button {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 14px;
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#camp-bar button svg {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#camp-bar kbd {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  border-color: rgb(from var(--white) r g b / 0.6);
+}
+#camp-bar .cb-battle {
+  position: absolute;
+  left: var(--cb-x);
+  bottom: var(--cb-b);
+  width: 104px;
+  height: 104px;
+  border: 3px solid var(--hot);
+  background: var(--ring);
+  font-size: 19px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 4px 0 rgb(from var(--shade) r g b / 0.35);
+}
+#camp-bar .cb-battle svg {
+  width: 40px;
+  height: 40px;
+}
+.cb-build {
+  position: absolute;
+  right: var(--cb-r);
+  bottom: var(--cb-b);
+  display: flex;
+  gap: 10px;
+}
+#camp-bar .cb-build button {
+  width: 82px;
+  height: 82px;
+  border: 2px solid rgb(from var(--white) r g b / 0.7);
+  background: rgb(from var(--ink) r g b / 0.82);
+  font-size: 15px;
+}
+#camp-bar .cb-build button svg {
+  width: 30px;
+  height: 30px;
+  stroke: var(--hot);
+}
+.cb-busy {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 7px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(from var(--white) r g b / 0.2);
+  overflow: hidden;
+}
+.cb-busy i {
+  display: block;
+  height: 100%;
+  background: var(--hot);
+}
+/* On a phone the stick takes the bottom left beside 攻める, and the right thumb's buttons the bottom
+   right: 守り and 兵士 go under the chips at the top right. No keys. */
+body:has(#touch:not([hidden])) #camp-bar kbd {
+  display: none;
+}
+body:has(#touch:not([hidden])) #camp-bar .cb-battle {
+  width: 84px;
+  height: 84px;
+  font-size: 16px;
+}
+body:has(#touch:not([hidden])) #camp-bar .cb-battle svg {
+  width: 32px;
+  height: 32px;
+}
+body:has(#touch:not([hidden])) .cb-build {
+  top: calc(var(--cb-t) + 44px);
+  bottom: auto;
+  gap: 8px;
+}
+body:has(#touch:not([hidden])) #camp-bar .cb-build button {
+  width: 66px;
+  height: 66px;
+  font-size: 13px;
+}
+body:has(#touch:not([hidden])) #camp-bar .cb-build button svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* The attacks since the player last looked, over the camp. */
+#news {
+  width: min(400px, 90vw);
+}
+.news-sum {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+.tally {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 22px;
+}
+.tally .core-mark {
+  width: 16px;
+  height: 16px;
+}
+.news-sum .chip {
+  font-size: 18px;
+}
+.news-sum .chip.down b {
+  color: var(--foeBright);
+}
+#news .attacked ol {
+  max-height: 40vh;
+  overflow: auto;
+}

@@ -56,14 +56,31 @@ const ago = (ms: number) => {
 export function attackedHtml(list: readonly Attacked[], shield: number, now: number): string {
   if (!list.length && shield <= now) return "";
   const head = `<div class="log-head">${shieldIcon(16, UI.slate)}<b>攻められた記録</b>${shield > now ? `<span class="chip shield">${shieldIcon(13)}<b>${Math.ceil((shield - now) / 60_000)}分</b></span>` : ""}</div>`;
-  const rows = list
+  return `<div class="attacked">${head}<ol>${attackRows(list, now)}</ol></div>`;
+}
+
+/** One line an attack: the core taken (red) or held (blue), who, how many they downed, the trophies, when. */
+const attackRows = (list: readonly Attacked[], now: number) =>
+  list
     .map(
       (a) =>
         `<li class="${a.won ? "taken" : "held"}">${a.won ? `<i class="core-mark"></i>` : shieldIcon(14)}<b>${escape(a.by)}</b>` +
         `<span>${a.downs}/${a.total}</span><span class="chip cups">${cupIcon(12)}<b>${signed(a.delta)}</b></span><time>${ago(now - a.at)}</time></li>`,
     )
     .join("");
-  return `<div class="attacked">${head}<ol>${rows}</ol></div>`;
+
+/**
+ * The attacks since the player last looked, as the camp opens on them (after Clash of Clans' defence
+ * log on coming home): the cores taken and held as marks, the trophies they came to, then each line.
+ */
+export function newsHtml(list: readonly Attacked[], now: number): string {
+  const taken = list.filter((a) => a.won).length;
+  const delta = list.reduce((n, a) => n + a.delta, 0);
+  const marks =
+    `<span class="tally taken"><i class="core-mark"></i><b>${taken}</b></span>` +
+    `<span class="tally held">${shieldIcon(16)}<b>${list.length - taken}</b></span>` +
+    `<span class="chip cups${delta < 0 ? " down" : ""}">${cupIcon(14)}<b>${signed(delta)}</b></span>`;
+  return `<div class="news-sum">${marks}</div><div class="attacked"><ol>${attackRows(list, now)}</ol></div>`;
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

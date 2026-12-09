@@ -18,7 +18,7 @@ import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
 import { postDefence, RIVAL, rivalLayout, trophyMove, type Attacked, type Rival } from "./meta/versus";
-import { attackedHtml, cupIcon, rivalHtml, signed } from "./view/versus";
+import { attackedHtml, cupIcon, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
 import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
 import { CampProps } from "./view/camp";
 
@@ -41,7 +41,8 @@ const sound = new Sound();
 addEventListener("pointerdown", unlock);
 addEventListener("keydown", unlock);
 
-type Screen = "camp" | "menu" | "raid" | "pause" | "result";
+/** `news` is the sheet of the attacks since the player last looked, over the camp standing still. */
+type Screen = "camp" | "news" | "menu" | "raid" | "pause" | "result";
 let screen: Screen = "camp";
 let layout: Layout = LAYOUTS[0];
 /** The AI's layout chosen on the attack tab, which the defence tab's test does not forget. */
@@ -67,13 +68,15 @@ function show(s: Screen) {
   // A finger down as the screen changes lets go: nothing walks or fires on into the next one.
   fingers.release();
   $("menu").hidden = s !== "menu";
-  $("hud").hidden = s === "menu";
   $("hud").classList.toggle("camp", s === "camp");
   $("touch").classList.toggle("camp", s === "camp");
   $("pause").hidden = s !== "pause";
   $("result").hidden = s !== "result";
+  $("news").hidden = s !== "news";
+  $("camp-bar").hidden = s !== "camp";
+  $("hud").hidden = s === "menu" || s === "news";
   $("touch").hidden = !(touching && (s === "raid" || s === "camp"));
-  props.show(s === "camp");
+  props.show(s === "camp" || s === "news");
   if (s !== "camp") {
     hideTags();
     $("use").hidden = $("lock").hidden = true;
@@ -188,7 +191,10 @@ async function findOpponent(skip?: string) {
 function wantOpponent() {
   if (tab === "attack" && !versus.rival && !versus.finding) findOpponent();
 }
-/** The defence tab opened: the attacks on the player's defence read afresh. */
+/**
+ * The attacks on the player's defence read afresh: as the defence tab opens, where they are read
+ * there and then, and as the camp opens, where those since the player last looked come up as a sheet.
+ */
 async function readAttacked() {
   await syncDefence();
   const m = versus.on ? await readMe() : null;
@@ -198,7 +204,41 @@ async function readAttacked() {
   versus.shield = m.shield;
   drawVersus();
   look();
+  if (screen === "menu" && tab === "defence") markSeen();
+  else showNews();
 }
+
+// --- Coming home: the attacks since the player last looked (Clash of Clans' defence log) ----------
+
+const SEEN = "keep.seen";
+/** The newest attack the player has seen (ms since the epoch), kept so that a reload shows none twice. */
+let seen = (() => {
+  try {
+    return Number(localStorage.getItem(SEEN)) || 0;
+  } catch {
+    return 0;
+  }
+})();
+function markSeen() {
+  const top = versus.attacked.reduce((t, a) => Math.max(t, a.at), seen);
+  if (top === seen) return;
+  seen = top;
+  try {
+    localStorage.setItem(SEEN, String(seen));
+  } catch {
+    // A private window shows them again next time.
+  }
+}
+/** The sheet, while the player stands in the camp and some attack is new to them. */
+function showNews() {
+  const fresh = versus.attacked.filter((a) => a.at > seen);
+  if (screen !== "camp" || !fresh.length) return;
+  $("news-body").innerHTML = newsHtml(fresh, now());
+  markSeen();
+  if (document.pointerLockElement) document.exitPointerLock();
+  show("news");
+}
+$("news-ok").addEventListener("click", () => show("camp"));
 function drawVersus() {
   const cups = $("cups");
   cups.hidden = !versus.on || versus.trophies === null;
@@ -426,6 +466,7 @@ function toCamp(fresh = false, back = false) {
   aimToggle = false;
   show("camp");
   look();
+  readAttacked();
 }
 
 /** A station's panel: the menu on its tab, over the fort turning. */
@@ -491,8 +532,14 @@ window.addEventListener("keydown", (e) => {
     toCamp();
     return;
   }
+  if (screen === "news") {
+    if (e.code === "Enter" || e.code === "Escape" || e.code === "Space") show("camp");
+    return;
+  }
   if (screen === "camp") {
     if (e.code === "KeyE") use();
+    const bar = BAR.find((b) => b.key === e.code);
+    if (bar) openStation(bar.id);
     if (e.code === "Tab") e.preventDefault();
     held.add(e.code);
     return;
@@ -830,6 +877,44 @@ function drawCamp(dt: number) {
     el.style.opacity = String(Math.min(1, (TAG_FAR - far) / 6));
   }
   drawRow();
+  drawBar();
+}
+
+// --- The camp's bar, after Clash of Clans' home screen: 攻める bottom left, 守り and 兵士 bottom right,
+// the trophies top left and 資材 with the shield top right. The stations in the hall open the same tabs.
+
+const SWORD = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 2.5 H17.5 V4.5 L8 14 L6 12 Z M4.5 11 L9 15.5 M3 17 L6 14"/></svg>`;
+const BAR: { id: Station; el: string; name: string; key: string; icon: string }[] = [
+  { id: "attack", el: "cb-attack", name: "攻める", key: "Digit1", icon: SWORD },
+  { id: "defence", el: "cb-defence", name: "守り", key: "Digit2", icon: ICON.defence },
+  { id: "troops", el: "cb-troops", name: "兵士", key: "Digit3", icon: ICON.troops },
+];
+for (const b of BAR) {
+  const el = $(b.el);
+  el.innerHTML = `${b.icon}<b>${b.name}</b><kbd>${b.key.slice(-1)}</kbd>`;
+  el.addEventListener("click", () => openStation(b.id));
+}
+// The kind training shows on 兵士 as a bar filling, as a builder at work shows on Clash's home.
+$("cb-troops").insertAdjacentHTML("beforeend", `<span class="cb-busy" hidden><i></i></span>`);
+
+function drawBar() {
+  const t = now();
+  const cups = $("cb-cups");
+  cups.hidden = !versus.on || versus.trophies === null;
+  const ch = `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`;
+  if (cups.dataset.html !== ch) cups.innerHTML = cups.dataset.html = ch;
+  const sh = $("cb-shield");
+  const left = versus.on ? Math.ceil((versus.shield - t) / 60_000) : 0;
+  sh.hidden = left <= 0;
+  const shh = `${shieldIcon(15)}<b>${left}分</b>`;
+  if (!sh.hidden && sh.dataset.html !== shh) sh.innerHTML = sh.dataset.html = shh;
+  const rh = `${resIcon()}<b>${profile.res}</b>`;
+  const res = $("cb-res");
+  if (res.dataset.html !== rh) res.innerHTML = res.dataset.html = rh;
+  const busy = $("cb-troops").querySelector<HTMLElement>(".cb-busy")!;
+  const up = profile.up;
+  busy.hidden = !up;
+  if (up) busy.querySelector<HTMLElement>("i")!.style.width = `${Math.min(100, ((t - up.from) / (up.done - up.from)) * 100)}%`;
 }
 
 function hideTags() {
@@ -919,14 +1004,14 @@ function draw(dt: number) {
     const a = menuT * 0.05;
     const cx = Math.sin(a) * 130, cz = -30 + Math.cos(a) * 130;
     world.look(cx, 95, cz, Math.atan2(-cx, -(-30 - cz)), -0.55);
-  } else if (screen === "camp") {
+  } else if (screen === "camp" || screen === "news") {
     // An upgrade finishing while the player walks the camp stands its soldier at the new level there and then.
     const p = finishUpgrade(profile, now());
     if (p !== profile) keepProfile(p);
     if (campRow()) soldiers.set(camp);
     world.follow(camp, dt, true);
     sound.frame(camp, world.camera, dt);
-    drawCamp(dt);
+    if (screen === "camp") drawCamp(dt);
   } else {
     world.follow(raid, dt);
     sound.frame(raid, world.camera, dt);

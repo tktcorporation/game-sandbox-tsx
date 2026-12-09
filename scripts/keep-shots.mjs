@@ -121,6 +121,18 @@ if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gat
 await shot("44-camp-gate-opened");
 await pg.click("#home");
 if (await pg.evaluate(() => document.getElementById("hud").hidden || !document.getElementById("menu").hidden)) errors.push("camp: 広間 did not go back to the hall");
+// The hall's bar, as Clash of Clans' home: 攻める bottom left, 守り and 兵士 bottom right, each
+// opening its tab from anywhere in the hall, by a click or its key.
+for (const [btn, key, tab] of [["#cb-attack", "Digit1", "tab-attack"], ["#cb-defence", "Digit2", "tab-defence"], ["#cb-troops", "Digit3", "tab-troops"]]) {
+  for (const how of ["click", "key"]) {
+    if (how === "click") await pg.click(btn);
+    else await pg.keyboard.press(key);
+    const t = await pg.evaluate(() => !document.getElementById("menu").hidden && document.querySelector('[role="tab"][aria-selected="true"]')?.id);
+    if (t !== tab) errors.push(`camp: ${how} on ${btn} opened ${t}`);
+    await pg.click("#home");
+  }
+}
+if (await pg.evaluate(() => document.getElementById("camp-bar").hidden)) errors.push("camp: the hall shows no bar");
 await pg.waitForTimeout(800);
 await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
 await shot("01-menu");
@@ -349,10 +361,26 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   owner.on("pageerror", (e) => errors.push(`owner pageerror: ${e.message}`));
   owner.on("console", (m) => m.type() === "error" && !/fonts\.g|net::/.test(m.text()) && errors.push(`owner console: ${m.text()}`));
   await owner.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
-  await owner.evaluate(() => (window.keep.menu(), window.keep.tab("defence")));
-  await owner.waitForFunction(() => window.keep.versus().attacked.length > 0).catch(() => errors.push("rival: the owner read no attack on their defence"));
+  // Back in their hall, the owner is met by what happened while they were away (as Clash of Clans'
+  // defence log on return): a sheet over the camp, the cores taken and held and the trophies.
+  await owner.waitForFunction(() => !document.getElementById("news").hidden).catch(() => errors.push("rival: no 留守の間に sheet met the owner"));
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
+  await owner.screenshot({ path: `${out}/54-news.png` });
+  console.log("shot 54-news");
+  const news = await owner.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, taken: document.querySelector("#news .tally.taken b")?.textContent }));
+  if (news.rows !== 1 || news.taken !== "1") errors.push(`rival: the owner's sheet read ${JSON.stringify(news)}`);
+  await owner.click("#news-ok");
+  await owner.waitForTimeout(300);
+  await owner.evaluate(() => window.keep.draw());
+  if (await owner.evaluate(() => document.getElementById("camp-bar").hidden || document.getElementById("cb-shield").hidden)) errors.push("rival: the owner's hall shows no bar or no shield");
+  await owner.screenshot({ path: `${out}/55-camp-shield.png` });
+  console.log("shot 55-camp-shield");
+  // The bar's 守り, by its key, opens the defence tab with the log.
+  await owner.keyboard.press("Digit2");
+  await owner.waitForTimeout(300);
+  await owner.evaluate(() => window.keep.draw());
+  if (await owner.evaluate(() => document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("rival: 2 in the hall did not open the defence tab");
   await owner.screenshot({ path: `${out}/53-attacked.png` });
   console.log("shot 53-attacked");
   const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector(".log-head .chip.shield") }));

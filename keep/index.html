@@ -73,6 +73,18 @@
       <button type="button" class="tb small" id="t-pause" data-act="Escape" aria-label="止める"><b>止める</b></button>
       <button type="button" class="tb" id="t-use" data-act="KeyE" aria-label="使う"><b>使う</b></button>
     </div>
+    <nav id="camp-bar" hidden>
+      <span id="cb-cups" class="chip cups" aria-label="トロフィー" hidden></span>
+      <span class="cb-right"><span id="cb-shield" class="chip shield" aria-label="盾" hidden></span><span id="cb-res" class="chip res" aria-label="資材"></span></span>
+      <button id="cb-attack" type="button" class="cb-battle"></button>
+      <span class="cb-build"><button id="cb-defence" type="button"></button><button id="cb-troops" type="button"></button></span>
+    </nav>
+
+    <section id="news" class="sheet" hidden>
+      <b>留守の間に</b>
+      <div id="news-body"></div>
+      <button id="news-ok" type="button">OK</button>
+    </section>
     <script type="module" src="/src/keep/main.ts"></script>
   </body>
 </html>
