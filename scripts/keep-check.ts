@@ -33,8 +33,8 @@
  * 14. The rock (sim/map.ts, 岩の形): a jump's rise and the mantle's reach together fall short of
  *    `MANTLE_TOP`, and no rock stands within a jump of a low block of rock at a height between a
  *    step and that.
- * 15. The dunes (sim/terrain.ts): none comes near a box on the ground or a way in, or onto the
- *    dry wash; a body walks up and over one; a shot over a crest at a body lying behind it is
+ * 15. The dunes (sim/terrain.ts): none comes near a box on the ground or a way in, onto the
+ *    dry wash or past the world's edge (the ground out to the haze is drawn flat); a body walks up and over one; a shot over a crest at a body lying behind it is
  *    stopped, and one over its head is not.
  *
  * Exits 1 on a failure.
@@ -518,6 +518,14 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
 {
   const near = BOXES.filter((b) => b.y0 < 0.01 && duneOver(b.x0 - CLEAR, b.z0 - CLEAR, b.x1 + CLEAR, b.z1 + CLEAR) > 0);
   ok(!near.length, `no dune within ${CLEAR} m of a box on the ground${near.length ? ` (${near.length}, e.g. ${near[0].kind} at ${near[0].x0},${near[0].z0})` : ""}`);
+  const out = 400;
+  const past = [
+    duneOver(WORLD.x0 - out, WORLD.z0 - out, WORLD.x0, WORLD.z1 + out),
+    duneOver(WORLD.x1, WORLD.z0 - out, WORLD.x1 + out, WORLD.z1 + out),
+    duneOver(WORLD.x0 - out, WORLD.z0 - out, WORLD.x1 + out, WORLD.z0),
+    duneOver(WORLD.x0 - out, WORLD.z1, WORLD.x1 + out, WORLD.z1 + out),
+  ];
+  ok(past.every((h) => h === 0), "no dune past the world's edge, where the ground is drawn flat");
   ok(ENTRIES.every((e) => duneOver(e.x - ENTRY_CLEAR, e.z - ENTRY_CLEAR, e.x + ENTRY_CLEAR, e.z + ENTRY_CLEAR) === 0), `no dune within ${ENTRY_CLEAR} m of a way in`);
   let washHigh = 0;
   for (let i = 0; i + 1 < WASH.points.length; i++)

@@ -717,10 +717,12 @@ function groundColour(x: number, z: number, out: THREE.Color): THREE.Color {
 }
 
 /**
- * The ground as a plane painted vertex by vertex, raised over the dunes: every 1.5 m over the
- * world, and every 16 m out to the haze a hand's breadth under it.
+ * The ground as a plane painted vertex by vertex: every 1.5 m over the world, raised over the
+ * dunes, and every 16 m out to the haze a hand's breadth under it, flat, since its long triangles
+ * would cut across a dune's foot and stand out of the ground near it (the dunes all lie inside
+ * the world, scripts/keep-check.ts).
  */
-function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, step: number, y: number): THREE.Mesh {
+function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, step: number, y: number, dunes: boolean): THREE.Mesh {
   const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step);
   const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
@@ -730,7 +732,7 @@ function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1:
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, y + duneAt(x, z));
+    if (dunes) p.setY(i, y + duneAt(x, z));
     groundColour(x, z, c);
     const light = coverAt(x, 0.02, z);
     col.set([c.r * light, c.g * light, c.b * light], i * 3);
@@ -859,8 +861,8 @@ export function buildScenery(scene: THREE.Scene): { sun: THREE.DirectionalLight 
   scene.add(sun, sun.target);
 
   const mat = fortMaterial();
-  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 1.5, 0));
-  scene.add(groundMesh(mat, WORLD.x0 - 300, WORLD.x1 + 300, WORLD.z0 - 300, WORLD.z1 + 300, 16, -0.03));
+  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 1.5, 0, true));
+  scene.add(groundMesh(mat, WORLD.x0 - 300, WORLD.x1 + 300, WORLD.z0 - 300, WORLD.z1 + 300, 16, -0.03, false));
 
   const m = new Mesher();
   const props = new THREE.Group();
