@@ -35,6 +35,9 @@ export interface Point {
   z: number;
 }
 
+/** Rock is kept this much higher than anything stood on beside it, so it is not climbed from there (the mantle reaches 1.9 m). */
+const MANTLE_TOP = 2.4;
+
 /** The world's walkable bounds. */
 export const WORLD = { x0: -120, x1: 120, z0: -100, z1: 100 };
 
@@ -387,5 +390,103 @@ cover(16, 2, 22, 4, 0, 1.1, "barrier");
 
 // The core.
 add(CORE.x - CORE.r, CORE.z - CORE.r, CORE.x + CORE.r, CORE.z + CORE.r, 0, CORE.h, "core");
+
+// --- The rock's own shape -----------------------------------------------------------------------
+// Each rock written above as one block is broken up the way Apex's rock is (docs/keep/look.md,
+// 岩の形): columns stand out of its open faces as buttresses, a few of them only part way up as
+// a ledge or hanging out over a hollow at the foot, the high cliff's top steps up in tiers, and
+// fallen blocks lie at the foot. All of it is solid, so what is seen is what stops a body or a
+// shot. Inside the walls only the back cliff's face is broken, in a band 3.5 m deep along it;
+// nothing reaches onto a way in or near anything built: the faces by a stair, a wall or cover
+// are left as they were. A buttress stands as high as its rock,
+// so a rock climbed only by its stairs stays so, and a fallen block is low enough that nobody
+// climbs onto a rock from it.
+{
+  const hash = (a: number, b: number, c = 0) => {
+    const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const FORT = { x0: -77, x1: 77, z0: -88, z1: 41 };
+  const authored = boxes.filter((b) => b.kind === "rock" && b.y0 === 0);
+  const built = boxes.filter((b) => b.kind !== "rock" && b.kind !== "core");
+  const gapTo = (a: Box, b: Box) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
+  const fits = (n: Box, gap: number) =>
+    n.x0 >= WORLD.x0 && n.x1 <= WORLD.x1 && n.z0 >= WORLD.z0 && n.z1 <= WORLD.z1 &&
+    // Inside the walls only the cliff's own face is broken, in a band along it.
+    (!(n.x1 > FORT.x0 && n.x0 < FORT.x1 && n.z1 > FORT.z0 && n.z0 < FORT.z1) || n.z1 <= FORT.z0 + 3.5) &&
+    built.every((b) => gapTo(n, b) >= gap) &&
+    ENTRIES.every((e) => Math.max(n.x0 - e.x, e.x - n.x1, n.z0 - e.z, e.z - n.z1) >= 10) &&
+    boxes.every((b) => b.kind !== "rock" || gapTo(n, b) >= 0);
+  const out: Box[] = [];
+  authored.forEach((r, i) => {
+    const big = r.h >= 18;
+    const faces = [
+      { axis: "x", at: r.x0, dir: -1, from: r.z0, to: r.z1 },
+      { axis: "x", at: r.x1, dir: 1, from: r.z0, to: r.z1 },
+      { axis: "z", at: r.z0, dir: -1, from: r.x0, to: r.x1 },
+      { axis: "z", at: r.z1, dir: 1, from: r.x0, to: r.x1 },
+    ] as const;
+    const box = (f: (typeof faces)[number], a: number, b: number, near: number, far: number, y0: number, h: number): Box => {
+      const p = f.at + f.dir * near, q = f.at + f.dir * far;
+      return f.axis === "x"
+        ? { x0: Math.min(p, q), x1: Math.max(p, q), z0: a, z1: b, y0, h, kind: "rock" }
+        : { x0: a, x1: b, z0: Math.min(p, q), z1: Math.max(p, q), y0, h, kind: "rock" };
+    };
+    const place = (n: Box, gap: number) => {
+      if (n.x1 - n.x0 < 0.5 || n.z1 - n.z0 < 0.5 || !fits(n, gap) || !out.every((o) => gapTo(n, o) >= 0 || (n.y0 >= o.h || o.y0 >= n.h))) return false;
+      out.push(n);
+      boxes.push(n);
+      return true;
+    };
+    faces.forEach((f, k) => {
+      // Buttresses: the face cut into lengths, every other one or so standing out.
+      for (let a = f.from, j = 0; a < f.to - 1; j++) {
+        const len = Math.min(f.to - a, (big ? 4 : 2.2) + (big ? 6 : 3) * hash(i, k, j));
+        const roll = hash(i + 0.5, k, j + 9);
+        if (roll < 0.62) {
+          const reach = (big ? 2 : 0.9) + (big ? 4.5 : 1.8) * hash(i, j, k + 3);
+          // On the high rock, some stand only part way up (a ledge nobody reaches from the ground)
+          // and a few hang out from high up over a hollow at the foot.
+          const hang = big && roll < 0.1;
+          const part = big && !hang && roll > 0.48;
+          const y0 = hang ? Math.round(r.h * (0.45 + 0.15 * hash(i, j, 21))) : 0;
+          const h = part ? Math.round(r.h * (0.5 + 0.2 * hash(i, j, 22))) : r.h;
+          place(box(f, a, a + len, 0, reach, y0, h), 2);
+        }
+        a += len;
+      }
+      // Fallen blocks at the foot, out past the buttresses, low enough to cover but not to climb from.
+      const n = big ? 4 : 2;
+      for (let j = 0; j < n; j++) {
+        if (hash(i, k, j + 30) < 0.35) continue;
+        const along = f.from + (f.to - f.from) * hash(i, k, j + 31);
+        const w = 1.4 + 2.2 * hash(i, k, j + 32), d = 1.2 + 1.6 * hash(i, k, j + 33);
+        const off = (big ? 4.2 : 2) + 3 * hash(i, k, j + 34);
+        const h = Math.min(1.1 + 0.9 * hash(i, k, j + 35), r.h - MANTLE_TOP);
+        if (h < 0.6) continue;
+        place(box(f, along - w / 2, along + w / 2, off, off + d, 0, Math.round(h * 10) / 10), 2.5);
+      }
+    });
+    // The high cliff's skyline: tiers over its top, set back from the faces that look onto the
+    // open ground. Nobody climbs there; they close the sky where the cliff ran level.
+    if (big) {
+      const along = r.x1 - r.x0 >= r.z1 - r.z0;
+      const [from, to] = along ? [r.x0, r.x1] : [r.z0, r.z1];
+      const [w0, w1] = along ? [r.z0, r.z1] : [r.x0, r.x1];
+      for (let a = from, j = 0; a < to - 2; j++) {
+        const len = Math.min(to - a, 8 + 14 * hash(i, j, 50));
+        const rise = Math.round(4 + 10 * hash(i, j, 51));
+        if (hash(i, j, 52) > 0.25 && w1 - w0 > 8) {
+          const back = 2 + 3 * hash(i, j, 53);
+          const t = along
+            ? { x0: a, x1: a + len, z0: w0 + 0.5, z1: w1 - back }
+            : { x0: w0 + back, x1: w1 - back, z0: a, z1: a + len };
+          boxes.push({ ...t, y0: r.h, h: r.h + rise, kind: "rock" });
+        }
+        a += len;
+      }
+    }
+  });
+}
 
 export const BOXES: readonly Box[] = boxes;

@@ -53,6 +53,7 @@ const COL = {
   teal: C(PAL.teal),
   wood: C(PROP_PAL.wood),
   rockTop: mix(PAL.sandstone, PAL.sand, 0.55),
+  rockUnder: mix(PAL.rock, PAL.sandstone, 0.3).multiplyScalar(0.55),
 };
 
 // --- What covers a point, for the light left under roofs ------------------------------------------
@@ -102,6 +103,8 @@ interface Paint {
   rock?: [number, number];
   mason?: boolean;
   tiles?: boolean;
+  /** Rock that hangs over open air: its underside is drawn. */
+  hangs?: boolean;
 }
 
 class Mesher {
@@ -129,7 +132,7 @@ class Mesher {
     const flat = p.tiles ? () => TILES : () => 0;
     this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], top, flat);
     // Nothing looks up at a face lying on the ground or on the bed under it.
-    if (y0 > 0.01 && !p.rock) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], under, () => 0);
+    if (y0 > 0.01 && (!p.rock || p.hangs)) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], under, () => 0);
     this.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], p.side, side);
     this.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], p.side, side);
     this.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], p.side, side);
@@ -275,7 +278,7 @@ function cuts(a: number, b: number, size: number, seed: number): number[] {
  * flat at the box's top. `crest` (only over rock no one climbs) raises a skyline over the top in
  * wide tiers, each set back from the face, rising and falling slowly along the cliff.
  */
-function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: number; size?: number } = {}) {
+function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: number; size?: number; hangs?: boolean } = {}) {
   const size = opts.size ?? 1;
   const w = b.x1 - b.x0, d = b.z1 - b.z0, H = b.h - b.y0;
   const reach = opts.reach ?? Math.min(2, 0.08 * Math.min(w, d) + 0.2);
@@ -296,13 +299,13 @@ function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: 
       const col = (face: number) => reach * (0.15 + 0.85 * hash(seed + i * 13.7, j * 7.3, face));
       const base = [i === 0 ? col(0) : 0, i === xs.length - 2 ? col(1) : 0, j === 0 ? col(2) : 0, j === zs.length - 2 ? col(3) : 0];
       // A column inside the mass shows only its top: one block for the whole of it.
-      if (!base.some((v) => v)) m.box(xs[i], xs[i + 1], b.y0, b.h, zs[j], zs[j + 1], { ...rockOf(b.h), side: tone(0, c) });
+      if (!base.some((v) => v)) m.box(xs[i], xs[i + 1], b.y0, b.h, zs[j], zs[j + 1], { ...rockOf(b.h), side: tone(0, c), hangs: opts.hangs, under: COL.rockUnder });
       else for (let k = 0; k + 1 < beds.length; k++) {
         const last = k === beds.length - 2;
         // The foot bed stands nearly flush; the top one is kept near the edge one walks to.
         const f = k === 0 ? 0.2 : last ? 0.3 : 0.55 + 0.5 * hash(seed + i, j + k, 9);
         const ins = base.map((v) => (v ? Math.min(reach, v * f) : 0));
-        m.box(xs[i] + ins[0], xs[i + 1] - ins[1], beds[k], beds[k + 1], zs[j] + ins[2], zs[j + 1] - ins[3], { ...rockOf(b.h), side: tone(k, c) });
+        m.box(xs[i] + ins[0], xs[i + 1] - ins[1], beds[k], beds[k + 1], zs[j] + ins[2], zs[j + 1] - ins[3], { ...rockOf(b.h), side: tone(k, c), hangs: opts.hangs && k === 0, under: COL.rockUnder });
       }
       if (!opts.crest || Math.min(w, d) < 10) continue;
       // The skyline: up to three tiers over this column, each set back further from the open faces.
@@ -838,8 +841,9 @@ export function buildScenery(scene: THREE.Scene): { sun: THREE.DirectionalLight 
   BOXES.forEach((b, i) => {
     switch (b.kind) {
       case "rock":
-        // The cliff at the back and its spurs: no one climbs them, so their skyline may rise.
-        rock(m, b, i * 1.7 + 0.3, b.h >= 20 ? { crest: 12 } : {});
+        // The rock's shape is the sim's own boxes (sim/map.ts, 岩の形): drawn close to them, never
+        // set back far enough to leave a stop in the open, and a block that hangs shows its underside.
+        rock(m, b, i * 1.7 + 0.3, { reach: 0.25, hangs: b.y0 > 0.01 && !rocks.some((r) => r.h === b.y0 && r.x0 < b.x1 && r.x1 > b.x0 && r.z0 < b.z1 && r.z1 > b.z0) });
         break;
       case "wall":
         wall(m, b, trim);
