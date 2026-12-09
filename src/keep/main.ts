@@ -18,17 +18,19 @@ import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
 import { postDefence, RIVAL, rivalLayout, trophyMove, type Attacked, type Rival } from "./meta/versus";
-import { attackedHtml, cupIcon, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
+import { attackedHtml, cupIcon, layoutHtml, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
 import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
 import { CampProps } from "./view/camp";
 
 /*
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
- * The game opens in the camp, the keep's core hall walked with the rifle lowered (sim/camp.ts):
- * its plan table, barracks table and sortie gate open the menu's tabs by the use key. The menu picks the layout and the way in from a plan of the fort; the raid is `stepRaid()` at
- * 1/60 s; the result pays 資材 and offers another go. The menu's 兵士 tab raises the kinds' levels
- * with it (src/keep/meta/profile.ts), and its 守り tab places the player's own soldiers on the
- * fort's posts and attacks them as a test, all saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
+ * The game opens in the camp, the keep's core hall walked with the rifle lowered (sim/camp.ts). Its
+ * screens are laid out as Clash of Clans' (docs/keep/design.md, 画面の組み立て): 攻める (the gate) is the
+ * battle menu, 対戦 and 練習 and the record of the attacks on the player's defence, and either opens
+ * the scouting screen, the target's plan with the way in chosen on it; 強化 (the barracks table)
+ * raises the kinds' levels with 資材 (src/keep/meta/profile.ts) and opens 配置 (the plan table), the
+ * player's soldiers put on the fort's posts. The raid is `stepRaid()` at 1/60 s; its result pays 資材
+ * and goes home. All is saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
  */
 
 for (const [k, v] of Object.entries(UI)) document.documentElement.style.setProperty(`--${k}`, v);
@@ -46,16 +48,16 @@ type Screen = "camp" | "news" | "menu" | "raid" | "pause" | "result";
 let screen: Screen = "camp";
 let layout: Layout = LAYOUTS[0];
 /**
- * The attack tab is two, as Clash of Clans' battle menu: 対戦, another player's defence found by
- * trophies (next or attack), and 練習, the AI's layouts. Without a server there is only 練習.
+ * The battle menu's two, as Clash of Clans': 対戦, another player's defence found by trophies (next
+ * or attack), and 練習, the AI's layouts. Without a server there is only 練習.
  */
 type Mode = "versus" | "practice";
 let mode: Mode = "versus";
-/** The AI's layout chosen on 練習, which the defence tab's test does not forget. */
+/** The AI's layout chosen on 練習. */
 let practice: Layout = LAYOUTS[0];
 /** 対戦 while no opponent is found yet: nobody behind the plan, and nothing to attack. */
 const SEEKING: Layout = { id: RIVAL, name: "", stars: 0, soldiers: [] };
-/** What the attack tab attacks: the opponent found on 対戦, else the AI's layout on 練習. */
+/** What the scouting screen attacks: the opponent found on 対戦, else the AI's layout on 練習. */
 function target(): Layout {
   if (mode === "practice" || !versus.on) return practice;
   return versus.rival ? rivalLayout(versus.rival) : SEEKING;
@@ -133,29 +135,14 @@ function look() {
     keepProfile(startUpgrade(profile, k, now()));
     look();
   });
-  if (tab === "defence") renderDefence($("defence"), profile, pick, {
-    put(k) {
-      const p = place(profile, SPOTS[pick].id, k);
-      if (p === profile) return;
-      keepProfile(p);
-      layout = ownLayout(profile);
-      preview();
-      look();
-    },
-    test(pointer) {
-      layout = ownLayout(profile);
-      go(pointer);
-    },
+  if (tab === "defence") renderDefence($("defence"), profile, pick, (k: Kind | null) => {
+    const p = place(profile, SPOTS[pick].id, k);
+    if (p === profile) return;
+    keepProfile(p);
+    layout = ownLayout(profile);
+    preview();
+    look();
   });
-  if (tab === "defence") {
-    // The attacks on the defence stand beside its plan, in a column of their own.
-    const log = $("defence-log"), html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
-    const was = log.hidden;
-    log.hidden = !html;
-    if (log.dataset.html !== html) log.innerHTML = log.dataset.html = html;
-    // The log shown or gone changes the plan's column: draw the plan (and where a press lands on it) again.
-    if (log.hidden !== was) drawMenu();
-  }
 }
 
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
@@ -169,7 +156,7 @@ function versusOff() {
   versus.on = false;
   versus.rival = null;
   versus.finding = false;
-  if (screen === "menu" && tab === "attack" && layout.id.startsWith(RIVAL)) {
+  if (screen === "menu" && tab === "scout" && layout.id.startsWith(RIVAL)) {
     layout = target();
     preview();
   }
@@ -204,19 +191,19 @@ async function findOpponent(skip?: string) {
   if (r === null) return versusOff();
   if (r === "none") versus.none = true;
   else versus.rival = r;
-  // Only on 対戦 in the menu: never into a raid started meanwhile.
-  if (screen === "menu" && tab === "attack" && mode === "versus") {
+  // Only on 対戦's scouting screen: never into a raid started meanwhile.
+  if (screen === "menu" && tab === "scout" && mode === "versus") {
     layout = target();
     preview();
   }
   drawVersus();
 }
-/** The attack tab opened: an opponent found unless one is waiting. */
+/** 対戦's scouting screen opened: an opponent found unless one is waiting. */
 function wantOpponent() {
-  if (tab === "attack" && mode === "versus" && !versus.rival && !versus.finding) findOpponent();
+  if (tab === "scout" && mode === "versus" && !versus.rival && !versus.finding) findOpponent();
 }
 /**
- * The attacks on the player's defence read afresh: as the defence tab opens, where they are read
+ * The attacks on the player's defence read afresh: as the battle menu opens, where they are read
  * there and then, and as the camp opens, where those since the player last looked come up as a sheet.
  */
 async function readAttacked() {
@@ -228,7 +215,7 @@ async function readAttacked() {
   versus.shield = m.shield;
   drawVersus();
   look();
-  if (screen === "menu" && tab === "defence") markSeen();
+  if (screen === "menu" && tab === "attack") markSeen();
   else showNews();
 }
 
@@ -263,47 +250,69 @@ function showNews() {
   show("news");
 }
 $("news-ok").addEventListener("click", () => show("camp"));
+const NEXT = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 4l6 6-6 6M10 4l6 6-6 6"/></svg><b>次へ</b>`;
+$("next").innerHTML = NEXT;
+/** Sets `el`'s markup only when it changed, so that a press is not lost to a redraw under it. */
+function put(el: HTMLElement, html: string) {
+  if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
+}
+/** What the server told, wherever it shows: the trophies, 対戦's tile and the record on the battle menu, the target on the scouting screen. */
 function drawVersus() {
   const cups = $("cups");
   cups.hidden = !versus.on || versus.trophies === null;
-  cups.innerHTML = `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`;
-  const host = $("rival");
-  host.hidden = !versus.on;
-  $("modes").hidden = !versus.on;
-  for (const m of ["versus", "practice"] as const) $(`mode-${m}`).setAttribute("aria-selected", String(m === mode));
-  host.hidden = !versus.on || mode !== "versus";
-  $("ai").hidden = versus.on && mode === "versus";
+  put(cups, `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`);
+  const tile = $("versus-tile");
+  tile.hidden = !versus.on;
+  const won = trophyMove(true).attacker, lost = trophyMove(false).attacker;
+  put(
+    tile,
+    `<div class="tile-head">${cupIcon(18)}<b>対戦</b></div>` +
+      `<span class="mine">${cupIcon(30)}<b>${versus.trophies ?? 0}</b></span>` +
+      `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` +
+      `<button type="button" id="find">相手を探す</button>`,
+  );
+  const log = $("log");
+  const html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
+  log.hidden = !html;
+  put(log, html);
+  const v = mode === "versus" && versus.on;
+  $("next").hidden = !v;
+  ($("next") as HTMLButtonElement).disabled = !v || versus.finding;
   ($("go") as HTMLButtonElement).disabled = target() === SEEKING;
-  if (!versus.on) return;
-  const html = rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival } : versus.none ? { state: "none" } : { state: "wait" });
-  if (host.dataset.html !== html) {
-    host.dataset.html = html;
-    host.innerHTML = html;
-    host.querySelector(".next")!.addEventListener("click", () => findOpponent(versus.rival?.id));
-  }
+  put(
+    $("target"),
+    v ? rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival } : versus.none ? { state: "none" } : { state: "wait" }) : layoutHtml(practice),
+  );
   if (screen === "menu") drawMenu();
 }
+// The battle menu's 対戦: the scouting screen on an opponent found by trophies.
+$("versus-tile").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("#find")) scout("versus");
+});
+$("next").addEventListener("click", () => findOpponent(versus.rival?.id));
+$("stop").addEventListener("click", () => toCamp());
 
 /** The post chosen on the defence tab: at first the first one empty. */
 let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
 
 // --- The menu: which layout, which way in --------------------------------------------------------
 
-// Each station opens a screen of its own, laid out for what it is for (docs/keep/design.md, 広間の導線):
-// 攻める the target's plan with the targets beside it, 守り the own plan with a tray of soldiers under it,
-// 兵士 the barracks' cards across the screen. None switches to another: back to the hall and on from there.
-type Tab = "attack" | "defence" | "troops";
-const TABS: Tab[] = ["attack", "defence", "troops"];
+// Each screen is laid out for what it is for, after Clash of Clans' (docs/keep/design.md, 画面の組み立て):
+// 攻める the battle menu (対戦, 練習 and the record of the attacks on the player's defence), 偵察 the
+// target's plan with the way in chosen on it, やめる bottom left and 次へ and 攻める bottom right, 強化
+// the barracks' cards with 配置を編集 bottom right, 配置 the own plan with a tray of soldiers under it.
+type Tab = "attack" | "scout" | "troops" | "defence";
+const TABS: Tab[] = ["attack", "scout", "troops", "defence"];
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
   for (const u of TABS) $(u).hidden = t !== u;
-  $("defence-log").hidden = true;
+  $("edit").hidden = t !== "troops";
   const menu = $("menu");
   menu.dataset.station = t;
-  const bar = BAR.find((b) => b.id === t)!;
-  $("menu-title").innerHTML = `${bar.icon}<b>${bar.name}</b>`;
-  // The defence tab shows the player's own soldiers behind it; the others the AI's layout chosen.
+  const title = TITLE[t];
+  $("menu-title").innerHTML = `${title.icon}<b>${title.name}</b>`;
+  // 配置 shows the player's own soldiers behind it; the others what 攻める would attack.
   const want = t === "defence" ? ownLayout(profile) : target();
   if (want.id !== layout.id || t === "defence") {
     layout = want;
@@ -311,21 +320,17 @@ function showTab(t: Tab) {
   }
   look();
   wantOpponent();
-  if (t === "defence") readAttacked();
+  if (t === "attack") readAttacked();
+  drawVersus();
   // Each screen lays the plan out at its own size: draw it again at this one's.
   drawMenu();
 }
-function setMode(m: Mode) {
+/** From the battle menu to the scouting screen, on 対戦's opponent or 練習's layout. */
+function scout(m: Mode) {
   mode = m;
-  layout = target();
-  preview();
-  wantOpponent();
-  drawVersus();
+  showTab("scout");
 }
-$("mode-versus").innerHTML = `${cupIcon(16)}<b>対戦</b>`;
-$("mode-practice").innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/></svg><b>練習</b>`;
-$("mode-versus").addEventListener("click", () => setMode("versus"));
-$("mode-practice").addEventListener("click", () => setMode("practice"));
+$("edit").addEventListener("click", () => showTab("defence"));
 
 /** A layout's soldiers counted by kind, the toughest first. */
 const count = (l: Layout) => {
@@ -334,47 +339,31 @@ const count = (l: Layout) => {
   return [...n].sort((a, b) => KINDS[b[0]].hp - KINDS[a[0]].hp);
 };
 
+/** 練習's list: a card a layout of the AI's, which opens its scouting screen. */
 function buildMenu() {
+  $("practice").querySelector(".tile-head")!.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/></svg><b>練習</b>`;
   const host = $("ai");
   host.innerHTML = "";
   for (const l of LAYOUTS) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "card";
-    b.setAttribute("role", "radio");
+    b.setAttribute("role", "listitem");
     b.dataset.id = l.id;
-    b.innerHTML =
-      `<span class="head"><b>${l.name}</b><span class="stars">${"★".repeat(l.stars)}<i>${"★".repeat(3 - l.stars)}</i></span></span>` +
-      `<span class="kinds">${count(l).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("")}</span>`;
+    b.innerHTML = layoutHtml(l, false);
     b.addEventListener("click", () => {
-      layout = practice = l;
-      preview();
+      practice = l;
+      scout("practice");
     });
     host.appendChild(b);
   }
-  const eh = $("entries");
-  eh.innerHTML = "";
-  ENTRIES.forEach((e, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "entry";
-    b.setAttribute("role", "radio");
-    b.textContent = e.name;
-    b.addEventListener("click", () => {
-      entry = i;
-      preview();
-    });
-    eh.appendChild(b);
-  });
 }
 
 let planFrame: PlanFrame | null = null;
 function drawMenu() {
-  for (const b of Array.from($("layouts").querySelectorAll<HTMLElement>(".card[data-id]"))) b.setAttribute("aria-checked", String(b.dataset.id === layout.id));
-  Array.from($("entries").children).forEach((b, i) => b.setAttribute("aria-checked", String(i === entry)));
   const box = $("menu").querySelector<HTMLElement>(".plan")!;
-  // The barracks' screen has no plan.
-  if (tab === "troops") return void (planFrame = null);
+  // Only 偵察 and 配置 have a plan.
+  if (tab !== "scout" && tab !== "defence") return void (planFrame = null);
   const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
   planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
 }
@@ -387,7 +376,7 @@ function preview() {
   drawMenu();
 }
 
-// A click on the plan picks the nearest way in, or on the defence tab the nearest post.
+// A click on the plan picks the nearest way in (where Clash of Clans' troops are put down), or on 配置 the nearest post.
 $("plan").addEventListener("pointerdown", (e) => {
   if (!planFrame) return;
   const rect = $("plan").getBoundingClientRect();
@@ -439,7 +428,6 @@ function go(pointer: string) {
 }
 
 $("go").addEventListener("pointerup", (e) => go(e.pointerType));
-$("again").addEventListener("pointerup", (e) => go(e.pointerType));
 $("back").addEventListener("click", () => toCamp(true, true));
 $("quit").addEventListener("click", () => toCamp(true, true));
 $("home").addEventListener("click", () => toCamp());
@@ -512,7 +500,7 @@ function toCamp(fresh = false, back = false) {
   readAttacked();
 }
 
-/** A station's panel: the menu on its tab, over the fort turning. */
+/** A station's screen, over the fort turning: the gate the battle menu, the barracks table 強化, the plan table 配置. */
 function openStation(id: Station) {
   if (document.pointerLockElement) document.exitPointerLock();
   show("menu");
@@ -547,13 +535,11 @@ function finish() {
     }
   }
   const pay = paid.pay;
-  $("again").hidden = rival;
+  // As Clash of Clans' battle end: the outcome, what was taken, what it paid, and home.
   $("result-head").textContent = end.won ? "核 · 制圧" : "倒れた";
   $("result").classList.toggle("won", end.won);
-  const m = Math.floor(end.time / 60), s = Math.floor(end.time % 60);
   $("result-facts").innerHTML =
     `<span class="fact"><span class="stars">${"★".repeat(layout.stars)}</span><b>${layout.name}</b></span>` +
-    `<span class="fact"><span>かかった</span><b>${m}:${String(s).padStart(2, "0")}</b></span>` +
     `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
     `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
     (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`) +
@@ -587,20 +573,19 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (screen === "menu") {
-    // The menu's keys are the attack tab's, and a focused control keeps its own Enter.
-    if (tab !== "attack" || (e.target instanceof HTMLElement && e.target.closest("button, input, select, textarea, a"))) return;
-    if (e.code === "Enter") go("mouse");
+    // The menu's keys are the scouting screen's, and a focused control keeps its own Enter.
+    if (tab !== "scout") return;
+    const focused = e.target instanceof HTMLElement && !!e.target.closest("button, input, select, textarea, a");
+    if (e.code === "Enter") {
+      if (!focused) go("mouse");
+    }
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
-      preview();
-    } else if ((e.code === "ArrowUp" || e.code === "ArrowDown") && target() === practice) {
-      const i = LAYOUTS.indexOf(practice);
-      layout = practice = LAYOUTS[(i + (e.code === "ArrowDown" ? 1 : LAYOUTS.length - 1)) % LAYOUTS.length];
       preview();
     } else if (e.code === "KeyN" && target() !== practice && versus.rival) findOpponent(versus.rival.id);
     return;
   }
-  if (screen === "result" && e.code === "Enter" && !$("again").hidden) go("mouse");
+  if (screen === "result" && e.code === "Enter") return void toCamp(true, true);
   if (screen !== "raid") return;
   if (e.code === "KeyM") toggleMap();
   if (e.code === "KeyR") reloadPress = true;
@@ -922,22 +907,30 @@ function drawCamp(dt: number) {
   drawBar();
 }
 
-// --- The camp's bar, after Clash of Clans' home screen: 攻める bottom left, 守り and 兵士 bottom right,
-// the trophies top left and 資材 with the shield top right. The stations in the hall open the same tabs.
+// --- The camp's bar, after Clash of Clans' home screen: 攻める bottom left as its Battle, 強化 bottom
+// right as its Build (配置 opened from it, as its Edit Layout), the trophies top left and 資材 with the
+// shield top right. The stations in the hall open the same screens.
 
 const SWORD = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 2.5 H17.5 V4.5 L8 14 L6 12 Z M4.5 11 L9 15.5 M3 17 L6 14"/></svg>`;
+const HAMMER = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5 L8.5 2.5 L11 5 L9.5 6.5 L17 14 L15 16 L7.5 8.5 L6 10 Z"/></svg>`;
 const BAR: { id: Station; el: string; name: string; key: string; icon: string }[] = [
   { id: "attack", el: "cb-attack", name: "攻める", key: "Digit1", icon: SWORD },
-  { id: "defence", el: "cb-defence", name: "守り", key: "Digit2", icon: ICON.defence },
-  { id: "troops", el: "cb-troops", name: "兵士", key: "Digit3", icon: ICON.troops },
+  { id: "troops", el: "cb-build", name: "強化", key: "Digit2", icon: HAMMER },
 ];
+const TITLE: Record<Tab, { name: string; icon: string }> = {
+  attack: { name: "攻める", icon: SWORD },
+  scout: { name: "偵察", icon: SWORD },
+  troops: { name: "強化", icon: HAMMER },
+  defence: { name: "配置", icon: ICON.defence },
+};
+$("edit").innerHTML = `${ICON.defence}<b>配置を編集</b>`;
 for (const b of BAR) {
   const el = $(b.el);
   el.innerHTML = `${b.icon}<b>${b.name}</b><kbd>${b.key.slice(-1)}</kbd>`;
   el.addEventListener("click", () => openStation(b.id));
 }
-// The kind training shows on 兵士 as a bar filling, as a builder at work shows on Clash's home.
-$("cb-troops").insertAdjacentHTML("beforeend", `<span class="cb-busy" hidden><i></i></span>`);
+// The kind training shows on 強化 as a bar filling, as the researcher at work shows beside Clash's Build.
+$("cb-build").insertAdjacentHTML("beforeend", `<span class="cb-busy" hidden><i></i></span>`);
 
 function drawBar() {
   const t = now();
@@ -953,7 +946,7 @@ function drawBar() {
   const rh = `${resIcon()}<b>${profile.res}</b>`;
   const res = $("cb-res");
   if (res.dataset.html !== rh) res.innerHTML = res.dataset.html = rh;
-  const busy = $("cb-troops").querySelector<HTMLElement>(".cb-busy")!;
+  const busy = $("cb-build").querySelector<HTMLElement>(".cb-busy")!;
   const up = profile.up;
   busy.hidden = !up;
   if (up) busy.querySelector<HTMLElement>("i")!.style.width = `${Math.min(100, ((t - up.from) / (up.done - up.from)) * 100)}%`;
@@ -1112,7 +1105,7 @@ declare global {
       touch(on: boolean): void;
       profile(p?: unknown): Profile;
       skip(ms: number): void;
-      tab(t: "attack" | "defence" | "troops"): void;
+      tab(t: "attack" | "scout" | "defence" | "troops"): void;
       pick(i: number): void;
       camp(back?: boolean): void;
       use(): void;
@@ -1145,6 +1138,7 @@ window.keep = {
     }
     if (e !== undefined) entry = e;
     toMenu();
+    if (id) showTab("scout");
   },
   stand(x, y, z, yaw, pitch) {
     const p = (screen === "camp" ? camp : raid).player;
@@ -1187,8 +1181,8 @@ window.keep = {
     look();
   },
   tab(t) {
-    if (screen === "menu") showTab(t);
-    else openStation(t);
+    if (screen !== "menu") show("menu");
+    showTab(t);
   },
   pick(i) {
     pick = i;

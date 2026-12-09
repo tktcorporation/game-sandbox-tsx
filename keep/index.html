@@ -27,25 +27,29 @@
 
     <section id="menu">
       <div class="plan">
-        <canvas id="plan" aria-label="守りの配置"></canvas>
+        <canvas id="plan" aria-label="地図"></canvas>
       </div>
       <div class="side">
-        <div class="top"><button id="home" type="button" aria-label="広間へ戻る"><i aria-hidden="true"></i>広間</button><h1 id="menu-title"></h1><span class="chips"><span id="cups" class="chip cups" aria-label="トロフィー" hidden></span><span id="res" class="chip res" aria-label="資材"></span></span></div>
+        <div class="top"><h1 id="menu-title"></h1><span class="chips"><span id="cups" class="chip cups" aria-label="トロフィー" hidden></span><span id="res" class="chip res" aria-label="資材"></span></span><button id="home" type="button" class="close" aria-label="閉じる"><i aria-hidden="true"></i></button></div>
         <div id="attack" class="pane">
-          <div id="modes" class="modes" role="tablist" aria-label="攻め先" hidden><button id="mode-versus" type="button" role="tab"></button><button id="mode-practice" type="button" role="tab"></button></div>
-          <div id="layouts" role="radiogroup" aria-label="攻める守り"><div id="rival" hidden></div><div id="ai"></div></div>
-          <div id="entries" role="radiogroup" aria-label="入口"></div>
-          <button id="go" type="button">攻める</button>
-          <p class="keys mouse"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>左</kbd> 撃つ <kbd>右</kbd> 覗く <kbd>R</kbd> 装填 <kbd>M</kbd> 地図</p>
+          <div id="versus-tile" class="tile versus"></div>
+          <div id="practice" class="tile practice"><div class="tile-head"></div><div id="ai" role="list"></div></div>
+          <div id="log" class="tile log"></div>
         </div>
-        <div id="defence" class="pane" hidden></div>
-        <div id="defence-log" hidden></div>
+        <div id="scout" class="pane" hidden>
+          <div id="target"></div>
+          <button id="stop" type="button" class="stop">やめる</button>
+          <div class="act"><button id="next" type="button" class="next"></button><button id="go" type="button">攻める</button></div>
+        </div>
         <div id="troops" class="pane" hidden></div>
+        <button id="edit" type="button" class="edit" hidden></button>
+        <div id="defence" class="pane" hidden></div>
       </div>
     </section>
 
     <section id="pause" class="sheet" hidden>
       <b>止めています</b>
+      <p class="keys mouse"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>左</kbd> 撃つ <kbd>右</kbd> 覗く <kbd>R</kbd> 装填 <kbd>M</kbd> 地図</p>
       <button id="resume" type="button">続ける</button>
       <button id="quit" type="button" class="quiet">広間へ戻る</button>
     </section>
@@ -53,8 +57,7 @@
     <section id="result" class="sheet" hidden>
       <b id="result-head"></b>
       <div id="result-facts"></div>
-      <button id="again" type="button">もう一度</button>
-      <button id="back" type="button" class="quiet">広間へ戻る</button>
+      <button id="back" type="button">広間へ戻る</button>
     </section>
 
     <div id="touch" hidden>
@@ -74,7 +77,7 @@
       <span id="cb-cups" class="chip cups" aria-label="トロフィー" hidden></span>
       <span class="cb-right"><span id="cb-shield" class="chip shield" aria-label="盾" hidden></span><span id="cb-res" class="chip res" aria-label="資材"></span></span>
       <button id="cb-attack" type="button" class="cb-battle"></button>
-      <span class="cb-build"><button id="cb-defence" type="button"></button><button id="cb-troops" type="button"></button></span>
+      <span class="cb-build"><button id="cb-build" type="button"></button></span>
     </nav>
 
     <section id="news" class="sheet" hidden>

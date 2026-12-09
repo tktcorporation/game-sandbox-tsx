@@ -7,18 +7,14 @@ import { kindIcon } from "./plan";
 /*
  * The defence screen's tray (docs/keep/design.md, 自分の守り): the barracks' room as a bar of slots, the
  * chosen post's kind picked from a row of the six (each with the room it takes and its level), and
- * the test. The posts themselves are picked on the plan, where the chosen one is ringed.
+ * the soldiers placed counted by kind. The posts themselves are picked on the plan, where the chosen
+ * one is ringed. As Clash of Clans' Edit Layout there is no attack on it here: it is tried by being attacked.
  */
-
-export interface DefenceHandlers {
-  put(kind: Kind | null): void;
-  test(pointer: string): void;
-}
 
 const drawn = new WeakMap<HTMLElement, string>();
 
 /** Draws the screen's tray into `host` for post `pick` (an index into SPOTS). */
-export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: DefenceHandlers) {
+export function renderDefence(host: HTMLElement, p: Profile, pick: number, put: (kind: Kind | null) => void) {
   const spot = SPOTS[pick];
   const on = spot ? p.defence[spot.id] : undefined;
   const used = slotsUsed(p.defence);
@@ -39,13 +35,11 @@ export function renderDefence(host: HTMLElement, p: Profile, pick: number, h: De
     `<div class="slots" aria-label="兵舎の枠"><span class="cells">${slots}</span><b>${used}<span> / ${BARRACKS.slots}</span></b></div>` +
     `<div class="kinds-pick" role="radiogroup" aria-label="持ち場に置く兵">${kinds}` +
     `<button type="button" class="kind clear" data-kind=""${on ? "" : " disabled"}><b>空ける</b></button></div>` +
-    `<div class="kinds">${chips}</div>` +
-    `<button type="button" class="test"${used ? "" : " disabled"}>攻めて試す</button>`;
+    `<div class="kinds">${chips}</div>`;
   if (drawn.get(host) === html) return;
   drawn.set(host, html);
   host.innerHTML = html;
   for (const b of Array.from(host.querySelectorAll<HTMLButtonElement>(".kind"))) {
-    b.addEventListener("click", () => h.put((b.dataset.kind || null) as Kind | null));
+    b.addEventListener("click", () => put((b.dataset.kind || null) as Kind | null));
   }
-  host.querySelector<HTMLButtonElement>(".test")!.addEventListener("pointerup", (e) => h.test(e.pointerType));
 }
