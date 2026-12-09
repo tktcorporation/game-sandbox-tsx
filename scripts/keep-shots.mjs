@@ -116,11 +116,28 @@ for (const [id, name, x, z, look, pitch] of stations) {
 }
 await pg.keyboard.press("KeyE");
 await pg.evaluate(() => window.keep.draw());
-const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: document.querySelector('[role="tab"][aria-selected="true"]')?.id }));
+const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: `tab-${document.getElementById("menu").dataset.station}` }));
 if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gate opened ${JSON.stringify(opened)}`);
 await shot("44-camp-gate-opened");
 await pg.click("#home");
 if (await pg.evaluate(() => document.getElementById("hud").hidden || !document.getElementById("menu").hidden)) errors.push("camp: 広間 did not go back to the hall");
+// The hall's bar, as Clash of Clans' home: 攻める bottom left (its Battle), 強化 bottom right (its
+// Build), each opening its screen from anywhere in the hall, by a click or its key.
+for (const [btn, key, tab] of [["#cb-attack", "Digit1", "tab-attack"], ["#cb-build", "Digit2", "tab-troops"]]) {
+  for (const how of ["click", "key"]) {
+    if (how === "click") await pg.click(btn);
+    else await pg.keyboard.press(key);
+    const t = await pg.evaluate(() => !document.getElementById("menu").hidden && `tab-${document.getElementById("menu").dataset.station}`);
+    if (t !== tab) errors.push(`camp: ${how} on ${btn} opened ${t}`);
+    await pg.click("#home");
+  }
+}
+if (await pg.evaluate(() => document.getElementById("camp-bar").hidden)) errors.push("camp: the hall shows no bar");
+// 強化's 配置を編集 (Clash's Edit Layout) opens 配置, and × goes back to the hall.
+await pg.click("#cb-build");
+await pg.click("#edit");
+if (await pg.evaluate(() => document.getElementById("menu").dataset.station !== "defence")) errors.push("camp: 配置を編集 did not open 配置");
+await pg.click("#home");
 await pg.waitForTimeout(800);
 await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
 await shot("01-menu");
@@ -222,13 +239,14 @@ await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
 await shot("29-troops-risen");
 const risen = await pg.evaluate(() => window.keep.profile());
 if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
-// Enter belongs to the attack tab: on the barracks, with a button focused, it starts no raid.
+// Enter belongs to the scouting screen: on the barracks, with a button focused, it starts no raid.
 await pg.focus('.troop[data-kind="heavy"] button');
 await pg.keyboard.press("Enter");
 if (await pg.evaluate(() => document.getElementById("menu").hidden)) errors.push("troops: Enter on a barracks button started a raid");
 
 // The defence: the light layout's posts filled at first, a heavy put on the first empty post, then
-// the player's own defence attacked as a test, its rifles at the barracks' Lv2, paying nothing.
+// the player's own defence as an attacker meets it, its rifles at the barracks' Lv2, paying nothing.
+// (No attack on it from 配置, as Clash's Edit Layout has none: `keep.raid("own")` is the check's alone.)
 await pg.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
 await shot("30-defence");
 const unplaced = await pg.evaluate(() => window.keep.profile());
@@ -245,11 +263,9 @@ const own = await pg.evaluate(() => {
   window.keep.result();
   return { n: r.soldiers.length, rifle: r.soldiers.find((s) => s.spec.name === "歩兵")?.level, res: window.keep.profile().res };
 });
-if (own.n !== count(placed.defence) || own.rifle !== 2) errors.push(`defence: the test stood ${own.n} soldiers, rifles at Lv${own.rifle}`);
-if (own.res !== placed.res) errors.push(`defence: the test paid ${own.res - placed.res}`);
-await pg.evaluate(() => (window.keep.raid("own", 0), window.keep.map(true), window.keep.draw()));
-await shot("32-defence-test");
-await pg.evaluate(() => window.keep.map(false));
+if (own.n !== count(placed.defence) || own.rifle !== 2) errors.push(`defence: the own raid stood ${own.n} soldiers, rifles at Lv${own.rifle}`);
+if (own.res !== placed.res) errors.push(`defence: the own raid paid ${own.res - placed.res}`);
+if (await pg.$("#defence .test")) errors.push("defence: 配置 still offers an attack on it");
 await pg.evaluate(() => (window.keep.menu("light"), window.keep.tab("attack")));
 
 await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
@@ -302,28 +318,54 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   if (after <= before) errors.push(`camp: an upgrade finished in the hall left its soldier's level as it was (Lv2 tags ${before} → ${after})`);
 }
 
-// Another player's defence: found on the attack tab (the card at its head), 次の相手 finds the other,
-// the one found attacked and its core taken, the result's trophies, then the owner's defence tab in
-// a second window under their id, the attack in its record and a shield up.
+// Another player's defence, as Clash of Clans' multiplayer: 攻める's battle menu, 対戦's 相手を探す
+// opens the scouting screen on one found by trophies, 次へ finds the other, やめる goes home; 練習's
+// cards open the same screen on the AI's layouts. The one found attacked and its core taken, the
+// result's trophies, then the owner's 攻める in a second window under their id, the attack in its
+// record and a shield up.
 {
-  await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
+  await pg.evaluate(() => (window.keep.camp(), window.keep.draw()));
+  await pg.keyboard.press("Digit1");
+  await pg.waitForFunction(() => !document.getElementById("versus-tile").hidden).catch(() => errors.push("rival: the battle menu shows no 対戦"));
+  await pg.evaluate(() => window.keep.draw());
+  await shot("49-battle");
+  await pg.click("#find");
   await pg.waitForFunction(() => window.keep.versus().rival);
+  const split = await pg.evaluate(() => ({ tab: document.getElementById("menu").dataset.station, next: !document.getElementById("next").hidden, go: document.getElementById("go").disabled, card: !!document.querySelector("#target .rival-card:not([aria-disabled])") }));
+  if (split.tab !== "scout" || !split.next || split.go || !split.card) errors.push(`rival: 相手を探す showed ${JSON.stringify(split)}`);
   await pg.evaluate(() => window.keep.draw());
   await shot("50-rival");
   const first = await pg.evaluate(() => window.keep.versus().rival.id);
-  await pg.click("#rival .next");
+  await pg.click("#next");
   await pg.waitForFunction((f) => window.keep.versus().rival && window.keep.versus().rival.id !== f, first);
   const second = await pg.evaluate(() => window.keep.versus().rival.id);
-  if (second === first) errors.push("rival: 次の相手 found the same player");
+  if (second === first) errors.push("rival: 次へ found the same player");
   if (await pg.evaluate(() => window.keep.versus().trophies) !== 0) errors.push("rival: a new player's trophies are not 0");
-  // Attack MINATO: found again if the second was HARU.
+  // Attack MINATO: found again if the second was HARU (N, as the keyboard's 次へ).
   if (second !== MINATO_ID) {
-    await pg.click("#rival .next");
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("KeyN");
     await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO_ID);
   }
-  await pg.click("#rival .card");
+  // The way in is picked on the plan by the arrows.
+  const was = await pg.evaluate(() => window.keep.state().entry);
+  await pg.keyboard.press("ArrowRight");
+  if (await pg.evaluate((w) => window.keep.state().entry === w, was)) errors.push("rival: → on the scouting screen chose no other way in");
   await pg.evaluate(() => window.keep.draw());
   await shot("51-rival-chosen");
+  // やめる: home, then 練習's card on the battle menu opens the AI's layout to scout.
+  await pg.click("#stop");
+  if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("rival: やめる did not go back to the hall");
+  await pg.keyboard.press("Digit1");
+  await pg.click('#ai .card[data-id="middle"]');
+  await pg.evaluate(() => window.keep.draw());
+  const practice = await pg.evaluate(() => ({ tab: document.getElementById("menu").dataset.station, next: !document.getElementById("next").hidden, id: window.keep.state().layout?.id }));
+  if (practice.tab !== "scout" || practice.next || practice.id !== "middle") errors.push(`rival: 練習 showed ${JSON.stringify(practice)}`);
+  await shot("56-practice");
+  await pg.click("#stop");
+  await pg.keyboard.press("Digit1");
+  await pg.click("#find");
+  if (await pg.evaluate((m) => window.keep.versus().rival?.id !== m, MINATO_ID)) errors.push("rival: back on 対戦 the opponent found was lost");
   const won = await pg.evaluate((m) => {
     window.keep.raid("rival:" + m, 0);
     const r = window.keep.state();
@@ -340,7 +382,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   }, MINATO_ID);
   if (won.n !== 6 || !won.end?.won) errors.push(`rival: the attack stood ${won.n} soldiers and ended ${JSON.stringify(won.end)}`);
   await pg.waitForFunction(() => window.keep.versus().trophies === 30).catch(() => errors.push("rival: the attacker's trophies did not reach 30"));
-  if (await pg.evaluate(() => !document.getElementById("again").hidden)) errors.push("rival: もう一度 offered on another player's defence");
+  if (await pg.evaluate(() => document.querySelectorAll("#result button").length !== 1)) errors.push("rival: the result offers more than 広間へ戻る");
   await shot("52-rival-result");
 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -349,13 +391,29 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   owner.on("pageerror", (e) => errors.push(`owner pageerror: ${e.message}`));
   owner.on("console", (m) => m.type() === "error" && !/fonts\.g|net::/.test(m.text()) && errors.push(`owner console: ${m.text()}`));
   await owner.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
-  await owner.evaluate(() => (window.keep.menu(), window.keep.tab("defence")));
-  await owner.waitForFunction(() => window.keep.versus().attacked.length > 0).catch(() => errors.push("rival: the owner read no attack on their defence"));
+  // Back in their hall, the owner is met by what happened while they were away (as Clash of Clans'
+  // defence log on return): a sheet over the camp, the cores taken and held and the trophies.
+  await owner.waitForFunction(() => !document.getElementById("news").hidden).catch(() => errors.push("rival: no 留守の間に sheet met the owner"));
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
+  await owner.screenshot({ path: `${out}/54-news.png` });
+  console.log("shot 54-news");
+  const news = await owner.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, taken: document.querySelector("#news .tally.taken b")?.textContent }));
+  if (news.rows !== 1 || news.taken !== "1") errors.push(`rival: the owner's sheet read ${JSON.stringify(news)}`);
+  await owner.click("#news-ok");
+  await owner.waitForTimeout(300);
+  await owner.evaluate(() => window.keep.draw());
+  if (await owner.evaluate(() => document.getElementById("camp-bar").hidden || document.getElementById("cb-shield").hidden)) errors.push("rival: the owner's hall shows no bar or no shield");
+  await owner.screenshot({ path: `${out}/55-camp-shield.png` });
+  console.log("shot 55-camp-shield");
+  // The bar's 守り, by its key, opens the defence tab with the log.
+  await owner.keyboard.press("Digit1");
+  await owner.waitForTimeout(300);
+  await owner.evaluate(() => window.keep.draw());
+  if (await owner.evaluate(() => `tab-${document.getElementById("menu").dataset.station}` !== "tab-attack")) errors.push("rival: 1 in the hall did not open 攻める");
   await owner.screenshot({ path: `${out}/53-attacked.png` });
   console.log("shot 53-attacked");
-  const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector(".log-head .chip.shield") }));
+  const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector("#log .chip.shield") }));
   if (seen.trophies !== 0 || !seen.attacked[0]?.won || !seen.shield) errors.push(`rival: the owner read ${JSON.stringify(seen)}`);
   await ctx.close();
 }
@@ -377,8 +435,10 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   console.log("shot 14-phone-camp");
   if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
   await ph.tap("#t-use");
-  if (await ph.evaluate(() => document.getElementById("menu").hidden || document.querySelector('[role="tab"][aria-selected="true"]')?.id !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
-  await ph.evaluate(() => (window.keep.tab("attack"), window.keep.draw()));
+  if (await ph.evaluate(() => document.getElementById("menu").hidden || `tab-${document.getElementById("menu").dataset.station}` !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
+  await ph.evaluate(() => window.keep.tab("attack"));
+  await ph.waitForFunction(() => !document.getElementById("versus-tile").hidden).catch(() => errors.push("phone: the battle menu shows no 対戦"));
+  await ph.evaluate(() => window.keep.draw());
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
   console.log("shot 12-phone-menu");
   await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
@@ -388,6 +448,10 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
   console.log("shot 12c-phone-defence");
   await ph.evaluate(() => window.keep.tab("attack"));
+  await ph.tap('#ai .card[data-id="light"]');
+  await ph.evaluate(() => window.keep.draw());
+  await ph.screenshot({ path: `${out}/12d-phone-scout.png` });
+  console.log("shot 12d-phone-scout");
   await ph.tap("#go");
   await ph.waitForTimeout(300);
   if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");
@@ -455,7 +519,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
   await pg.waitForTimeout(150);
   const r = await pg.evaluate(() => {
-    const k = document.querySelector("#attack .keys").getBoundingClientRect();
+    const k = document.querySelector("#practice .tile-head").getBoundingClientRect();
     return { x0: k.left + 2, x1: k.right - 2, y: k.top + k.height / 2 };
   });
   await pg.mouse.move(r.x0, r.y);

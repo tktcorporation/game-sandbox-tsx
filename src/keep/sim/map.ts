@@ -12,6 +12,13 @@
 
 export type BoxKind = "ground" | "rock" | "wall" | "floor" | "roof" | "stair" | "cover" | "rail" | "core";
 
+/**
+ * What a piece of cover is, for the view only (view/scenery.ts draws it as that thing inside its
+ * box): no rule reads it. Cover is the fort's own things (docs/ringfall/field-design.md), not the
+ * same block everywhere.
+ */
+export type Look = "sandbags" | "barrier" | "crates" | "pallets" | "container" | "truck" | "drums" | "pipes" | "rubble" | "planter" | "lip";
+
 export interface Box {
   x0: number;
   x1: number;
@@ -20,6 +27,7 @@ export interface Box {
   y0: number;
   h: number;
   kind: BoxKind;
+  look?: Look;
 }
 
 export interface Point {
@@ -55,9 +63,13 @@ export const LAYERS: { name: string; x0: number; x1: number; z0: number; z1: num
 ];
 
 const boxes: Box[] = [];
-const add = (x0: number, z0: number, x1: number, z1: number, y0: number, h: number, kind: BoxKind) => {
-  boxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, h, kind });
+const add = (x0: number, z0: number, x1: number, z1: number, y0: number, h: number, kind: BoxKind, look?: Look) => {
+  const b: Box = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, h, kind };
+  if (look) b.look = look;
+  boxes.push(b);
 };
+/** A piece of cover drawn as `look`. */
+const cover = (x0: number, z0: number, x1: number, z1: number, y0: number, h: number, look: Look) => add(x0, z0, x1, z1, y0, h, "cover", look);
 
 /** Cuts the span a..b by the gaps in it, giving the solid pieces. */
 function pieces(a: number, b: number, gaps: [number, number][]): [number, number][] {
@@ -146,21 +158,21 @@ add(-46, 74, -18, 78, 0, 1.8, "ground");
 add(14, 66, 44, 70, 0, 1.6, "ground");
 add(-70, 58, -58, 72, 0, 4.5, "rock"); // the first step up the south-west table
 add(60, 52, 72, 60, 0, 3.6, "rock");
-add(-30, 54, -24, 58, 0, 1.2, "cover");
-add(22, 50, 28, 53, 0, 1.2, "cover");
-add(-12, 58, -6, 60, 0, 2.6, "cover"); // a wrecked truck
+cover(-30, 54, -24, 58, 0, 1.2, "pallets");
+cover(22, 50, 28, 53, 0, 1.2, "sandbags");
+cover(-12, 58, -6, 60, 0, 2.6, "truck"); // a wrecked truck
 add(-90, 40, -82, 52, 0, 5, "rock");
 add(84, 30, 92, 42, 0, 6, "rock");
 // West: a dry stream bed's banks and boulders.
 add(-112, 20, -100, 24, 0, 1.6, "ground");
 add(-104, -24, -96, -16, 0, 4, "rock");
 add(-94, 8, -88, 14, 0, 2.2, "rock");
-add(-90, -40, -84, -34, 0, 1.2, "cover");
+cover(-90, -40, -84, -34, 0, 1.2, "rubble");
 // East: a fallen pylon and a shed.
-add(92, -4, 110, -1, 0, 1.4, "cover");
+cover(92, -4, 110, -1, 0, 1.4, "pipes");
 add(86, -36, 96, -28, 0, 3.2, "wall");
 add(98, 10, 104, 20, 0, 4.4, "rock");
-add(78, -50, 84, -46, 0, 1.2, "cover");
+cover(78, -50, 84, -46, 0, 1.2, "drums");
 
 // --- The outer wall ------------------------------------------------------------------------------
 
@@ -171,9 +183,9 @@ add(-10, 37.5, -5, 42.5, 0, 9, "wall");
 add(5, 37.5, 10, 42.5, 0, 9, "wall");
 // West, broken open over a few metres, the rubble a ramp of low blocks.
 wall("z", -76, -88, 40, 0, OUTER_H, 1.2, [{ from: -4, to: 6 }]);
-add(-80, -2, -78, 4, 0, 0.4, "cover");
-add(-78, -3, -76.6, 5, 0, 0.8, "cover");
-add(-75.4, -1, -73, 3, 0, 0.4, "cover");
+cover(-80, -2, -78, 4, 0, 0.4, "rubble");
+cover(-78, -3, -76.6, 5, 0, 0.8, "rubble");
+cover(-75.4, -1, -73, 3, 0, 0.4, "rubble");
 // East, with the culvert: a guard house on the wall that the way in tunnels through.
 wall("z", 76, -88, 40, 0, OUTER_H, 1.2, [{ from: -40, to: -28 }]);
 add(72, -40, 82, -36, 0, OUTER_H, "wall");
@@ -192,14 +204,14 @@ add(-24, 22, -23.8, 30, 6.8, 7.8, "rail");
 add(-16.2, 24, -16, 30, 6.8, 7.8, "rail");
 stairs(-16 + 23 * 0.6, 23, "-x", 2, 0, 6.8); // climbs west onto the deck's east edge
 // Low cover across the court.
-add(-6, 26, 6, 27, 0, 1.1, "cover");
-add(-40, 30, -34, 32, 0, 1.2, "cover");
-add(30, 24, 36, 30, 0, 2.6, "cover"); // a cargo container
-add(48, 30, 54, 32, 0, 1.2, "cover");
-add(-62, 20, -56, 26, 0, 2.6, "cover");
-add(12, 16, 22, 18, 0, 1.1, "cover");
-add(-30, 16, -22, 18, 0, 1.1, "cover");
-add(60, 16, 66, 22, 0, 2.6, "cover");
+cover(-6, 26, 6, 27, 0, 1.1, "barrier");
+cover(-40, 30, -34, 32, 0, 1.2, "sandbags");
+cover(30, 24, 36, 30, 0, 2.6, "container"); // a cargo container
+cover(48, 30, 54, 32, 0, 1.2, "sandbags");
+cover(-62, 20, -56, 26, 0, 2.6, "container");
+cover(12, 16, 22, 18, 0, 1.1, "barrier");
+cover(-30, 16, -22, 18, 0, 1.1, "barrier");
+cover(60, 16, 66, 22, 0, 2.6, "crates");
 
 // --- The west court ------------------------------------------------------------------------------
 
@@ -213,14 +225,14 @@ wall("z", -30, -32, 12, 0, 5, 1, [{ from: -14, to: -8 }]);
   wall("z", x0, z0, z1, 0, h, t, [{ from: -36, to: -32, sill: 1.1, top: 2.6 }]);
   wall("z", x1, z0, z1, 0, h, t, [{ from: -40, to: -36, top: 3 }]);
   add(x0, z0, x1, z1, h, h + 0.3, "roof");
-  add(-62, -44, -58, -40, 0, 1.6, "cover");
-  add(-52, -30, -49, -26, 0, 1.6, "cover");
+  cover(-62, -44, -58, -40, 0, 1.6, "crates");
+  cover(-52, -30, -49, -26, 0, 1.6, "crates");
 }
-add(-70, -8, -64, -2, 0, 2.6, "cover");
-add(-44, 0, -38, 2, 0, 1.2, "cover");
-add(-40, -60, -36, -54, 0, 1.6, "cover");
-add(-70, -70, -62, -66, 3.6, 4.8, "cover"); // on the west terrace
-add(-54, -80, -48, -76, 0, 1.2, "cover");
+cover(-70, -8, -64, -2, 0, 2.6, "container");
+cover(-44, 0, -38, 2, 0, 1.2, "sandbags");
+cover(-40, -60, -36, -54, 0, 1.6, "pallets");
+cover(-70, -70, -62, -66, 3.6, 4.8, "crates"); // on the west terrace
+cover(-54, -80, -48, -76, 0, 1.2, "drums");
 
 // --- The east court ------------------------------------------------------------------------------
 
@@ -233,15 +245,15 @@ wall("z", 30, -32, 12, 0, 5, 1, [{ from: -24, to: -18 }]);
   wall("z", x0, z0, z1, 0, h, t, [{ from: -8, to: -4, top: 2.8 }]);
   wall("z", x1, z0, z1, 0, h, t);
   add(x0, z0, x1, z1, h, h + 0.3, "roof");
-  add(50, -12, 54, -10, 0, 1.0, "cover");
-  add(60, -2, 64, 0, 0, 1.0, "cover");
+  cover(50, -12, 54, -10, 0, 1.0, "crates");
+  cover(60, -2, 64, 0, 0, 1.0, "crates");
 }
 // A water tank, tall enough to be seen over the walls.
 add(52, -72, 62, -62, 0, 14, "wall");
-add(40, -40, 46, -34, 0, 2.6, "cover");
-add(62, -46, 68, -44, 0, 1.2, "cover");
-add(40, -82, 46, -78, 0, 1.6, "cover");
-add(66, -24, 72, -18, 0, 1.2, "cover");
+cover(40, -40, 46, -34, 0, 2.6, "container");
+cover(62, -46, 68, -44, 0, 1.2, "sandbags");
+cover(40, -82, 46, -78, 0, 1.6, "pallets");
+cover(66, -24, 72, -18, 0, 1.2, "drums");
 
 // --- High ground ----------------------------------------------------------------------------------
 // Sizes after Apex's Skull Town (docs/keep/design.md): tables of rock 8 to 15 m high round the
@@ -252,14 +264,14 @@ add(66, -24, 72, -18, 0, 1.2, "cover");
 add(-58, 56, -38, 72, 0, 9, "rock");
 stairs(-79, 65, "+x", 3, 0, 4.5);
 stairs(-67, 65, "+x", 3, 4.5, 4.5);
-add(-46, 56, -38, 57, 9, 10.1, "cover"); // a lip on its north edge
+cover(-46, 56, -38, 57, 9, 10.1, "lip"); // a lip on its north edge
 
 // North-east, outside the east wall: a table 10 m high on a step of 5 m, up from the south.
 add(86, -62, 110, -50, 0, 5, "rock");
 add(88, -86, 110, -62, 0, 10, "rock");
 stairs(104, -39.8, "-z", 3, 0, 5);
 stairs(94, -51.8, "-z", 3, 5, 5);
-add(88, -64, 96, -62, 10, 11.1, "cover"); // a lip toward the culvert
+cover(88, -64, 96, -62, 10, 11.1, "lip"); // a lip toward the culvert
 
 // The south rampart: a walk along the inside of the outer wall, its top a parapet.
 for (const side of [-1, 1]) {
@@ -275,16 +287,16 @@ stairs(36.4, -10, "+x", 2, 0, 4.8);
 add(-75.4, -87.4, -56, -52, 0, 3.6, "ground");
 stairs(-68, -44.8, "-z", 3, 0, 3.6);
 stairs(-48.8, -70, "-x", 3, 0, 3.6);
-add(-64, -52, -56, -51.4, 3.6, 4.7, "cover");
-add(-75.4, -52, -70, -51.4, 3.6, 4.7, "cover");
+cover(-64, -52, -56, -51.4, 3.6, 4.7, "sandbags");
+cover(-75.4, -52, -70, -51.4, 3.6, 4.7, "sandbags");
 
 // --- The keep's yard -------------------------------------------------------------------------
 
-add(-4, -12, 4, -4, 0, 1.2, "cover"); // a planter in the middle
-add(-20, -2, -14, 0, 0, 1.1, "cover");
-add(14, -22, 20, -20, 0, 1.1, "cover");
-add(-22, -24, -16, -22, 0, 1.1, "cover");
-add(16, 2, 22, 4, 0, 1.1, "cover");
+cover(-4, -12, 4, -4, 0, 1.2, "planter"); // a planter in the middle
+cover(-20, -2, -14, 0, 0, 1.1, "barrier");
+cover(14, -22, 20, -20, 0, 1.1, "sandbags");
+cover(-22, -24, -16, -22, 0, 1.1, "sandbags");
+cover(16, 2, 22, 4, 0, 1.1, "barrier");
 
 // --- The keep --------------------------------------------------------------------------------
 
@@ -321,13 +333,13 @@ add(16, 2, 22, 4, 0, 1.1, "cover");
   wall("z", HALL.x0, HALL.z0, HALL.z1, 0, s, 0.6, [{ from: -80, to: -76, top: 3 }]); // west wing | hall
   wall("z", HALL.x1, HALL.z0, HALL.z1, 0, s, 0.6, [{ from: -56, to: -52, top: 3 }]); // east wing | hall
   // Cover in the wings and the hall.
-  add(-24, -50, -20, -48, 0, 1.2, "cover");
-  add(-22, -80, -18, -78, 0, 1.2, "cover");
-  add(18, -76, 22, -72, 0, 1.6, "cover");
-  add(20, -48, 24, -46, 0, 1.2, "cover");
-  add(-10, -60, -6, -58, 0, 1.2, "cover");
-  add(6, -80, 10, -78, 0, 1.2, "cover");
-  add(-10, -82, -6, -80, 0, 1.6, "cover");
+  cover(-24, -50, -20, -48, 0, 1.2, "crates");
+  cover(-22, -80, -18, -78, 0, 1.2, "crates");
+  cover(18, -76, 22, -72, 0, 1.6, "crates");
+  cover(20, -48, 24, -46, 0, 1.2, "sandbags");
+  cover(-10, -60, -6, -58, 0, 1.2, "sandbags");
+  cover(6, -80, 10, -78, 0, 1.2, "crates");
+  cover(-10, -82, -6, -80, 0, 1.6, "crates");
 
   // Stairs inside each wing up to the upper floor, along the outer wall, climbing north.
   const climb = s;
@@ -352,11 +364,11 @@ add(16, 2, 22, 4, 0, 1.1, "cover");
   // Upper floor: partitions and cover.
   wall("x", -46, -24, -10, s, top, 0.6, [{ from: -18, to: -15, top: s + 3 }]);
   wall("x", -46, 10, 24, s, top, 0.6, [{ from: 15, to: 18, top: s + 3 }]);
-  add(-12, -60, -8, -58, s, s + 1.2, "cover");
-  add(8, -82, 12, -78, s, s + 1.6, "cover");
-  add(-20, -70, -16, -66, s, s + 1.2, "cover");
-  add(16, -62, 20, -60, s, s + 1.2, "cover");
-  add(-4, -40, 4, -38, s, s + 1.2, "cover");
+  cover(-12, -60, -8, -58, s, s + 1.2, "sandbags");
+  cover(8, -82, 12, -78, s, s + 1.6, "crates");
+  cover(-20, -70, -16, -66, s, s + 1.2, "crates");
+  cover(16, -62, 20, -60, s, s + 1.2, "sandbags");
+  cover(-4, -40, 4, -38, s, s + 1.2, "sandbags");
 }
 
 // Outside stairs up the keep's west and east faces to a walkway along each face, which reaches
