@@ -150,8 +150,11 @@ function look() {
   if (tab === "defence") {
     // The attacks on the defence stand beside its plan, in a column of their own.
     const log = $("defence-log"), html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
+    const was = log.hidden;
     log.hidden = !html;
     if (log.dataset.html !== html) log.innerHTML = log.dataset.html = html;
+    // The log shown or gone changes the plan's column: draw the plan (and where a press lands on it) again.
+    if (log.hidden !== was) drawMenu();
   }
 }
 
