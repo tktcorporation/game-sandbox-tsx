@@ -30,11 +30,14 @@
  *    where the camp starts, each station comes within reach and opens its tab, the gate round the
  *    hall's baffle; a table stops the body; the barracks' row stands one of each kind at its level,
  *    still, and nothing hurts the player.
+ * 14. The rock (sim/map.ts, 岩の形): a jump's rise and the mantle's reach together fall short of
+ *    `MANTLE_TOP`, and no rock stands within a jump of a low block of rock at a height between a
+ *    step and that.
  *
  * Exits 1 on a failure.
  */
-import { BOXES, CORE, ENTRIES, WORLD } from "../src/keep/sim/map";
-import { groundAt } from "../src/keep/sim/geom";
+import { BOXES, CORE, ENTRIES, MANTLE_TOP, WORLD } from "../src/keep/sim/map";
+import { groundAt, STEP_UP } from "../src/keep/sim/geom";
 import { DRONE, KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
@@ -502,6 +505,17 @@ for (const l of LAYOUTS) {
   run(r, 3);
   ok(r.hp >= 100 && r.soldiers.every((s) => s.mode !== "fight"), `${l.name}: nothing sees the player at the south entry`);
   void alive;
+}
+
+// 14. The rock.
+{
+  const rise = MOVE.jump ** 2 / (2 * MOVE.gravity);
+  ok(rise + MOVE.mantleReach < MANTLE_TOP, `a jump (${rise.toFixed(2)} m) and a mantle (${MOVE.mantleReach} m) fall short of MANTLE_TOP (${MANTLE_TOP} m)`);
+  const rock = BOXES.filter((b) => b.kind === "rock");
+  const low = rock.filter((b) => b.y0 < 0.01 && b.h <= 2.5);
+  const gap = (a: (typeof BOXES)[number], b: (typeof BOXES)[number]) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.z0 - b.z1, b.z0 - a.z1));
+  const climbs = low.flatMap((a) => rock.filter((b) => b !== a && gap(a, b) < 3 && b.h - a.h > STEP_UP && b.h - a.h <= rise + MOVE.mantleReach).map((b) => `${a.x0.toFixed(0)},${a.z0.toFixed(0)} → ${b.h} m`));
+  ok(!climbs.length, `no rock is climbed from a low block of rock beside it${climbs.length ? ` (${climbs.slice(0, 3).join(", ")})` : ""}`);
 }
 
 if (fails.length) {

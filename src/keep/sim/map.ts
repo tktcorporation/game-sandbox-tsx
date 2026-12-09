@@ -35,8 +35,12 @@ export interface Point {
   z: number;
 }
 
-/** Rock is kept this much higher than anything stood on beside it, so it is not climbed from there (the mantle reaches 1.9 m). */
-const MANTLE_TOP = 2.4;
+/**
+ * Rock is kept this much higher than anything stood on beside it, so it is not climbed from
+ * there: a jump's rise (5.4² / (2 × 15) = 0.97 m) and the mantle's reach (1.9 m) above it, and a
+ * hand's breadth more (player.ts MOVE; scripts/keep-check.ts keeps the sum).
+ */
+export const MANTLE_TOP = 3;
 
 /** The world's walkable bounds. */
 export const WORLD = { x0: -120, x1: 120, z0: -100, z1: 100 };
