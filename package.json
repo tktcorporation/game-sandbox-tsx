@@ -41,7 +41,7 @@
     "look:ringfall": "tsx scripts/ringfall-look.ts",
     "field:ringfall": "tsx scripts/ringfall-field.ts",
     "variety:ringfall": "tsx scripts/ringfall-variety.ts",
-    "world:ringfall": "tsx scripts/ringfall-world.ts"
+    "ai:ringfall": "node scripts/ringfall-ai-play.mjs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.1",
