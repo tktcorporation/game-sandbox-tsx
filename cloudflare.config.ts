@@ -24,8 +24,9 @@ export default defineConfig(({ isPreview }) => {
         DB: databaseId
           ? bindings.d1(isPreview ? { id: databaseId } : { name: names.database_name, id: databaseId })
           : undefined,
-        // cf beta.24's typed builder requires a worker and emits script_name even
-        // for this Worker. A self DO binding must omit it for Worker Previews.
+        // cf's typed builder (still in 1.0) requires a worker and emits script_name,
+        // and points this Worker's own classes at ctx.exports. A self DO binding
+        // must omit script_name for Worker Previews, so it stays unsafe here.
         ISLAND: { type: "unsafe:durable_object_namespace", class_name: "IslandDO" },
       },
       exports: { IslandDO: exports.durableObject({ storage: "sqlite" }) },

@@ -45,7 +45,14 @@ const configManifest = createRequire(cfPackage).resolve.paths("@cloudflare/confi
   .find(existsSync);
 assert.ok(configManifest, "resolving cf’s @cloudflare/config copy");
 const config = JSON.parse(readFileSync(configManifest, "utf8"));
-assert.equal(config.version, cf.dependencies["@cloudflare/config"]);
+// cf 1.0 asks for a caret range (rc pins were exact); the lockfile holds the exact copy.
+const wanted = cf.dependencies["@cloudflare/config"];
+const [have, need] = [config.version, wanted.replace(/^\^/, "")].map((v) => v.split(/[.-]/).slice(0, 3).map(Number));
+const differs = have.findIndex((n, i) => n !== need[i]);
+assert.ok(
+  wanted.startsWith("^") ? have[0] === need[0] && (differs < 0 || have[differs] > need[differs]) : config.version === wanted,
+  `cf’s @cloudflare/config ${config.version} does not satisfy ${wanted}`,
+);
 const configModule = pathToFileURL(resolve(dirname(configManifest), config.exports["."].import));
 const { convertToWranglerConfig } = await import(configModule.href);
 const { manifest: _manifest, ...builtWorker } = worker;
