@@ -4,6 +4,7 @@ import { trimBox, type TrimPiece, type TrimSite } from "../../ringfall/view/trim
 import type { Box as RBox } from "../../ringfall/sim/map";
 import { PROP } from "../../ringfall/sim/props";
 import { BOXES, KEEP, WORLD, type Box } from "../sim/map";
+import { DUNES, duneAt, WASH, washDistance } from "../sim/terrain";
 
 /*
  * The fort as it is seen (docs/keep/look.md): the light, sky and haze of Ringfall's desert, the
@@ -53,6 +54,11 @@ const COL = {
   teal: C(PAL.teal),
   wood: C(PROP_PAL.wood),
   rockTop: mix(PAL.sandstone, PAL.sand, 0.55),
+  rockUnder: mix(PAL.rock, PAL.sandstone, 0.3).multiplyScalar(0.55),
+  dune: mix(PAL.dune, PAL.sand, 0.45),
+  duneDark: mix(PAL.duneDark, PAL.sandDark, 0.4),
+  gravel: mix(PAL.gravel, PAL.sandDark, 0.25),
+  gravelDark: mix(PAL.gravelDark, PAL.sandDark, 0.15),
 };
 
 // --- What covers a point, for the light left under roofs ------------------------------------------
@@ -88,11 +94,16 @@ const SITE: TrimSite = { floor: floorAt, cover: coverAt, ground: () => 0 };
 
 /**
  * How a face is painted per pixel, carried in the `surf` attribute: 0 plain, 1 + how far up a
- * face of rock the point is (beds, joints, a dark foot and a pale cap), -1 masonry (courses of
- * blocks), -2 floor tiles.
+ * face of rock the point is (beds, joints, a dark foot and a pale cap; exactly 1 on rock's top),
+ * -2 floor tiles, and for a wall a code less its top: -20 masonry out in the weather (courses of
+ * blocks), -60 masonry indoors, -100 cast concrete in the weather (shuttered panels), -140 cast
+ * concrete indoors. A face out in the weather is streaked down from its top.
  */
-const MASON = -1;
 const TILES = -2;
+const MASON = -20;
+const CAST = -100;
+/** How much lower a wall's code is for a face indoors. */
+const INDOORS = -40;
 
 interface Paint {
   side: THREE.Color;
@@ -101,7 +112,13 @@ interface Paint {
   /** A face of rock from `foot` to `lip`. */
   rock?: [number, number];
   mason?: boolean;
+  /** Cast concrete, in shuttered panels. */
+  cast?: boolean;
+  /** The top of the wall the face belongs to, where its streaks start (its own top by default). */
+  crown?: number;
   tiles?: boolean;
+  /** Rock that hangs over open air: its underside is drawn. */
+  hangs?: boolean;
 }
 
 class Mesher {
@@ -110,14 +127,17 @@ class Mesher {
   col: number[] = [];
   surf: number[] = [];
 
-  private quad(v: number[][], n: number[], c: THREE.Color, s: (y: number) => number) {
+  private quad(v: number[][], n: number[], c: THREE.Color, s: (y: number, open: boolean) => number) {
+    // Whether the face looks out under the sky, or into a room or under a roof.
+    const mx = (v[0][0] + v[2][0]) / 2 + n[0] * 0.4, my = (v[0][1] + v[2][1]) / 2, mz = (v[0][2] + v[2][2]) / 2 + n[2] * 0.4;
+    const open = !indoors(mx, mz) && coverAt(mx, my, mz) === 1;
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const p = v[i];
       this.pos.push(p[0], p[1], p[2]);
       this.nor.push(n[0], n[1], n[2]);
       const light = coverAt(p[0] + n[0] * 0.2, p[1] + n[1] * 0.2 + 0.02, p[2] + n[2] * 0.2);
       this.col.push(c.r * light, c.g * light, c.b * light);
-      this.surf.push(s(p[1]));
+      this.surf.push(s(p[1], open));
     }
   }
 
@@ -125,11 +145,18 @@ class Mesher {
     if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3 || z1 - z0 < 1e-3) return;
     const top = p.top ?? p.side;
     const under = p.under ?? p.side;
-    const side = p.rock ? (y: number) => 1 + Math.min(1, Math.max(0, (y - p.rock![0]) / Math.max(0.5, p.rock![1] - p.rock![0]))) : p.mason ? () => MASON : () => 0;
-    const flat = p.tiles ? () => TILES : () => 0;
+    const crown = p.crown ?? y1;
+    const side = p.rock
+      ? (y: number) => 1 + Math.min(1, Math.max(0, (y - p.rock![0]) / Math.max(0.5, p.rock![1] - p.rock![0])))
+      : p.mason
+        ? (_: number, open: boolean) => MASON + (open ? 0 : INDOORS) - crown
+        : p.cast
+          ? (_: number, open: boolean) => CAST + (open ? 0 : INDOORS) - crown
+          : () => 0;
+    const flat = p.tiles ? () => TILES : p.rock ? () => 1 : () => 0;
     this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], top, flat);
     // Nothing looks up at a face lying on the ground or on the bed under it.
-    if (y0 > 0.01 && !p.rock) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], under, () => 0);
+    if (y0 > 0.01 && (!p.rock || p.hangs)) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], under, () => 0);
     this.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], p.side, side);
     this.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], p.side, side);
     this.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], p.side, side);
@@ -151,6 +178,7 @@ class Mesher {
 export function fortMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   const dust = COL.sandDark;
+  const pale = mix(PAL.sand, PAL.stone, 0.45);
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vWPos;\nvarying vec3 vWNorm;")
@@ -172,6 +200,19 @@ float kNoise(vec2 p) {
   float c = kHash(i.x + (i.y + 1.0) * 57.0);
   float d = kHash(i.x + 1.0 + (i.y + 1.0) * 57.0);
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+// The gap between the nearest two of points scattered one to a cell: near 0 on the line
+// between two cells, so the lines net the plane into plates.
+float kEdge(vec2 p) {
+  vec2 i = floor(p);
+  float d1 = 9.0, d2 = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = i + vec2(float(x), float(y));
+    vec2 q = c + vec2(kHash(c.x * 7.1 + c.y * 113.0), kHash(c.x * 31.7 + c.y * 17.0 + 4.0)) * 0.8 + 0.1;
+    float d = length(p - q);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return d2 - d1;
 }
 float rockAmt;
 float rockH;`,
@@ -214,15 +255,72 @@ if (vSurf > 0.5 && upright) {
   shade = mix(shade, 1.12, cap) * mix(1.0, 0.66, smoothstep(0.82, 0.88, up) * (1.0 - cap));
   diffuseColor.rgb *= shade;
   rockH = nearBy * (seamDepth * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t)) - joint * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.92, 1.0, t))) * 0.22;
-} else if (vSurf < -0.5 && vSurf > -1.5 && upright) {
-  // Masonry: courses 0.6 m high of blocks 1.4 m long, every other course set over by half.
-  float course = floor(vWPos.y / 0.6);
-  float a = along / 1.4 + 0.5 * mod(course, 2.0);
-  float block = floor(a);
-  float aa = max(fwidth(vWPos.y / 0.6), fwidth(a));
-  float seam = max(1.0 - smoothstep(0.0, max(0.06, aa * 1.5), fract(vWPos.y / 0.6)), 1.0 - smoothstep(0.0, max(0.04, aa * 1.5), fract(a)));
-  diffuseColor.rgb *= mix(0.9, 1.06, kHash(block * 7.1 + course * 13.3)) * mix(1.0, 0.72, seam * (1.0 - smoothstep(0.2, 0.5, aa)));
-} else if (vSurf < -1.5 && !upright) {
+} else if (vSurf > 0.5 && !upright) {
+  // The top of rock: bare stone washed pale, sand lying in its hollows, dark cracks wandering
+  // across it, and pits where the softer beds weathered out.
+  vec2 w = vWPos.xz;
+  float aa = fwidth(w.x * 0.4);
+  float nearBy = 1.0 - smoothstep(0.1, 0.35, aa);
+  float drift = smoothstep(0.5, 0.68, kNoise(w * 0.07 + 17.0) * 0.65 + kNoise(w * 0.5) * 0.35);
+  diffuseColor.rgb *= mix(0.84, 1.08, kNoise(w * 0.6 + 4.0)) * mix(0.94, 1.04, kNoise(w * 2.3 + 1.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${pale.r.toFixed(3)}, ${pale.g.toFixed(3)}, ${pale.b.toFixed(3)}), drift * 0.8);
+  // Cracks: the stone parted into plates a few metres across, the lines bent a little; fading
+  // out under the sand and past 35 m, where they would cost a frame most and show least.
+  // The nets cost the most of any surface, so only near and where no sand lies over them.
+  float bare = nearBy * (1.0 - drift) * (1.0 - smoothstep(20.0, 35.0, distance(vWPos, cameraPosition)));
+  if (bare > 0.01) {
+    vec2 wq = w + 1.2 * vec2(kNoise(w * 0.3), kNoise(w * 0.3 + 5.0));
+    float crack = 1.0 - smoothstep(0.03, 0.09, kEdge(wq / 4.5) * 4.5);
+    diffuseColor.rgb *= mix(1.0, 0.6, crack * bare);
+    // Pits where softer stone weathered out: small dark hollows.
+    float pit = kNoise(w * 1.7 + 7.0) * 0.7 + kNoise(w * 5.0) * 0.3;
+    diffuseColor.rgb *= mix(1.0, 0.8, smoothstep(0.74, 0.8, pit) * bare);
+  }
+} else if (vSurf < -19.5 && upright) {
+  // Which wall (the code in steps of 40 under -20) and its top.
+  float code = floor((-vSurf - 20.0) / 40.0 + 0.001);
+  float top = -vSurf - 20.0 - 40.0 * code;
+  float below = top - vWPos.y;
+  if (code < 1.5) {
+    // Masonry: courses 0.6 m high of blocks 1.4 m long, every other course set over by half.
+    float course = floor(vWPos.y / 0.6);
+    float a = along / 1.4 + 0.5 * mod(course, 2.0);
+    float block = floor(a);
+    float aa = max(fwidth(vWPos.y / 0.6), fwidth(a));
+    float seam = max(1.0 - smoothstep(0.0, max(0.06, aa * 1.5), fract(vWPos.y / 0.6)), 1.0 - smoothstep(0.0, max(0.04, aa * 1.5), fract(a)));
+    diffuseColor.rgb *= mix(0.9, 1.06, kHash(block * 7.1 + course * 13.3)) * mix(1.0, 0.72, seam * (1.0 - smoothstep(0.2, 0.5, aa)));
+    // A few blocks spalled or patched in a paler stone.
+    diffuseColor.rgb *= mix(1.0, 1.1, step(0.93, kHash(block * 3.7 + course * 5.9 + 2.0)));
+  } else {
+    // Cast concrete: shuttered in panels 2.4 m by 1.2 m, each poured a shade apart, a faint joint
+    // between them and the form ties' holes in rows across each panel.
+    vec2 pnl = vec2(along / 2.4, vWPos.y / 1.2);
+    vec2 cell = floor(pnl);
+    vec2 f = fract(pnl);
+    float aa = max(fwidth(pnl.x), fwidth(pnl.y));
+    float nearBy = 1.0 - smoothstep(0.05, 0.2, aa);
+    diffuseColor.rgb *= mix(0.95, 1.04, kHash(cell.x * 5.3 + cell.y * 11.9));
+    float jt = max(1.0 - smoothstep(0.0, max(0.008, aa * 1.5), min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.0, max(0.016, aa * 1.5), min(f.y, 1.0 - f.y)));
+    diffuseColor.rgb *= mix(1.0, 0.86, jt * nearBy);
+    vec2 tie = abs(fract(vec2(along / 0.6, vWPos.y / 0.6) + 0.5) - 0.5) * 0.6;
+    diffuseColor.rgb *= mix(1.0, 0.62, (1.0 - smoothstep(0.016, 0.026, length(tie))) * nearBy);
+  }
+  if (mod(code, 2.0) < 0.5) {
+    // Out in the weather: a darker band under the top, and streaks run down from it where the
+    // rain came off, each its own length, soft at its sides.
+    float sx = along / 0.45;
+    float sCol = floor(sx);
+    float fx = fract(sx);
+    float sAA = fwidth(sx);
+    float wet = step(0.5, kHash(sCol * 1.7 + floor(top) * 3.1)) * smoothstep(0.0, 0.35, fx) * (1.0 - smoothstep(0.55, 1.0, fx));
+    float len = 1.0 + 5.0 * kHash(sCol * 3.3 + top);
+    float run = wet * (1.0 - smoothstep(0.2, len, below));
+    diffuseColor.rgb *= 1.0 - 0.36 * run * (1.0 - smoothstep(0.3, 1.0, sAA));
+    // A broad wash of the same under each top, and the top's own shadow line.
+    diffuseColor.rgb *= mix(0.9, 1.0, smoothstep(0.0, 2.5 + 2.0 * kNoise(vec2(along * 0.15, top)), below));
+    diffuseColor.rgb *= mix(0.84, 1.0, smoothstep(0.04, 0.4, below));
+  }
+} else if (vSurf < -1.5 && vSurf > -2.5 && !upright) {
   // Floor tiles 2 m square, each a shade apart, dark joints between them.
   vec2 g = vWPos.xz / 2.0;
   vec2 cell = floor(g);
@@ -275,7 +373,7 @@ function cuts(a: number, b: number, size: number, seed: number): number[] {
  * flat at the box's top. `crest` (only over rock no one climbs) raises a skyline over the top in
  * wide tiers, each set back from the face, rising and falling slowly along the cliff.
  */
-function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: number; size?: number } = {}) {
+function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: number; size?: number; hangs?: boolean } = {}) {
   const size = opts.size ?? 1;
   const w = b.x1 - b.x0, d = b.z1 - b.z0, H = b.h - b.y0;
   const reach = opts.reach ?? Math.min(2, 0.08 * Math.min(w, d) + 0.2);
@@ -296,13 +394,13 @@ function rock(m: Mesher, b: Area, seed: number, opts: { crest?: number; reach?: 
       const col = (face: number) => reach * (0.15 + 0.85 * hash(seed + i * 13.7, j * 7.3, face));
       const base = [i === 0 ? col(0) : 0, i === xs.length - 2 ? col(1) : 0, j === 0 ? col(2) : 0, j === zs.length - 2 ? col(3) : 0];
       // A column inside the mass shows only its top: one block for the whole of it.
-      if (!base.some((v) => v)) m.box(xs[i], xs[i + 1], b.y0, b.h, zs[j], zs[j + 1], { ...rockOf(b.h), side: tone(0, c) });
+      if (!base.some((v) => v)) m.box(xs[i], xs[i + 1], b.y0, b.h, zs[j], zs[j + 1], { ...rockOf(b.h), side: tone(0, c), hangs: opts.hangs, under: COL.rockUnder });
       else for (let k = 0; k + 1 < beds.length; k++) {
         const last = k === beds.length - 2;
         // The foot bed stands nearly flush; the top one is kept near the edge one walks to.
         const f = k === 0 ? 0.2 : last ? 0.3 : 0.55 + 0.5 * hash(seed + i, j + k, 9);
         const ins = base.map((v) => (v ? Math.min(reach, v * f) : 0));
-        m.box(xs[i] + ins[0], xs[i + 1] - ins[1], beds[k], beds[k + 1], zs[j] + ins[2], zs[j + 1] - ins[3], { ...rockOf(b.h), side: tone(k, c) });
+        m.box(xs[i] + ins[0], xs[i + 1] - ins[1], beds[k], beds[k + 1], zs[j] + ins[2], zs[j + 1] - ins[3], { ...rockOf(b.h), side: tone(k, c), hangs: opts.hangs && k === 0, under: COL.rockUnder });
       }
       if (!opts.crest || Math.min(w, d) < 10) continue;
       // The skyline: up to three tiers over this column, each set back further from the open faces.
@@ -364,12 +462,13 @@ function wall(m: Mesher, b: Box, trim: TrimPiece[]) {
   if (inside(b, TANK, 0.1)) {
     // The water tower: a concrete shaft, a riveted rust tank over it, a ladder up its south face.
     const cx = (b.x0 + b.x1) / 2;
-    m.box(b.x0 + 1.2, b.x1 - 1.2, 0, 9, b.z0 + 1.2, b.z1 - 1.2, { side: COL.concrete });
+    // The shaft fills the whole footprint, so what is seen stops bodies and shots where the box does.
+    m.box(b.x0, b.x1, 0, 9, b.z0, b.z1, { side: COL.concrete });
     m.box(b.x0, b.x1, 9, 9.5, b.z0, b.z1, { side: COL.concreteDark });
     m.box(b.x0 + 0.3, b.x1 - 0.3, 9.5, 14, b.z0 + 0.3, b.z1 - 0.3, { side: COL.rust.clone().lerp(COL.concreteDark, 0.3), top: COL.steelDark });
     for (let y = 10.4; y < 14; y += 1.2) m.box(b.x0 + 0.25, b.x1 - 0.25, y, y + 0.12, b.z0 + 0.25, b.z1 - 0.25, { side: COL.rust.clone().multiplyScalar(0.78) });
-    for (const x of [cx - 0.3, cx + 0.3]) m.box(x - 0.04, x + 0.04, 0, 9, b.z1 - 1.2, b.z1 - 1.1, { side: COL.steel });
-    for (let y = 0.4; y < 9; y += 0.4) m.box(cx - 0.3, cx + 0.3, y, y + 0.04, b.z1 - 1.18, b.z1 - 1.12, { side: COL.steel });
+    for (const x of [cx - 0.3, cx + 0.3]) m.box(x - 0.04, x + 0.04, 0, 9, b.z1, b.z1 + 0.1, { side: COL.steel });
+    for (let y = 0.4; y < 9; y += 0.4) m.box(cx - 0.3, cx + 0.3, y, y + 0.04, b.z1 + 0.02, b.z1 + 0.08, { side: COL.steel });
     return;
   }
   if (isMasonry(b)) {
@@ -379,12 +478,40 @@ function wall(m: Mesher, b: Box, trim: TrimPiece[]) {
     return;
   }
   const shed = b.x0 >= 85 && b.z1 <= -27;
-  m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concrete, top: shed ? COL.rust : COL.concreteDark });
+  m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concrete, top: shed ? COL.rust : COL.concreteDark, cast: true });
   if (shed) {
     for (let x = b.x0 + 0.3; x < b.x1; x += 0.6) m.box(x - 0.05, x + 0.05, b.h, b.h + 0.06, b.z0 - 0.1, b.z1 + 0.1, { side: COL.rust.clone().multiplyScalar(0.8) });
     return;
   }
   trimBox(rbox(b, "wall", 0), trim, SITE);
+}
+
+/**
+ * The keep's slabs seen from below: downstand beams every 4 m across the room, a hand's span in
+ * from the slab's edge, and a light fitting hung between every other pair. They hang 0.45 m under
+ * a ceiling 4.7 m up, far over any head or shot across the room.
+ */
+function beams(m: Mesher, b: Box) {
+  if (b.y0 < 3.5) return;
+  const w = b.x1 - b.x0, d = b.z1 - b.z0;
+  if (Math.min(w, d) < 2) return;
+  const across = w >= d;
+  const len = across ? w : d;
+  const n = Math.max(1, Math.round(len / 4));
+  const y = b.y0;
+  const beam = mix(PAL.concrete, PAL.concreteDark, 0.55);
+  for (let k = 1; k < n; k++) {
+    const at = (across ? b.x0 : b.z0) + (len * k) / n;
+    if (across) m.box(at - 0.18, at + 0.18, y - 0.45, y, b.z0 + 0.6, b.z1 - 0.6, { side: beam, under: beam });
+    else m.box(b.x0 + 0.6, b.x1 - 0.6, y - 0.45, y, at - 0.18, at + 0.18, { side: beam, under: beam });
+    if (k % 2 || (across ? d : w) < 5) continue;
+    // A strip light between this beam and the last, its diffuser lit.
+    const mid = at - len / n / 2;
+    const c = across ? (b.z0 + b.z1) / 2 : (b.x0 + b.x1) / 2;
+    const lamp = { side: COL.steelDark, under: C(0xfff3d8).multiplyScalar(1.6) };
+    if (across) m.box(mid - 0.2, mid + 0.2, y - 0.3, y - 0.22, c - 1.2, c + 1.2, lamp);
+    else m.box(c - 1.2, c + 1.2, y - 0.3, y - 0.22, mid - 0.2, mid + 0.2, lamp);
+  }
 }
 
 function floor(m: Mesher, b: Box) {
@@ -397,6 +524,7 @@ function floor(m: Mesher, b: Box) {
   }
   if (inside(b, KEEP) && t >= 0.25) {
     m.box(b.x0, b.x1, b.y0, b.h, b.z0, b.z1, { side: COL.concreteDark, top: COL.floor, under: COL.concrete, tiles: true });
+    beams(m, b);
     return;
   }
   // Walkways and the rampart: a steel deck on a darker frame, a rust edge.
@@ -420,6 +548,7 @@ function roof(m: Mesher, b: Box) {
   m.box(b.x0 - 0.1, b.x0 + 0.5, b.h, b.h + 0.25, b.z0, b.z1, { side: c });
   m.box(b.x1 - 0.5, b.x1 + 0.1, b.h, b.h + 0.25, b.z0, b.z1, { side: c });
   if (inside(b, KEEP)) {
+    beams(m, { ...b, x0: b.x0 + 0.8, x1: b.x1 - 0.8, z0: b.z0 + 0.8, z1: b.z1 - 0.8 });
     for (const [x, z] of [[-18, -74], [-6, -52], [14, -80], [20, -56]]) m.box(x - 1.4, x + 1.4, b.h, b.h + 0.9, z - 1, z + 1, { side: COL.steel, top: COL.steelDark });
   }
 }
@@ -681,6 +810,25 @@ function groundColour(x: number, z: number, out: THREE.Color): THREE.Color {
     return path ? out.lerp(COL.sandDark, 0.35) : out;
   }
   out.copy(COL.sand).lerp(COL.sandDark, k * 0.8);
+  // A dune is clean blown sand, paler toward its crest, rippled across the wind (sim/terrain.ts).
+  const h = duneAt(x, z);
+  if (h > 0) {
+    const d = DUNES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    const v = -(x - d.x) * Math.sin(d.a) + (z - d.z) * Math.cos(d.a);
+    const ripple = 0.5 + 0.5 * Math.sin(v * 1.1 + noise(x * 0.3, z * 0.3) * 3);
+    const rise = Math.min(1, h / 0.8);
+    // The lee side (+v), its sand loose and steeper, a shade darker than the windward slope.
+    const lee = v > 0 ? Math.min(1, v / d.rz[1] * 2) * 0.35 : 0;
+    out.lerp(COL.dune, rise * rise * (3 - 2 * rise) * (0.6 + 0.4 * (h / d.h))).lerp(COL.duneDark, rise * (ripple * 0.3 + lee));
+    return out;
+  }
+  // The dry wash: gravel down its bed, its banks blurred into the sand.
+  const w = washDistance(x, z) + (noise(x * 0.4, z * 0.4) - 0.5) * 1.6;
+  if (w < WASH.half + 1) {
+    const bed = 1 - Math.max(0, Math.min(1, (w - WASH.half + 1) / 2));
+    const g = noise(x * 0.9 + 11, z * 0.9);
+    return out.lerp(COL.gravel, bed).lerp(COL.gravelDark, bed * g * 0.6);
+  }
   const s = noise(x * 0.11 + 31, z * 0.11);
   if (s > 0.62) out.lerp(COL.scrub, Math.min(1, (s - 0.62) * 4) * 0.55);
   const r = byRock(x, z);
@@ -689,10 +837,12 @@ function groundColour(x: number, z: number, out: THREE.Color): THREE.Color {
 }
 
 /**
- * The ground as a plane painted vertex by vertex: every 2.5 m over the world, and every 8 m out
- * to the haze a hand's breadth under it.
+ * The ground as a plane painted vertex by vertex: every 1.5 m over the world, raised over the
+ * dunes, and every 16 m out to the haze a hand's breadth under it, flat, since its long triangles
+ * would cut across a dune's foot and stand out of the ground near it (the dunes all lie inside
+ * the world, scripts/keep-check.ts).
  */
-function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, step: number, y: number): THREE.Mesh {
+function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, step: number, y: number, dunes: boolean): THREE.Mesh {
   const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step);
   const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
@@ -702,6 +852,7 @@ function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1:
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
+    if (dunes) p.setY(i, y + duneAt(x, z));
     groundColour(x, z, c);
     const light = coverAt(x, 0.02, z);
     col.set([c.r * light, c.g * light, c.b * light], i * 3);
@@ -709,6 +860,7 @@ function groundMesh(mat: THREE.Material, x0: number, x1: number, z0: number, z1:
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("surf", new THREE.BufferAttribute(surf, 1));
+  g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat);
   m.receiveShadow = true;
   return m;
@@ -730,18 +882,21 @@ function scatter(): THREE.Group {
       const inCourt = courts(px, pz);
       const r = byRock(px, pz);
       const roll = hash(px, pz, 3);
-      // Stones: thick at the foot of rock, a few on the open ground, fewer in the swept courts.
-      if (roll < (inCourt ? 0.05 : 0.08 + r * 0.6)) {
+      const y = duneAt(px, pz);
+      const wash = !inCourt && washDistance(px, pz) < WASH.half;
+      // Stones: thick at the foot of rock and down the wash, a few on the open ground, fewer in the
+      // swept courts, and none on the blown sand of a dune.
+      if (y > 0.05 ? roll < 0.01 : roll < (inCourt ? 0.05 : wash ? 0.22 : 0.08 + r * 0.6)) {
         const size = (0.12 + 0.3 * hash(px, pz, 4) ** 2) * (1 + r * 1.2);
         e.set(hash(px, pz, 5) * 3, hash(px, pz, 6) * 6, 0);
         q.setFromEuler(e);
-        stones.push(new THREE.Matrix4().compose(v.set(px, size * 0.25, pz), q, s.set(size * (0.9 + hash(px, 7) * 0.6), size * 0.7, size)));
-        stoneCol.push(r > 0.3 ? mix(PAL.sandstone, PAL.rock, hash(px, pz, 8)) : mix(PAL.stone, PAL.sandDark, hash(px, pz, 8)));
-      } else if (!inCourt && roll > 0.78 && noise(px * 0.11 + 31, pz * 0.11) > 0.4) {
+        stones.push(new THREE.Matrix4().compose(v.set(px, y + size * 0.25, pz), q, s.set(size * (0.9 + hash(px, 7) * 0.6), size * 0.7, size)));
+        stoneCol.push(r > 0.3 ? mix(PAL.sandstone, PAL.rock, hash(px, pz, 8)) : wash ? mix(PAL.gravel, PAL.stone, hash(px, pz, 8)) : mix(PAL.stone, PAL.sandDark, hash(px, pz, 8)));
+      } else if (!inCourt && !wash && roll > (y > 0.05 ? 0.93 : 0.78) && noise(px * 0.11 + 31, pz * 0.11) > 0.4) {
         const size = 0.35 + 0.45 * hash(px, pz, 9);
         e.set(0, hash(px, pz, 10) * 6, 0);
         q.setFromEuler(e);
-        tufts.push(new THREE.Matrix4().compose(v.set(px, 0, pz), q, s.set(size, size * (0.8 + hash(px, 11) * 0.5), size)));
+        tufts.push(new THREE.Matrix4().compose(v.set(px, y - 0.05, pz), q, s.set(size, size * (0.8 + hash(px, 11) * 0.5), size)));
         tuftCol.push(C(PAL.scrub).lerp(C(PAL.scrubDark), hash(px, pz, 12)).lerp(COL.sand, 0.15 * hash(pz, 13)));
       }
     }
@@ -826,8 +981,8 @@ export function buildScenery(scene: THREE.Scene): { sun: THREE.DirectionalLight 
   scene.add(sun, sun.target);
 
   const mat = fortMaterial();
-  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 3, 0));
-  scene.add(groundMesh(mat, WORLD.x0 - 300, WORLD.x1 + 300, WORLD.z0 - 300, WORLD.z1 + 300, 16, -0.03));
+  scene.add(groundMesh(mat, WORLD.x0 - 10, WORLD.x1 + 10, WORLD.z0 - 10, WORLD.z1 + 10, 1.5, 0, true));
+  scene.add(groundMesh(mat, WORLD.x0 - 300, WORLD.x1 + 300, WORLD.z0 - 300, WORLD.z1 + 300, 16, -0.03, false));
 
   const m = new Mesher();
   const props = new THREE.Group();
@@ -837,8 +992,9 @@ export function buildScenery(scene: THREE.Scene): { sun: THREE.DirectionalLight 
   BOXES.forEach((b, i) => {
     switch (b.kind) {
       case "rock":
-        // The cliff at the back and its spurs: no one climbs them, so their skyline may rise.
-        rock(m, b, i * 1.7 + 0.3, b.h >= 20 ? { crest: 12 } : {});
+        // The rock's shape is the sim's own boxes (sim/map.ts, 岩の形): drawn close to them, never
+        // set back far enough to leave a stop in the open, and a block that hangs shows its underside.
+        rock(m, b, i * 1.7 + 0.3, { reach: 0.25, hangs: b.y0 > 0.01 && !rocks.some((r) => r.h === b.y0 && r.x0 < b.x1 && r.x1 > b.x0 && r.z0 < b.z1 && r.z1 > b.z0) });
         break;
       case "wall":
         wall(m, b, trim);

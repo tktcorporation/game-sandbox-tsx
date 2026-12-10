@@ -1,4 +1,5 @@
 import { BOXES, WORLD, type Box } from "./map";
+import { duneAt, duneHit } from "./terrain";
 
 /*
  * Bodies against the boxes: a body is an upright cylinder (its feet at y, `r` wide, `height`
@@ -62,9 +63,9 @@ export function collide(p: Body, r: number, height: number): boolean {
   return touched;
 }
 
-/** The highest floor under a body of radius r whose top is at most `reach` over its feet (0 is the ground). */
+/** The highest floor under a body of radius r whose top is at most `reach` over its feet (the ground is 0 but on a dune, sim/terrain.ts). */
 export function groundAt(x: number, z: number, y: number, r: number, reach = STEP_UP): number {
-  let g = 0;
+  let g = duneAt(x, z);
   for (const b of near(x, z, r)) {
     if (b.h > y + reach || b.h <= g) continue;
     if (x + r * 0.7 < b.x0 || x - r * 0.7 > b.x1 || z + r * 0.7 < b.z0 || z - r * 0.7 > b.z1) continue;
@@ -90,7 +91,8 @@ export function ceilingAt(x: number, z: number, y: number, r: number): number {
  */
 export function rayHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, skip?: (b: Box) => boolean): number {
   const dx = bx - ax, dy = by - ay, dz = bz - az;
-  let best = 1;
+  // The dunes first: a box behind a crest is never met.
+  let best = duneHit(ax, ay, az, dx, dy, dz);
   // Walk the grid cells the ray's footprint crosses.
   const len = Math.hypot(dx, dz);
   const steps = Math.max(1, Math.ceil(len / (CELL / 2)));

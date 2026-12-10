@@ -30,11 +30,17 @@
  *    where the camp starts, each station comes within reach and opens its tab, the gate round the
  *    hall's baffle; a table stops the body; the barracks' row stands one of each kind at its level,
  *    still, and nothing hurts the player.
+ * 14. The rock (sim/map.ts, 岩の形): a jump's rise and the mantle's reach together fall short of
+ *    `MANTLE_TOP`, and no rock stands within a jump of a low block of rock at a height between a
+ *    step and that.
+ * 15. The dunes (sim/terrain.ts): none comes near a box on the ground or a way in, onto the
+ *    dry wash or past the world's edge (the ground out to the haze is drawn flat); a body walks up and over one; a shot over a crest at a body lying behind it is
+ *    stopped, and one over its head is not.
  *
  * Exits 1 on a failure.
  */
-import { BOXES, CORE, ENTRIES, WORLD } from "../src/keep/sim/map";
-import { groundAt } from "../src/keep/sim/geom";
+import { BOXES, CORE, ENTRIES, MANTLE_TOP, WORLD } from "../src/keep/sim/map";
+import { groundAt, rayHit, STEP_UP } from "../src/keep/sim/geom";
 import { DRONE, KINDS } from "../src/keep/sim/kinds";
 import { LAYOUTS, type Layout, type Placed } from "../src/keep/sim/layouts";
 import { alive, CAPTURE, hitSoldier, newRaid, stepRaid, type Raid, type RaidInput } from "../src/keep/sim/raid";
@@ -44,6 +50,7 @@ import { ORBIT_HITS, SEES_IN, SPOTS } from "../src/keep/sim/spots";
 import type { Kind } from "../src/keep/sim/kinds";
 import { CAMP_START, GATE, inHall, newCamp, stationNear, stepCamp, TABLES, type Station } from "../src/keep/sim/camp";
 import { MOVE } from "../src/keep/sim/player";
+import { CLEAR, DUNES, duneAt, duneOver, ENTRY_CLEAR, WASH } from "../src/keep/sim/terrain";
 
 const fails: string[] = [];
 const ok = (cond: boolean, what: string) => {
@@ -494,6 +501,57 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   const before = r.soldiers.map((s) => `${s.x},${s.z}`).join(";");
   for (let t = 0; t < 10; t += TICK) stepCamp(r, { mx: 1, mz: 1, yaw: 0.5, pitch: 0, jump: true, sprint: true, crouch: false, fire: true } as Input);
   ok(r.hp === 100 && !r.end && r.soldiers.map((s) => `${s.x},${s.z}`).join(";") === before, "nothing fights in the camp");
+}
+
+// 14. The rock.
+{
+  const rise = MOVE.jump ** 2 / (2 * MOVE.gravity);
+  ok(rise + MOVE.mantleReach < MANTLE_TOP, `a jump (${rise.toFixed(2)} m) and a mantle (${MOVE.mantleReach} m) fall short of MANTLE_TOP (${MANTLE_TOP} m)`);
+  const rock = BOXES.filter((b) => b.kind === "rock");
+  const low = rock.filter((b) => b.y0 < 0.01 && b.h <= 2.5);
+  const gap = (a: (typeof BOXES)[number], b: (typeof BOXES)[number]) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.z0 - b.z1, b.z0 - a.z1));
+  const climbs = low.flatMap((a) => rock.filter((b) => b !== a && gap(a, b) < 3 && b.h - a.h > STEP_UP && b.h - a.h <= rise + MOVE.mantleReach).map((b) => `${a.x0.toFixed(0)},${a.z0.toFixed(0)} → ${b.h} m`));
+  ok(!climbs.length, `no rock is climbed from a low block of rock beside it${climbs.length ? ` (${climbs.slice(0, 3).join(", ")})` : ""}`);
+}
+
+// 15. The dunes.
+{
+  const near = BOXES.filter((b) => b.y0 < 0.01 && duneOver(b.x0 - CLEAR, b.z0 - CLEAR, b.x1 + CLEAR, b.z1 + CLEAR) > 0);
+  ok(!near.length, `no dune within ${CLEAR} m of a box on the ground${near.length ? ` (${near.length}, e.g. ${near[0].kind} at ${near[0].x0},${near[0].z0})` : ""}`);
+  const out = 400;
+  const past = [
+    duneOver(WORLD.x0 - out, WORLD.z0 - out, WORLD.x0, WORLD.z1 + out),
+    duneOver(WORLD.x1, WORLD.z0 - out, WORLD.x1 + out, WORLD.z1 + out),
+    duneOver(WORLD.x0 - out, WORLD.z0 - out, WORLD.x1 + out, WORLD.z0),
+    duneOver(WORLD.x0 - out, WORLD.z1, WORLD.x1 + out, WORLD.z1 + out),
+  ];
+  ok(past.every((h) => h === 0), "no dune past the world's edge, where the ground is drawn flat");
+  ok(ENTRIES.every((e) => duneOver(e.x - ENTRY_CLEAR, e.z - ENTRY_CLEAR, e.x + ENTRY_CLEAR, e.z + ENTRY_CLEAR) === 0), `no dune within ${ENTRY_CLEAR} m of a way in`);
+  let washHigh = 0;
+  for (let i = 0; i + 1 < WASH.points.length; i++)
+    for (let t = 0; t <= 1; t += 0.05) {
+      const [ax, az] = WASH.points[i], [bx, bz] = WASH.points[i + 1];
+      const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      washHigh = Math.max(washHigh, duneOver(x - WASH.half, z - WASH.half, x + WASH.half, z + WASH.half));
+    }
+  ok(washHigh === 0, "the dry wash from the south way in to the gate stays flat");
+  const d = DUNES[1];
+  // Walk from the windward foot over the crest and down the lee side.
+  const c = Math.cos(d.a), sn = Math.sin(d.a);
+  const at = (v: number) => ({ x: d.x - sn * v, z: d.z + c * v });
+  const p = newPlayer(at(-d.rz[0] - 2).x, at(-d.rz[0] - 2).z, 0);
+  const goal = at(d.rz[1] + 2);
+  let top = 0;
+  for (let t = 0; t < 12; t += TICK) {
+    p.yaw = Math.atan2(goal.x - p.x, -(goal.z - p.z));
+    stepPlayer(p, { mx: 0, mz: 1, yaw: p.yaw, pitch: 0, jump: false, sprint: false, crouch: false });
+    top = Math.max(top, p.y);
+    if (Math.hypot(goal.x - p.x, goal.z - p.z) < 0.5) break;
+  }
+  ok(Math.hypot(goal.x - p.x, goal.z - p.z) < 1 && top > d.h - 0.2 && Math.abs(p.y - duneAt(p.x, p.z)) < 0.05, `a body walks over a dune's crest (${top.toFixed(1)} m) and down the far side`);
+  const lee = at(d.rz[1] * 0.75), far = at(-d.rz[0] - 20);
+  ok(rayHit(far.x, 1.6, far.z, lee.x, duneAt(lee.x, lee.z) + 0.3, lee.z) < 1, "a shot over a crest at a body lying behind it is stopped");
+  ok(rayHit(far.x, 1.6, far.z, lee.x, d.h + 2, lee.z) >= 1, "a shot over a dune's crest is not");
 }
 
 // Each AI layout against a player who stands still at its entry: nobody fires at the start.
