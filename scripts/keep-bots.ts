@@ -191,6 +191,25 @@ const player = (i: number) => `${i.toString(16).padStart(8, "0")}-1111-4111-8111
   check(a.status === 200 && b.status === 200 && n === BOT.max, `race: two looks at once left ${n} attacks, not ${BOT.max}`);
 }
 
+// --- a look whose writes fail leaves its hours to the next look
+{
+  const w = await world();
+  const A = player(1);
+  await w.call(A, "PUT", "defence", { name: "落ちる", soldiers: light });
+  await w.call(A, "GET", "me");
+  w.now += 6 * HOUR;
+  const db = w.db;
+  let fail = true;
+  const writes = (st: Parameters<SqliteD1["batch"]>[0]) => st.some((x) => String((x as unknown as { sql: string }).sql).startsWith("INSERT INTO keep_attacks"));
+  w.db = Object.assign(Object.create(db), { batch: (st: Parameters<SqliteD1["batch"]>[0]) => (fail && writes(st) ? ((fail = false), Promise.reject(new Error("down"))) : db.batch(st)) });
+  w.draws = Array(200).fill(0);
+  const broken = await w.call(A, "GET", "me");
+  w.draws = Array(200).fill(0);
+  await w.call(A, "GET", "me");
+  const n = (db.db.prepare("SELECT COUNT(*) AS n FROM keep_attacks WHERE defender = ?").get(await publicId(A)) as { n: number }).n;
+  check(broken.status === 503 && n === BOT.max, `retry: after a failed look (${broken.status}) the next left ${n} attacks, not ${BOT.max}`);
+}
+
 // --- taken off the list
 {
   const w = await world();

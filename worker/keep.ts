@@ -192,8 +192,9 @@ const HOUR = 3_600_000;
 /**
  * The bots' attacks on the player's defence over the whole hours since it was last reckoned (the
  * first look starts the reckoning, so a new player meets none), while fewer than `VERSUS.near`
- * people are about. The reckoned time is moved on first and only if no other request moved it, so
- * two looks at once reckon an hour once.
+ * people are about. The attacks and the reckoned time moving on are one transaction: every write
+ * waits on the reckoned time still being the one read, and it is moved last, so of two looks at
+ * once the second changes nothing, and a batch that fails leaves the hours to the next look.
  */
 async function reckonAway(db: Db, player: string, now: number, rand: () => number) {
   const away = await one<{ at: number }>(db, "SELECT at FROM keep_away WHERE player = ?1", player);
@@ -205,31 +206,36 @@ async function reckonAway(db: Db, player: string, now: number, rand: () => numbe
   if (hours < 1) return;
   const from = hours > BOT.hours ? now - BOT.hours * HOUR : away.at;
   const to = hours > BOT.hours ? now : away.at + hours * HOUR;
-  const moved = await db.batch([db.prepare("UPDATE keep_away SET at = ?2 WHERE player = ?1 AND at = ?3").bind(player, to, away.at)]);
-  if (!changed(moved[0])) return;
-  if ((await people(db, player, now)) >= VERSUS.near) return;
+  const move = db.prepare("UPDATE keep_away SET at = ?2 WHERE player = ?1 AND at = ?3").bind(player, to, away.at);
+  const done = await botsAway(db, player, now, from, Math.min(hours, BOT.hours), rand);
+  const still = "EXISTS (SELECT 1 FROM keep_away WHERE player = ?1 AND at = ?2)";
+  await db.batch([
+    ...done.flatMap((a) => {
+      const m = trophyMove(a.won);
+      return [
+        db.prepare(`UPDATE keep_players SET trophies = MAX(0, trophies + ?4) WHERE id = ?3 AND ${still}`).bind(player, away.at, a.bot, m.attacker),
+        db
+          .prepare(`UPDATE keep_players SET trophies = MAX(0, trophies + ?3), shield_until = CASE WHEN ?4 THEN MAX(shield_until, ?5) ELSE shield_until END WHERE id = ?1 AND ${still}`)
+          .bind(player, away.at, m.defender, a.won ? 1 : 0, a.at + VERSUS.shieldMs),
+        db
+          .prepare(`INSERT INTO keep_attacks (attacker, defender, won, downs, total, attacker_delta, defender_delta, at) SELECT ?3, ?1, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${still}`)
+          .bind(player, away.at, a.bot, a.won ? 1 : 0, a.downs, a.total, m.attacker, m.defender, a.at),
+      ];
+    }),
+    move,
+  ]);
+}
+
+/** What the bots would do to the player's defence over `hours` from `from`: none with people about or nothing placed. */
+async function botsAway(db: Db, player: string, now: number, from: number, hours: number, rand: () => number) {
+  if ((await people(db, player, now)) >= VERSUS.near) return [];
   const self = await one<PlayerRow>(db, "SELECT trophies, defence, shield_until FROM keep_players WHERE id = ?1", player);
   const soldiers = self ? (parseDefence(JSON.parse(self.defence)) ?? []) : [];
-  if (!self || !soldiers.length) return;
+  if (!self || !soldiers.length) return [];
   const bots = (
     await db.prepare("SELECT p.id, p.trophies, p.shield_until, p.defence FROM keep_players p JOIN keep_bots b ON b.id = p.id").all<PlayerRow>()
   ).results.map((b) => ({ id: b.id, trophies: b.trophies, shield: b.shield_until, power: power(parseDefence(JSON.parse(b.defence)) ?? []) }));
-  const done = botAttacks({ trophies: self.trophies, shield: self.shield_until, soldiers }, bots, from, Math.min(hours, BOT.hours), rand, trophyMove, VERSUS.shieldMs);
-  if (!done.length) return;
-  await db.batch(
-    done.flatMap((a) => {
-      const m = trophyMove(a.won);
-      return [
-        db.prepare("UPDATE keep_players SET trophies = MAX(0, trophies + ?2) WHERE id = ?1").bind(a.bot, m.attacker),
-        db
-          .prepare("UPDATE keep_players SET trophies = MAX(0, trophies + ?2), shield_until = CASE WHEN ?3 THEN MAX(shield_until, ?4) ELSE shield_until END WHERE id = ?1")
-          .bind(player, m.defender, a.won ? 1 : 0, a.at + VERSUS.shieldMs),
-        db
-          .prepare("INSERT INTO keep_attacks (attacker, defender, won, downs, total, attacker_delta, defender_delta, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-          .bind(a.bot, player, a.won ? 1 : 0, a.downs, a.total, m.attacker, m.defender, a.at),
-      ];
-    }),
-  );
+  return botAttacks({ trophies: self.trophies, shield: self.shield_until, soldiers }, bots, from, hours, rand, trophyMove, VERSUS.shieldMs);
 }
 
 async function match(db: Db, player: string, raw: Record<string, unknown>, now: number, pick: (n: number) => number) {
