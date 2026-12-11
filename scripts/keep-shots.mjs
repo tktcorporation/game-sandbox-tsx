@@ -28,7 +28,8 @@ const { SqliteD1 } = await tsImport("./sqlite-d1.ts", import.meta.url);
 const { publicId } = await tsImport("../worker/keep.ts", import.meta.url);
 const migrations = new URL("../migrations/", import.meta.url);
 const MIGRATIONS = await Promise.all((await readdir(migrations)).filter((f) => f.endsWith(".sql")).sort().map(async (name) => ({ name, sql: await readFile(new URL(name, migrations), "utf8") })));
-const apiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS };
+// No AI players: these shots are of people (scripts/keep-bot-shots.mjs shoots the bots).
+const apiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS, KEEP_BOTS: [] };
 /** A request to the API as a player, from the script itself. */
 const api = async (who, method, path, body) => {
   const res = await handleApi(new Request(`http://x/api/keep/${path}`, { method, headers: { authorization: `Bearer ${who}`, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), apiEnv);

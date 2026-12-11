@@ -8,6 +8,7 @@ import type { ApiError } from "../src/ringfall/meta/island-errors";
 import { ensureSchema, type Migration } from "./schema";
 import { planMutualPicks, type PairCandidate, type PairPick } from "./neighbour-pair";
 import { handleKeep } from "./keep";
+import type { Bot } from "../src/keep/meta/bots";
 
 /*
  * RINGFALL's API under /api/ (docs/ringfall/multiplayer.md, サーバー). A plain handler of a request
@@ -48,6 +49,8 @@ export interface ApiEnv {
   DB?: Db;
   /** The migrations the Worker brings the database up to before it is used (worker/schema.ts); absent, the schema is left as it is. */
   MIGRATIONS?: readonly Migration[];
+  /** KEEP's AI players (src/keep/meta/bots.ts); `BOTS` when absent, as in production. */
+  KEEP_BOTS?: readonly Bot[];
   /** The islands: one IslandDO (worker/island-do.ts) for each, by its code; absent until bound. */
   ISLAND?: IslandNamespace;
 }

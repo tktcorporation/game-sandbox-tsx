@@ -49,12 +49,15 @@ export function rivalHtml(v: RivalView): string {
   const won = trophyMove(true).attacker, lost = trophyMove(false).attacker;
   return (
     `<div class="card rival-card" data-id="${RIVAL}${r.id}">` +
-    `<span class="head"><b>${escape(r.name)}</b><span class="chip cups">${cupIcon(13)}<b>${r.trophies}</b></span>${starsHtml(rivalStars(r.soldiers))}</span>` +
+    `<span class="head"><b>${escape(r.name)}</b>${r.bot ? AI : ""}<span class="chip cups">${cupIcon(13)}<b>${r.trophies}</b></span>${starsHtml(rivalStars(r.soldiers))}</span>` +
     `<span class="kinds">${kindChips(r)}</span>` +
     `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` +
     `</div>`
   );
 }
+
+/** The mark of a player the game runs (src/keep/meta/bots.ts), told apart wherever one stands. */
+const AI = `<span class="chip ai">AI</span>`;
 
 const ago = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60_000));
@@ -73,7 +76,7 @@ const attackRows = (list: readonly Attacked[], now: number) =>
   list
     .map(
       (a) =>
-        `<li class="${a.won ? "taken" : "held"}">${a.won ? `<i class="core-mark"></i>` : shieldIcon(14)}<b>${escape(a.by)}</b>` +
+        `<li class="${a.won ? "taken" : "held"}">${a.won ? `<i class="core-mark"></i>` : shieldIcon(14)}<b>${escape(a.by)}</b>${a.bot ? AI : ""}` +
         `<span>${a.downs}/${a.total}</span><span class="chip cups">${cupIcon(12)}<b>${signed(a.delta)}</b></span><time>${ago(now - a.at)}</time></li>`,
     )
     .join("");

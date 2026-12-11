@@ -25,7 +25,7 @@
     "cf-typegen": "cf workers types",
     "sim:ringfall": "tsx scripts/ringfall-sim.ts",
     "measure:keep": "tsx scripts/keep-measure.ts",
-    "check:keep": "tsx scripts/keep-check.ts && tsx scripts/keep-versus.ts",
+    "check:keep": "tsx scripts/keep-check.ts && tsx scripts/keep-versus.ts && tsx scripts/keep-bots.ts",
     "bench:ringfall": "tsx scripts/ringfall-bench.ts",
     "perf:ringfall": "node scripts/ringfall-perf.mjs",
     "test:ringfall-quality": "tsx scripts/ringfall-quality.ts",

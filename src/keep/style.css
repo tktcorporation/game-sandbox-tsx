@@ -88,6 +88,15 @@ textarea {
 .chip.gone {
   opacity: 0.35;
 }
+/* A player the game runs: a small outlined mark beside its name. */
+.chip.ai {
+  padding: 1px 5px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  background: none;
+  color: var(--mist);
+  box-shadow: inset 0 0 0 1.5px var(--slate);
+}
 #foes {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
