@@ -191,6 +191,24 @@ const player = (i: number) => `${i.toString(16).padStart(8, "0")}-1111-4111-8111
   check(a.status === 200 && b.status === 200 && n === BOT.max, `race: two looks at once left ${n} attacks, not ${BOT.max}`);
 }
 
+// --- the bots' attacks come after one already on the record, which the page may have shown
+{
+  const w = await world();
+  const [A, B] = [player(1), player(2)];
+  await w.call(A, "PUT", "defence", { name: "見た後", soldiers: light });
+  await w.call(B, "PUT", "defence", { name: "人の攻め", soldiers: light });
+  await w.call(A, "GET", "me");
+  w.now += HOUR / 2;
+  const m = (await w.call(B, "POST", "match", {})).body.rival as Rival;
+  await w.call(B, "POST", "attacks", { defender: m.id, won: false, downs: 0, total: m.soldiers.length });
+  const human = w.now;
+  w.now += 10 * HOUR;
+  w.draws = Array(200).fill(0);
+  const got = (await w.call(A, "GET", "me")).body.attacked as Attacked[];
+  const bots = got.filter((a) => a.bot);
+  check(m.id === (await publicId(A)) && bots.length === BOT.max && bots.every((a) => a.at > human), `order: bots' attacks at ${bots.map((a) => a.at - human).join(", ")} ms from a person's already seen`);
+}
+
 // --- a look whose writes fail leaves its hours to the next look
 {
   const w = await world();

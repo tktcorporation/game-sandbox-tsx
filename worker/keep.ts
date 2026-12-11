@@ -207,7 +207,7 @@ async function reckonAway(db: Db, player: string, now: number, rand: () => numbe
   const from = hours > BOT.hours ? now - BOT.hours * HOUR : away.at;
   const to = hours > BOT.hours ? now : away.at + hours * HOUR;
   const move = db.prepare("UPDATE keep_away SET at = ?2 WHERE player = ?1 AND at = ?3").bind(player, to, away.at);
-  const done = await botsAway(db, player, now, from, Math.min(hours, BOT.hours), rand);
+  const done = await botsAway(db, player, now, from, to, rand);
   const still = "EXISTS (SELECT 1 FROM keep_away WHERE player = ?1 AND at = ?2)";
   await db.batch([
     ...done.flatMap((a) => {
@@ -226,16 +226,24 @@ async function reckonAway(db: Db, player: string, now: number, rand: () => numbe
   ]);
 }
 
-/** What the bots would do to the player's defence over `hours` from `from`: none with people about or nothing placed. */
-async function botsAway(db: Db, player: string, now: number, from: number, hours: number, rand: () => number) {
+/**
+ * What the bots would do to the player's defence between `from` and `to`: none with people about or
+ * nothing placed. They come after the newest attack already on the player's record, since the page
+ * shows only attacks newer than the newest it has shown.
+ */
+async function botsAway(db: Db, player: string, now: number, from: number, to: number, rand: () => number) {
   if ((await people(db, player, now)) >= VERSUS.near) return [];
   const self = await one<PlayerRow>(db, "SELECT trophies, defence, shield_until FROM keep_players WHERE id = ?1", player);
   const soldiers = self ? (parseDefence(JSON.parse(self.defence)) ?? []) : [];
   if (!self || !soldiers.length) return [];
+  const last = (await one<{ at: number | null }>(db, "SELECT MAX(at) AS at FROM keep_attacks WHERE defender = ?1", player))?.at ?? 0;
+  const start = Math.max(from, last + 1);
+  const hours = Math.min(Math.floor((to - start) / HOUR), BOT.hours);
+  if (hours < 1) return [];
   const bots = (
     await db.prepare("SELECT p.id, p.trophies, p.shield_until, p.defence FROM keep_players p JOIN keep_bots b ON b.id = p.id").all<PlayerRow>()
   ).results.map((b) => ({ id: b.id, trophies: b.trophies, shield: b.shield_until, power: power(parseDefence(JSON.parse(b.defence)) ?? []) }));
-  return botAttacks({ trophies: self.trophies, shield: self.shield_until, soldiers }, bots, from, hours, rand, trophyMove, VERSUS.shieldMs);
+  return botAttacks({ trophies: self.trophies, shield: self.shield_until, soldiers }, bots, start, hours, rand, trophyMove, VERSUS.shieldMs);
 }
 
 async function match(db: Db, player: string, raw: Record<string, unknown>, now: number, pick: (n: number) => number) {
