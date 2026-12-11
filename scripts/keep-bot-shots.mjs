@@ -82,7 +82,7 @@ for (const phone of [false, true]) {
   await pg.evaluate(() => window.keep.draw());
   const news = await pg.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, ai: document.querySelectorAll("#news li .chip.ai").length }));
   if (!news.rows || news.ai !== news.rows) errors.push(`${tag}news: the sheet read ${JSON.stringify(news)}`);
-  await pg.screenshot({ path: `${out}/${phone ? "61-phone" : "60"}-bot-news.png` });
+  await pg.screenshot({ path: `${out}/${phone ? "61-phone" : "60"}-bot-news.png`, timeout: 90000 });
   console.log("shot", `${phone ? "61-phone" : "60"}-bot-news`);
   await pg.click("#news-ok");
   // 対戦's 相手を探す, alone: a bot, its card marked AI.
@@ -94,7 +94,7 @@ for (const phone of [false, true]) {
   const card = await pg.evaluate(() => ({ bot: window.keep.versus().rival?.bot, mark: !!document.querySelector("#target .rival-card .chip.ai") }));
   if (!card.bot || !card.mark) errors.push(`${tag}rival: the one found read ${JSON.stringify(card)}`);
   await pg.waitForTimeout(150);
-  await pg.screenshot({ path: `${out}/${phone ? "63-phone" : "62"}-bot-rival.png` });
+  await pg.screenshot({ path: `${out}/${phone ? "63-phone" : "62"}-bot-rival.png`, timeout: 90000 });
   console.log("shot", `${phone ? "63-phone" : "62"}-bot-rival`);
   await ctx.close();
 }
