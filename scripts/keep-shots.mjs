@@ -448,6 +448,8 @@ if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD ca
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(helpers);
   const ph = await ctx.newPage();
+  // A phone's screen drawn in software at twice the pixels can take longer than the default 30 s to shoot.
+  ph.setDefaultTimeout(90_000);
   ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
   await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
   await ph.waitForTimeout(800);
@@ -539,6 +541,23 @@ if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD ca
   });
   if (guards.select !== "none") errors.push(`phone: the touch buttons' text can be selected (user-select ${guards.select})`);
   if (guards.callout && guards.callout !== "none") errors.push(`phone: a long press opens the callout (${guards.callout})`);
+  // A sheet longer than the window (留守の間に with many attacks) keeps its last action on the screen:
+  // the pause sheet is lengthened here with copies of its 広間へ戻る, then its 続ける must still be tapped.
+  await ph.tap("#t-pause");
+  await ph.waitForFunction(() => window.kt.vis("#resume")).catch(() => errors.push("phone: 止める showed no sheet"));
+  const reach = await ph.evaluate(() => {
+    const body = document.querySelector(".k-sheet:has(#resume) > .k-stack");
+    for (let i = 0; i < 30; i++) {
+      const line = document.getElementById("quit").cloneNode(true);
+      line.removeAttribute("id");
+      body.prepend(line);
+    }
+    const r = document.getElementById("resume").getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { bottom: Math.round(r.bottom), height: innerHeight, hit: !!hit?.closest("#resume"), sheet: Math.round(body.parentElement.getBoundingClientRect().height) };
+  });
+  console.log(`phone: a long sheet's last action at ${reach.bottom} of ${reach.height} px, tappable ${reach.hit}`);
+  if (reach.bottom > reach.height || !reach.hit) errors.push(`phone: a long sheet pushed its last action off the screen (${JSON.stringify(reach)})`);
   await ctx.close();
 }
 

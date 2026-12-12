@@ -104,10 +104,13 @@ export const SCREEN: Part = {
 export const SHEET: Part = {
   name: "sheet",
   ja: "世界の上のパネル",
-  rules: ["S-2", "S-3", "L-5", "C-3"],
+  rules: ["S-2", "S-3", "L-5", "C-3", "P-6"],
   css: `
 .k-sheet { display: flex; flex-direction: column; gap: var(--k-gap-group); background: var(--k-sheet); padding: var(--k-pad-y-3) var(--k-pad-x-3); border: var(--k-frame) solid var(--k-line-colour); border-radius: var(--k-radius); clip-path: var(--k-clip); max-width: var(--k-full); }
 .k-sheet > .k-screen-band { padding: 0; }
+.k-at-centre .k-sheet { max-height: calc(var(--k-window) - var(--k-edge-top) - var(--k-edge-bottom)); }
+.k-sheet > .k-stack { min-height: 0; overflow: auto; }
+.k-sheet > .k-stack > :last-child { position: sticky; bottom: 0; background: var(--k-sheet); }
 `,
 };
 
