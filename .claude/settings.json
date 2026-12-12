@@ -1,0 +1,226 @@
+{
+  "enableWorkflows": true,
+  "workflowSizeGuideline": "medium",
+  "outputStyle": "workspace-default",
+  "env": {
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "30000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "BASH_MAX_OUTPUT_LENGTH": "30000"
+  },
+  "permissions": {
+    "deny": [
+      "Read(./secrets/**)",
+      "Write(./secrets/**)",
+      "Edit(./secrets/**)",
+      "Read(./*/**/.env)",
+      "Read(./*/**/.env.*)",
+      "Write(./*/**/.env)",
+      "Write(./*/**/.env.*)",
+      "Edit(./*/**/.env)",
+      "Edit(./*/**/.env.*)"
+    ],
+    "allow": ["Bash(find:*)", "Bash(rg:*)", "Bash(grep:*)", "Bash(ls:*)"]
+  },
+  "enableAllProjectMcpServers": true,
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/prompt-router.ts"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/pre-bash-guard.ts"
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/pre-bash-timing.ts"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/protect-config.ts",
+            "statusMessage": "Checking if file is a protected config..."
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/rule-authoring-guard.ts"
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/track-edits.ts"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(?:github_)?create_pull_request$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/require-pr-self-review-mcp.ts",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/post-bash-timing.ts"
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/post-bash-guard.ts"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/track-edits.ts"
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/docs-lifecycle-guard.ts",
+            "statusMessage": "Checking doc placement..."
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/post-edit-guard.ts"
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/post-lint.ts",
+            "statusMessage": "Running lint on edited file..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/stop-verify.ts",
+            "statusMessage": "Running lint + test verification before completion..."
+          },
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-or-skip-for-cursor.ts .claude/hooks/stop-pr-comments.ts",
+            "statusMessage": "Checking unresolved PR review threads..."
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "document-skills@anthropic-agent-skills": false,
+    "example-skills@anthropic-agent-skills": false,
+    "agent-sdk-dev@claude-plugins-official": false,
+    "code-review@claude-plugins-official": true,
+    "explanatory-output-style@claude-plugins-official": false,
+    "learning-output-style@claude-plugins-official": false,
+    "plugin-dev@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": true,
+    "commit-commands@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "hookify@claude-plugins-official": true,
+    "pr-review-toolkit@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "code-simplifier@claude-plugins-official": true,
+    "ralph-loop@claude-plugins-official": false,
+    "superpowers@claude-plugins-official": true,
+    "gopls-lsp@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": false,
+    "playground@claude-plugins-official": false,
+    "skill-creator@claude-plugins-official": false,
+    "qodo-skills@claude-plugins-official": false,
+    "mintlify@claude-plugins-official": false,
+    "clangd-lsp@claude-plugins-official": false,
+    "csharp-lsp@claude-plugins-official": false,
+    "jdtls-lsp@claude-plugins-official": false,
+    "kotlin-lsp@claude-plugins-official": false,
+    "lua-lsp@claude-plugins-official": false,
+    "php-lsp@claude-plugins-official": false,
+    "ruby-lsp@claude-plugins-official": false,
+    "swift-lsp@claude-plugins-official": false,
+    "playwright@claude-plugins-official": false,
+    "serena@claude-plugins-official": false,
+    "claude-api@anthropic-agent-skills": false,
+    "legalzoom@claude-plugins-official": false,
+    "data@claude-plugins-official": false,
+    "productivity@knowledge-work-plugins": false,
+    "enterprise-search@knowledge-work-plugins": false,
+    "cowork-plugin-management@knowledge-work-plugins": false,
+    "sales@knowledge-work-plugins": false,
+    "finance@knowledge-work-plugins": false,
+    "legal@knowledge-work-plugins": false,
+    "marketing@knowledge-work-plugins": false,
+    "customer-support@knowledge-work-plugins": false,
+    "product-management@knowledge-work-plugins": false,
+    "engineering@knowledge-work-plugins": false,
+    "human-resources@knowledge-work-plugins": false,
+    "design@knowledge-work-plugins": false,
+    "operations@knowledge-work-plugins": false,
+    "financial-analysis@financial-services-plugins": false,
+    "investment-banking@financial-services-plugins": false,
+    "equity-research@financial-services-plugins": false,
+    "private-equity@financial-services-plugins": false,
+    "wealth-management@financial-services-plugins": false,
+    "lseg@financial-services-plugins": false,
+    "sp-global@financial-services-plugins": false,
+    "sentry@claude-plugins-official": true,
+    "intercom@claude-plugins-official": false,
+    "notion@claude-plugins-official": false,
+    "chrome-devtools-mcp@claude-plugins-official": false,
+    "slack@claude-plugins-official": true,
+    "datadog@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "anthropic-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/skills"
+      }
+    },
+    "financial-services-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/financial-services-plugins"
+      }
+    },
+    "knowledge-work-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/knowledge-work-plugins"
+      }
+    }
+  },
+  "language": "japanese",
+  "plansDirectory": ".claude/plans"
+}
