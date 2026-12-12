@@ -8,7 +8,7 @@ import { DUNES } from "../sim/terrain";
 /*
  * The fort from above, for the menu (the layout to attack, with each soldier's mark and what it
  * sees) and for the map in a raid (M). Each kind's mark is its own shape, the same as its chip in
- * the HUD (`kindIcon()`), so a layout reads without words. Draws only.
+ * the HUD (the library's marks, src/keep/ui/icons.ts), so a layout reads without words. Draws only.
  */
 
 /** The shape of each kind's mark, in a 2x2 square round the origin. */
@@ -48,19 +48,6 @@ function markPath(c: CanvasRenderingContext2D, kind: Kind, x: number, y: number,
       c.arc(x, y, s * 0.4, 0, Math.PI * 2, true);
       break;
   }
-}
-
-/** A kind's mark as inline SVG, for the chips. */
-export function kindIcon(kind: Kind, colour: string = UI.foeBright): string {
-  const shapes: Record<Kind, string> = {
-    rifle: `<circle cx="10" cy="10" r="6"/>`,
-    heavy: `<rect x="3" y="3" width="14" height="14"/>`,
-    charger: `<path d="M10 2 L18 16 L2 16 Z"/>`,
-    sniper: `<path d="M10 1 L16 10 L10 19 L4 10 Z"/>`,
-    turret: `<path d="M3 17 V8 L10 3 L17 8 V17 Z"/>`,
-    drone: `<path fill-rule="evenodd" d="M10 2 a8 8 0 1 0 0.01 0 Z M10 7 a3 3 0 1 1 -0.01 0 Z"/>`,
-  };
-  return `<svg viewBox="0 0 20 20" width="18" height="18" aria-label="${KINDS[kind].name}" fill="${colour}">${shapes[kind]}</svg>`;
 }
 
 export interface PlanView {

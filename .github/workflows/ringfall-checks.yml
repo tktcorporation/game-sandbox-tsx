@@ -1,4 +1,5 @@
-# The quick guardrails, on every pull request: types, the screens' lint (docs/ringfall/ui.md),
+# The quick guardrails, on every pull request: types, the screens' lint (docs/ringfall/ui.md,
+# and KEEP's parts library with its gate, docs/keep/ui/README.md),
 # copy lint, D1 encoding (same as `npm run build` before cf), and the model rules
 # (docs/ringfall/models.md). The three gates that play the game (build, sim, shots) take
 # minutes to an hour and are run by hand before a change is put up (CLAUDE.md).
@@ -15,6 +16,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
@@ -22,6 +25,9 @@ jobs:
       - run: npm ci
       - run: npx tsc -b
       - run: npm run lint:ringfall
+      - run: npm run lint:keep
+      - if: github.event_name == 'pull_request'
+        run: npx tsx scripts/keep-ui-gate.ts "origin/${{ github.base_ref }}"
       - run: npm run lint:ringfall-copy
       - run: npm run test:ringfall-encoding
       - run: npm run models:ringfall

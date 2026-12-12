@@ -1,8 +1,8 @@
 /**
- * KEEP's screens' tokens: the one place their values are written (docs/keep/ui.md).
+ * KEEP's screens' tokens: the one place their values are written (docs/keep/ui/legacy.md).
  *
  * `npm run lint:keep -- --write` writes them into the stylesheet's `:root` block (src/keep/style.css)
- * and into the table in docs/keep/ui.md; `npm run lint:keep` (part of `npm run build`) fails when
+ * and into the table in docs/keep/ui/legacy.md; `npm run lint:keep` (part of `npm run build`) fails when
  * either has drifted from this file, or when the stylesheet uses a value outside these.
  *
  * The colours are Ringfall's (`UI` in src/ringfall/view/palette.ts); here each screen meaning
@@ -96,7 +96,7 @@ export function tokens(): [string, string][] {
   ];
 }
 
-/** The markdown table docs/keep/ui.md shows, written from the same values. */
+/** The markdown table docs/keep/ui/legacy.md shows, written from the same values. */
 export function tokenTable(): string {
   const role = (k: string, v: string) => `| \`--${kebab(k)}\` | \`--${v}\` | \`${UI[v as Colour]}\` |`;
   return [
