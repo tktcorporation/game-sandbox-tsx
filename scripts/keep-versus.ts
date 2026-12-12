@@ -32,7 +32,8 @@ const MIGRATIONS = readdirSync(dir)
   .filter((f) => f.endsWith(".sql"))
   .sort()
   .map((name) => ({ name, sql: readFileSync(new URL(name, dir), "utf8") }));
-const env: ApiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS };
+// No AI players here: these are the rules among people (scripts/keep-bots.ts checks the bots).
+const env: ApiEnv = { DB: new SqliteD1(new DatabaseSync(":memory:")), MIGRATIONS, KEEP_BOTS: [] };
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -160,7 +161,10 @@ check((await call(D, "POST", "attacks", { defender: PB, won: true, downs: 1, tot
   // Both reach the database before either's batch runs, as two requests in flight do.
   const db = env.DB as SqliteD1;
   const waiting: (() => void)[] = [];
-  const gate: ApiEnv = { ...env, DB: Object.assign(Object.create(db), { batch: (st: Parameters<SqliteD1["batch"]>[0]) => new Promise<void>((go) => (waiting.push(go), waiting.length === 2 && waiting.forEach((g) => g()))).then(() => db.batch(st)) }) };
+  // Only a report's batch is held (it opens on the attacker's trophies); the bots' own (worker/keep.ts ensureBots()) passes.
+  const report = (st: Parameters<SqliteD1["batch"]>[0]) => String((st[0] as unknown as { sql: string }).sql).startsWith("UPDATE keep_players SET trophies");
+  const hold = (st: Parameters<SqliteD1["batch"]>[0]) => new Promise<void>((go) => (waiting.push(go), waiting.length === 2 && waiting.forEach((g) => g()))).then(() => db.batch(st));
+  const gate: ApiEnv = { ...env, DB: Object.assign(Object.create(db), { batch: (st: Parameters<SqliteD1["batch"]>[0]) => (report(st) ? hold(st) : db.batch(st)) }) };
   const both = await Promise.all([0, 1].map(() => call(A, "POST", "attacks", { defender: m?.id, won: true, downs: 1, total: 2 }, gate)));
   const after = (await call(A, "GET", "me")).body.trophies as number;
   check(both.filter((r) => r.status === 200).length === 1 && both.some((r) => r.status === 409), `race: two reports of one match answered ${both.map((r) => r.status)}`);

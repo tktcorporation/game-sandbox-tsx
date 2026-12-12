@@ -47,6 +47,8 @@ export interface Rival {
   name: string;
   trophies: number;
   soldiers: Posted[];
+  /** One of the server's AI players (meta/bots.ts), marked AI wherever shown. */
+  bot?: boolean;
 }
 
 /** An attack on the player's own defence, as its owner reads it. */
@@ -59,6 +61,8 @@ export interface Attacked {
   /** The defender's trophies moved by it. */
   delta: number;
   at: number;
+  /** By one of the server's AI players (meta/bots.ts). */
+  bot?: boolean;
 }
 
 const KIND_IDS = Object.keys(KINDS) as Kind[];
