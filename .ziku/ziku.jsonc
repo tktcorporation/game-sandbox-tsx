@@ -64,5 +64,8 @@
     "tools/agent-fleet",
     ".mcp.json",
     "AGENTS.md"
-  ]
+  ],
+  // このリポジトリの devcontainer は権限を落としたコードだけの環境で、
+  // scripts/ringfall-devcontainer-preflight.test.mjs がその形を守っている。テンプレートの版とは同期しない。
+  "exclude": [".devcontainer/devcontainer.json"]
 }
