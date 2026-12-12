@@ -352,7 +352,8 @@ const news = live<{ list: Attacked[]; now: number }>((v) => {
 const newsLayer = named(anchor("centre", [news.el]), "news");
 
 const touchEl = touchPad({ use: "使う" });
-const root = overlay(uiSet, [...raidParts, ...campParts, mapLayer, ...TABS.map((t) => screens[t]), pauseLayer, resultLayer, newsLayer, touchEl]);
+// P-4: the touch controls over the HUD and the map, under the camp's buttons, the screens and the sheets.
+const root = overlay(uiSet, [...raidParts, mapLayer, touchEl, ...campParts, ...TABS.map((t) => screens[t]), pauseLayer, resultLayer, newsLayer]);
 document.body.append(root);
 
 /** Draws the screens in the other set's values (CoC's or Apex's), remembered for the next visit. */

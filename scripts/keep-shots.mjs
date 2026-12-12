@@ -461,7 +461,10 @@ if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD ca
   if (await ph.evaluate(() => !window.kt.vis("#t-use"))) errors.push("phone: the camp shows no 使う button");
   await ph.tap("#t-use");
   if (await ph.evaluate(() => window.kt.tab() !== "defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
-  await ph.evaluate(() => window.keep.tab("attack"));
+  // The camp's own buttons stand over the touch controls: a tap on 攻める opens the battle menu, not the look.
+  await home(ph);
+  await ph.locator("#cb-attack").tap({ timeout: 5000 }).catch(() => errors.push("phone: 攻める in the camp lies under the touch controls"));
+  if (await ph.evaluate(() => window.kt.tab() !== "attack")) errors.push("phone: a tap on 攻める in the camp did not open the battle menu");
   await ph.waitForFunction(() => window.kt.vis("#find")).catch(() => errors.push("phone: the battle menu shows no 対戦"));
   await ph.evaluate(() => window.keep.draw());
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
