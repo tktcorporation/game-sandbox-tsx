@@ -34,8 +34,6 @@ import { CampProps } from "./view/camp";
  * and goes home. All is saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
  */
 
-for (const [k, v] of Object.entries(UI)) document.documentElement.style.setProperty(`--${k}`, v);
-
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const world = new World($("stage"));
 const soldiers = new Soldiers(world.scene);
