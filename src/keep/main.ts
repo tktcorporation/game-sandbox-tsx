@@ -17,8 +17,9 @@ import { SPOTS } from "./sim/spots";
 import { renderDefence } from "./view/defence";
 import { renderTroops, resIcon } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
+import { localRival } from "./meta/bots";
 import { postDefence, RIVAL, rivalLayout, trophyMove, type Attacked, type Rival } from "./meta/versus";
-import { attackedHtml, cupIcon, layoutHtml, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
+import { attackedHtml, cupIcon, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
 import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
 import { CampProps } from "./view/camp";
 
@@ -26,8 +27,8 @@ import { CampProps } from "./view/camp";
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
  * The game opens in the camp, the keep's core hall walked with the rifle lowered (sim/camp.ts). Its
  * screens are laid out as Clash of Clans' (docs/keep/design.md, 画面の組み立て): 攻める (the gate) is the
- * battle menu, 対戦 and 練習 and the record of the attacks on the player's defence, and either opens
- * the scouting screen, the target's plan with the way in chosen on it; 強化 (the barracks table)
+ * battle menu, 対戦 and the record of the attacks on the player's defence, and 対戦 opens the
+ * scouting screen, the target's plan with the way in chosen on it; 強化 (the barracks table)
  * raises the kinds' levels with 資材 (src/keep/meta/profile.ts) and opens 配置 (the plan table), the
  * player's soldiers put on the fort's posts. The raid is `stepRaid()` at 1/60 s; its result pays 資材
  * and goes home. All is saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
@@ -47,19 +48,13 @@ addEventListener("keydown", unlock);
 type Screen = "camp" | "news" | "menu" | "raid" | "pause" | "result";
 let screen: Screen = "camp";
 let layout: Layout = LAYOUTS[0];
-/**
- * The battle menu's two, as Clash of Clans': 対戦, another player's defence found by trophies (next
- * or attack), and 練習, the AI's layouts. Without a server there is only 練習.
- */
-type Mode = "versus" | "practice";
-let mode: Mode = "versus";
-/** The AI's layout chosen on 練習. */
-let practice: Layout = LAYOUTS[0];
 /** 対戦 while no opponent is found yet: nobody behind the plan, and nothing to attack. */
 const SEEKING: Layout = { id: RIVAL, name: "", stars: 0, soldiers: [] };
-/** What the scouting screen attacks: the opponent found on 対戦, else the AI's layout on 練習. */
+/**
+ * What the scouting screen attacks: the opponent found on 対戦, another player's defence found by
+ * trophies (next or attack). Without a server it is one of the AI players, found here (`localRival()`).
+ */
 function target(): Layout {
-  if (mode === "practice" || !versus.on) return practice;
   return versus.rival ? rivalLayout(versus.rival) : SEEKING;
 }
 let entry = 0;
@@ -148,19 +143,22 @@ function look() {
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
 
 /** What the server told of other players. `on` goes false once it is not there (no server, no
- * database, offline), and the screens show none of it: the AI's layouts play as ever. */
+ * database, offline): the screens show no trophies and no record, and 相手を探す finds one of the AI
+ * players here, its result kept by nobody. */
 const versus = { on: true, rival: null as Rival | null, finding: false, none: false, trophies: null as number | null, attacked: [] as Attacked[], shield: 0 };
 let sentDefence = "";
 let sending: Promise<unknown> = Promise.resolve();
 function versusOff() {
+  if (!versus.on) return;
   versus.on = false;
+  // An opponent the server found is not attacked without it: one of the AI players stands in.
   versus.rival = null;
-  versus.finding = false;
-  if (screen === "menu" && tab === "scout" && layout.id.startsWith(RIVAL)) {
+  if (screen === "menu" && tab === "scout") {
     layout = target();
     preview();
   }
   drawVersus();
+  wantOpponent();
 }
 /** The defence sent whenever it changed (a post, a level), so others attack what was last placed. */
 function syncDefence(): Promise<unknown> {
@@ -180,27 +178,31 @@ function syncDefence(): Promise<unknown> {
 /** An opponent other than `skip`, the defence sent first so that the server knows the player; the
  * one found shown behind 対戦. */
 async function findOpponent(skip?: string) {
-  if (!versus.on || versus.finding) return;
+  if (versus.finding) return;
   versus.finding = true;
   versus.none = false;
   versus.rival = null;
   drawVersus();
-  await syncDefence();
-  const r = versus.on ? await findRival(skip) : null;
+  let r: Rival | "none" | null = null;
+  if (versus.on) {
+    await syncDefence();
+    r = versus.on ? await findRival(skip) : null;
+    if (r === null) versusOff();
+  }
   versus.finding = false;
-  if (r === null) return versusOff();
+  r ??= localRival(skip);
   if (r === "none") versus.none = true;
   else versus.rival = r;
-  // Only on 対戦's scouting screen: never into a raid started meanwhile.
-  if (screen === "menu" && tab === "scout" && mode === "versus") {
+  // Only on the scouting screen: never into a raid started meanwhile.
+  if (screen === "menu" && tab === "scout") {
     layout = target();
     preview();
   }
   drawVersus();
 }
-/** 対戦's scouting screen opened: an opponent found unless one is waiting. */
+/** The scouting screen opened: an opponent found unless one is waiting. */
 function wantOpponent() {
-  if (tab === "scout" && mode === "versus" && !versus.rival && !versus.finding) findOpponent();
+  if (tab === "scout" && !versus.rival && !versus.finding) findOpponent();
 }
 /**
  * The attacks on the player's defence read afresh: as the battle menu opens, where they are read
@@ -261,33 +263,32 @@ function drawVersus() {
   const cups = $("cups");
   cups.hidden = !versus.on || versus.trophies === null;
   put(cups, `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`);
-  const tile = $("versus-tile");
-  tile.hidden = !versus.on;
   const won = trophyMove(true).attacker, lost = trophyMove(false).attacker;
+  // Without a server no trophies move: 対戦 is only its button.
   put(
-    tile,
+    $("versus-tile"),
     `<div class="tile-head">${cupIcon(18)}<b>対戦</b></div>` +
-      `<span class="mine">${cupIcon(30)}<b>${versus.trophies ?? 0}</b></span>` +
-      `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` +
+      (versus.on
+        ? `<span class="mine">${cupIcon(30)}<b>${versus.trophies ?? 0}</b></span>` +
+          `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>`
+        : "") +
       `<button type="button" id="find">相手を探す</button>`,
   );
   const log = $("log");
   const html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
   log.hidden = !html;
   put(log, html);
-  const v = mode === "versus" && versus.on;
-  $("next").hidden = !v;
-  ($("next") as HTMLButtonElement).disabled = !v || versus.finding;
+  ($("next") as HTMLButtonElement).disabled = versus.finding;
   ($("go") as HTMLButtonElement).disabled = target() === SEEKING;
   put(
     $("target"),
-    v ? rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival } : versus.none ? { state: "none" } : { state: "wait" }) : layoutHtml(practice),
+    rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival, stakes: versus.on } : versus.none ? { state: "none" } : { state: "wait" }),
   );
   if (screen === "menu") drawMenu();
 }
 // The battle menu's 対戦: the scouting screen on an opponent found by trophies.
 $("versus-tile").addEventListener("click", (e) => {
-  if ((e.target as HTMLElement).closest("#find")) scout("versus");
+  if ((e.target as HTMLElement).closest("#find")) showTab("scout");
 });
 $("next").addEventListener("click", () => findOpponent(versus.rival?.id));
 $("stop").addEventListener("click", () => toCamp());
@@ -298,7 +299,7 @@ let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
 // --- The menu: which layout, which way in --------------------------------------------------------
 
 // Each screen is laid out for what it is for, after Clash of Clans' (docs/keep/design.md, 画面の組み立て):
-// 攻める the battle menu (対戦, 練習 and the record of the attacks on the player's defence), 偵察 the
+// 攻める the battle menu (対戦 and the record of the attacks on the player's defence), 偵察 the
 // target's plan with the way in chosen on it, やめる bottom left and 次へ and 攻める bottom right, 強化
 // the barracks' cards with 配置を編集 bottom right, 配置 the own plan with a tray of soldiers under it.
 type Tab = "attack" | "scout" | "troops" | "defence";
@@ -325,11 +326,6 @@ function showTab(t: Tab) {
   // Each screen lays the plan out at its own size: draw it again at this one's.
   drawMenu();
 }
-/** From the battle menu to the scouting screen, on 対戦's opponent or 練習's layout. */
-function scout(m: Mode) {
-  mode = m;
-  showTab("scout");
-}
 $("edit").addEventListener("click", () => showTab("defence"));
 
 /** A layout's soldiers counted by kind, the toughest first. */
@@ -338,26 +334,6 @@ const count = (l: Layout) => {
   for (const p of l.soldiers) n.set(p.kind, (n.get(p.kind) ?? 0) + 1);
   return [...n].sort((a, b) => KINDS[b[0]].hp - KINDS[a[0]].hp);
 };
-
-/** 練習's list: a card a layout of the AI's, which opens its scouting screen. */
-function buildMenu() {
-  $("practice").querySelector(".tile-head")!.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/></svg><b>練習</b>`;
-  const host = $("ai");
-  host.innerHTML = "";
-  for (const l of LAYOUTS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "card";
-    b.setAttribute("role", "listitem");
-    b.dataset.id = l.id;
-    b.innerHTML = layoutHtml(l, false);
-    b.addEventListener("click", () => {
-      practice = l;
-      scout("practice");
-    });
-    host.appendChild(b);
-  }
-}
 
 let planFrame: PlanFrame | null = null;
 function drawMenu() {
@@ -522,15 +498,16 @@ function finish() {
   const total = raid.soldiers.length;
   const rival = layout.id.startsWith(RIVAL);
   if (paid?.raid !== raid) {
-    paid = { raid, pay: raidPay(raid, layout), cups: rival ? trophyMove(end.won).attacker : 0 };
+    paid = { raid, pay: raidPay(raid, layout), cups: rival && versus.on ? trophyMove(end.won).attacker : 0 };
     keepProfile(settle(finishUpgrade(profile, now()), paid.pay));
     if (rival) {
-      // Another player's defence is attacked once: its result goes to the server, and the next go finds another.
-      reportAttack(layout.id.slice(RIVAL.length), end.won, end.downs, total).then((t) => {
-        if (t === null) return;
-        versus.trophies = t;
-        drawVersus();
-      });
+      // Another player's defence is attacked once: its result goes to the server (when there is one), and the next go finds another.
+      if (versus.on)
+        reportAttack(layout.id.slice(RIVAL.length), end.won, end.downs, total).then((t) => {
+          if (t === null) return;
+          versus.trophies = t;
+          drawVersus();
+        });
       versus.rival = null;
     }
   }
@@ -543,7 +520,7 @@ function finish() {
     `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
     `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
     (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`) +
-    (rival ? `<span class="fact pay cups${paid.cups < 0 ? " down" : ""}">${cupIcon(18)}<b>${signed(paid.cups)}</b></span>` : "");
+    (rival && versus.on ? `<span class="fact pay cups${paid.cups < 0 ? " down" : ""}">${cupIcon(18)}<b>${signed(paid.cups)}</b></span>` : "");
   show("result");
 }
 
@@ -582,7 +559,7 @@ window.addEventListener("keydown", (e) => {
     else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
       preview();
-    } else if (e.code === "KeyN" && target() !== practice && versus.rival) findOpponent(versus.rival.id);
+    } else if (e.code === "KeyN" && versus.rival) findOpponent(versus.rival.id);
     return;
   }
   if (screen === "result" && e.code === "Enter") return void toCamp(true, true);
@@ -1082,7 +1059,6 @@ function frame(now: number) {
   draw(dt);
 }
 
-buildMenu();
 showTab("attack");
 preview();
 toCamp(true);
@@ -1095,7 +1071,7 @@ declare global {
   interface Window {
     keep: {
       raid(layoutId: string, entry: number, seed?: number): void;
-      menu(layoutId?: string, entry?: number): void;
+      menu(entry?: number): void;
       stand(x: number, y: number, z: number, yaw: number, pitch: number): void;
       step(input: Partial<RaidInput>, ms: number): Raid;
       draw(): void;
@@ -1130,15 +1106,10 @@ window.keep = {
     freshHud();
     show("raid");
   },
-  menu(id, e) {
+  menu(e) {
     manual = true;
-    if (id) {
-      mode = "practice";
-      layout = practice = LAYOUTS.find((l) => l.id === id) ?? practice;
-    }
     if (e !== undefined) entry = e;
     toMenu();
-    if (id) showTab("scout");
   },
   stand(x, y, z, yaw, pitch) {
     const p = (screen === "camp" ? camp : raid).player;

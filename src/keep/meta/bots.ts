@@ -1,7 +1,7 @@
 import { BARRACKS, KINDS, LEVEL_MAX } from "../sim/kinds";
 import { LAYOUTS } from "../sim/layouts";
 import { SPOTS } from "../sim/spots";
-import { parseDefence, type Posted } from "./versus";
+import { parseDefence, type Posted, type Rival } from "./versus";
 
 /*
  * The AI players (docs/keep/design.md, 人が少ないうちの相手): while too few people play, the
@@ -151,4 +151,15 @@ export function botAttacks(
     out.push({ bot: bot.id, at, won, downs, total });
   }
   return out;
+}
+
+/**
+ * An opponent for a browser with no server (no database, offline, `npm run dev` unbound): the AI
+ * player after `skip` in the list, the first at first, its defence as the server would stand it.
+ * Nothing keeps its result. `none` when there are no bots.
+ */
+export function localRival(skip?: string): Rival | "none" {
+  if (!BOTS.length) return "none";
+  const b = BOTS[(BOTS.findIndex((b) => botId(b.n) === skip) + 1) % BOTS.length];
+  return { id: botId(b.n), name: b.name, trophies: b.trophies, soldiers: botDefence(b), bot: true };
 }

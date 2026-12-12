@@ -1,13 +1,12 @@
 import { UI } from "../../ringfall/view/palette";
 import { KINDS, type Kind } from "../sim/kinds";
 import { RIVAL, rivalStars, trophyMove, type Attacked, type Rival } from "../meta/versus";
-import type { Layout } from "../sim/layouts";
 import { kindIcon } from "./plan";
 
 /*
  * Other players on the screens (docs/keep/design.md, 他の人の守りを攻める): the trophies' cup, the
  * target's card on the scouting screen (another player's green, their name, trophies, how hard and
- * who stands, or the AI's layout on 練習), and the attacks on the player's own defence on the battle menu.
+ * who stands), and the attacks on the player's own defence on the battle menu.
  */
 
 /** The trophies' mark: a cup. */
@@ -31,13 +30,8 @@ const kindsOf = (r: { soldiers: readonly { kind: Kind }[] }) => {
 const kindChips = (r: { soldiers: readonly { kind: Kind }[] }) => kindsOf(r).map(([k, n]) => `<span class="chip">${kindIcon(k)}<b>${n}</b></span>`).join("");
 const starsHtml = (n: number) => `<span class="stars">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span>`;
 
-/** One of the AI's layouts: its name, how hard, who stands. As a card on 練習, or the target on the scouting screen (`card` false: no card of its own). */
-export function layoutHtml(l: Layout, card = true): string {
-  const inner = `<span class="head"><b>${escape(l.name)}</b>${starsHtml(l.stars)}</span><span class="kinds">${kindChips(l)}</span>`;
-  return card ? `<div class="card target-card" data-id="${l.id}">${inner}</div>` : inner;
-}
-
-export type RivalView = { state: "wait" } | { state: "none" } | { state: "ready"; rival: Rival };
+/** `stakes` false without a server, where no trophies move. */
+export type RivalView = { state: "wait" } | { state: "none" } | { state: "ready"; rival: Rival; stakes: boolean };
 
 /** The opponent found on 対戦, on the scouting screen: who, how hard, who stands, the trophies a core taken or not would move. */
 export function rivalHtml(v: RivalView): string {
@@ -51,7 +45,7 @@ export function rivalHtml(v: RivalView): string {
     `<div class="card rival-card" data-id="${RIVAL}${r.id}">` +
     `<span class="head"><b>${escape(r.name)}</b>${r.bot ? AI : ""}<span class="chip cups">${cupIcon(13)}<b>${r.trophies}</b></span>${starsHtml(rivalStars(r.soldiers))}</span>` +
     `<span class="kinds">${kindChips(r)}</span>` +
-    `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` +
+    (v.stakes ? `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>` : "") +
     `</div>`
   );
 }

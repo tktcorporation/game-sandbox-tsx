@@ -140,10 +140,13 @@ await pg.click("#edit");
 if (await pg.evaluate(() => document.getElementById("menu").dataset.station !== "defence")) errors.push("camp: 配置を編集 did not open 配置");
 await pg.click("#home");
 await pg.waitForTimeout(800);
-await pg.evaluate(() => (window.keep.menu("light", 0), window.keep.draw()));
+// The scouting screen on an opponent found, at the south way in and the west.
+await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("scout")));
+await pg.waitForFunction(() => window.keep.versus().rival);
+await draw();
 await shot("01-menu");
-await pg.evaluate(() => (window.keep.menu("heavy", 1), window.keep.draw()));
-await shot("01b-menu-heavy-west");
+await pg.evaluate(() => (window.keep.menu(1), window.keep.draw()));
+await shot("01b-menu-west");
 
 // The places, with the middle layout's soldiers standing at their posts.
 await pg.evaluate(() => (window.keep.raid("middle", 0), window.keep.draw()));
@@ -267,7 +270,7 @@ const own = await pg.evaluate(() => {
 if (own.n !== count(placed.defence) || own.rifle !== 2) errors.push(`defence: the own raid stood ${own.n} soldiers, rifles at Lv${own.rifle}`);
 if (own.res !== placed.res) errors.push(`defence: the own raid paid ${own.res - placed.res}`);
 if (await pg.$("#defence .test")) errors.push("defence: 配置 still offers an attack on it");
-await pg.evaluate(() => (window.keep.menu("light"), window.keep.tab("attack")));
+await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
 
 await pg.evaluate(() => (window.keep.raid("middle", 1), window.keep.map(true), window.keep.draw()));
 await shot("11-map");
@@ -320,8 +323,8 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 }
 
 // Another player's defence, as Clash of Clans' multiplayer: 攻める's battle menu, 対戦's 相手を探す
-// opens the scouting screen on one found by trophies, 次へ finds the other, やめる goes home; 練習's
-// cards open the same screen on the AI's layouts. The one found attacked and its core taken, the
+// opens the scouting screen on one found by trophies, 次へ finds the other, やめる goes home, and
+// the battle menu has no 練習. The one found attacked and its core taken, the
 // result's trophies, then the owner's 攻める in a second window under their id, the attack in its
 // record and a shield up.
 {
@@ -354,17 +357,12 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   if (await pg.evaluate((w) => window.keep.state().entry === w, was)) errors.push("rival: → on the scouting screen chose no other way in");
   await pg.evaluate(() => window.keep.draw());
   await shot("51-rival-chosen");
-  // やめる: home, then 練習's card on the battle menu opens the AI's layout to scout.
+  // やめる: home; the battle menu again, 対戦 and the record alone.
   await pg.click("#stop");
   if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("rival: やめる did not go back to the hall");
   await pg.keyboard.press("Digit1");
-  await pg.click('#ai .card[data-id="middle"]');
-  await pg.evaluate(() => window.keep.draw());
-  const practice = await pg.evaluate(() => ({ tab: document.getElementById("menu").dataset.station, next: !document.getElementById("next").hidden, id: window.keep.state().layout?.id }));
-  if (practice.tab !== "scout" || practice.next || practice.id !== "middle") errors.push(`rival: 練習 showed ${JSON.stringify(practice)}`);
-  await shot("56-practice");
-  await pg.click("#stop");
-  await pg.keyboard.press("Digit1");
+  const tiles = await pg.evaluate(() => [...document.querySelectorAll("#attack > .tile")].map((t) => t.id));
+  if (tiles.join() !== "versus-tile,log") errors.push(`rival: the battle menu holds ${tiles.join()}`);
   await pg.click("#find");
   if (await pg.evaluate((m) => window.keep.versus().rival?.id !== m, MINATO_ID)) errors.push("rival: back on 対戦 the opponent found was lost");
   const won = await pg.evaluate((m) => {
@@ -449,7 +447,8 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
   console.log("shot 12c-phone-defence");
   await ph.evaluate(() => window.keep.tab("attack"));
-  await ph.tap('#ai .card[data-id="light"]');
+  await ph.tap("#find");
+  await ph.waitForFunction(() => window.keep.versus().rival);
   await ph.evaluate(() => window.keep.draw());
   await ph.screenshot({ path: `${out}/12d-phone-scout.png` });
   console.log("shot 12d-phone-scout");
@@ -520,7 +519,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
   await pg.waitForTimeout(150);
   const r = await pg.evaluate(() => {
-    const k = document.querySelector("#practice .tile-head").getBoundingClientRect();
+    const k = document.querySelector("#versus-tile .tile-head").getBoundingClientRect();
     return { x0: k.left + 2, x1: k.right - 2, y: k.top + k.height / 2 };
   });
   await pg.mouse.move(r.x0, r.y);
@@ -530,6 +529,37 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await pg.mouse.dblclick(r.x0 + 40, r.y);
   const picked = await pg.evaluate(() => getSelection().toString());
   if (picked) errors.push(`menu: a drag over its text selected "${picked}"`);
+}
+
+// With no server (the API refused), 対戦 still finds an opponent: one of the AI players, found by the
+// browser, marked AI, with no trophies at stake; its result moves none.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const off = await ctx.newPage();
+  off.on("pageerror", (e) => errors.push(`offline pageerror: ${e.message}`));
+  await off.route("**/api/**", (r) => r.abort());
+  await off.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
+  await off.waitForFunction(() => !window.keep.versus().on);
+  await off.keyboard.press("Digit1");
+  const menu = await off.evaluate(() => ({ tiles: [...document.querySelectorAll("#attack > .tile:not([hidden])")].map((t) => t.id), mine: !!document.querySelector("#versus-tile .mine") }));
+  if (menu.tiles.join() !== "versus-tile" || menu.mine) errors.push(`offline: the battle menu showed ${JSON.stringify(menu)}`);
+  await off.click("#find");
+  await off.waitForFunction(() => window.keep.versus().rival);
+  const card = await off.evaluate(() => ({ ai: !!document.querySelector("#target .chip.ai"), stakes: !!document.querySelector("#target .stakes"), go: document.getElementById("go").disabled }));
+  if (!card.ai || card.stakes || card.go) errors.push(`offline: the opponent's card ${JSON.stringify(card)}`);
+  await off.evaluate(() => window.keep.draw());
+  await off.screenshot({ path: `${out}/57-offline-rival.png` });
+  console.log("shot", "57-offline-rival");
+  const first = await off.evaluate(() => window.keep.versus().rival.id);
+  await off.click("#next");
+  await off.waitForFunction((f) => window.keep.versus().rival && window.keep.versus().rival.id !== f, first);
+  const cups = await off.evaluate(() => {
+    window.keep.raid("rival:" + window.keep.versus().rival.id, 0);
+    window.keep.result();
+    return !!document.querySelector("#result-facts .cups");
+  });
+  if (cups) errors.push("offline: the result moved trophies");
+  await ctx.close();
 }
 
 await browser.close();

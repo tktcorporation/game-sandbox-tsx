@@ -330,8 +330,8 @@ body:has(#touch:not([hidden])) #core .bar {
 }
 
 /* --- A station's screen, laid out as Clash of Clans' (docs/keep/design.md, 画面の組み立て): its title
-   across the top with × at the right, then what it is for. 攻める: the battle menu's tiles, 対戦,
-   練習 and the record of the attacks on the player's defence. 偵察: the target's plan across the
+   across the top with × at the right, then what it is for. 攻める: the battle menu's tiles, 対戦
+   and the record of the attacks on the player's defence. 偵察: the target's plan across the
    screen, the target's card over its top left, やめる bottom left, 次へ and 攻める bottom right. 強化:
    the barracks' cards, 配置を編集 bottom right. 配置: the own plan, a tray of soldiers under it. */
 #menu {
@@ -390,7 +390,7 @@ body:has(#touch:not([hidden])) #core .bar {
   min-height: 0;
   overflow-y: auto;
 }
-/* 攻める: three tiles across, each its own colour along its top. */
+/* 攻める: two tiles across, each its own colour along its top. */
 #attack:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -450,15 +450,6 @@ body:has(#touch:not([hidden])) #core .bar {
   font-size: 20px;
   letter-spacing: 0.1em;
   cursor: pointer;
-}
-#ai {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-#ai .card {
-  background: rgb(from var(--night) r g b / 0.7);
-  border-left: 5px solid var(--foe);
 }
 /* 偵察: the plan fills the screen; the card and the buttons stand over it, at its corners. */
 #scout:not([hidden]) {
