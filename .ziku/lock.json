@@ -276,8 +276,7 @@
       "tools/agent-fleet/test/fixtures/codex/sessions/2026/09/03/rollout-2026-09-03T10-00-00-thread-parent.jsonl": "74713bdecdb7ca8a3d3cbbee6d914d728c13c97a833d3fb632a5b6f383108a43",
       "tools/agent-fleet/test/fixtures/codex/sessions/2026/09/04/rollout-2026-09-04T02-41-04-thread-child.jsonl": "fa9d66560bc3b8e68b7e35da767d2ba97dfc3fe0508e0df8f8bb8bf1043c79e9",
       "tools/agent-fleet/test/fixtures/codex-history-dir/sessions/2026/09/03/rollout-2026-09-03T10-00-00-thread-parent.jsonl": "74713bdecdb7ca8a3d3cbbee6d914d728c13c97a833d3fb632a5b6f383108a43",
-      "tools/agent-fleet/test/fixtures/codex-dir-rollout/sessions/2026/09/05/rollout-2026-09-05T00-00-00-thread-dir.jsonl/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      ".devcontainer/devcontainer.env.example": "f80e49ff9ad5ff202eb3c5271650847568f5bac7bac9b69091f3ae58821a1d80"
+      "tools/agent-fleet/test/fixtures/codex-dir-rollout/sessions/2026/09/05/rollout-2026-09-05T00-00-00-thread-dir.jsonl/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "ref": "a8d4e801c41c955657ee8d746b0df962f6777a5f"
   }
