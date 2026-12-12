@@ -71,10 +71,6 @@ export function edge(): HTMLElement {
 export function overlay(set: SetName, kids: readonly Kid[]): HTMLElement {
   return el("div", "k-root k-overlay", kids, { "data-ui": set });
 }
-/** Switches the set the screens are drawn in. */
-export function setUiSet(root: HTMLElement, set: SetName): void {
-  root.setAttribute("data-ui", set);
-}
 
 /** A canvas in the middle of its place, for a screen that draws (the map, the plan): the screen sizes it to the place. */
 export function picture(name: string): { el: HTMLElement; canvas: HTMLCanvasElement } {

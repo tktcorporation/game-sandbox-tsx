@@ -9,7 +9,7 @@
  *   2. A colour is written only in src/keep/ui/tokens.ts.
  *   3. Every rule a part or a token names is a `### X-n` heading of docs/keep/ui/rules.md.
  *   4. docs/keep/ui/parts.md is the registry, one row a part.
- *   5. The two sets give the same tokens, and each set's four steps of text grow by 1.3 or more (T-2).
+ *   5. Every set gives the same tokens, and each set's four steps of text grow by 1.3 or more (T-2).
  *   6. A screen imports the library only through src/keep/ui (its index), and the screens' own
  *      DOM building and styling (scripts/keep-ui-baseline.json) may only shrink.
  */

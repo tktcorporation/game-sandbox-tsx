@@ -1,10 +1,8 @@
 /**
- * KEEP's screens on the running game, in both sets of the parts library's values (docs/keep/ui/README.md,
- * `?ui=coc|apex`): the camp and a station within reach, the battle menu, the scouting screen on an
+ * KEEP's screens on the running game, drawn by the parts library (docs/keep/ui/README.md): the camp and a station within reach, the battle menu, the scouting screen on an
  * opponent found, the barracks, the defence, a fight (hit marks, damage numbers, a soldier's bar, the
  * hit's direction), the core being taken, the map, the result, and a phone's camp, raid and scouting
- * screen with its touch controls. Each screen is shot in CoC's set
- * and Apex's, then the two side by side (CoC left). Run against the build (`npm run build`):
+ * screen with its touch controls. Run against the build (`npm run build`):
  *
  *   node scripts/keep-game-shots.mjs
  *
@@ -41,8 +39,7 @@ const server = createServer(async (req, res) => {
     return res.writeHead(r?.status ?? 404, { "content-type": "application/json" }).end(r ? Buffer.from(await r.arrayBuffer()) : "");
   }
   const url = new URL(req.url, "http://x").pathname;
-  // The shots themselves, for the side-by-side page.
-  let path = url.startsWith("/_shots/") ? join(out, decodeURIComponent(url.slice(8))) : join(root, decodeURIComponent(url));
+  let path = join(root, decodeURIComponent(url));
   if (path.endsWith("/")) path += "index.html";
   try {
     const body = await readFile(path);
@@ -77,8 +74,9 @@ const browser = await chromium.launch({
 const errors = [];
 const names = [];
 
-/** One set's run through the screens, on a desktop window or a phone held sideways. */
-async function run(set, phone) {
+/** One run through the screens, on a desktop window or a phone held sideways. */
+async function run(phone) {
+  const set = phone ? "phone" : "pc";
   const me = phone ? "0f9a3c1e-7b2d-4e5f-8a6c-1d2e3f4a5b6c" : "3c2b1a0f-9e8d-4c7b-a6f5-e4d3c2b1a0f9";
   const ctx = await browser.newContext(
     phone
@@ -100,8 +98,8 @@ async function run(set, phone) {
     await pg.evaluate(() => window.keep.draw());
     await pg.waitForTimeout(200);
     const file = `${phone ? "phone-" : ""}${name}`;
-    await pg.screenshot({ path: `${out}/${file}-${set}.png` });
-    if (set === "coc") names.push(file);
+    await pg.screenshot({ path: `${out}/${file}.png` });
+    names.push(file);
   };
   const stand = (x, y, z, look, pitch = 0) =>
     pg.evaluate(
@@ -117,21 +115,20 @@ async function run(set, phone) {
     return !!e && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && !e.closest("[hidden]");
   }, sel);
 
-  await pg.goto(`${origin}/keep/?ui=${set}`, { waitUntil: "networkidle" });
+  await pg.goto(`${origin}/keep/`, { waitUntil: "networkidle" });
   await pg.evaluate(() => document.fonts.ready);
-  if ((await pg.evaluate(() => window.keep.ui())) !== set) errors.push(`${set}: the page drew another set`);
 
   if (phone) {
     await pg.evaluate(() => (window.keep.touch(true), window.keep.camp()));
     await stand(7.2, 0, -46.6, [10.5, -44], 0.05);
     await shot("camp");
-    if (!(await visible("#t-use"))) errors.push(`${set}: phone: no 使う in the camp`);
+    if (!(await visible("#t-use"))) errors.push(`${set}: no 使う in the camp`);
     await pg.evaluate(() => (window.keep.raid("light", 0, 3), window.keep.touch(true)));
     await stand(2, 0, 44, Math.PI * 2);
     await step({}, 2500);
     await step({ fire: true }, 600);
     await shot("raid");
-    if (!(await visible("#t-fire"))) errors.push(`${set}: phone: no 撃つ in the raid`);
+    if (!(await visible("#t-fire"))) errors.push(`${set}: no 撃つ in the raid`);
     await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("scout")));
     await pg.waitForFunction(() => window.keep.versus().rival);
     await shot("scout");
@@ -192,26 +189,8 @@ async function run(set, phone) {
   await ctx.close();
 }
 
-for (const set of ["coc", "apex"]) {
-  await run(set, false);
-  await run(set, true);
-}
-
-// The two sets side by side, CoC on the left.
-const side = await (await browser.newContext({ viewport: { width: 2580, height: 760 } })).newPage();
-for (const name of names) {
-  const phone = name.startsWith("phone-");
-  const w = phone ? 844 : 1280;
-  const h = phone ? 390 : 720;
-  await side.setViewportSize({ width: w * 2 + 20, height: h });
-  await side.setContent(
-    `<body style="margin:0;display:flex;gap:20px;background:#111">` +
-      ["coc", "apex"].map((s) => `<img src="${origin}/_shots/${name}-${s}.png" width="${w}" height="${h}">`).join("") +
-      `</body>`,
-  );
-  await side.waitForLoadState("networkidle");
-  await side.screenshot({ path: `${out}/${name}-both.png` });
-}
+await run(false);
+await run(true);
 
 await browser.close();
 server.close();
@@ -219,4 +198,4 @@ if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
-console.log(`shots in ${resolve(out)}/: ${names.length} screens, each -coc, -apex and -both`);
+console.log(`shots in ${resolve(out)}/: ${names.length} screens`);

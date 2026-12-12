@@ -56,7 +56,7 @@ export const PARTS: readonly Part[] = [
   PAGE,
 ];
 
-/** The whole stylesheet: both sets' tokens, then every part's styles. */
+/** The whole stylesheet: the set's tokens, then every part's styles. */
 export function uiCss(): string {
   return [tokenCss(), ...PARTS.map((p) => `/* ${p.name} */\n${p.css.trim()}`)].join("\n\n");
 }
@@ -83,6 +83,6 @@ export { heading, label, body, stat } from "./parts/text";
 export { button, key, close, tabs, type ButtonOpts } from "./parts/press";
 export { plate, bar, setBar, pips, chip, stars, badge, list, signed, troopCard, opponentCard, type TroopCardData, type OpponentCardData } from "./parts/show";
 export { over, damage, headTag, crosshair, type HitKind } from "./parts/world";
-export { live, shown, pin, placePin, hurtArc, setHurt, edge, overlay, setUiSet, picture, split, touchPad, setDown, type Live } from "./parts/play";
+export { live, shown, pin, placePin, hurtArc, setHurt, edge, overlay, picture, split, touchPad, setDown, type Live } from "./parts/play";
 export { state, type State, type Kid } from "./dom";
 export { uiRoot, screen, sheet, cards, testGround, pressable, device, page, columns, DEVICES, type Device } from "./parts/frame";

@@ -1,6 +1,7 @@
 /**
  * KEEP's screens' tokens, derived from the measurements (docs/keep/ui/measure.md) by the rules
- * (docs/keep/ui/rules.md). Two sets are measured, CoC and Apex; every part is drawn by either.
+ * (docs/keep/ui/rules.md). One set is measured, Apex's (the CoC set was compared and dropped,
+ * 2026-12-12); the set stays a name so a later one can be measured beside it.
  *
  * `MEASURED` copies the tables of measure.md and is the only place a measured number is written.
  * `derive()` turns one set into CSS custom properties by the rules' formulas; each property names
@@ -8,9 +9,9 @@
  */
 import { UI } from "../../ringfall/view/palette";
 
-export type SetName = "coc" | "apex";
-export const SETS: readonly SetName[] = ["coc", "apex"];
-export const SET_LABEL: Record<SetName, string> = { coc: "CoC", apex: "Apex" };
+export type SetName = "apex";
+export const SETS: readonly SetName[] = ["apex"];
+export const SET_LABEL: Record<SetName, string> = { apex: "Apex" };
 
 type Face = { family: string; weight: number; capRatio: number };
 type Hex = `#${string}`;
@@ -58,34 +59,6 @@ export interface Measured {
 
 const MPLUS = 0.73;
 export const MEASURED: Record<SetName, Measured> = {
-  coc: {
-    steps: [1.45, 1.9, 3.05, 4.2],
-    display: { family: '"Lilita One", "M PLUS Rounded 1c", sans-serif', weight: 800, capRatio: 0.704 },
-    text: { family: '"M PLUS Rounded 1c", sans-serif', weight: 500, capRatio: MPLUS },
-    outline: 0.06,
-    drop: 0.1,
-    icon: 2,
-    line: 0.28,
-    radius: 1.1,
-    cut: 0,
-    depth: 0.55,
-    depthShade: 0.55,
-    padX: 1.3,
-    padY: 1.2,
-    gapIn: 1.1,
-    gapGroup: 4.5,
-    edge: 2.4,
-    plateAlpha: 0.55,
-    sheet: "#e7e6de",
-    inset: "#cdcdc6",
-    sheetText: "#ffffff",
-    sheetBody: "#607078",
-    outlineColour: "#101010",
-    lineColour: "#504848",
-    primary: "#68b028",
-    highlight: "#f8e040",
-    danger: "#c80808",
-  },
   apex: {
     steps: [1.05, 1.45, 2.4, 3.8],
     display: { family: '"Barlow Condensed", "M PLUS 1p", sans-serif', weight: 600, capRatio: 0.7 },
@@ -116,11 +89,11 @@ export const MEASURED: Record<SetName, Measured> = {
   },
 };
 
-/** The fonts each set loads (T-1), as Google Fonts families. */
+/** The fonts the set loads (T-1), as Google Fonts families. */
 export const FONT_LINK =
-  "https://fonts.googleapis.com/css2?family=Lilita+One&family=M+PLUS+Rounded+1c:wght@500;800&family=Barlow+Condensed:wght@600&family=M+PLUS+1p:wght@500;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=M+PLUS+1p:wght@500;700&display=swap";
 
-/** C-1: what the game means by a colour, the same in both sets. */
+/** C-1: what the game means by a colour, the same in any set. */
 export const MEANING = {
   mine: UI.ownBright,
   theirs: UI.rival,
@@ -305,7 +278,7 @@ export function derive(set: SetName): Token[] {
   return t;
 }
 
-/** The stylesheet block of both sets: `[data-ui="coc"] { … }` and `[data-ui="apex"] { … }`. */
+/** The stylesheet block of each set: `[data-ui="apex"] { … }`. */
 export function tokenCss(): string {
   return SETS.map((s) => `[data-ui="${s}"] {\n${derive(s).map((t) => `  ${t.name}: ${t.value};`).join("\n")}\n}`).join("\n");
 }

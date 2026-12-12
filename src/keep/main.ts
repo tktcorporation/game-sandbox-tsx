@@ -51,7 +51,6 @@ import {
   setBar,
   setDown,
   setHurt,
-  setUiSet,
   sheet,
   shown,
   signed,
@@ -64,7 +63,6 @@ import {
   state,
   touchPad,
   troopCard,
-  SETS,
   type HitKind,
   type Live,
   type Mark,
@@ -84,9 +82,8 @@ import {
  * and goes home. All is saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
  *
  * Every screen is put together from the parts library (src/keep/ui, docs/keep/ui/README.md): this
- * file hands the parts its values and writes no element or style of its own. The parts come in two
- * sets of values, CoC's and Apex's (docs/keep/ui/measure.md); `?ui=coc|apex` or `keep.ui(set)`
- * switches between them on the running game, remembered in localStorage (`keep.ui`).
+ * file hands the parts its values and writes no element or style of its own. The parts are drawn in
+ * Apex's measured values (docs/keep/ui/measure.md).
  */
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,21 +117,9 @@ const canvas = world.renderer.domElement;
 /** Whether the controls are touch: a coarse pointer from the start, then whichever pointer was last pressed in the camp. */
 let touching = matchMedia("(pointer: coarse)").matches;
 
-// --- The set of values the parts are drawn in (a switch for development) --------------------------
+// --- The set of values the parts are drawn in ---------------------------------------------------
 
-const UI_SET = "keep.ui";
-const isSet = (v: unknown): v is SetName => SETS.includes(v as SetName);
-let uiSet: SetName = (() => {
-  const q = new URLSearchParams(location.search).get("ui");
-  if (isSet(q)) return q;
-  try {
-    const v = localStorage.getItem(UI_SET);
-    if (isSet(v)) return v;
-  } catch {
-    // No storage: CoC's values.
-  }
-  return "coc";
-})();
+const uiSet: SetName = "apex";
 mountUi();
 
 // --- The screens, put together once from the parts -------------------------------------------------
@@ -356,17 +341,6 @@ const touchEl = touchPad({ use: "使う" });
 const root = overlay(uiSet, [...raidParts, mapLayer, touchEl, ...campParts, ...TABS.map((t) => screens[t]), pauseLayer, resultLayer, newsLayer]);
 document.body.append(root);
 
-/** Draws the screens in the other set's values (CoC's or Apex's), remembered for the next visit. */
-function useSet(s: SetName) {
-  uiSet = s;
-  setUiSet(root, s);
-  try {
-    localStorage.setItem(UI_SET, s);
-  } catch {
-    // A private window keeps it for this visit.
-  }
-  fit();
-}
 /** A thing pinned to a point of the world, under the HUD's own parts. */
 const pinned = (kids: Kid[]) => {
   const p = pin(kids);
@@ -1271,8 +1245,6 @@ declare global {
       near(): Station | null;
       versus(): { on: boolean; rival: Rival | null; trophies: number | null; attacked: Attacked[] };
       find(skip?: string): Promise<void>;
-      /** Draws the screens in one set of values or the other, CoC's or Apex's (for development). */
-      ui(set?: SetName): SetName;
     };
   }
 }
@@ -1354,11 +1326,4 @@ window.keep = {
   near: () => stationNear(camp)?.id ?? null,
   versus: () => ({ on: versus.on, rival: versus.rival, trophies: versus.trophies, attacked: versus.attacked }),
   find: (skip) => findOpponent(skip),
-  ui(set) {
-    if (set && isSet(set)) {
-      useSet(set);
-      drawVersus();
-    }
-    return uiSet;
-  },
 };

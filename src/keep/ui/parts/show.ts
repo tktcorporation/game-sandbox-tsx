@@ -37,7 +37,7 @@ export function chip(icon: Mark, count: string | number, tone?: Tone, off = fals
   return el("span", cls("k-chip", "k-s1", off ? "k-off" : toneClass(tone)), [mark(icon), el("b", "k-d", [num(count)])]);
 }
 
-/** Stars won of three, the unlit ones quiet (CoC's result). */
+/** Stars won of three, the unlit ones quiet. */
 export function stars(n: number, of = 3, step: Step = 2): HTMLElement {
   return el(
     "span",
