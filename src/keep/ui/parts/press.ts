@@ -1,0 +1,148 @@
+import { el, onPress } from "../dom";
+import { mark, type Mark } from "../icons";
+import { cls, num, stepClass, type Part, type Step } from "../part";
+
+/*
+ * What is pressed. A button is the display face on a fill with the set's corner and thickness
+ * (L-4, L-5); the act's colour is C-2's; the key that presses it on a keyboard stands at its end.
+ */
+
+export type ButtonKind = "act" | "plain" | "danger";
+
+export interface ButtonOpts {
+  kind?: ButtonKind;
+  step?: Step;
+  icon?: Mark;
+  /** The keyboard's key, shown at the button's end. */
+  key?: string;
+  disabled?: boolean;
+  /** A number on the button, after the word: a cost. */
+  cost?: { icon: Mark; value: string | number };
+  onPress?: () => void;
+}
+
+export function key(k: string): HTMLElement {
+  return el("kbd", "k-key k-t k-s1", [k]);
+}
+
+export function button(text: string, o: ButtonOpts = {}): HTMLButtonElement {
+  const b = el(
+    "button",
+    cls("k-button", `k-button-${o.kind ?? "plain"}`, stepClass(o.step ?? 2)),
+    [
+      o.icon ? mark(o.icon) : null,
+      el("span", "k-d", [text]),
+      o.cost ? el("span", "k-cost", [mark(o.cost.icon), el("span", "k-d", [num(o.cost.value)])]) : null,
+      o.key ? key(o.key) : null,
+    ],
+    { type: "button" },
+  );
+  if (o.disabled) b.disabled = true;
+  onPress(b, o.onPress);
+  return b;
+}
+
+/** The ×, at a sheet's top right. */
+export function close(onClose?: () => void): HTMLButtonElement {
+  const b = el("button", "k-close k-button k-button-plain k-s2", [mark("close", "閉じる")], { type: "button" });
+  onPress(b, onClose);
+  return b;
+}
+
+/** A row of tabs, one chosen. */
+export function tabs(items: readonly string[], chosen: number, onPick?: (i: number) => void): HTMLElement {
+  return el(
+    "div",
+    "k-tabs",
+    items.map((t, i) => {
+      const b = el("button", cls("k-tab", "k-s2", i === chosen && "k-tab-on"), [el("span", "k-d", [t])], { type: "button", role: "tab" });
+      b.setAttribute("aria-selected", String(i === chosen));
+      onPress(b, onPick && (() => onPick(i)));
+      return b;
+    }),
+    { role: "tablist" },
+  );
+}
+
+export const BUTTON: Part = {
+  name: "button",
+  ja: "ボタン（主・ふつう・危ない・押せない）",
+  rules: ["T-1", "L-2", "L-4", "L-5", "S-2", "C-2", "C-3", "C-4"],
+  css: `
+.k-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-gap-in);
+  padding: var(--k-pad-y) var(--k-pad-x);
+  border: var(--k-frame) solid var(--k-line-colour);
+  border-radius: var(--k-radius);
+  clip-path: var(--k-clip);
+  cursor: pointer;
+  font: inherit;
+  --k-ink: var(--k-sheet-text);
+  color: var(--k-ink);
+}
+.k-button-act { background: var(--k-act); --k-ink: var(--k-act-ink); box-shadow: 0 var(--k-depth) 0 var(--k-act-depth); }
+.k-button-plain { background: var(--k-press); box-shadow: 0 var(--k-depth) 0 var(--k-press-depth); }
+.k-button-danger { background: var(--k-danger); --k-ink: var(--k-danger-ink); box-shadow: 0 var(--k-depth) 0 var(--k-danger-depth); }
+.k-button:active:not(:disabled) { transform: translateY(var(--k-depth)); box-shadow: none; }
+.k-button:disabled { background: var(--k-press); --k-ink: var(--k-quiet); box-shadow: none; transform: translateY(var(--k-depth)); cursor: default; }
+.k-button:focus-visible { outline: var(--k-line-strong) solid var(--k-highlight); outline-offset: var(--k-line); }
+.k-cost { display: inline-flex; align-items: center; gap: var(--k-gap-in); }
+`,
+};
+
+export const KEY: Part = {
+  name: "key",
+  ja: "キーの印",
+  rules: ["L-2", "T-7"],
+  css: `
+.k-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--k-icon-1);
+  padding: var(--k-pad-y-1);
+  border: var(--k-line) solid currentColor;
+  border-radius: var(--k-radius);
+  color: inherit;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+`,
+};
+
+export const CLOSE: Part = {
+  name: "close",
+  ja: "閉じる（×）",
+  rules: ["L-5", "S-2"],
+  css: `
+.k-close { padding: var(--k-pad-y); }
+`,
+};
+
+export const TABS: Part = {
+  name: "tabs",
+  ja: "タブ",
+  rules: ["L-2", "L-3", "C-3"],
+  css: `
+.k-tabs { display: flex; gap: var(--k-gap-in); }
+.k-tab {
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  padding: var(--k-pad-y) var(--k-pad-x);
+  background: var(--k-tab-off);
+  border: 0;
+  border-bottom: var(--k-line-strong) solid transparent;
+  border-radius: var(--k-radius) var(--k-radius) 0 0;
+  --k-ink: var(--k-quiet);
+  -webkit-text-stroke: 0;
+}
+.k-tab .k-d { -webkit-text-stroke: 0; text-shadow: none; }
+.k-tab-on { background: var(--k-inset); --k-ink: var(--k-sheet-text); border-bottom-color: var(--k-highlight); }
+.k-tab-on .k-d { -webkit-text-stroke: var(--k-stroke) var(--k-outline); text-shadow: 0 var(--k-drop) 0 var(--k-outline); }
+`,
+};
