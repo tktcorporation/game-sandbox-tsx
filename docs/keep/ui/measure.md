@@ -1,7 +1,7 @@
-# 測った値（CoC と Apex）
+# 測った値（Apex。CoC は比べた記録）
 
 `rules.md` の決まりが「測る」と言う値は、ここに書いた実画面の測りからだけ取る。
-値は二組ある：**CoC**（Clash of Clans）と **Apex**（Apex Legends）。`src/keep/ui/tokens.ts` の `MEASURED` はこの表を写したもので、ここが元。
+二組測った：**CoC**（Clash of Clans）と **Apex**（Apex Legends）。両方でゲームの画面を描いて見比べ、Apex に決めた（本人、2026-12-12）。`src/keep/ui/tokens.ts` の `MEASURED` はこの表の Apex の列を写したもので、ここが元。CoC の列は比べた記録として残すが、どこにも使わない。
 
 ## 測り方
 

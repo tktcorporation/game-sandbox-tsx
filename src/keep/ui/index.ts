@@ -10,7 +10,8 @@ import { BASE } from "./parts/base";
 import { ANCHOR, ROW, STACK } from "./parts/layout";
 import { BODY, HEADING, LABEL, STAT } from "./parts/text";
 import { BUTTON, CLOSE, KEY, TABS } from "./parts/press";
-import { BAR, CARD, CHIP, PIPS, PLATE } from "./parts/show";
+import { BADGE, BAR, CARD, CHIP, LIST, PIPS, PLATE, STARS } from "./parts/show";
+import { EDGE, HURT, LIVE, OVERLAY, PICTURE, PIN, SPLIT, TOUCH } from "./parts/play";
 import { CROSSHAIR, DAMAGE, HEAD_TAG, OVER } from "./parts/world";
 import { CARDS, DEVICE, PAGE, SCREEN, SHEET, TEST_GROUND } from "./parts/frame";
 
@@ -31,11 +32,22 @@ export const PARTS: readonly Part[] = [
   BAR,
   PIPS,
   CHIP,
+  STARS,
+  BADGE,
+  LIST,
   CARD,
   OVER,
   DAMAGE,
   HEAD_TAG,
   CROSSHAIR,
+  PIN,
+  HURT,
+  EDGE,
+  LIVE,
+  OVERLAY,
+  PICTURE,
+  SPLIT,
+  TOUCH,
   SCREEN,
   SHEET,
   CARDS,
@@ -44,7 +56,7 @@ export const PARTS: readonly Part[] = [
   PAGE,
 ];
 
-/** The whole stylesheet: both sets' tokens, then every part's styles. */
+/** The whole stylesheet: the set's tokens, then every part's styles. */
 export function uiCss(): string {
   return [tokenCss(), ...PARTS.map((p) => `/* ${p.name} */\n${p.css.trim()}`)].join("\n\n");
 }
@@ -69,6 +81,8 @@ export { mark } from "./icons";
 export { anchor, stack, row, grow, type Place } from "./parts/layout";
 export { heading, label, body, stat } from "./parts/text";
 export { button, key, close, tabs, type ButtonOpts } from "./parts/press";
-export { plate, bar, pips, chip, troopCard, opponentCard, type TroopCardData, type OpponentCardData } from "./parts/show";
-export { over, damage, headTag, crosshair } from "./parts/world";
+export { plate, bar, setBar, pips, chip, stars, badge, list, signed, troopCard, opponentCard, type TroopCardData, type OpponentCardData } from "./parts/show";
+export { over, damage, headTag, crosshair, type HitKind } from "./parts/world";
+export { live, shown, pin, placePin, hurtArc, setHurt, edge, overlay, picture, split, touchPad, setDown, type Live } from "./parts/play";
+export { state, type State, type Kid } from "./dom";
 export { uiRoot, screen, sheet, cards, testGround, pressable, device, page, columns, DEVICES, type Device } from "./parts/frame";

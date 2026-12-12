@@ -34,13 +34,8 @@ import {
 
 /*
  * The parts library's sample page (/keep/parts/, docs/keep/ui/README.md): every part in its states
- * with KEEP's own words, drawn by either set of tokens or both side by side, on the screens of a PC
- * and a phone. It is built from the parts alone, as every screen is.
+ * with KEEP's own words, a column for each set of tokens, on the screens of a PC and a phone. It is built from the parts alone, as every screen is.
  */
-
-type Mode = SetName | "both";
-const MODES: readonly Mode[] = [...SETS, "both"];
-const MODE_LABEL: Record<Mode, string> = { ...SET_LABEL, both: "並べる" };
 
 const TROOPS: TroopCardData[] = [
   { kind: "rifle", name: "歩兵", level: 4, max: 10, gauges: [{ name: "体力", was: 120, now: 134 }, { name: "攻撃", was: 18, now: 20 }], cost: { value: 420, time: "12分" }, press: { text: "強化", kind: "act" } },
@@ -115,27 +110,10 @@ function column(set: SetName): HTMLElement {
   );
 }
 
-function draw(mode: Mode): void {
-  const sets = mode === "both" ? SETS : [mode];
-  const p = page(sets[0], [
-    stack(
-      [
-        row([heading("KEEP 部品集", 3), tabs(MODES.map((m) => MODE_LABEL[m]), MODES.indexOf(mode), (i) => go(MODES[i]))], "group", "between"),
-        columns(sets.map(column)),
-      ],
-      "group",
-    ),
-  ]);
+function draw(): void {
+  const p = page(SETS[0], [stack([heading("KEEP 部品集", 3), columns(SETS.map(column))], "group")]);
   document.body.replaceChildren(p);
 }
 
-function go(mode: Mode): void {
-  const u = new URL(location.href);
-  u.searchParams.set("set", mode);
-  history.replaceState(null, "", u);
-  draw(mode);
-}
-
 mountUi();
-const asked = new URL(location.href).searchParams.get("set") as Mode | null;
-draw(asked && MODES.includes(asked) ? asked : "both");
+draw();

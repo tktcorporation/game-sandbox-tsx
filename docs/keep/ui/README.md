@@ -3,7 +3,7 @@
 KEEP の画面は手で書かない。決まりを文章にし、そこから値を出し、値から部品を作り、画面は部品を呼ぶだけにする。直すのはいつも上の段から。
 
 ```
-measure.md  実画面（CoC・Apex）を測った数字
+measure.md  実画面（Apex）を測った数字
    ↓
 rules.md    番号つきの決まり（U・T・L・S・C・P）。値は「測る」か「式」だけ
    ↓
@@ -14,9 +14,11 @@ src/keep/ui/parts/      部品。値は --k-* だけ。どの決まりに従う�
 画面（src/keep/main.ts, src/keep/view/ の 3D 以外, keep/index.html）  部品を呼んで置くだけ
 ```
 
-## 二組（CoC と Apex）
+## 組（Apex）
 
-同じ部品を二組の値で描ける。`uiRoot(set)` / `page(set)` / `device(set, …)` の `data-ui="coc" | "apex"` で切り替わる。見本ページ `/keep/parts/`（`?set=coc`、`?set=apex`、`?set=both` で並べる）で、戦いの HUD（PC・スマホ）、偵察、兵舎、部品の一覧を二組で見比べる。どちらで行くか決めたら、もう一方の組を消す。
+値は Apex の画面を測った一組だけ（`data-ui="apex"`）。CoC の組も測り、ゲームの画面を両方で描いて見比べたうえで外した（本人、2026-12-12。`measure.md` に比べた記録が残る）。組の名前は残してあるので、別の組を測るときは `MEASURED` に足せば同じ部品がその値で描ける。見本ページ `/keep/parts/` で、戦いの HUD（PC・スマホ）、偵察、兵舎、部品の一覧を見る。
+
+ゲームそのもの（`/keep/`）も、広間・攻める・偵察・強化・配置・戦いの HUD・地図・結果・止めた画面・攻められた知らせ・スマホの操作まで、すべてこの部品だけで組んである（`src/keep/main.ts`、`keep/index.html` は `#stage` だけ、`src/keep/style.css` は土台だけ）。
 
 ## 変えるとき
 
@@ -28,7 +30,7 @@ src/keep/ui/parts/      部品。値は --k-* だけ。どの決まりに従う�
 
 | どこで | 何を止める |
 | --- | --- |
-| `npm run lint:keep`（`scripts/keep-ui-library.ts`、`npm run build` と CI） | 部品の CSS に --k-* 以外の長さ・色・ぼかし・字間・大文字。tokens.ts の外の色。決まりにない番号。`parts.md` と登録のずれ。二組のトークンのずれ。字の段の比が 1.3 未満（T-2）。画面が `ui/` の中身を直に import すること。画面の DOM 組み立て・クラス・スタイルの数が `scripts/keep-ui-baseline.json` より増えること（減ったら `--write` で縮める。増やす方には書き換えない） |
+| `npm run lint:keep`（`scripts/keep-ui-library.ts`、`npm run build` と CI） | 部品の CSS に --k-* 以外の長さ・色・ぼかし・字間・大文字。tokens.ts の外の色。決まりにない番号。`parts.md` と登録のずれ。組ごとのトークンのずれ。字の段の比が 1.3 未満（T-2）。画面が `ui/` の中身を直に import すること。画面の DOM 組み立て・クラス・スタイルの数が `scripts/keep-ui-baseline.json` より増えること（減ったら `--write` で縮める。増やす方には書き換えない） |
 | CI の `scripts/keep-ui-gate.ts` | `src/keep/ui/` を変えたのに `docs/keep/ui/` が変わっていない PR。決まりを変えない直し（部品のバグ）はコミットに `KEEP-UI-Rules: unchanged — 理由` を書く |
 | Claude Code のフック（`.claude/settings.json` → `scripts/keep-ui-hook.mjs`） | 画面のファイルに DOM 組み立て・クラス・スタイルを足す編集、`src/keep/style.css` に足す編集、`keep/index.html` に class / style を足す編集を、書く前に止める |
 
@@ -38,6 +40,7 @@ src/keep/ui/parts/      部品。値は --k-* だけ。どの決まりに従う�
 
 ```bash
 npx vite --port 5199                                        # /keep/parts/ を開く
-node scripts/keep-ui-shots.mjs --url http://localhost:5199  # shots/keep/ui/ に二組と並べたもの、端末ごとの絵
+node scripts/keep-ui-shots.mjs --url http://localhost:5199  # shots/keep/ui/ にページ全体と端末ごとの絵
+node scripts/keep-game-shots.mjs                            # ゲームの画面（shots/keep/game/）。`npm run build` の後で
 python3 -I scripts/keep-ui-measure.py <画像のフォルダ>          # measure.md の字の高さを測り直す（画像は measure.md のリンクから手元に。リポジトリには入れない）
 ```

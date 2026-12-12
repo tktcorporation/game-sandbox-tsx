@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FONTS, RADII, TYPE, WEIGHTS, Z_MAX, tokenTable, tokens } from "../src/keep/view/design";
 import { lintLibrary } from "./keep-ui-library";
+import { FONT_LINK } from "../src/keep/ui/tokens";
 
 const CSS = "src/keep/style.css";
 const HTML = "keep/index.html";
@@ -84,11 +85,17 @@ function lintCss() {
 
 function lintHtml() {
   const html = readFileSync(HTML, "utf8");
-  const link = html.match(/fonts\.googleapis\.com\/css2\?[^"]*/)?.[0] ?? "";
-  for (const face of [FONTS.num, FONTS.jp].map((f) => f.match(/"([^"]+)"/)![1].replace(/ /g, "+")))
-    if (!link.includes(`family=${face}`)) say(HTML, 1, "font-family", `the font link does not load ${face.replace(/\+/g, " ")}`);
+  // The fonts come with the parts library (mountUi() puts FONT_LINK on the page): the old stylesheet
+  // may use only the faces and weights it loads.
+  const css = readFileSync(CSS, "utf8").replace(CSS_BLOCK, "");
+  const link = FONT_LINK;
+  const used = (Object.keys(FONTS) as (keyof typeof FONTS)[]).filter((k) => css.includes(`var(--${k})`));
+  for (const face of used.map((k) => FONTS[k].match(/"([^"]+)"/)![1].replace(/ /g, "+")))
+    if (!link.includes(`family=${face}`)) say(CSS, 1, "font-family", `the parts' font link does not load ${face.replace(/\+/g, " ")}`);
   const loaded = new Set([...link.matchAll(/wght@([0-9;]+)/g)].flatMap((m) => m[1].split(";")));
-  for (const w of WEIGHTS) if (!loaded.has(String(w))) say(HTML, 1, "font-weight", `the font link does not load weight ${w}`);
+  for (const w of new Set([...css.matchAll(/font-weight:\s*([0-9]+)/g)].map((m) => m[1])))
+    if (!loaded.has(w)) say(CSS, 1, "font-weight", `the parts' font link does not load weight ${w}`);
+  if (/fonts\.googleapis\.com/.test(html)) say(HTML, 1, "font-link", "the fonts come with the parts library (mountUi): no font link in the page");
   html.split("\n").forEach((l, i) => {
     if (/\sstyle="/.test(l)) say(HTML, i + 1, "inline-style", "a style attribute: style it in src/keep/style.css");
   });
