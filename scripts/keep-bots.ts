@@ -7,7 +7,8 @@
  * - bots only top the nearest people up: with `VERSUS.near` people about, none is found;
  * - the bots' attacks while away are reckoned at the next look and once: none at the first look,
  *   at most `BOT.max`, none while shielded, none past the hours away, none with `VERSUS.near` people about;
- * - a bot taken off the list is taken out of the database with its matches and attacks, people's rows left as they were.
+ * - a bot taken off the list is taken out of the database with its matches and attacks, people's rows left as they were;
+ * - with no server the browser finds the bots itself (`localRival()`): each in turn from the first, as the server stands its defence.
  *
  *   npx tsx scripts/keep-bots.ts
  */
@@ -15,7 +16,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { handleKeep, publicId } from "../worker/keep";
 import { ensureSchema } from "../worker/schema";
-import { BOT, botDefence, botId, BOTS, botWins, type Bot } from "../src/keep/meta/bots";
+import { BOT, botDefence, botId, BOTS, botWins, localRival, type Bot } from "../src/keep/meta/bots";
 import { BARRACKS, KINDS } from "../src/keep/sim/kinds";
 import { SPOTS } from "../src/keep/sim/spots";
 import { parseDefence, parseName, VERSUS, type Attacked, type Posted, type Rival } from "../src/keep/meta/versus";
@@ -258,6 +259,21 @@ const player = (i: number) => `${i.toString(16).padStart(8, "0")}-1111-4111-8111
   const after = w.db.db.prepare("SELECT trophies FROM keep_players WHERE id = ?").get(await publicId(A)) as { trophies: number };
   check(after?.trophies === before.trophies, `remove: a person's trophies went ${before.trophies} → ${after?.trophies}`);
   check(((await w.call(A, "POST", "match", {})).body.error as string) === "no-rival", "remove: a bot was still found");
+}
+
+// With no server, 相手を探す finds the bots in the browser: the first, then each after the one skipped, round again.
+{
+  const first = localRival();
+  check(first !== "none" && first.id === botId(BOTS[0].n) && first.bot === true, `local: the first opponent is ${JSON.stringify(first)}`);
+  let r = first, n = 0;
+  const met = new Set<string>();
+  do {
+    if (r === "none") break;
+    met.add(r.id);
+    check(JSON.stringify(r.soldiers) === JSON.stringify(botDefence(BOTS.find((b) => botId(b.n) === r.id)!)), `local: ${r.name}'s defence is not the server's`);
+    r = localRival(r.id);
+  } while (r !== "none" && r.id !== first.id && ++n < 100);
+  check(met.size === BOTS.length, `local: 次へ went through ${met.size} of ${BOTS.length} bots`);
 }
 
 console.log(`keep bots: ${errors.length ? errors.length + " wrong" : "すべて規則どおり"}`);
