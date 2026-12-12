@@ -285,6 +285,21 @@ export function derive(set: SetName): Token[] {
   put("world-pad", m.outline ? "0px" : "var(--k-pad-y-1)", "T-6");
   // C-4: the worst ground a word over the world must read on, the brightest and the darkest of the game's.
   put("ground", `repeating-linear-gradient(115deg, ${UI.paper} 0 calc(var(--k-u) * 6), ${UI.scope} calc(var(--k-u) * 6) calc(var(--k-u) * 12), ${UI.sand} calc(var(--k-u) * 12) calc(var(--k-u) * 18), ${UI.sky} calc(var(--k-u) * 18) calc(var(--k-u) * 24))`, "C-4");
+  // P-4: a finger's press, and the stick that stands wherever the left thumb lands.
+  // Never taller than a sixth of the screen, so the right thumb's three rows and the top pair fit a phone held sideways.
+  put("touch", "max(44px, min(calc(var(--k-u) * 11), 16vh))", "P-4");
+  put("touch-main", "calc(var(--k-touch) * 1.5)", "P-4");
+  put("stick", "calc(var(--k-touch) * 2.6)", "P-4");
+  put("zone-move", "45%", "P-4");
+  put("zone-look", "55%", "P-4");
+  // What the right thumb's buttons take from the screen's right edge: the HUD's bottom right stands left of it.
+  put("touch-clear", "calc(var(--k-touch-main) + var(--k-touch) + var(--k-gap-group) * 2)", "P-4");
+  put("stick-off", "calc(var(--k-stick) / -2)", "P-4");
+  put("half-back", "-50%", "P-3");
+  put("side-max", "45%", "S-3");
+  // P-5: where a hit came from, on a ring round the middle; the edge while health is low.
+  put("hurt-reach", "calc(var(--k-u) * -30)", "P-5");
+  put("hurt-edge", "calc(var(--k-line) * 4)", "P-5");
   put("full", "100%", "P-1");
   put("window", "100dvh", "P-1");
   return t;

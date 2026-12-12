@@ -26,6 +26,12 @@ export function svg(markup: string): SVGElement {
 }
 
 /** A press: a click or Enter on the element, never both at once. */
-export function onPress(e: HTMLElement, f: (() => void) | undefined): void {
-  if (f) e.addEventListener("click", () => f());
+export function onPress(e: HTMLElement, f: ((ev: MouseEvent) => void) | undefined): void {
+  if (f) e.addEventListener("click", (ev) => f(ev));
+}
+
+/** A state a part shows (a hit, the core blocked, a soldier gone), as `data-k-<name>` its styles read. */
+export type State = "hit" | "kill" | "aim" | "on" | "blocked" | "low" | "busy" | "camp" | "touch";
+export function state(e: Element, name: State, on: boolean): void {
+  e.toggleAttribute(`data-k-${name}`, on);
 }

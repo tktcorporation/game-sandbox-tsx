@@ -4,89 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>KEEP</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="stage"></div>
 
-    <div id="hud" hidden>
-      <i id="cross" aria-hidden="true"><b id="hitmark"></b></i>
-      <div id="foes" aria-label="残りの守り"></div>
-      <div id="core" aria-label="核">
-        <i class="core-mark"></i>
-        <div class="bar"><i></i></div>
-      </div>
-      <div id="alarm" hidden>警報</div>
-      <div id="vitals" aria-label="体力"><div class="bar"><i></i></div></div>
-      <div id="ammo" aria-label="弾"><b>30</b><span>/ 30</span><div class="bar"><i></i></div></div>
-      <div id="hurt" aria-hidden="true"></div>
-      <div id="marks" aria-hidden="true"></div>
-      <button id="use" type="button" hidden></button>
-      <div id="lock" hidden><i class="mouse" aria-hidden="true"></i><b>クリック</b></div>
-    </div>
-    <canvas id="map" hidden aria-label="地図"></canvas>
-
-    <section id="menu">
-      <div class="plan">
-        <canvas id="plan" aria-label="地図"></canvas>
-      </div>
-      <div class="side">
-        <div class="top"><h1 id="menu-title"></h1><span class="chips"><span id="cups" class="chip cups" aria-label="トロフィー" hidden></span><span id="res" class="chip res" aria-label="資材"></span></span><button id="home" type="button" class="close" aria-label="閉じる"><i aria-hidden="true"></i></button></div>
-        <div id="attack" class="pane">
-          <div id="versus-tile" class="tile versus"></div>
-          <div id="log" class="tile log"></div>
-        </div>
-        <div id="scout" class="pane" hidden>
-          <div id="target"></div>
-          <button id="stop" type="button" class="stop">やめる</button>
-          <div class="act"><button id="next" type="button" class="next"></button><button id="go" type="button">攻める</button></div>
-        </div>
-        <div id="troops" class="pane" hidden></div>
-        <button id="edit" type="button" class="edit" hidden></button>
-        <div id="defence" class="pane" hidden></div>
-      </div>
-    </section>
-
-    <section id="pause" class="sheet" hidden>
-      <b>止めています</b>
-      <p class="keys mouse"><kbd>WASD</kbd> 移動 <kbd>Shift</kbd> 走る <kbd>Space</kbd> 跳ぶ <kbd>C</kbd> しゃがむ <kbd>左</kbd> 撃つ <kbd>右</kbd> 覗く <kbd>R</kbd> 装填 <kbd>M</kbd> 地図</p>
-      <button id="resume" type="button">続ける</button>
-      <button id="quit" type="button" class="quiet">広間へ戻る</button>
-    </section>
-
-    <section id="result" class="sheet" hidden>
-      <b id="result-head"></b>
-      <div id="result-facts"></div>
-      <button id="back" type="button">広間へ戻る</button>
-    </section>
-
-    <div id="touch" hidden>
-      <div id="t-zone-move"></div>
-      <div id="t-zone-look"></div>
-      <div id="t-stick-base"><i id="t-stick-knob"></i></div>
-      <button type="button" class="tb" id="t-fire" data-act="fire" aria-label="撃つ"><b>撃つ</b></button>
-      <button type="button" class="tb" id="t-jump" data-act="Space" aria-label="跳ぶ"><b>跳ぶ</b></button>
-      <button type="button" class="tb" id="t-crouch" data-act="crouch" aria-label="しゃがむ"><b>しゃがむ</b></button>
-      <button type="button" class="tb small" id="t-ads" data-act="ads" aria-label="覗く"><b>覗く</b></button>
-      <button type="button" class="tb small" id="t-reload" data-act="KeyR" aria-label="装填"><b>装填</b></button>
-      <button type="button" class="tb small" id="t-map" data-act="map" aria-label="地図"><b>地図</b></button>
-      <button type="button" class="tb small" id="t-pause" data-act="Escape" aria-label="止める"><b>止める</b></button>
-      <button type="button" class="tb" id="t-use" data-act="KeyE" aria-label="使う"><b>使う</b></button>
-    </div>
-    <nav id="camp-bar" hidden>
-      <span id="cb-cups" class="chip cups" aria-label="トロフィー" hidden></span>
-      <span class="cb-right"><span id="cb-shield" class="chip shield" aria-label="盾" hidden></span><span id="cb-res" class="chip res" aria-label="資材"></span></span>
-      <button id="cb-attack" type="button" class="cb-battle"></button>
-      <span class="cb-build"><button id="cb-build" type="button"></button></span>
-    </nav>
-
-    <section id="news" class="sheet" hidden>
-      <b>留守の間に</b>
-      <div id="news-body"></div>
-      <button id="news-ok" type="button">OK</button>
-    </section>
     <script type="module" src="/src/keep/main.ts"></script>
   </body>
 </html>

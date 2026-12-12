@@ -18,7 +18,11 @@ export interface ButtonOpts {
   disabled?: boolean;
   /** A number on the button, after the word: a cost. */
   cost?: { icon: Mark; value: string | number };
-  onPress?: () => void;
+  /** One of a row of choices, this one chosen (a kind put on a post). */
+  chosen?: boolean;
+  onPress?: (ev: MouseEvent) => void;
+  /** The element's id, for the page's scripts that press it (scripts/keep-shots*.mjs). */
+  id?: string;
 }
 
 export function key(k: string): HTMLElement {
@@ -38,12 +42,14 @@ export function button(text: string, o: ButtonOpts = {}): HTMLButtonElement {
     { type: "button" },
   );
   if (o.disabled) b.disabled = true;
+  if (o.id) b.id = o.id;
+  if (o.chosen !== undefined) b.setAttribute("aria-pressed", String(o.chosen));
   onPress(b, o.onPress);
   return b;
 }
 
 /** The ×, at a sheet's top right. */
-export function close(onClose?: () => void): HTMLButtonElement {
+export function close(onClose?: (ev: MouseEvent) => void): HTMLButtonElement {
   const b = el("button", "k-close k-button k-button-plain k-s2", [mark("close", "閉じる")], { type: "button" });
   onPress(b, onClose);
   return b;
@@ -89,6 +95,7 @@ export const BUTTON: Part = {
 .k-button-danger { background: var(--k-danger); --k-ink: var(--k-danger-ink); box-shadow: 0 var(--k-depth) 0 var(--k-danger-depth); }
 .k-button:active:not(:disabled) { transform: translateY(var(--k-depth)); box-shadow: none; }
 .k-button:disabled { background: var(--k-press); --k-ink: var(--k-quiet); box-shadow: none; transform: translateY(var(--k-depth)); cursor: default; }
+.k-button[aria-pressed="true"] { background: var(--k-highlight); --k-ink: var(--k-outline); box-shadow: 0 var(--k-depth) 0 var(--k-act-depth); }
 .k-button:focus-visible { outline: var(--k-line-strong) solid var(--k-highlight); outline-offset: var(--k-line); }
 .k-cost { display: inline-flex; align-items: center; gap: var(--k-gap-in); }
 `,
@@ -111,6 +118,7 @@ export const KEY: Part = {
   -webkit-text-stroke: 0;
   text-shadow: none;
 }
+[data-k-touch] .k-key { display: none; }
 `,
 };
 

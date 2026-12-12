@@ -7,7 +7,27 @@ import { stepClass, type Step } from "./part";
  * view/plan.ts), so a mark means the same thing everywhere.
  */
 
-export type Mark = "cup" | "shield" | "res" | "star" | "clock" | "rifle" | "heavy" | "charger" | "sniper" | "turret" | "drone" | "close";
+export type Mark =
+  | "cup"
+  | "shield"
+  | "res"
+  | "star"
+  | "clock"
+  | "rifle"
+  | "heavy"
+  | "charger"
+  | "sniper"
+  | "turret"
+  | "drone"
+  | "close"
+  | "sword"
+  | "hammer"
+  | "plan"
+  | "troop"
+  | "next"
+  | "core"
+  | "mouse"
+  | "from";
 
 const PATHS: Record<Mark, string> = {
   cup: `<path d="M5 2h10v4a5 5 0 0 1-4 4.9V14h3v4H6v-4h3v-3.1A5 5 0 0 1 5 6Z M5 4H2.6v1.4A3.2 3.2 0 0 0 5.8 8.6 M15 4h2.4v1.4a3.2 3.2 0 0 1-3.2 3.2"/>`,
@@ -21,6 +41,14 @@ const PATHS: Record<Mark, string> = {
   sniper: `<path d="M10 1 L16 10 L10 19 L4 10 Z"/>`,
   turret: `<path d="M3 17 V8 L10 3 L17 8 V17 Z"/>`,
   drone: `<path fill-rule="evenodd" d="M10 2 a8 8 0 1 0 0.01 0 Z M10 7 a3 3 0 1 1 -0.01 0 Z"/>`,
+  sword: `<path d="M15 2h3v3L9 14l-3-3Z M3.6 10.6l1.4-1.4 5.8 5.8-1.4 1.4Z M2 16.6l3-3 1.4 1.4-3 3Z"/>`,
+  hammer: `<path d="M3 6.5 8.5 2.5 11 5 9.5 6.5 17 14 15 16 7.5 8.5 6 10Z"/>`,
+  plan: `<path fill-rule="evenodd" d="M3 4h14v12H3Z M8 7.4a1.6 1.6 0 1 0 .01 0Z M13 10.4a1.6 1.6 0 1 0 .01 0Z"/>`,
+  troop: `<path d="M10 3a3 3 0 1 1-.01 0Z M4 17c0-6 12-6 12 0Z"/>`,
+  next: `<path d="M2.5 4.5 4.5 2.5 12 10l-7.5 7.5-2-2L8 10Z M8.5 4.5l2-2L18 10l-7.5 7.5-2-2L14 10Z"/>`,
+  core: `<path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/>`,
+  mouse: `<path fill-rule="evenodd" d="M10 1.5c-3.3 0-5.5 2.4-5.5 5.5v6c0 3 2.2 5.5 5.5 5.5s5.5-2.5 5.5-5.5V7c0-3.1-2.2-5.5-5.5-5.5Z M9.2 4h1.6v4H9.2Z"/>`,
+  from: `<path d="M10 2 18 16H2Z"/>`,
   close: `<path d="M4.3 2.2 10 7.9l5.7-5.7 2.1 2.1-5.7 5.7 5.7 5.7-2.1 2.1-5.7-5.7-5.7 5.7-2.1-2.1 5.7-5.7-5.7-5.7Z"/>`,
 };
 

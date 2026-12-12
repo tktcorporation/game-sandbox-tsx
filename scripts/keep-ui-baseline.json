@@ -1,10 +1,10 @@
 {
   "src/keep/main.ts": {
-    "innerHTML": 19,
-    "createElement": 5,
-    "className": 20,
-    "style": 21,
-    "tag": 19
+    "innerHTML": 0,
+    "createElement": 0,
+    "className": 0,
+    "style": 0,
+    "tag": 0
   },
   "src/keep/parts.ts": {
     "innerHTML": 0,
@@ -21,37 +21,37 @@
     "tag": 0
   },
   "src/keep/view/defence.ts": {
-    "innerHTML": 1,
+    "innerHTML": 0,
     "createElement": 0,
     "className": 0,
     "style": 0,
-    "tag": 9
+    "tag": 0
   },
   "src/keep/view/plan.ts": {
     "innerHTML": 0,
     "createElement": 0,
     "className": 0,
     "style": 2,
-    "tag": 1
+    "tag": 0
   },
   "src/keep/view/troops.ts": {
-    "innerHTML": 2,
-    "createElement": 1,
-    "className": 3,
+    "innerHTML": 0,
+    "createElement": 0,
+    "className": 0,
     "style": 0,
-    "tag": 8
+    "tag": 0
   },
   "src/keep/view/versus.ts": {
     "innerHTML": 0,
     "createElement": 0,
     "className": 0,
     "style": 0,
-    "tag": 22
+    "tag": 0
   },
   "keep/index.html": {
-    "class": 41
+    "class": 0
   },
   "src/keep/style.css": {
-    "rules": 309
+    "rules": 6
   }
 }

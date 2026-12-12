@@ -80,18 +80,18 @@ for (const phone of [false, true]) {
   await pg.waitForFunction(() => !document.getElementById("news").hidden, null, { timeout: 15000 }).catch(() => errors.push(`${tag}news: no 留守の間に sheet after a day alone`));
   await pg.waitForTimeout(300);
   await pg.evaluate(() => window.keep.draw());
-  const news = await pg.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, ai: document.querySelectorAll("#news li .chip.ai").length }));
+  const news = await pg.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, ai: document.querySelectorAll("#news li .k-badge").length }));
   if (!news.rows || news.ai !== news.rows) errors.push(`${tag}news: the sheet read ${JSON.stringify(news)}`);
   await pg.screenshot({ path: `${out}/${phone ? "61-phone" : "60"}-bot-news.png`, timeout: 90000 });
   console.log("shot", `${phone ? "61-phone" : "60"}-bot-news`);
   await pg.click("#news-ok");
   // 対戦's 相手を探す, alone: a bot, its card marked AI.
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
-  await pg.waitForFunction(() => !document.getElementById("versus-tile").hidden).catch(() => errors.push(`${tag}rival: the battle menu shows no 対戦`));
+  await pg.waitForFunction(() => document.getElementById("find")?.offsetParent != null).catch(() => errors.push(`${tag}rival: the battle menu shows no 対戦`));
   await pg.click("#find");
   await pg.waitForFunction(() => window.keep.versus().rival).catch(() => errors.push(`${tag}rival: 相手を探す found no one`));
   await pg.evaluate(() => window.keep.draw());
-  const card = await pg.evaluate(() => ({ bot: window.keep.versus().rival?.bot, mark: !!document.querySelector("#target .rival-card .chip.ai") }));
+  const card = await pg.evaluate(() => ({ bot: window.keep.versus().rival?.bot, mark: !!document.querySelector("#target .k-badge") }));
   if (!card.bot || !card.mark) errors.push(`${tag}rival: the one found read ${JSON.stringify(card)}`);
   await pg.waitForTimeout(150);
   await pg.screenshot({ path: `${out}/${phone ? "63-phone" : "62"}-bot-rival.png`, timeout: 90000 });

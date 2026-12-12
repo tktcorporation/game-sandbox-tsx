@@ -63,7 +63,22 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
-const pg = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+// The page is built only from the parts (src/keep/ui), so what shows is read as the parts show it:
+// a screen is its section by id (attack, scout, troops, defence), open while it is visible, and the
+// hall is up while its 攻める button is.
+const helpers = () => {
+  const vis = (e) => !!e && e.checkVisibility();
+  window.kt = {
+    vis: (sel) => vis(document.querySelector(sel)),
+    tab: () => ["attack", "scout", "troops", "defence"].find((t) => vis(document.getElementById(t))) ?? null,
+    camp: () => vis(document.getElementById("cb-attack")),
+    /** A shield's minutes shown as a stat under `sel`. */
+    shield: (sel = "body") => [...document.querySelectorAll(`${sel} .k-stat`)].some((e) => vis(e) && /^\d+分$/.test(e.textContent.trim())),
+  };
+};
+const desk = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+await desk.addInitScript(helpers);
+const pg = await desk.newPage();
 pg.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 pg.on("console", (m) => m.type() === "error" && !/fonts\.g|net::/.test(m.text()) && errors.push(`console: ${m.text()}`));
 const shot = async (name) => {
@@ -85,6 +100,11 @@ const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
   return { hp: r.hp, ammo: r.ammo, capture: r.capture, end: r.end, alarm: r.alarm, fights: r.soldiers.filter((s) => s.mode === "fight").length, tele: r.soldiers.filter((s) => s.tele > 0).map((s) => s.kind) };
 }, [inp, ms]);
 const draw = () => pg.evaluate(() => window.keep.draw());
+/** A troop card's button on 強化, and a kind on 配置's tray, by the kind's name. */
+const troopButton = (page, name) => page.locator("#troops article").filter({ has: page.locator("h2", { hasText: new RegExp(`^${name}$`) }) }).locator("button");
+const kindButton = (page, name) => page.locator("#defence button", { hasText: name });
+/** The screen's ×: back to the hall. */
+const home = async (page = pg) => page.click(`#${await page.evaluate(() => window.kt.tab())} .k-close`);
 
 // Two other players' defences kept before the page opens, to be found from its attack tab.
 const MINATO = "5a1e0c9d-2b7f-4c3a-9e11-0d6f8a7b4c21";
@@ -100,7 +120,7 @@ await pg.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
 
 // The camp: the page opens in the core hall; each station within reach shows its prompt, and the
 // use key opens the menu on its tab.
-if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("camp: the page opened on the menu");
+if (await pg.evaluate(() => window.kt.tab())) errors.push("camp: the page opened on the menu");
 await pg.evaluate(() => (window.keep.camp(), window.keep.draw()));
 await shot("40-camp");
 const stations = [
@@ -112,33 +132,33 @@ for (const [id, name, x, z, look, pitch] of stations) {
   await stand(x, 0, z, look, pitch);
   const near = await pg.evaluate(() => window.keep.near());
   if (near !== id) errors.push(`camp: at ${name} the station within reach is ${near}`);
-  if (await pg.evaluate(() => document.getElementById("use").hidden)) errors.push(`camp: at ${name} no prompt shows`);
+  if (await pg.evaluate(() => !window.kt.vis("#use"))) errors.push(`camp: at ${name} no prompt shows`);
   await shot(name);
 }
 await pg.keyboard.press("KeyE");
 await pg.evaluate(() => window.keep.draw());
-const opened = await pg.evaluate(() => ({ menu: !document.getElementById("menu").hidden, tab: `tab-${document.getElementById("menu").dataset.station}` }));
-if (!opened.menu || opened.tab !== "tab-attack") errors.push(`camp: E at the gate opened ${JSON.stringify(opened)}`);
+const opened = await pg.evaluate(() => window.kt.tab());
+if (opened !== "attack") errors.push(`camp: E at the gate opened ${opened}`);
 await shot("44-camp-gate-opened");
-await pg.click("#home");
-if (await pg.evaluate(() => document.getElementById("hud").hidden || !document.getElementById("menu").hidden)) errors.push("camp: 広間 did not go back to the hall");
+await home();
+if (await pg.evaluate(() => !window.kt.camp() || window.kt.tab())) errors.push("camp: × did not go back to the hall");
 // The hall's bar, as Clash of Clans' home: 攻める bottom left (its Battle), 強化 bottom right (its
 // Build), each opening its screen from anywhere in the hall, by a click or its key.
-for (const [btn, key, tab] of [["#cb-attack", "Digit1", "tab-attack"], ["#cb-build", "Digit2", "tab-troops"]]) {
+for (const [btn, key, tab] of [["#cb-attack", "Digit1", "attack"], ["#cb-build", "Digit2", "troops"]]) {
   for (const how of ["click", "key"]) {
     if (how === "click") await pg.click(btn);
     else await pg.keyboard.press(key);
-    const t = await pg.evaluate(() => !document.getElementById("menu").hidden && `tab-${document.getElementById("menu").dataset.station}`);
+    const t = await pg.evaluate(() => window.kt.tab());
     if (t !== tab) errors.push(`camp: ${how} on ${btn} opened ${t}`);
-    await pg.click("#home");
+    await home();
   }
 }
-if (await pg.evaluate(() => document.getElementById("camp-bar").hidden)) errors.push("camp: the hall shows no bar");
+if (await pg.evaluate(() => !window.kt.vis("#cb-attack") || !window.kt.vis("#cb-build"))) errors.push("camp: the hall shows no 攻める or 強化");
 // 強化's 配置を編集 (Clash's Edit Layout) opens 配置, and × goes back to the hall.
 await pg.click("#cb-build");
 await pg.click("#edit");
-if (await pg.evaluate(() => document.getElementById("menu").dataset.station !== "defence")) errors.push("camp: 配置を編集 did not open 配置");
-await pg.click("#home");
+if (await pg.evaluate(() => window.kt.tab() !== "defence")) errors.push("camp: 配置を編集 did not open 配置");
+await home();
 await pg.waitForTimeout(800);
 // The scouting screen on an opponent found, at the south way in and the west.
 await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("scout")));
@@ -150,7 +170,7 @@ await shot("01b-menu-west");
 
 // The places, with the middle layout's soldiers standing at their posts.
 await pg.evaluate(() => (window.keep.raid("middle", 0), window.keep.draw()));
-if (await pg.evaluate(() => !document.getElementById("use").hidden || !document.getElementById("lock").hidden)) errors.push("raid: the camp's prompt still shows");
+if (await pg.evaluate(() => window.kt.vis("#use") || window.kt.vis("#lock"))) errors.push("raid: the camp's prompt still shows");
 await shot("02-south-entry");
 await stand(0, 0, 34, 0);
 await shot("03-gate-inner-wall");
@@ -233,20 +253,20 @@ console.log(`paid ${paid}`);
 if (paid <= 0) errors.push("result: the raid paid no 資材");
 await pg.evaluate(() => (window.keep.menu(), window.keep.tab("troops"), window.keep.draw()));
 await shot("27-troops");
-await pg.click('.troop[data-kind="rifle"] button');
+await troopButton(pg, "歩兵").click();
 await pg.evaluate(() => (window.keep.skip(100_000), window.keep.draw()));
 await shot("28-troops-training");
 const training = await pg.evaluate(() => window.keep.profile());
 if (training.up?.kind !== "rifle" || training.res >= paid) errors.push(`troops: Lv2 of the rifle did not start (${JSON.stringify(training.up)}, ${training.res})`);
-if (!(await pg.$('.troop[data-kind="heavy"] button:disabled'))) errors.push("troops: another kind could be raised while one trains");
+if (!(await troopButton(pg, "重装").isDisabled())) errors.push("troops: another kind could be raised while one trains");
 await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
 await shot("29-troops-risen");
 const risen = await pg.evaluate(() => window.keep.profile());
 if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
 // Enter belongs to the scouting screen: on the barracks, with a button focused, it starts no raid.
-await pg.focus('.troop[data-kind="heavy"] button');
+await troopButton(pg, "重装").focus();
 await pg.keyboard.press("Enter");
-if (await pg.evaluate(() => document.getElementById("menu").hidden)) errors.push("troops: Enter on a barracks button started a raid");
+if (await pg.evaluate(() => !window.kt.tab())) errors.push("troops: Enter on a barracks button started a raid");
 
 // The defence: the light layout's posts filled at first, a heavy put on the first empty post, then
 // the player's own defence as an attacker meets it, its rifles at the barracks' Lv2, paying nothing.
@@ -254,7 +274,7 @@ if (await pg.evaluate(() => document.getElementById("menu").hidden)) errors.push
 await pg.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
 await shot("30-defence");
 const unplaced = await pg.evaluate(() => window.keep.profile());
-await pg.click('.kinds-pick .kind[data-kind="heavy"]');
+await kindButton(pg, "重装").click();
 await pg.evaluate(() => window.keep.draw());
 await shot("31-defence-placed");
 const placed = await pg.evaluate(() => window.keep.profile());
@@ -295,10 +315,10 @@ const leftOver = await pg.evaluate(() => {
   window.keep.draw();
   window.keep.camp(true);
   window.keep.draw();
-  const hud = document.getElementById("hud");
-  return { dying: hud.classList.contains("dying"), marks: [...document.querySelectorAll("#marks > :not(.stag):not([hidden])")].length, hurt: getComputedStyle(document.getElementById("hurt")).opacity };
+  const raid = [...document.querySelectorAll(".k-edge, .k-hurt, .k-cross")].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+  return { raid: raid.map((e) => e.className.baseVal ?? e.className), camp: window.kt.camp() };
 });
-if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp: the raid's HUD came back to the hall ${JSON.stringify(leftOver)}`);
+if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD came back to the hall ${JSON.stringify(leftOver)}`);
 
 // An upgrade that finishes while the player walks the hall stands its soldier at the new level there,
 // with no panel opened and shut: a heavy's Lv2 started, due a moment later, then the hall drawn after it.
@@ -308,12 +328,14 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
     window.keep.menu();
     window.keep.tab("troops");
   });
-  await pg.click('.troop[data-kind="heavy"] button');
-  const lv2 = () => [...document.querySelectorAll("#marks .stag.lv b")].filter((b) => b.textContent === "Lv2").length;
+  await troopButton(pg, "重装").click();
+  const lv2 = () => [...document.querySelectorAll(".k-pin:not([hidden]) .k-stat")].filter((b) => b.textContent.trim() === "Lv2").length;
   const before = await pg.evaluate((n) => {
     const p = window.keep.profile();
     window.keep.profile({ ...p, up: { ...p.up, done: p.up.from + 1500 } });
     window.keep.camp(true);
+    // by the barracks' row, where the levels show over the soldiers' heads
+    window.keep.stand(7.4, 0, -70, Math.atan2(12.6 - 7.4, 0) , -0.12);
     window.keep.draw();
     return eval(n)();
   }, `(${lv2})`);
@@ -330,12 +352,12 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 {
   await pg.evaluate(() => (window.keep.camp(), window.keep.draw()));
   await pg.keyboard.press("Digit1");
-  await pg.waitForFunction(() => !document.getElementById("versus-tile").hidden).catch(() => errors.push("rival: the battle menu shows no 対戦"));
+  await pg.waitForFunction(() => window.kt.vis("#find")).catch(() => errors.push("rival: the battle menu shows no 対戦"));
   await pg.evaluate(() => window.keep.draw());
   await shot("49-battle");
   await pg.click("#find");
   await pg.waitForFunction(() => window.keep.versus().rival);
-  const split = await pg.evaluate(() => ({ tab: document.getElementById("menu").dataset.station, next: !document.getElementById("next").hidden, go: document.getElementById("go").disabled, card: !!document.querySelector("#target .rival-card:not([aria-disabled])") }));
+  const split = await pg.evaluate(() => ({ tab: window.kt.tab(), next: window.kt.vis("#next"), go: document.getElementById("go").disabled, card: window.kt.vis("#target article") }));
   if (split.tab !== "scout" || !split.next || split.go || !split.card) errors.push(`rival: 相手を探す showed ${JSON.stringify(split)}`);
   await pg.evaluate(() => window.keep.draw());
   await shot("50-rival");
@@ -359,10 +381,11 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await shot("51-rival-chosen");
   // やめる: home; the battle menu again, 対戦 and the record alone.
   await pg.click("#stop");
-  if (await pg.evaluate(() => !document.getElementById("menu").hidden)) errors.push("rival: やめる did not go back to the hall");
+  if (await pg.evaluate(() => window.kt.tab())) errors.push("rival: やめる did not go back to the hall");
   await pg.keyboard.press("Digit1");
-  const tiles = await pg.evaluate(() => [...document.querySelectorAll("#attack > .tile")].map((t) => t.id));
-  if (tiles.join() !== "versus-tile,log") errors.push(`rival: the battle menu holds ${tiles.join()}`);
+  // 対戦 and the record alone: no 練習 (the record shows once the player has been attacked).
+  const tiles = await pg.evaluate(() => ({ find: window.kt.vis("#find"), practice: document.getElementById("attack").textContent.includes("練習") }));
+  if (!tiles.find || tiles.practice) errors.push(`rival: the battle menu holds ${JSON.stringify(tiles)}`);
   await pg.click("#find");
   if (await pg.evaluate((m) => window.keep.versus().rival?.id !== m, MINATO_ID)) errors.push("rival: back on 対戦 the opponent found was lost");
   const won = await pg.evaluate((m) => {
@@ -381,10 +404,11 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   }, MINATO_ID);
   if (won.n !== 6 || !won.end?.won) errors.push(`rival: the attack stood ${won.n} soldiers and ended ${JSON.stringify(won.end)}`);
   await pg.waitForFunction(() => window.keep.versus().trophies === 30).catch(() => errors.push("rival: the attacker's trophies did not reach 30"));
-  if (await pg.evaluate(() => document.querySelectorAll("#result button").length !== 1)) errors.push("rival: the result offers more than 広間へ戻る");
+  if (await pg.evaluate(() => [...document.querySelectorAll("#result button")].filter((b) => b.checkVisibility()).length !== 1)) errors.push("rival: the result offers more than 広間へ戻る");
   await shot("52-rival-result");
 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(helpers);
   await ctx.addInitScript((id) => localStorage.setItem("keep.me", JSON.stringify({ id, name: "ミナト" })), MINATO);
   const owner = await ctx.newPage();
   owner.on("pageerror", (e) => errors.push(`owner pageerror: ${e.message}`));
@@ -392,27 +416,28 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await owner.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
   // Back in their hall, the owner is met by what happened while they were away (as Clash of Clans'
   // defence log on return): a sheet over the camp, the cores taken and held and the trophies.
-  await owner.waitForFunction(() => !document.getElementById("news").hidden).catch(() => errors.push("rival: no 留守の間に sheet met the owner"));
+  await owner.waitForFunction(() => window.kt.vis("#news-ok")).catch(() => errors.push("rival: no 留守の間に sheet met the owner"));
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
   await owner.screenshot({ path: `${out}/54-news.png` });
   console.log("shot 54-news");
-  const news = await owner.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, taken: document.querySelector("#news .tally.taken b")?.textContent }));
+  // The sheet's first figure is the cores taken (then held, then the trophies).
+  const news = await owner.evaluate(() => ({ rows: document.querySelectorAll("#news li").length, taken: document.querySelector("#news .k-stat b")?.textContent }));
   if (news.rows !== 1 || news.taken !== "1") errors.push(`rival: the owner's sheet read ${JSON.stringify(news)}`);
   await owner.click("#news-ok");
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
-  if (await owner.evaluate(() => document.getElementById("camp-bar").hidden || document.getElementById("cb-shield").hidden)) errors.push("rival: the owner's hall shows no bar or no shield");
+  if (await owner.evaluate(() => !window.kt.camp() || !window.kt.shield())) errors.push("rival: the owner's hall shows no 攻める or no shield");
   await owner.screenshot({ path: `${out}/55-camp-shield.png` });
   console.log("shot 55-camp-shield");
   // The bar's 守り, by its key, opens the defence tab with the log.
   await owner.keyboard.press("Digit1");
   await owner.waitForTimeout(300);
   await owner.evaluate(() => window.keep.draw());
-  if (await owner.evaluate(() => `tab-${document.getElementById("menu").dataset.station}` !== "tab-attack")) errors.push("rival: 1 in the hall did not open 攻める");
+  if (await owner.evaluate(() => window.kt.tab() !== "attack")) errors.push("rival: 1 in the hall did not open 攻める");
   await owner.screenshot({ path: `${out}/53-attacked.png` });
   console.log("shot 53-attacked");
-  const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: !!document.querySelector("#log .chip.shield") }));
+  const seen = await owner.evaluate(() => ({ ...window.keep.versus(), shield: window.kt.shield("#attack") }));
   if (seen.trophies !== 0 || !seen.attacked[0]?.won || !seen.shield) errors.push(`rival: the owner read ${JSON.stringify(seen)}`);
   await ctx.close();
 }
@@ -421,6 +446,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 // thumb walks, the right one turns and the fire button shoots, as real touches.
 {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(helpers);
   const ph = await ctx.newPage();
   ph.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
   await ph.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
@@ -428,15 +454,15 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   // The camp on a phone: walking with the stick, a 使う button in place of the fire button.
   // (no window.keep.camp() here: it stops the clock, which the raid's touches below need running)
   // A phone opens with the touch controls already up: nothing but the stick reaches a station.
-  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: the camp opened with no touch controls");
+  if (await ph.evaluate(() => !window.kt.vis(".k-touch"))) errors.push("phone: the camp opened with no touch controls");
   await ph.evaluate(() => (window.keep.stand(-7.4, 0, -70, -Math.PI / 2, -0.5), window.keep.draw()));
   await ph.screenshot({ path: `${out}/14-phone-camp.png` });
   console.log("shot 14-phone-camp");
-  if (await ph.evaluate(() => getComputedStyle(document.getElementById("t-use")).display === "none")) errors.push("phone: the camp shows no 使う button");
+  if (await ph.evaluate(() => !window.kt.vis("#t-use"))) errors.push("phone: the camp shows no 使う button");
   await ph.tap("#t-use");
-  if (await ph.evaluate(() => document.getElementById("menu").hidden || `tab-${document.getElementById("menu").dataset.station}` !== "tab-defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
+  if (await ph.evaluate(() => window.kt.tab() !== "defence")) errors.push("phone: 使う at the plan table did not open the defence tab");
   await ph.evaluate(() => window.keep.tab("attack"));
-  await ph.waitForFunction(() => !document.getElementById("versus-tile").hidden).catch(() => errors.push("phone: the battle menu shows no 対戦"));
+  await ph.waitForFunction(() => window.kt.vis("#find")).catch(() => errors.push("phone: the battle menu shows no 対戦"));
   await ph.evaluate(() => window.keep.draw());
   await ph.screenshot({ path: `${out}/12-phone-menu.png` });
   console.log("shot 12-phone-menu");
@@ -454,7 +480,7 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   console.log("shot 12d-phone-scout");
   await ph.tap("#go");
   await ph.waitForTimeout(300);
-  if (await ph.evaluate(() => document.getElementById("touch").hidden)) errors.push("phone: 攻める showed no touch controls");
+  if (await ph.evaluate(() => !window.kt.vis(".k-touch"))) errors.push("phone: 攻める showed no touch controls");
   const a = await ph.evaluate(() => ({ ...window.keep.state().player, ammo: window.keep.state().ammo }));
   const cdp = await ctx.newCDPSession(ph);
   const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
@@ -519,8 +545,9 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
   await pg.waitForTimeout(150);
   const r = await pg.evaluate(() => {
-    const k = document.querySelector("#versus-tile .tile-head").getBoundingClientRect();
-    return { x0: k.left + 2, x1: k.right - 2, y: k.top + k.height / 2 };
+    const h = [...document.querySelectorAll("#attack h2")].find((e) => e.textContent === "対戦");
+    const k = h.closest(".k-plate").getBoundingClientRect();
+    return { x0: k.left + 2, x1: k.right - 2, y: h.getBoundingClientRect().top + h.getBoundingClientRect().height / 2 };
   });
   await pg.mouse.move(r.x0, r.y);
   await pg.mouse.down();
@@ -535,17 +562,19 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
 // browser, marked AI, with no trophies at stake; its result moves none.
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(helpers);
   const off = await ctx.newPage();
   off.on("pageerror", (e) => errors.push(`offline pageerror: ${e.message}`));
   await off.route("**/api/**", (r) => r.abort());
   await off.goto(`http://localhost:${port}/keep/`, { waitUntil: "load" });
   await off.waitForFunction(() => !window.keep.versus().on);
   await off.keyboard.press("Digit1");
-  const menu = await off.evaluate(() => ({ tiles: [...document.querySelectorAll("#attack > .tile:not([hidden])")].map((t) => t.id), mine: !!document.querySelector("#versus-tile .mine") }));
-  if (menu.tiles.join() !== "versus-tile" || menu.mine) errors.push(`offline: the battle menu showed ${JSON.stringify(menu)}`);
+  // 対戦 alone, with no trophies at stake and no record.
+  const menu = await off.evaluate(() => { const t = document.getElementById("attack").textContent; return { find: window.kt.vis("#find"), stakes: t.includes("核を取る"), log: t.includes("攻められた記録") }; });
+  if (!menu.find || menu.stakes || menu.log) errors.push(`offline: the battle menu showed ${JSON.stringify(menu)}`);
   await off.click("#find");
   await off.waitForFunction(() => window.keep.versus().rival);
-  const card = await off.evaluate(() => ({ ai: !!document.querySelector("#target .chip.ai"), stakes: !!document.querySelector("#target .stakes"), go: document.getElementById("go").disabled }));
+  const card = await off.evaluate(() => ({ ai: window.kt.vis("#target .k-badge"), stakes: document.getElementById("target").textContent.includes("核を取る"), go: document.getElementById("go").disabled }));
   if (!card.ai || card.stakes || card.go) errors.push(`offline: the opponent's card ${JSON.stringify(card)}`);
   await off.evaluate(() => window.keep.draw());
   await off.screenshot({ path: `${out}/57-offline-rival.png` });
@@ -554,9 +583,10 @@ if (leftOver.dying || leftOver.marks || leftOver.hurt !== "0") errors.push(`camp
   await off.click("#next");
   await off.waitForFunction((f) => window.keep.versus().rival && window.keep.versus().rival.id !== f, first);
   const cups = await off.evaluate(() => {
+    const was = window.keep.versus().trophies;
     window.keep.raid("rival:" + window.keep.versus().rival.id, 0);
     window.keep.result();
-    return !!document.querySelector("#result-facts .cups");
+    return window.keep.versus().trophies !== was;
   });
   if (cups) errors.push("offline: the result moved trophies");
   await ctx.close();

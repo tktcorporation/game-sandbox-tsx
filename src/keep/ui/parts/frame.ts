@@ -1,9 +1,10 @@
 import { el, onPress, type Kid } from "../dom";
 import type { SetName } from "../tokens";
-import type { Part } from "../part";
+import { mark, type Mark } from "../icons";
+import type { Part, Tone } from "../part";
 import { close } from "./press";
 import { heading } from "./text";
-import { stack } from "./layout";
+import { row, stack } from "./layout";
 
 /*
  * What holds a screen. The root carries a set's tokens; a screen is the whole window, its top band
@@ -18,22 +19,33 @@ export function uiRoot(set: SetName, kids: readonly Kid[]): HTMLElement {
 
 export interface ScreenOpts {
   title: string;
+  /** The mark before the title. */
+  icon?: Mark;
+  /** Numbers in the band, before the × (the trophies, 資材). */
+  stats?: Kid;
   /** Under the band, over the body: tabs. */
   under?: Kid;
-  onClose?: () => void;
+  /** Under the body, kept in sight however long it is: the screen's own actions, at its bottom right (配置を編集). */
+  foot?: Kid;
+  onClose?: (ev: MouseEvent) => void;
 }
 
 export function screen(o: ScreenOpts, kids: readonly Kid[]): HTMLElement {
   return el("section", "k-screen k-on-sheet", [
-    el("header", "k-screen-band", [heading(o.title, 3), close(o.onClose)]),
+    el("header", "k-screen-band", [
+      row([o.icon ? mark(o.icon, undefined, 3) : null, heading(o.title, 3)]),
+      row([o.stats ?? null, close(o.onClose)], "group", "end"),
+    ]),
     o.under ?? null,
     el("div", "k-screen-body", kids),
+    o.foot ? el("footer", "k-screen-foot", [o.foot]) : null,
   ]);
 }
 
-export function sheet(title: string, kids: readonly Kid[], onClose?: () => void): HTMLElement {
+/** A panel over the world; its title in a tone when it tells how something ended (取った, 倒れた). */
+export function sheet(title: string, kids: readonly Kid[], onClose?: () => void, tone?: Tone): HTMLElement {
   return el("section", "k-sheet k-on-sheet", [
-    el("header", "k-screen-band", [heading(title, 3), close(onClose)]),
+    el("header", "k-screen-band", [heading(title, 3, tone), onClose ? close(onClose) : null]),
     stack(kids, "group"),
   ]);
 }
@@ -77,13 +89,15 @@ export const pressable = (e: HTMLElement, f?: () => void) => (onPress(e, f), e);
 
 export const SCREEN: Part = {
   name: "screen",
-  ja: "画面（上の帯と中身）",
-  rules: ["S-4", "C-3", "P-1"],
+  ja: "画面（上の帯と中身と下の操作）",
+  rules: ["S-4", "C-3", "P-1", "P-6"],
   css: `
 .k-screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--k-sheet); }
 .k-screen-band { display: flex; align-items: center; justify-content: space-between; gap: var(--k-gap-in); padding: var(--k-edge-top) var(--k-edge-right) var(--k-gap-group) var(--k-edge-left); }
 .k-screen > .k-tabs { padding: 0 var(--k-edge-right) 0 var(--k-edge-left); border-bottom: var(--k-line) solid var(--k-line-colour); }
 .k-screen-body { flex: 1; min-height: 0; overflow: auto; padding: var(--k-gap-group) var(--k-edge-right) var(--k-edge-bottom) var(--k-edge-left); }
+.k-screen-body:has(+ .k-screen-foot) { padding-bottom: var(--k-gap-in); }
+.k-screen-foot { display: flex; justify-content: flex-end; gap: var(--k-gap-in); padding: 0 var(--k-edge-right) var(--k-edge-bottom) var(--k-edge-left); }
 `,
 };
 

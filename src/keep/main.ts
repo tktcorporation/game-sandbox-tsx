@@ -1,6 +1,4 @@
-import "./style.css";
 import * as THREE from "three";
-import { UI } from "../ringfall/view/palette";
 import { blockPageGestures, setupTouch } from "../ringfall/touch";
 import { KINDS, type Kind } from "./sim/kinds";
 import { LAYOUTS, type Layout } from "./sim/layouts";
@@ -8,20 +6,72 @@ import { CORE, ENTRIES } from "./sim/map";
 import { TICK } from "./sim/player";
 import { unlock } from "../ringfall/view/audio";
 import { alive, BODY, CAPTURE, eyeY, GUN, guarded, lookScale, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
-import { drawPlan, kindIcon, type PlanFrame } from "./view/plan";
+import { drawPlan, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
 import { Sound } from "./view/sound";
 import { World } from "./view/world";
 import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
 import { SPOTS } from "./sim/spots";
-import { renderDefence } from "./view/defence";
-import { renderTroops, resIcon } from "./view/troops";
+import { defenceTray, defenceView, type DefenceView } from "./view/defence";
+import { troopData, TROOP_ORDER } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
 import { localRival } from "./meta/bots";
 import { postDefence, RIVAL, rivalLayout, trophyMove, type Attacked, type Rival } from "./meta/versus";
-import { attackedHtml, cupIcon, newsHtml, rivalHtml, shieldIcon, signed } from "./view/versus";
+import { attackList, kindsOf, opponentData, tally } from "./view/versus";
 import { GATE, newCamp, stationNear, stepCamp, TABLES, type Station } from "./sim/camp";
 import { CampProps } from "./view/camp";
+import "./style.css";
+import {
+  anchor,
+  badge,
+  bar,
+  body,
+  button,
+  cards,
+  chip,
+  crosshair,
+  damage,
+  edge,
+  heading,
+  hurtArc,
+  key,
+  label,
+  live,
+  mark,
+  mountUi,
+  opponentCard,
+  over,
+  overlay,
+  picture,
+  pin,
+  placePin,
+  plate,
+  row,
+  screen as screenPart,
+  setBar,
+  setDown,
+  setHurt,
+  setUiSet,
+  sheet,
+  shown,
+  signed,
+  split,
+  grow,
+  stack,
+  type Kid,
+  stars,
+  stat,
+  state,
+  touchPad,
+  troopCard,
+  SETS,
+  type HitKind,
+  type Live,
+  type Mark,
+  type OpponentCardData,
+  type SetName,
+  type TroopCardData,
+} from "./ui";
 
 /*
  * KEEP (a working title): an attack on an AI's layout, in first person (docs/keep/design.md).
@@ -32,6 +82,11 @@ import { CampProps } from "./view/camp";
  * raises the kinds' levels with 資材 (src/keep/meta/profile.ts) and opens 配置 (the plan table), the
  * player's soldiers put on the fort's posts. The raid is `stepRaid()` at 1/60 s; its result pays 資材
  * and goes home. All is saved in localStorage. Ringfall's touch controls stand in for the mouse on a phone.
+ *
+ * Every screen is put together from the parts library (src/keep/ui, docs/keep/ui/README.md): this
+ * file hands the parts its values and writes no element or style of its own. The parts come in two
+ * sets of values, CoC's and Apex's (docs/keep/ui/measure.md); `?ui=coc|apex` or `keep.ui(set)`
+ * switches between them on the running game, remembered in localStorage (`keep.ui`).
  */
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -65,31 +120,283 @@ const canvas = world.renderer.domElement;
 /** Whether the controls are touch: a coarse pointer from the start, then whichever pointer was last pressed in the camp. */
 let touching = matchMedia("(pointer: coarse)").matches;
 
+// --- The set of values the parts are drawn in (a switch for development) --------------------------
+
+const UI_SET = "keep.ui";
+const isSet = (v: unknown): v is SetName => SETS.includes(v as SetName);
+let uiSet: SetName = (() => {
+  const q = new URLSearchParams(location.search).get("ui");
+  if (isSet(q)) return q;
+  try {
+    const v = localStorage.getItem(UI_SET);
+    if (isSet(v)) return v;
+  } catch {
+    // No storage: CoC's values.
+  }
+  return "coc";
+})();
+mountUi();
+
+// --- The screens, put together once from the parts -------------------------------------------------
+
+/** Each station's mark: the gate's sword, the barracks' soldier, the plan table's plan. */
+const ICON: Record<Station, Mark> = { attack: "sword", troops: "troop", defence: "plan" };
+type Tab = "attack" | "scout" | "troops" | "defence";
+const TABS: Tab[] = ["attack", "scout", "troops", "defence"];
+const TITLE: Record<Tab, { name: string; icon: Mark }> = {
+  attack: { name: "攻める", icon: "sword" },
+  scout: { name: "偵察", icon: "sword" },
+  troops: { name: "強化", icon: "hammer" },
+  defence: { name: "配置", icon: "plan" },
+};
+const named = <T extends HTMLElement>(e: T, id: string) => ((e.id = id), e);
+
+// The camp, after Clash of Clans' home screen: the trophies top left, 資材 and the shield top right,
+// 攻める bottom left as its Battle, 強化 bottom right as its Build (the kind training as a bar over
+// it, as the researcher at work beside Clash's Build), the station within reach bottom middle.
+const campCups = live<number | null>((t) => (t === null ? null : over([stat(t, { icon: "cup", step: 3 })])));
+const campRes = live<number>((r) => stat(r, { icon: "res", step: 3 }));
+const campShield = live<number>((m) => (m > 0 ? over([stat(`${m}分`, { icon: "shield", tone: "mine", step: 2 })]) : null));
+const busyBar = bar(0, "gain", 1);
+const busy = over([mark("clock"), busyBar], 1);
+const useLive = live<{ id: Station; name: string } | null>((st) =>
+  st ? button(st.name, { kind: "act", icon: ICON[st.id], key: "E", step: 3, id: "use", onPress: () => use() }) : null,
+);
+const lockHint = named(over([mark("mouse"), label("クリック", 2)]), "lock");
+const campParts = [
+  anchor("top-left", [campCups.el]),
+  anchor("top-right", [over([campRes.el]), campShield.el]),
+  anchor("bottom-left", [button("攻める", { kind: "act", icon: "sword", key: "1", step: 3, id: "cb-attack", onPress: () => openStation("attack") })]),
+  anchor("bottom-right", [busy, button("強化", { icon: "hammer", key: "2", step: 3, id: "cb-build", onPress: () => openStation("troops") })]),
+  anchor("bottom", [useLive.el]),
+  anchor("centre", [lockHint]),
+];
+const BAR: { id: Station; key: string }[] = [
+  { id: "attack", key: "Digit1" },
+  { id: "troops", key: "Digit2" },
+];
+
+// The raid: the crosshair, the soldiers left by kind top left, the core's meter top middle, health
+// bottom left, the rounds bottom right, and over the world where a hit came from.
+const cross = crosshair();
+const foes = live<[Kind, number][]>((fs) => row(fs.map(([k, n]) => chip(k, n, "enemy", n === 0))));
+const coreBar = bar(0, "mine", 2);
+const alarm = over([label("警報", 2, "warn")]);
+const hpBar = bar(1, "mine", 2);
+const ammo = live<{ n: string; low: boolean }>((a) => stat(a.n, { step: 3, unit: `/ ${GUN.mag}`, tone: a.low ? "loss" : undefined }));
+const ammoBar = bar(1, "mine", 1);
+const hurt = hurtArc();
+const lowEdge = edge();
+const raidParts = [
+  lowEdge,
+  hurt,
+  anchor("centre", [cross]),
+  anchor("top-left", [over([foes.el])]),
+  anchor("top", [over([mark("core", "核"), coreBar]), alarm]),
+  anchor("bottom-left", [over([label("体力", 2), hpBar])]),
+  anchor("bottom-right", [over([ammo.el, ammoBar])]),
+];
+const mapPic = picture("地図");
+const mapLayer = anchor("centre", [mapPic.el]);
+const mapEl = named(mapPic.canvas, "map");
+
+// The menu's four screens, each laid out for what it is for, after Clash of Clans'
+// (docs/keep/design.md, 画面の組み立て): 攻める the battle menu (対戦 and the record of the attacks on
+// the player's defence), 偵察 the target's plan with the way in chosen on it (やめる, 次へ and 攻める
+// under the card), 強化 the barracks' cards with 配置を編集, 配置 the own plan with the tray beside it.
+const bandStats: Live<{ cups: number | null; res: number }>[] = [];
+function bandStat() {
+  const l = live<{ cups: number | null; res: number }>((v) => row([v.cups === null ? null : stat(v.cups, { icon: "cup" }), stat(v.res, { icon: "res" })], "group"));
+  bandStats.push(l);
+  return l.el;
+}
+const versusTile = live<{ on: boolean; trophies: number }>((v) =>
+  plate([
+    stack(
+      [
+        row([mark("cup", undefined, 3), heading("対戦", 3)]),
+        v.on ? stat(v.trophies, { icon: "cup", step: 4 }) : null,
+        v.on
+          ? row(
+              [
+                stack([label("核を取る"), stat(signed(trophyMove(true).attacker), { icon: "cup", tone: "gain" })]),
+                stack([label("負ける"), stat(signed(trophyMove(false).attacker), { icon: "cup", tone: "loss" })], "in", "end"),
+              ],
+              "group",
+              "between",
+            )
+          : null,
+        button("相手を探す", { kind: "act", icon: "sword", step: 3, id: "find", onPress: () => showTab("scout") }),
+      ],
+      "group",
+    ),
+  ]),
+);
+const logTile = live<{ list: Attacked[]; shield: number; now: number } | null>((v) =>
+  v
+    ? plate([
+        stack(
+          [
+            row([row([mark("shield", undefined, 3), heading("攻められた記録", 3)]), v.shield > 0 ? stat(`${v.shield}分`, { icon: "shield", tone: "mine", step: 1 }) : null], "in", "between"),
+            attackList(v.list, v.now),
+          ],
+          "group",
+        ),
+      ])
+    : null,
+);
+const scoutPic = picture("地図");
+const opponent = live<OpponentCardData | "wait" | "none">((v) =>
+  v === "wait" ? plate([label("相手を探しています", 2)]) : v === "none" ? plate([label("相手が見つかりません", 2)]) : opponentCard(v),
+);
+const nextB = button("次へ", { icon: "next", id: "next", onPress: () => findOpponent(versus.rival?.id) });
+const goB = button("攻める", { kind: "act", icon: "sword", step: 3, id: "go" });
+goB.addEventListener("pointerup", (e) => go(e.pointerType));
+const troopCards = TROOP_ORDER.map((k) =>
+  live<TroopCardData>((d) => troopCard({ ...d, press: d.press && { ...d.press, onPress: () => up(k) } })),
+);
+const defPic = picture("配置図");
+const tray = live<DefenceView>((v) => defenceTray(v, putKind));
+const BODIES: Record<Tab, Kid[]> = {
+  attack: [cards([versusTile.el, logTile.el])],
+  scout: [
+    split(
+      [scoutPic.el],
+      [
+        named(opponent.el, "target"),
+        grow([]),
+        stack([goB, row([button("やめる", { id: "stop", onPress: () => toCamp() }), nextB], "in", "between")]),
+      ],
+    ),
+  ],
+  troops: [cards(troopCards.map((l) => l.el))],
+  defence: [split([defPic.el], [tray.el])],
+};
+const FOOT: Partial<Record<Tab, Kid>> = {
+  troops: button("配置を編集", { icon: "plan", id: "edit", onPress: () => showTab("defence") }),
+};
+const screens = Object.fromEntries(
+  TABS.map((t) => [t, named(screenPart({ title: TITLE[t].name, icon: TITLE[t].icon, stats: bandStat(), foot: FOOT[t], onClose: () => toCamp() }, BODIES[t]), t)]),
+) as Record<Tab, HTMLElement>;
+
+// The sheets over the world: paused, the raid's result, and the attacks since the player last looked.
+const KEYS: [string, string][] = [
+  ["WASD", "移動"],
+  ["Shift", "走る"],
+  ["Space", "跳ぶ"],
+  ["C", "しゃがむ"],
+  ["左", "撃つ"],
+  ["右", "覗く"],
+  ["R", "装填"],
+  ["M", "地図"],
+];
+const keyRows = (ks: [string, string][]) => stack(ks.map(([k, w]) => row([key(k), label(w, 2)])));
+const pauseKeys = live<boolean>((t) => (t ? null : row([keyRows(KEYS.slice(0, 4)), keyRows(KEYS.slice(4))], "group")));
+const resumeB = button("続ける", { kind: "act", step: 3, id: "resume" });
+resumeB.addEventListener("pointerup", (e) => {
+  show("raid");
+  if (e.pointerType === "mouse") canvas.requestPointerLock();
+});
+const pauseLayer = anchor("centre", [
+  sheet("止めています", [pauseKeys.el, stack([resumeB, button("広間へ戻る", { id: "quit", onPress: () => toCamp(true, true) })])]),
+]);
+interface ResultView {
+  won: boolean;
+  stars: number;
+  name: string;
+  downs: number;
+  total: number;
+  capture: number;
+  pay: number | null;
+  core: number;
+  cups: number | null;
+}
+const result = live<ResultView | null>((v) =>
+  v
+    ? sheet(
+        v.won ? "核 · 制圧" : "倒れた",
+        [
+          stack(
+            [
+              row([stars(v.stars, 3, 2), heading(v.name, 2)]),
+              row([label("倒した", 2), stat(`${v.downs} / ${v.total}`, { step: 3 })], "in", "between"),
+              row([mark("core", "核"), bar(v.capture, v.won ? "gain" : "loss", 2)]),
+              v.pay === null ? null : row([stat(`+${v.pay}`, { icon: "res", tone: "gain", step: 3 }), v.core ? stat(`+${v.core}`, { icon: "core", step: 2 }) : null], "group"),
+              v.cups === null ? null : stat(signed(v.cups), { icon: "cup", tone: v.cups < 0 ? "loss" : "gain", step: 3 }),
+            ],
+            "group",
+          ),
+          button("広間へ戻る", { kind: "act", step: 3, id: "back", onPress: () => toCamp(true, true) }),
+        ],
+        undefined,
+        v.won ? "gain" : "loss",
+      )
+    : null,
+);
+const resultLayer = named(anchor("centre", [result.el]), "result");
+const news = live<{ list: Attacked[]; now: number }>((v) => {
+  const t = tally(v.list);
+  return sheet("留守の間に", [
+    row(
+      [
+        stat(t.taken, { icon: "core", tone: "loss", step: 3 }),
+        stat(t.held, { icon: "shield", tone: "mine", step: 3 }),
+        stat(signed(t.delta), { icon: "cup", tone: t.delta < 0 ? "loss" : "gain", step: 3 }),
+      ],
+      "group",
+    ),
+    attackList(v.list, v.now),
+    button("OK", { kind: "act", step: 3, id: "news-ok", onPress: () => show("camp") }),
+  ]);
+});
+const newsLayer = named(anchor("centre", [news.el]), "news");
+
+const touchEl = touchPad({ use: "使う" });
+const root = overlay(uiSet, [...raidParts, ...campParts, mapLayer, ...TABS.map((t) => screens[t]), pauseLayer, resultLayer, newsLayer, touchEl]);
+document.body.append(root);
+
+/** Draws the screens in the other set's values (CoC's or Apex's), remembered for the next visit. */
+function useSet(s: SetName) {
+  uiSet = s;
+  setUiSet(root, s);
+  try {
+    localStorage.setItem(UI_SET, s);
+  } catch {
+    // A private window keeps it for this visit.
+  }
+  fit();
+}
+/** A thing pinned to a point of the world, under the HUD's own parts. */
+const pinned = (kids: Kid[]) => {
+  const p = pin(kids);
+  root.prepend(p);
+  return p;
+};
+
 const fit = () => {
   world.resize(window.innerWidth, window.innerHeight);
   if (screen === "menu") drawMenu();
 };
 window.addEventListener("resize", fit);
 
+/** Which of the overlay's parts each screen shows. */
 function show(s: Screen) {
   screen = s;
   // A finger down as the screen changes lets go: nothing walks or fires on into the next one.
   fingers.release();
-  $("menu").hidden = s !== "menu";
-  $("hud").classList.toggle("camp", s === "camp");
-  $("touch").classList.toggle("camp", s === "camp");
-  $("pause").hidden = s !== "pause";
-  $("result").hidden = s !== "result";
-  $("news").hidden = s !== "news";
-  $("camp-bar").hidden = s !== "camp";
-  $("hud").hidden = s === "menu" || s === "news";
-  $("touch").hidden = !(touching && (s === "raid" || s === "camp"));
+  for (const t of TABS) shown(screens[t], s === "menu" && tab === t);
+  for (const e of raidParts) shown(e, s === "raid" || s === "pause" || s === "result");
+  for (const e of campParts) shown(e, s === "camp");
+  shown(pauseLayer, s === "pause");
+  shown(resultLayer, s === "result");
+  shown(newsLayer, s === "news");
+  shown(touchEl, touching && (s === "raid" || s === "camp"));
+  state(root, "camp", s === "camp");
+  state(root, "touch", touching);
   props.show(s === "camp" || s === "news");
-  if (s !== "camp") {
-    hideTags();
-    $("use").hidden = $("lock").hidden = true;
-  }
-  mapEl.hidden = true;
+  if (s !== "camp") hideTags();
+  if (s !== "raid") hideMarks();
+  shown(mapLayer, false);
   if (s !== "raid" && s !== "camp") {
     held.clear();
     input.fire = input.aim = false;
@@ -118,24 +425,30 @@ function keepProfile(p: Profile) {
     // A private window without storage plays on without saving.
   }
 }
-/** A level whose time has come stands; the menu's 資材 and cards follow. */
+/** The post chosen on the defence tab: at first the first one empty. */
+let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
+/** A level whose time has come stands; the screens' 資材 and cards follow. */
 function look() {
   const p = finishUpgrade(profile, now());
   if (p !== profile) keepProfile(p);
-  $("res").innerHTML = `${resIcon()}<b>${profile.res}</b>`;
+  const t = now();
+  for (const l of bandStats) l.set({ cups: versus.on ? versus.trophies : null, res: profile.res });
+  campRes.set(profile.res);
   syncDefence();
-  if (tab === "troops") renderTroops($("troops"), profile, now(), (k) => {
-    keepProfile(startUpgrade(profile, k, now()));
-    look();
-  });
-  if (tab === "defence") renderDefence($("defence"), profile, pick, (k: Kind | null) => {
-    const p = place(profile, SPOTS[pick].id, k);
-    if (p === profile) return;
-    keepProfile(p);
-    layout = ownLayout(profile);
-    preview();
-    look();
-  });
+  TROOP_ORDER.forEach((k, i) => troopCards[i].set(troopData(profile, k, t)));
+  tray.set(defenceView(profile, pick));
+}
+function up(k: Kind) {
+  keepProfile(startUpgrade(profile, k, now()));
+  look();
+}
+function putKind(k: Kind | null) {
+  const p = place(profile, SPOTS[pick].id, k);
+  if (p === profile) return;
+  keepProfile(p);
+  layout = ownLayout(profile);
+  preview();
+  look();
 }
 
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
@@ -244,73 +557,33 @@ function markSeen() {
 function showNews() {
   const fresh = versus.attacked.filter((a) => a.at > seen);
   if (screen !== "camp" || !fresh.length) return;
-  $("news-body").innerHTML = newsHtml(fresh, now());
+  news.set({ list: fresh, now: now() });
   markSeen();
   if (document.pointerLockElement) document.exitPointerLock();
   show("news");
 }
-$("news-ok").addEventListener("click", () => show("camp"));
-const NEXT = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M4 4l6 6-6 6M10 4l6 6-6 6"/></svg><b>次へ</b>`;
-$("next").innerHTML = NEXT;
-/** Sets `el`'s markup only when it changed, so that a press is not lost to a redraw under it. */
-function put(el: HTMLElement, html: string) {
-  if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
-}
+/** Minutes of the shield left, 0 with none. */
+const shieldLeft = () => (versus.on ? Math.max(0, Math.ceil((versus.shield - now()) / 60_000)) : 0);
 /** What the server told, wherever it shows: the trophies, 対戦's tile and the record on the battle menu, the target on the scouting screen. */
 function drawVersus() {
-  const cups = $("cups");
-  cups.hidden = !versus.on || versus.trophies === null;
-  put(cups, `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`);
-  const won = trophyMove(true).attacker, lost = trophyMove(false).attacker;
+  const cups = versus.on ? versus.trophies : null;
+  campCups.set(cups);
+  for (const l of bandStats) l.set({ cups, res: profile.res });
   // Without a server no trophies move: 対戦 is only its button.
-  put(
-    $("versus-tile"),
-    `<div class="tile-head">${cupIcon(18)}<b>対戦</b></div>` +
-      (versus.on
-        ? `<span class="mine">${cupIcon(30)}<b>${versus.trophies ?? 0}</b></span>` +
-          `<span class="stakes"><span class="stake win"><i class="core-mark"></i>${cupIcon(13)}<b>${signed(won)}</b></span><span class="stake lose">${shieldIcon(13)}${cupIcon(13)}<b>${signed(lost)}</b></span></span>`
-        : "") +
-      `<button type="button" id="find">相手を探す</button>`,
-  );
-  const log = $("log");
-  const html = versus.on ? attackedHtml(versus.attacked, versus.shield, now()) : "";
-  log.hidden = !html;
-  put(log, html);
-  ($("next") as HTMLButtonElement).disabled = versus.finding;
-  ($("go") as HTMLButtonElement).disabled = target() === SEEKING;
-  put(
-    $("target"),
-    rivalHtml(versus.finding ? { state: "wait" } : versus.rival ? { state: "ready", rival: versus.rival, stakes: versus.on } : versus.none ? { state: "none" } : { state: "wait" }),
-  );
+  versusTile.set({ on: versus.on, trophies: versus.trophies ?? 0 });
+  logTile.set(versus.on && versus.attacked.length ? { list: versus.attacked, shield: shieldLeft(), now: now() } : null);
+  nextB.disabled = versus.finding;
+  goB.disabled = target() === SEEKING;
+  opponent.set(versus.finding ? "wait" : versus.rival ? opponentData(versus.rival, versus.on) : versus.none ? "none" : "wait");
   if (screen === "menu") drawMenu();
 }
-// The battle menu's 対戦: the scouting screen on an opponent found by trophies.
-$("versus-tile").addEventListener("click", (e) => {
-  if ((e.target as HTMLElement).closest("#find")) showTab("scout");
-});
-$("next").addEventListener("click", () => findOpponent(versus.rival?.id));
-$("stop").addEventListener("click", () => toCamp());
-
-/** The post chosen on the defence tab: at first the first one empty. */
-let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
 
 // --- The menu: which layout, which way in --------------------------------------------------------
 
-// Each screen is laid out for what it is for, after Clash of Clans' (docs/keep/design.md, 画面の組み立て):
-// 攻める the battle menu (対戦 and the record of the attacks on the player's defence), 偵察 the
-// target's plan with the way in chosen on it, やめる bottom left and 次へ and 攻める bottom right, 強化
-// the barracks' cards with 配置を編集 bottom right, 配置 the own plan with a tray of soldiers under it.
-type Tab = "attack" | "scout" | "troops" | "defence";
-const TABS: Tab[] = ["attack", "scout", "troops", "defence"];
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
-  for (const u of TABS) $(u).hidden = t !== u;
-  $("edit").hidden = t !== "troops";
-  const menu = $("menu");
-  menu.dataset.station = t;
-  const title = TITLE[t];
-  $("menu-title").innerHTML = `${title.icon}<b>${title.name}</b>`;
+  for (const u of TABS) shown(screens[u], screen === "menu" && t === u);
   // 配置 shows the player's own soldiers behind it; the others what 攻める would attack.
   const want = t === "defence" ? ownLayout(profile) : target();
   if (want.id !== layout.id || t === "defence") {
@@ -324,22 +597,18 @@ function showTab(t: Tab) {
   // Each screen lays the plan out at its own size: draw it again at this one's.
   drawMenu();
 }
-$("edit").addEventListener("click", () => showTab("defence"));
-
-/** A layout's soldiers counted by kind, the toughest first. */
-const count = (l: Layout) => {
-  const n = new Map<Kind, number>();
-  for (const p of l.soldiers) n.set(p.kind, (n.get(p.kind) ?? 0) + 1);
-  return [...n].sort((a, b) => KINDS[b[0]].hp - KINDS[a[0]].hp);
-};
 
 let planFrame: PlanFrame | null = null;
+/** The plan of the screen showing, at the size its picture has. */
+function planPic() {
+  return tab === "defence" ? defPic : tab === "scout" ? scoutPic : null;
+}
 function drawMenu() {
-  const box = $("menu").querySelector<HTMLElement>(".plan")!;
+  const pic = planPic();
   // Only 偵察 and 配置 have a plan.
-  if (tab !== "scout" && tab !== "defence") return void (planFrame = null);
+  if (!pic) return void (planFrame = null);
   const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
-  planFrame = drawPlan($("plan"), box.clientWidth, box.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
+  planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
 }
 
 /** Shows the chosen layout behind the menu, its soldiers standing at their posts. */
@@ -350,34 +619,35 @@ function preview() {
   drawMenu();
 }
 
-// A click on the plan picks the nearest way in (where Clash of Clans' troops are put down), or on 配置 the nearest post.
-$("plan").addEventListener("pointerdown", (e) => {
-  if (!planFrame) return;
-  const rect = $("plan").getBoundingClientRect();
-  const x = e.clientX - rect.left, y = e.clientY - rect.top;
-  if (tab === "defence") {
-    let near = -1, nd = 30;
-    SPOTS.forEach((s, i) => {
-      const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
-      if (d < nd) [near, nd] = [i, d];
-    });
-    if (near >= 0) {
-      pick = near;
-      drawMenu();
-      look();
+// A press on the plan picks the nearest way in (where Clash of Clans' troops are put down), or on 配置 the nearest post.
+for (const pic of [scoutPic, defPic])
+  pic.canvas.addEventListener("pointerdown", (e) => {
+    if (!planFrame || planPic() !== pic) return;
+    const rect = pic.canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (tab === "defence") {
+      let near = -1, nd = 30;
+      SPOTS.forEach((s, i) => {
+        const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
+        if (d < nd) [near, nd] = [i, d];
+      });
+      if (near >= 0) {
+        pick = near;
+        drawMenu();
+        look();
+      }
+      return;
     }
-    return;
-  }
-  let best = -1, bd = 40;
-  ENTRIES.forEach((en, i) => {
-    const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
-    if (d < bd) [best, bd] = [i, d];
+    let best = -1, bd = 40;
+    ENTRIES.forEach((en, i) => {
+      const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
+      if (d < bd) [best, bd] = [i, d];
+    });
+    if (best >= 0) {
+      entry = best;
+      preview();
+    }
   });
-  if (best >= 0) {
-    entry = best;
-    preview();
-  }
-});
 
 // --- Starting, pausing, the result -----------------------------------------------------------------
 
@@ -401,15 +671,6 @@ function go(pointer: string) {
   if (!touching) canvas.requestPointerLock();
 }
 
-$("go").addEventListener("pointerup", (e) => go(e.pointerType));
-$("back").addEventListener("click", () => toCamp(true, true));
-$("quit").addEventListener("click", () => toCamp(true, true));
-$("home").addEventListener("click", () => toCamp());
-$("use").addEventListener("click", () => use());
-$("resume").addEventListener("pointerup", (e) => {
-  show("raid");
-  if (e.pointerType === "mouse") canvas.requestPointerLock();
-});
 // In the camp the controls follow the pointer pressed: a phone's first touch brings the stick and 使う.
 addEventListener(
   "pointerdown",
@@ -431,6 +692,7 @@ document.addEventListener("pointerlockchange", () => {
 
 function toMenu() {
   show("menu");
+  showTab(tab);
   preview();
   look();
   wantOpponent();
@@ -453,24 +715,24 @@ function campRow(): boolean {
 function toCamp(fresh = false, back = false) {
   if (fresh) {
     camp = newCamp(profile.levels, back);
-    for (const el of levelTags.values()) el.remove();
+    for (const p of levelTags.values()) p.el.remove();
     levelTags.clear();
   } else campRow();
   // What the raid left on the HUD (the low-health edge, a hit's arc, numbers and bars over robots) goes.
   clearMarks();
   hitT = hurtT = 0;
   hitKill = false;
-  $("hitmark").style.opacity = $("hurt").style.opacity = "0";
-  $("hud").classList.remove("dying", "aim");
+  aimToggle = false;
+  setDown(adsB, false);
   soldiers.set(camp);
   world.clear();
   sound.reset();
   props.setPlan(ownLayout(profile).soldiers);
   input.yaw = camp.player.yaw;
   input.pitch = camp.player.pitch;
-  aimToggle = false;
   show("camp");
   look();
+  drawVersus();
   readAttacked();
 }
 
@@ -511,14 +773,17 @@ function finish() {
   }
   const pay = paid.pay;
   // As Clash of Clans' battle end: the outcome, what was taken, what it paid, and home.
-  $("result-head").textContent = end.won ? "核 · 制圧" : "倒れた";
-  $("result").classList.toggle("won", end.won);
-  $("result-facts").innerHTML =
-    `<span class="fact"><span class="stars">${"★".repeat(layout.stars)}</span><b>${layout.name}</b></span>` +
-    `<span class="fact"><span>倒した</span><b>${end.downs} / ${total}</b></span>` +
-    `<span class="core-left"><i class="core-mark"></i><span class="bar"><i style="width:${Math.round(raid.capture * 100)}%"></i></span></span>` +
-    (layout.id === OWN ? "" : `<span class="fact pay">${resIcon(18)}<b>+${pay.total}</b>${pay.core ? `<span class="core-pay"><i class="core-mark"></i>+${pay.core}</span>` : ""}</span>`) +
-    (rival && versus.on ? `<span class="fact pay cups${paid.cups < 0 ? " down" : ""}">${cupIcon(18)}<b>${signed(paid.cups)}</b></span>` : "");
+  result.set({
+    won: end.won,
+    stars: layout.stars,
+    name: layout.name,
+    downs: end.downs,
+    total,
+    capture: raid.capture,
+    pay: layout.id === OWN ? null : pay.total,
+    core: pay.core,
+    cups: rival && versus.on ? paid.cups : null,
+  });
   show("result");
 }
 
@@ -541,8 +806,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (screen === "camp") {
     if (e.code === "KeyE") use();
-    const bar = BAR.find((b) => b.key === e.code);
-    if (bar) openStation(bar.id);
+    const b = BAR.find((b) => b.key === e.code);
+    if (b) openStation(b.id);
     if (e.code === "Tab") e.preventDefault();
     held.add(e.code);
     return;
@@ -553,8 +818,7 @@ window.addEventListener("keydown", (e) => {
     const focused = e.target instanceof HTMLElement && !!e.target.closest("button, input, select, textarea, a");
     if (e.code === "Enter") {
       if (!focused) go("mouse");
-    }
-    else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+    } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
       preview();
     } else if (e.code === "KeyN" && versus.rival) findOpponent(versus.rival.id);
@@ -596,6 +860,7 @@ function lookSlow() {
 }
 
 blockPageGestures();
+const adsB = $("t-ads");
 /** Ringfall's touch controls (src/ringfall/touch.ts) feed the same input as the keys. */
 const LOOK = 0.0055;
 const fingers = setupTouch({
@@ -620,7 +885,7 @@ const fingers = setupTouch({
   },
   toggleAds() {
     aimToggle = !aimToggle;
-    $("t-ads").classList.toggle("down", aimToggle);
+    setDown(adsB, aimToggle);
   },
   map: toggleMap,
   peek() {},
@@ -640,20 +905,6 @@ function readKeys() {
 
 // --- The HUD ------------------------------------------------------------------------------------
 
-const foeChips = new Map<Kind, HTMLElement>();
-function buildFoes() {
-  const host = $("foes");
-  host.innerHTML = "";
-  foeChips.clear();
-  for (const [k] of count(layout)) {
-    const el = document.createElement("span");
-    el.className = "chip";
-    el.innerHTML = `${kindIcon(k)}<b></b>`;
-    host.appendChild(el);
-    foeChips.set(k, el);
-  }
-}
-
 let hitT = 0;
 let hitKill = false;
 
@@ -667,23 +918,27 @@ let hitKill = false;
 const MERGE = 0.35;
 const NUM_LIFE = 0.9;
 const BAR_SHOW = 3;
-interface Num {
-  el: HTMLElement;
+interface NumView {
+  sum: number;
+  kind: HitKind;
+  tag: string;
+}
+interface Num extends NumView {
+  pin: HTMLElement;
+  view: Live<NumView>;
   id: number;
   at: THREE.Vector3;
   age: number;
-  sum: number;
   crit: boolean;
-  tag: string;
   front: boolean;
 }
 let nums: Num[] = [];
-const bars = new Map<number, HTMLElement>();
+const bars = new Map<number, { el: HTMLElement; bar: HTMLElement }>();
 const projected = new THREE.Vector3();
 
-function numText(n: Num) {
-  n.el.className = `dmg${n.crit ? " crit" : ""}${n.tag ? " flank" : ""}${n.front && !n.tag && !n.crit ? " front" : ""}`;
-  n.el.innerHTML = `${Math.round(n.sum)}${n.tag ? `<small>${n.tag}</small>` : ""}`;
+function numShow(n: Num) {
+  n.kind = n.crit ? "crit" : n.tag ? "flank" : n.front ? "front" : "plain";
+  n.view.set({ sum: Math.round(n.sum), kind: n.kind, tag: n.tag });
 }
 
 function addNum(e: Extract<RaidEvent, { type: "hit" }>) {
@@ -696,13 +951,12 @@ function addNum(e: Extract<RaidEvent, { type: "hit" }>) {
     n.front &&= e.facing === "front";
     n.at.set(e.x, e.y, e.z);
     n.age = 0;
-    numText(n);
+    numShow(n);
     return;
   }
-  const el = document.createElement("div");
-  $("marks").appendChild(el);
-  const m: Num = { el, id: e.id, at: new THREE.Vector3(e.x, e.y, e.z), age: 0, sum: e.dmg, crit: e.head, tag, front: e.facing === "front" };
-  numText(m);
+  const view = live<NumView>((v) => damage(v.sum, v.kind, v.tag || undefined));
+  const m: Num = { pin: pinned([view.el]), view, id: e.id, at: new THREE.Vector3(e.x, e.y, e.z), age: 0, sum: e.dmg, crit: e.head, tag, front: e.facing === "front", kind: "plain" };
+  numShow(m);
   nums.push(m);
 }
 
@@ -714,52 +968,52 @@ function onScreen(v: THREE.Vector3): { x: number; y: number } | null {
 }
 
 function clearMarks() {
-  for (const n of nums) n.el.remove();
+  for (const n of nums) n.pin.remove();
   nums = [];
-  for (const b of bars.values()) b.remove();
+  for (const b of bars.values()) b.el.remove();
   bars.clear();
+  setHurt(hurt, 0, 0);
+  state(lowEdge, "low", false);
+  state(cross, "hit", false);
+  state(cross, "kill", false);
+  state(cross, "aim", false);
+}
+/** The raid's marks off the screen while another screen shows. */
+function hideMarks() {
+  for (const n of nums) placePin(n.pin, null);
+  for (const b of bars.values()) placePin(b.el, null);
 }
 
 function drawMarks(dt: number) {
   nums = nums.filter((n) => {
     n.age += dt;
     if (n.age > NUM_LIFE) {
-      n.el.remove();
+      n.pin.remove();
       return false;
     }
     const sp = onScreen(n.at);
-    n.el.hidden = !sp;
-    if (sp) {
-      n.el.style.left = `${sp.x + 18}px`;
-      n.el.style.top = `${sp.y - 20 - n.age * 50}px`;
-      n.el.style.opacity = String(Math.min(1, (NUM_LIFE - n.age) * 4));
-    }
+    placePin(n.pin, sp && { x: sp.x + 18, y: sp.y - 20 - n.age * 50 }, Math.min(1, (NUM_LIFE - n.age) * 4));
     return true;
   });
   const at = new THREE.Vector3();
   for (const s of raid.soldiers) {
-    const show = alive(s) && s.lastHit < BAR_SHOW;
-    let el = bars.get(s.id);
-    if (!show) {
-      if (el) {
-        el.remove();
+    const want = alive(s) && s.lastHit < BAR_SHOW;
+    let b = bars.get(s.id);
+    if (!want) {
+      if (b) {
+        b.el.remove();
         bars.delete(s.id);
       }
       continue;
     }
-    if (!el) {
-      el = document.createElement("div");
-      el.className = "ebar";
-      el.innerHTML = "<i></i>";
-      $("marks").appendChild(el);
-      bars.set(s.id, el);
+    if (!b) {
+      const hb = bar(1, "enemy", 1);
+      b = { el: pinned([hb]), bar: hb };
+      bars.set(s.id, b);
     }
     const sp = onScreen(at.set(s.x, eyeY(s) + 0.6, s.z));
-    el.hidden = !sp;
-    if (!sp) continue;
-    el.style.left = `${sp.x}px`;
-    el.style.top = `${sp.y}px`;
-    el.querySelector<HTMLElement>("i")!.style.width = `${(s.hp / s.maxHp) * 100}%`;
+    placePin(b.el, sp);
+    if (sp) setBar(b.bar, s.hp / s.maxHp);
   }
 }
 let hurtT = 0;
@@ -767,12 +1021,12 @@ let hurtAngle = 0;
 
 /** The HUD as a raid starts: the layout's chips, nothing hit or hurt yet. */
 function freshHud() {
-  buildFoes();
   hitT = hurtT = 0;
   hitKill = false;
   clearMarks();
   aimToggle = false;
-  $("t-ads").classList.remove("down");
+  setDown(adsB, false);
+  shown(alarm, false);
 }
 
 function events(evs: RaidEvent[]) {
@@ -788,50 +1042,38 @@ function events(evs: RaidEvent[]) {
       const n = nums.find((m) => m.id === e.id && m.age < MERGE);
       if (n && !n.tag) {
         n.tag = "崩し";
-        numText(n);
+        numShow(n);
       }
     } else if (e.type === "hurt") {
       hurtT = 0.7;
       hurtAngle = Math.atan2(e.fx - raid.player.x, -(e.fz - raid.player.z)) - raid.player.yaw;
-    } else if (e.type === "alarm") $("alarm").hidden = false;
+    } else if (e.type === "alarm") shown(alarm, true);
   }
 }
 
 function drawHud(dt: number) {
   const hp = Math.max(0, raid.hp) / BODY.hp;
-  $("vitals").querySelector<HTMLElement>(".bar i")!.style.width = `${hp * 100}%`;
-  $("vitals").classList.toggle("low", hp < 0.35);
-  const am = $("ammo");
-  am.querySelector("b")!.textContent = raid.reloading > 0 ? "··" : String(raid.ammo);
-  am.querySelector<HTMLElement>(".bar i")!.style.width = `${(raid.reloading > 0 ? 1 - raid.reloading / GUN.reload : raid.ammo / GUN.mag) * 100}%`;
-  am.classList.toggle("reloading", raid.reloading > 0);
-  am.classList.toggle("low", raid.ammo <= 6 && raid.reloading <= 0);
-  for (const [k, el] of foeChips) {
-    const left = raid.soldiers.filter((s) => s.kind === k && alive(s)).length;
-    el.querySelector("b")!.textContent = String(left);
-    el.classList.toggle("gone", left === 0);
-  }
+  setBar(hpBar, hp, hp < 0.35 ? "loss" : "mine");
+  state(lowEdge, "low", hp < 0.35);
+  const reloading = raid.reloading > 0;
+  ammo.set({ n: reloading ? "··" : String(raid.ammo), low: raid.ammo <= 6 && !reloading });
+  setBar(ammoBar, reloading ? 1 - raid.reloading / GUN.reload : raid.ammo / GUN.mag);
+  foes.set(kindsOf(raid.layout).map(([k]) => [k, raid.soldiers.filter((s) => s.kind === k && alive(s)).length]));
   // The core's meter: lit while on it, red while a soldier still stands by it.
   const p = raid.player;
   const on = Math.hypot(p.x - CORE.x, p.z - CORE.z) < CAPTURE.r && p.y < 2;
-  const core = $("core");
-  core.classList.toggle("on", on);
-  core.classList.toggle("blocked", on && guarded(raid));
-  core.querySelector<HTMLElement>(".bar i")!.style.width = `${raid.capture * 100}%`;
-  $("alarm").hidden = !raid.alarm;
+  const blocked = on && guarded(raid);
+  setBar(coreBar, raid.capture, blocked ? "loss" : on ? "gain" : "mine");
+  shown(alarm, raid.alarm);
   // The hit mark, and the red arc toward whoever hit.
   hitT = Math.max(0, hitT - dt);
-  const hm = $("hitmark");
-  hm.style.opacity = hitT > 0 ? "1" : "0";
-  hm.classList.toggle("kill", hitKill);
+  state(cross, "hit", hitT > 0);
+  state(cross, "kill", hitT > 0 && hitKill);
   if (hitT <= 0) hitKill = false;
+  state(cross, "aim", input.aim);
   hurtT = Math.max(0, hurtT - dt);
-  const h = $("hurt");
-  h.style.opacity = String(Math.min(1, hurtT * 2));
-  h.style.setProperty("--a", `${hurtAngle}rad`);
+  setHurt(hurt, hurtAngle, Math.min(1, hurtT * 2));
   drawMarks(dt);
-  $("hud").classList.toggle("dying", hp < 0.35);
-  $("hud").classList.toggle("aim", input.aim);
 }
 
 // --- The camp's HUD: the station within reach, and each station's name over it -----------------
@@ -843,126 +1085,69 @@ const TAG_AT: { id: Station; name: string; x: number; y: number; z: number }[] =
 ];
 /** Within this far a station's name shows over it. */
 const TAG_FAR = 22;
-const ICON: Record<Station, string> = {
-  defence: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="13" cy="12" r="1.6"/></svg>`,
-  troops: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17 C4 11 16 11 16 17 Z"/></svg>`,
-  attack: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3 H13 V17 H4 Z M13 10 H18 M15 7 L18 10 L15 13"/></svg>`,
-};
 
 function drawCamp(dt: number) {
   const near = stationNear(camp);
   props.draw(dt, near?.id ?? null);
-  const u = $("use");
-  u.hidden = !near;
-  if (near && u.dataset.id !== near.id) {
-    u.dataset.id = near.id;
-    u.innerHTML = `<kbd>E</kbd>${ICON[near.id]}<b>${near.name}</b>`;
-  }
-  $("lock").hidden = touching || document.pointerLockElement === canvas || !!near;
+  useLive.set(near ? { id: near.id, name: near.name } : null);
+  shown(lockHint, !touching && document.pointerLockElement !== canvas && !near);
   const at = new THREE.Vector3();
   const p = camp.player;
   for (const t of TAG_AT) {
     let el = tags.get(t.id);
     if (!el) {
-      el = document.createElement("div");
-      el.className = "stag";
-      el.innerHTML = `${ICON[t.id]}<b>${t.name}</b>`;
-      $("marks").appendChild(el);
+      el = pinned([over([mark(ICON[t.id]), label(t.name, 2)])]);
       tags.set(t.id, el);
     }
     const far = Math.hypot(t.x - p.x, t.z - p.z);
     const sp = far < TAG_FAR && near?.id !== t.id ? onScreen(at.set(t.x, t.y, t.z)) : null;
-    el.hidden = !sp;
-    if (!sp) continue;
-    el.style.left = `${sp.x}px`;
-    el.style.top = `${sp.y}px`;
-    el.style.opacity = String(Math.min(1, (TAG_FAR - far) / 6));
+    placePin(el, sp, Math.min(1, (TAG_FAR - far) / 6));
   }
   drawRow();
   drawBar();
 }
 
-// --- The camp's bar, after Clash of Clans' home screen: 攻める bottom left as its Battle, 強化 bottom
-// right as its Build (配置 opened from it, as its Edit Layout), the trophies top left and 資材 with the
-// shield top right. The stations in the hall open the same screens.
-
-const SWORD = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 2.5 H17.5 V4.5 L8 14 L6 12 Z M4.5 11 L9 15.5 M3 17 L6 14"/></svg>`;
-const HAMMER = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5 L8.5 2.5 L11 5 L9.5 6.5 L17 14 L15 16 L7.5 8.5 L6 10 Z"/></svg>`;
-const BAR: { id: Station; el: string; name: string; key: string; icon: string }[] = [
-  { id: "attack", el: "cb-attack", name: "攻める", key: "Digit1", icon: SWORD },
-  { id: "troops", el: "cb-build", name: "強化", key: "Digit2", icon: HAMMER },
-];
-const TITLE: Record<Tab, { name: string; icon: string }> = {
-  attack: { name: "攻める", icon: SWORD },
-  scout: { name: "偵察", icon: SWORD },
-  troops: { name: "強化", icon: HAMMER },
-  defence: { name: "配置", icon: ICON.defence },
-};
-$("edit").innerHTML = `${ICON.defence}<b>配置を編集</b>`;
-for (const b of BAR) {
-  const el = $(b.el);
-  el.innerHTML = `${b.icon}<b>${b.name}</b><kbd>${b.key.slice(-1)}</kbd>`;
-  el.addEventListener("click", () => openStation(b.id));
-}
-// The kind training shows on 強化 as a bar filling, as the researcher at work shows beside Clash's Build.
-$("cb-build").insertAdjacentHTML("beforeend", `<span class="cb-busy" hidden><i></i></span>`);
-
+/** The camp's corners (2_ui.ts): the trophies, 資材, the shield, and the kind training over 強化. */
 function drawBar() {
   const t = now();
-  const cups = $("cb-cups");
-  cups.hidden = !versus.on || versus.trophies === null;
-  const ch = `${cupIcon(18)}<b>${versus.trophies ?? 0}</b>`;
-  if (cups.dataset.html !== ch) cups.innerHTML = cups.dataset.html = ch;
-  const sh = $("cb-shield");
-  const left = versus.on ? Math.ceil((versus.shield - t) / 60_000) : 0;
-  sh.hidden = left <= 0;
-  const shh = `${shieldIcon(15)}<b>${left}分</b>`;
-  if (!sh.hidden && sh.dataset.html !== shh) sh.innerHTML = sh.dataset.html = shh;
-  const rh = `${resIcon()}<b>${profile.res}</b>`;
-  const res = $("cb-res");
-  if (res.dataset.html !== rh) res.innerHTML = res.dataset.html = rh;
-  const busy = $("cb-build").querySelector<HTMLElement>(".cb-busy")!;
-  const up = profile.up;
-  busy.hidden = !up;
-  if (up) busy.querySelector<HTMLElement>("i")!.style.width = `${Math.min(100, ((t - up.from) / (up.done - up.from)) * 100)}%`;
+  campCups.set(versus.on ? versus.trophies : null);
+  campShield.set(shieldLeft());
+  campRes.set(profile.res);
+  const u = profile.up;
+  shown(busy, !!u);
+  if (u) setBar(busyBar, Math.min(1, (t - u.from) / (u.done - u.from)));
 }
 
 function hideTags() {
-  for (const el of tags.values()) el.hidden = true;
-  for (const el of levelTags.values()) el.hidden = true;
+  for (const el of tags.values()) placePin(el, null);
+  for (const p of levelTags.values()) placePin(p.el, null);
 }
 
 /** Each kind in the barracks' row, its level over its head while the player is near the row. */
-const levelTags = new Map<number, HTMLElement>();
+const levelTags = new Map<number, { el: HTMLElement; view: Live<{ kind: Kind; level: number }> }>();
 const ROW_NEAR = 10;
 function drawRow() {
   const at = new THREE.Vector3();
   const p = camp.player;
   for (const s of camp.soldiers) {
-    let el = levelTags.get(s.id);
-    if (!el) {
-      el = document.createElement("div");
-      el.className = "stag lv";
-      $("marks").appendChild(el);
-      levelTags.set(s.id, el);
+    let t = levelTags.get(s.id);
+    if (!t) {
+      const view = live<{ kind: Kind; level: number }>((v) => over([stat(`Lv${v.level}`, { icon: v.kind, tone: "mine", step: 2 })]));
+      t = { el: pinned([view.el]), view };
+      levelTags.set(s.id, t);
     }
-    const text = `${kindIcon(s.kind, UI.ownLight)}<b>Lv${s.level}</b>`;
-    if (el.dataset.text !== text) el.innerHTML = el.dataset.text = text;
+    t.view.set({ kind: s.kind, level: s.level });
     const far = Math.hypot(s.x - p.x, s.z - p.z);
-    const sp = far < ROW_NEAR ? onScreen(at.set(s.x, eyeY(s) + 0.7, s.z)) : null;
-    el.hidden = !sp;
-    if (!sp) continue;
-    el.style.left = `${sp.x}px`;
-    el.style.top = `${sp.y}px`;
+    placePin(t.el, far < ROW_NEAR ? onScreen(at.set(s.x, eyeY(s) + 0.7, s.z)) : null);
   }
 }
 
 // --- The map (M) ----------------------------------------------------------------------------------
 
-const mapEl = $<HTMLCanvasElement>("map");
+const mapOn = () => !mapLayer.hidden;
 function toggleMap() {
-  mapEl.hidden = !mapEl.hidden;
-  if (!mapEl.hidden) drawMap();
+  shown(mapLayer, !mapOn());
+  if (mapOn()) drawMap();
 }
 /** The fort with the layout as it was placed, those down greyed, and where the player stands. */
 function drawMap() {
@@ -974,7 +1159,6 @@ function drawMap() {
     player: { x: p.x, z: p.z, yaw: p.yaw },
   });
 }
-
 // --- The loop -----------------------------------------------------------------------------------
 
 let acc = 0;
@@ -1029,7 +1213,7 @@ function draw(dt: number) {
   }
   soldiers.draw(dt);
   world.draw(dt);
-  if (!mapEl.hidden) drawMap();
+  if (mapOn()) drawMap();
 }
 
 function frame(now: number) {
@@ -1086,6 +1270,8 @@ declare global {
       near(): Station | null;
       versus(): { on: boolean; rival: Rival | null; trophies: number | null; attacked: Attacked[] };
       find(skip?: string): Promise<void>;
+      /** Draws the screens in one set of values or the other, CoC's or Apex's (for development). */
+      ui(set?: SetName): SetName;
     };
   }
 }
@@ -1132,14 +1318,14 @@ window.keep = {
     draw(TICK);
   },
   map(on) {
-    mapEl.hidden = !on;
+    shown(mapLayer, on);
     if (on) drawMap();
   },
   result: finish,
   state: () => (screen === "camp" ? camp : raid),
   touch(on) {
     touching = on;
-    $("touch").hidden = !(on && (screen === "raid" || screen === "camp"));
+    show(screen);
   },
   profile(p) {
     if (p !== undefined) keepProfile(parseProfile(p));
@@ -1167,4 +1353,11 @@ window.keep = {
   near: () => stationNear(camp)?.id ?? null,
   versus: () => ({ on: versus.on, rival: versus.rival, trophies: versus.trophies, attacked: versus.attacked }),
   find: (skip) => findOpponent(skip),
+  ui(set) {
+    if (set && isSet(set)) {
+      useSet(set);
+      drawVersus();
+    }
+    return uiSet;
+  },
 };

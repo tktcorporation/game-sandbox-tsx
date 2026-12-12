@@ -18,6 +18,11 @@ src/keep/ui/parts/      部品。値は --k-* だけ。どの決まりに従う�
 
 同じ部品を二組の値で描ける。`uiRoot(set)` / `page(set)` / `device(set, …)` の `data-ui="coc" | "apex"` で切り替わる。見本ページ `/keep/parts/`（`?set=coc`、`?set=apex`、`?set=both` で並べる）で、戦いの HUD（PC・スマホ）、偵察、兵舎、部品の一覧を二組で見比べる。どちらで行くか決めたら、もう一方の組を消す。
 
+ゲームそのもの（`/keep/`）も、広間・攻める・偵察・強化・配置・戦いの HUD・地図・結果・止めた画面・攻められた知らせ・スマホの操作まで、すべてこの部品だけで組んである（`src/keep/main.ts`、`keep/index.html` は `#stage` だけ、`src/keep/style.css` は土台だけ）。本物の世界の上で二組を切り替えるのは開発用の手段で：
+
+- `/keep/?ui=coc`、`/keep/?ui=apex`（選んだ組は localStorage の `keep.ui` に残る）
+- コンソールで `keep.ui("apex")`（今の組を返す。引数なしなら今の組だけ）
+
 ## 変えるとき
 
 - 見た目を変える：まず `rules.md` の決まりを足すか直す。測る値なら `measure.md` に測り方と数字を書き、`tokens.ts` の `MEASURED` に写す。次に部品を直す。画面のファイルは触らない。
@@ -39,5 +44,6 @@ src/keep/ui/parts/      部品。値は --k-* だけ。どの決まりに従う�
 ```bash
 npx vite --port 5199                                        # /keep/parts/ を開く
 node scripts/keep-ui-shots.mjs --url http://localhost:5199  # shots/keep/ui/ に二組と並べたもの、端末ごとの絵
+node scripts/keep-game-shots.mjs                            # ゲームの画面を二組で（shots/keep/game/ に -coc・-apex・左右並べの -both）。`npm run build` の後で
 python3 -I scripts/keep-ui-measure.py <画像のフォルダ>          # measure.md の字の高さを測り直す（画像は measure.md のリンクから手元に。リポジトリには入れない）
 ```
