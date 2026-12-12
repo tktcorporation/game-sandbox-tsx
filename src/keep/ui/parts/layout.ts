@@ -38,6 +38,7 @@ export const ANCHOR: Part = {
 .k-at-top-right { top: var(--k-edge-top); right: var(--k-edge-right); align-items: flex-end; }
 .k-at-left { top: 0; bottom: 0; left: var(--k-edge-left); justify-content: center; align-items: flex-start; }
 .k-at-centre { inset: 0; justify-content: center; align-items: center; pointer-events: none; }
+.k-at-centre .k-sheet, .k-at-centre button { pointer-events: auto; }
 .k-at-right { top: 0; bottom: 0; right: var(--k-edge-right); justify-content: center; align-items: flex-end; }
 .k-at-bottom-left { bottom: var(--k-edge-bottom); left: var(--k-edge-left); align-items: flex-start; }
 .k-at-bottom { bottom: var(--k-edge-bottom); left: 0; right: 0; align-items: center; }
