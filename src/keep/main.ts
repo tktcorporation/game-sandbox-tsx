@@ -43,6 +43,8 @@ import {
   over,
   overlay,
   picture,
+  directional,
+  nearestThatWay,
   pin,
   placePin,
   editor,
@@ -232,24 +234,22 @@ const logTile = live<{ list: Attacked[]; shield: number; now: number } | null>((
       ])
     : null,
 );
-const scoutPic = picture("地図");
+const scoutPic = picture("地図", true);
 const opponent = live<OpponentCardData | "wait" | "none">((v) =>
   v === "wait" ? plate([label("相手を探しています", 2)]) : v === "none" ? plate([label("相手が見つかりません", 2)]) : opponentCard(v),
 );
 const nextB = button("次へ", { icon: "next", id: "next", onPress: () => findOpponent(versus.rival?.id) });
 const goB = button("攻める", { kind: "act", icon: "sword", step: 3, id: "go" });
 goB.addEventListener("pointerup", (e) => go(e.pointerType));
+// Enter or Space on it (a pad's A): a click with no pointer behind it.
+goB.addEventListener("click", (e) => void (e.detail === 0 && go("mouse")));
 const troopCards = TROOP_ORDER.map((k) =>
   live<TroopCardData>((d) => troopCard({ ...d, press: d.press && { ...d.press, onPress: () => up(k) } })),
 );
 const defPic = picture("配置図", true);
 const room = live<{ used: number; add?: number }>(defenceRoom);
 const slots = slotTray({
-  tap: (i, keys) => {
-    holdKind(KIND_ORDER[i]);
-    // Chosen from the keys, the plan takes the keys next, on the first post the kind can stand on.
-    if (keys && heldKind) defPic.canvas.focus(), keyHover();
-  },
+  tap: (i) => holdKind(KIND_ORDER[i]),
   drag: (i, x, y) => carryKind(KIND_ORDER[i], x, y),
   drop: (i, x, y) => dropKind(KIND_ORDER[i], x, y),
 });
@@ -275,6 +275,8 @@ const FOOT: Partial<Record<Tab, Kid>> = {
 const screens = Object.fromEntries(
   TABS.map((t) => [t, named(screenPart({ title: TITLE[t].name, icon: TITLE[t].icon, stats: bandStat(), foot: FOOT[t], onClose: () => toCamp() }, BODIES[t]), t)]),
 ) as Record<Tab, HTMLElement>;
+// A pad's way round the battle menu (P-9): the arrows move the focus, Enter presses, Esc goes back.
+for (const t of TABS) directional(screens[t]);
 
 // The sheets over the world: paused, the raid's result, and the attacks since the player last looked.
 const KEYS: [string, string][] = [
@@ -738,6 +740,23 @@ scoutPic.canvas.addEventListener("pointerdown", (e) => {
   }
 });
 
+// 偵察 from the arrows (P-9): with the plan focused they choose the nearest way in that way, and past
+// the last one the focus goes on to the screen's buttons.
+const dot = (x: number, y: number) => new DOMRect(x, y, 0, 0);
+const WAY: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+scoutPic.canvas.addEventListener("keydown", (e) => {
+  const way = WAY[e.code];
+  if (!way || !planFrame || planPic() !== scoutPic) return;
+  const f = planFrame;
+  const at = (i: number) => dot(f.px(ENTRIES[i].x), f.pz(ENTRIES[i].z));
+  const others = ENTRIES.map((_, i) => i).filter((i) => i !== entry);
+  const k = nearestThatWay(at(entry), others.map((i) => ({ box: at(i) })), way[0], way[1]);
+  if (k === null) return;
+  entry = others[k];
+  preview();
+  e.preventDefault();
+});
+
 // 配置: a press on a soldier in 消去モード takes it off, on a post with a kind held puts it there,
 // and on a soldier picks it up to be dragged to another post (Clash of Clans' editor).
 let pressAt: { x: number; y: number } | null = null;
@@ -785,9 +804,9 @@ const letGo = () => {
 };
 defPic.canvas.addEventListener("pointerup", letGo);
 
-// 配置 from the keys, the same presses as a pointer's: with the plan focused the arrows step to the
-// nearest post that way of those a press would act on, Enter or Space presses it, and Esc lets go of
-// what is held. Nothing held, a soldier pressed is picked up, and the next press puts it down.
+// 配置 from a pad (P-9), the same presses as a pointer's: with the plan focused the arrows step to the
+// nearest post that way of those a press would act on, Enter or Space (A) presses it, and Esc (B) lets
+// go of what is held. Nothing held, a soldier pressed is picked up, and the next press puts it down.
 /** The posts a press on the plan would act on now. */
 function keyPosts(): number[] {
   const kind = drag?.kind ?? heldKind;
@@ -803,23 +822,28 @@ function keyHover() {
   hover = hover !== null && list.includes(hover) ? hover : (list[0] ?? null);
   drawMenu();
 }
-/** The nearest post of `keyPosts()` from the chosen one in the direction (dx, dy) on the plan. */
-function keyStep(dx: number, dy: number) {
+/** Esc (a pad's B) on 配置 lets go of what is held, wherever the focus is; false with nothing held. */
+function letGoHeld(): boolean {
+  if (!heldKind && !erase && !drag) return false;
+  heldKind = null;
+  erase = false;
+  drag = null;
+  if (document.activeElement === defPic.canvas) keyHover();
+  look();
+  return true;
+}
+/** Steps the chosen post to the nearest of `keyPosts()` toward (dx, dy) on the plan; false with none that way. */
+function keyStep(dx: number, dy: number): boolean {
   const list = keyPosts();
-  if (!planFrame || !list.length) return void (hover = null);
-  if (hover === null || !list.includes(hover)) return void (hover = list[0]);
+  if (!planFrame || !list.length) return false;
+  if (hover === null || !list.includes(hover)) return (hover = list[0]), true;
   const f = planFrame;
-  const at = (i: number) => ({ x: f.px(SPOTS[i].x), y: f.pz(SPOTS[i].z) });
-  const from = at(hover);
-  let best: number | null = null, bd = Infinity;
-  for (const i of list) {
-    const p = at(i), ax = p.x - from.x, ay = p.y - from.y;
-    const ahead = ax * dx + ay * dy;
-    if (i === hover || ahead <= 0) continue;
-    const d = ahead + 2 * Math.abs(ax * dy - ay * dx);
-    if (d < bd) [best, bd] = [i, d];
-  }
-  if (best !== null) hover = best;
+  const at = (i: number) => dot(f.px(SPOTS[i].x), f.pz(SPOTS[i].z));
+  const others = list.filter((i) => i !== hover);
+  const k = nearestThatWay(at(hover), others.map((i) => ({ box: at(i) })), dx, dy);
+  if (k === null) return false;
+  hover = others[k];
+  return true;
 }
 function keyPress() {
   const i = hover;
@@ -842,18 +866,12 @@ function keyPress() {
 }
 defPic.canvas.addEventListener("keydown", (e) => {
   if (planPic() !== defPic) return;
-  const step: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  if (step[e.code]) {
-    keyStep(...step[e.code]);
+  if (WAY[e.code]) {
+    // Past the last post that way the arrow goes on to the screen's buttons (directional()).
+    if (!keyStep(...WAY[e.code])) return;
     drawMenu();
   } else if (e.code === "Enter" || e.code === "Space") keyPress();
-  else if (e.code === "Escape" && (heldKind || erase || drag)) {
-    heldKind = null;
-    erase = false;
-    drag = null;
-    keyHover();
-    look();
-  } else return;
+  else if (!(e.code === "Escape" && letGoHeld())) return;
   e.preventDefault();
   e.stopPropagation();
 });
@@ -1006,6 +1024,8 @@ function finish() {
     cups: rival && versus.on ? paid.cups : null,
   });
   show("result");
+  // Its one button takes the focus, so a pad's A (Enter) presses it (P-9).
+  document.getElementById("back")?.focus({ preventScroll: true });
 }
 
 // --- Keys, mouse and fingers ----------------------------------------------------------------------
@@ -1018,7 +1038,8 @@ const touchMove = { x: 0, z: 0 };
 
 window.addEventListener("keydown", (e) => {
   if (screen === "menu" && e.code === "Escape") {
-    toCamp();
+    // Back, once nothing is held on 配置 (P-9).
+    if (!(tab === "defence" && letGoHeld())) toCamp();
     return;
   }
   if (screen === "news") {
@@ -1033,19 +1054,8 @@ window.addEventListener("keydown", (e) => {
     held.add(e.code);
     return;
   }
-  if (screen === "menu") {
-    // The menu's keys are the scouting screen's, and a focused control keeps its own Enter.
-    if (tab !== "scout") return;
-    const focused = e.target instanceof HTMLElement && !!e.target.closest("button, input, select, textarea, a");
-    if (e.code === "Enter") {
-      if (!focused) go("mouse");
-    } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
-      entry = (entry + (e.code === "ArrowRight" ? 1 : ENTRIES.length - 1)) % ENTRIES.length;
-      preview();
-    } else if (e.code === "KeyN" && versus.rival) findOpponent(versus.rival.id);
-    return;
-  }
-  if (screen === "result" && e.code === "Enter") return void toCamp(true, true);
+  // The battle menu has no keys of its own: directional() moves the focus (P-9).
+  if (screen === "menu") return;
   if (screen !== "raid") return;
   if (e.code === "KeyM") toggleMap();
   if (e.code === "KeyR") reloadPress = true;

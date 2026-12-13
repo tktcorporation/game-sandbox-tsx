@@ -175,8 +175,13 @@ async function run(phone) {
       await pg.focus("#slot-1");
       await pg.keyboard.press("Enter");
       if ((await pg.getAttribute("#slot-1", "aria-pressed")) !== "true") errors.push(`${set}: defence: Enter on a slot did not hold it`);
-      // The plan then takes the keys: the arrows choose a post the kind can stand on, Enter puts it there.
-      if (!(await pg.evaluate(() => document.activeElement?.matches("#defence canvas")))) errors.push(`${set}: defence: the plan did not take the keys after a slot was held`);
+      // Esc there lets go of the kind held and stays on 配置; a second Enter holds it again.
+      await pg.keyboard.press("Escape");
+      if (!(await visible("#defence")) || (await pg.getAttribute("#slot-1", "aria-pressed")) === "true") errors.push(`${set}: defence: Esc on a held slot did not just let go of it`);
+      await pg.keyboard.press("Enter");
+      // Up from the slots is the plan (P-9): there the arrows choose a post the kind can stand on, Enter puts it there.
+      for (let i = 0; i < 4 && !(await pg.evaluate(() => document.activeElement?.matches("#defence canvas"))); i++) await pg.keyboard.press("ArrowUp");
+      if (!(await pg.evaluate(() => document.activeElement?.matches("#defence canvas")))) errors.push(`${set}: defence: ↑ from the slots did not reach the plan`);
       const n1 = count(await placed());
       await pg.keyboard.press("ArrowRight");
       await shot("defence-keys");
@@ -194,6 +199,43 @@ async function run(phone) {
       await pg.keyboard.press("Escape");
       if (!(await visible("#defence")) || JSON.stringify(await placed()) !== JSON.stringify(after)) errors.push(`${set}: defence: Esc did not just let go of the soldier picked up`);
     }
+  };
+
+  // A pad's way round a menu screen (P-9): from nothing focused, the arrows alone reach every control on it.
+  // Each control reached is focused again and pressed each way; inside a plan the arrow is pressed on
+  // until the focus leaves it (its own choices first, then the screen's buttons).
+  const reach = async (tab) => {
+    const total = await pg.evaluate((t) => {
+      document.activeElement?.blur();
+      const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+      const all = [...document.getElementById(t).querySelectorAll('button:not(:disabled), [tabindex="0"]')].filter(shown);
+      all.forEach((e, i) => (e.dataset.reach = String(i)));
+      return all.length;
+    }, tab);
+    const at = () => pg.evaluate(() => document.activeElement?.dataset.reach ?? null);
+    await pg.keyboard.press("ArrowDown");
+    const first = await at();
+    const seen = new Set(first === null ? [] : [first]);
+    for (const todo = [...seen]; todo.length; ) {
+      const i = todo.pop();
+      for (const k of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+        await pg.evaluate((n) => document.querySelector(`[data-reach="${n}"]`).focus({ preventScroll: true }), i);
+        let now = i;
+        for (let n = 0; n < 30 && now === i; n++) {
+          await pg.keyboard.press(k);
+          now = await at();
+        }
+        if (now !== null && !seen.has(now)) seen.add(now), todo.push(now);
+      }
+    }
+    const missed = await pg.evaluate((got) => {
+      const out = [...document.querySelectorAll("[data-reach]")].filter((e) => !got.includes(e.dataset.reach)).map((e) => e.id || e.getAttribute("aria-label") || e.textContent.trim().slice(0, 12));
+      document.querySelectorAll("[data-reach]").forEach((e) => delete e.dataset.reach);
+      document.activeElement?.blur();
+      return out;
+    }, [...seen]);
+    if (!total) errors.push(`${set}: ${tab}: nothing to focus`);
+    if (missed.length) errors.push(`${set}: ${tab}: the arrows do not reach ${missed.join(", ")}`);
   };
 
   // Every kind in a row (歩兵・重装・突撃・見張り・狙撃・砲台, left to right), near and far, to compare how they read.
@@ -287,16 +329,20 @@ async function run(phone) {
   // The menu's four screens.
   await pg.evaluate(() => (window.keep.menu(), window.keep.tab("attack")));
   await shot("attack");
+  await reach("attack");
   if (!(await visible("#find"))) errors.push(`${set}: attack: no 相手を探す`);
   await pg.click("#find");
   await pg.waitForFunction(() => window.keep.versus().rival);
   await shot("scout");
+  await reach("scout");
   if (!(await visible("#go"))) errors.push(`${set}: scout: no 攻める`);
   await pg.evaluate(() => window.keep.profile({ ...window.keep.profile(), res: 900 }));
   await pg.evaluate(() => window.keep.tab("troops"));
   await shot("troops");
+  await reach("troops");
   await pg.evaluate(() => window.keep.tab("defence"));
   await shot("defence");
+  await reach("defence");
   await defenceEdit();
 
   // A fight: a rifle winds up, the player is hit, and shoots back.

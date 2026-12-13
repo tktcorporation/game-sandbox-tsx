@@ -48,6 +48,52 @@ export function button(text: string, o: ButtonOpts = {}): HTMLButtonElement {
   return b;
 }
 
+/*
+ * A game controller's way round a screen (P-9): the arrows (a pad's d-pad) move the focus to the
+ * nearest thing that way, Enter or Space (its A) presses it, and the screen's Esc (its B) goes back.
+ * No other key is given a job. After the web's spatial navigation (the CSS Spatial Navigation draft,
+ * Chrome's guide): edges, not centres, decide what lies that way; a candidate overlapping the focus
+ * across the move wins by the smallest gap, else gap + 2 × the offset across. A thing that moves
+ * among its own parts on the arrows (the plan's posts) takes them first and leaves the rest to this.
+ */
+const FOCUSABLE = 'button:not(:disabled), [tabindex="0"]';
+const shown = (e: Element) => (e as HTMLElement).checkVisibility?.() ?? (e as HTMLElement).offsetParent !== null;
+/** The nearest of `list` from `from` toward (dx, dy), by their boxes on the page; null with none that way. */
+export function nearestThatWay(from: DOMRect, list: readonly { box: DOMRect }[], dx: number, dy: number): number | null {
+  let best: number | null = null, bd = Infinity;
+  list.forEach(({ box }, i) => {
+    const gap = dx > 0 ? box.left - from.right : dx < 0 ? from.left - box.right : dy > 0 ? box.top - from.bottom : from.top - box.bottom;
+    // Ahead by the edges (a hair's overlap allowed for controls side by side) and by the middles,
+    // so two points level with each other (the plan's posts, boxes of no size) are not each other's next.
+    const ahead = dx ? (box.left + box.width / 2 - (from.left + from.width / 2)) * dx : (box.top + box.height / 2 - (from.top + from.height / 2)) * dy;
+    if (gap < -1 || ahead <= 0) return;
+    const across = dx ? Math.abs(box.top + box.height / 2 - (from.top + from.height / 2)) : Math.abs(box.left + box.width / 2 - (from.left + from.width / 2));
+    const overlap = dx ? box.top < from.bottom && box.bottom > from.top : box.left < from.right && box.right > from.left;
+    const d = (overlap ? 0 : 1e6) + Math.max(0, gap) + (overlap ? across / 1e3 : 2 * across);
+    if (d < bd) [best, bd] = [i, d];
+  });
+  return best;
+}
+const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** Moves the focus round `root` on the arrows while `root` is shown (one call a screen). */
+export function directional(root: HTMLElement): void {
+  document.addEventListener("keydown", (e) => {
+    const way = WAYS[e.code];
+    if (!way || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !shown(root)) return;
+    const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(shown);
+    if (!all.length) return;
+    const now = document.activeElement as HTMLElement | null;
+    e.preventDefault();
+    // Nothing chosen yet: the first press shows where the focus is, as a pad's menu always has one.
+    if (!now || !all.includes(now)) return void all[0].focus();
+    const others = all.filter((x) => x !== now).map((x) => ({ x, box: x.getBoundingClientRect() }));
+    const i = nearestThatWay(now.getBoundingClientRect(), others, way[0], way[1]);
+    if (i === null) return;
+    others[i].x.focus();
+    others[i].x.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+}
+
 /** The ×, at a sheet's top right. */
 export function close(onClose?: (ev: MouseEvent) => void): HTMLButtonElement {
   const b = el("button", "k-close k-button k-button-plain k-s2", [mark("close", "閉じる")], { type: "button" });
