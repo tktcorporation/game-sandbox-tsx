@@ -63,7 +63,10 @@ export function nearestThatWay(from: DOMRect, list: readonly { box: DOMRect }[],
   let best: number | null = null, bd = Infinity;
   list.forEach(({ box }, i) => {
     const gap = dx > 0 ? box.left - from.right : dx < 0 ? from.left - box.right : dy > 0 ? box.top - from.bottom : from.top - box.bottom;
-    if (gap < -1) return;
+    // Ahead by the edges (a hair's overlap allowed for controls side by side) and by the middles,
+    // so two points level with each other (the plan's posts, boxes of no size) are not each other's next.
+    const ahead = dx ? (box.left + box.width / 2 - (from.left + from.width / 2)) * dx : (box.top + box.height / 2 - (from.top + from.height / 2)) * dy;
+    if (gap < -1 || ahead <= 0) return;
     const across = dx ? Math.abs(box.top + box.height / 2 - (from.top + from.height / 2)) : Math.abs(box.left + box.width / 2 - (from.left + from.width / 2));
     const overlap = dx ? box.top < from.bottom && box.bottom > from.top : box.left < from.right && box.right > from.left;
     const d = (overlap ? 0 : 1e6) + Math.max(0, gap) + (overlap ? across / 1e3 : 2 * across);

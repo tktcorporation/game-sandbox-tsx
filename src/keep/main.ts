@@ -822,6 +822,16 @@ function keyHover() {
   hover = hover !== null && list.includes(hover) ? hover : (list[0] ?? null);
   drawMenu();
 }
+/** Esc (a pad's B) on 配置 lets go of what is held, wherever the focus is; false with nothing held. */
+function letGoHeld(): boolean {
+  if (!heldKind && !erase && !drag) return false;
+  heldKind = null;
+  erase = false;
+  drag = null;
+  if (document.activeElement === defPic.canvas) keyHover();
+  look();
+  return true;
+}
 /** Steps the chosen post to the nearest of `keyPosts()` toward (dx, dy) on the plan; false with none that way. */
 function keyStep(dx: number, dy: number): boolean {
   const list = keyPosts();
@@ -861,13 +871,7 @@ defPic.canvas.addEventListener("keydown", (e) => {
     if (!keyStep(...WAY[e.code])) return;
     drawMenu();
   } else if (e.code === "Enter" || e.code === "Space") keyPress();
-  else if (e.code === "Escape" && (heldKind || erase || drag)) {
-    heldKind = null;
-    erase = false;
-    drag = null;
-    keyHover();
-    look();
-  } else return;
+  else if (!(e.code === "Escape" && letGoHeld())) return;
   e.preventDefault();
   e.stopPropagation();
 });
@@ -1034,7 +1038,8 @@ const touchMove = { x: 0, z: 0 };
 
 window.addEventListener("keydown", (e) => {
   if (screen === "menu" && e.code === "Escape") {
-    toCamp();
+    // Back, once nothing is held on 配置 (P-9).
+    if (!(tab === "defence" && letGoHeld())) toCamp();
     return;
   }
   if (screen === "news") {

@@ -175,6 +175,10 @@ async function run(phone) {
       await pg.focus("#slot-1");
       await pg.keyboard.press("Enter");
       if ((await pg.getAttribute("#slot-1", "aria-pressed")) !== "true") errors.push(`${set}: defence: Enter on a slot did not hold it`);
+      // Esc there lets go of the kind held and stays on 配置; a second Enter holds it again.
+      await pg.keyboard.press("Escape");
+      if (!(await visible("#defence")) || (await pg.getAttribute("#slot-1", "aria-pressed")) === "true") errors.push(`${set}: defence: Esc on a held slot did not just let go of it`);
+      await pg.keyboard.press("Enter");
       // Up from the slots is the plan (P-9): there the arrows choose a post the kind can stand on, Enter puts it there.
       for (let i = 0; i < 4 && !(await pg.evaluate(() => document.activeElement?.matches("#defence canvas"))); i++) await pg.keyboard.press("ArrowUp");
       if (!(await pg.evaluate(() => document.activeElement?.matches("#defence canvas")))) errors.push(`${set}: defence: ↑ from the slots did not reach the plan`);
