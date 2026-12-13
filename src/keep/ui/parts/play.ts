@@ -179,12 +179,16 @@ export const PICTURE: Part = {
 export const SPLIT: Part = {
   name: "split",
   ja: "画面を絵と横の欄に分ける",
-  rules: ["S-3", "T-5", "P-6"],
+  rules: ["S-3", "T-5", "P-6", "P-8"],
   css: `
 .k-split { display: flex; gap: var(--k-gap-group); height: var(--k-full); min-height: 0; }
-.k-split-main { flex: 1; min-width: 0; display: flex; }
+.k-split-main { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .k-split-side { flex: none; width: min(var(--k-card-min), var(--k-side-max)); display: flex; flex-direction: column; gap: var(--k-gap-group); overflow: auto; }
 .k-split-side > :last-child { position: sticky; bottom: 0; background: var(--k-sheet); }
+@media (orientation: portrait) {
+  .k-split { flex-direction: column; }
+  .k-split-side { width: auto; max-height: var(--k-side-max); }
+}
 `,
 };
 

@@ -115,11 +115,25 @@ async function run(phone) {
     return !!e && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && !e.closest("[hidden]");
   }, sel);
 
+  // Every button of the ring stands inside the picture it opened on (P-7, P-8).
+  const ringInside = async (what) => {
+    const out = await pg.evaluate(() => {
+      const pic = document.querySelector("[id^=post-]")?.closest(".k-picture")?.getBoundingClientRect();
+      if (!pic) return ["no picture round the ring"];
+      return [...document.querySelectorAll("[id^=post-]")]
+        .map((b) => [b.id, b.getBoundingClientRect()])
+        .filter(([, r]) => r.left < pic.left - 1 || r.right > pic.right + 1 || r.top < pic.top - 1 || r.bottom > pic.bottom + 1)
+        .map(([id]) => id);
+    });
+    if (out.length) errors.push(`${set}: ${what}: the ring runs out of the picture (${out.join(", ")})`);
+  };
+
   // The defence: a post pressed opens the ring of kinds on it (P-7), and a kind pressed puts it there.
   const defenceRing = async () => {
     await pg.evaluate(() => window.keep.pick(5));
     await shot("defence-ring");
     if (!(await visible("#post-0"))) errors.push(`${set}: defence: no ring on the post`);
+    await ringInside("defence");
     // The menu's once-a-second refresh (look(), which keep.profile() runs too) keeps the ring's
     // buttons, so a press across it is not lost.
     await pg.evaluate(() => {
@@ -157,6 +171,11 @@ async function run(phone) {
     await pg.evaluate(() => window.keep.tab("defence"));
     await shot("defence");
     await defenceRing();
+    // Held upright, the picture takes the screen's width and the side goes under it (P-8).
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.evaluate(() => window.keep.pick(5));
+    await shot("portrait-defence-ring");
+    await ringInside("portrait defence");
     await ctx.close();
     return;
   }
