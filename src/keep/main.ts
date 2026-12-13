@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { blockPageGestures, setupTouch } from "../ringfall/touch";
 import { KINDS, type Kind } from "./sim/kinds";
 import { LAYOUTS, type Layout } from "./sim/layouts";
-import { CORE, ENTRIES } from "./sim/map";
+import { CORE, ENTRIES, WORLD } from "./sim/map";
 import { TICK } from "./sim/player";
 import { unlock } from "../ringfall/view/audio";
 import { alive, BODY, CAPTURE, eyeY, GUN, guarded, lookScale, newRaid, stepRaid, type Raid, type RaidEvent, type RaidInput } from "./sim/raid";
@@ -10,9 +10,9 @@ import { drawPlan, type PlanFrame } from "./view/plan";
 import { Soldiers } from "./view/soldiers";
 import { Sound } from "./view/sound";
 import { World } from "./view/world";
-import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
+import { finishUpgrade, KIND_ORDER, newProfile, OWN, ownLayout, parseProfile, place, raidPay, settle, slotsUsed, startUpgrade, type Pay, type Profile } from "./meta/profile";
 import { SPOTS } from "./sim/spots";
-import { defenceTray, defenceView, type DefenceView } from "./view/defence";
+import { defenceRoom, defenceSlots, putOn, takes } from "./view/defence";
 import { troopData, TROOP_ORDER } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
 import { localRival } from "./meta/bots";
@@ -45,6 +45,8 @@ import {
   picture,
   pin,
   placePin,
+  editor,
+  tray as slotTray,
   plate,
   row,
   screen as screenPart,
@@ -240,8 +242,18 @@ goB.addEventListener("pointerup", (e) => go(e.pointerType));
 const troopCards = TROOP_ORDER.map((k) =>
   live<TroopCardData>((d) => troopCard({ ...d, press: d.press && { ...d.press, onPress: () => up(k) } })),
 );
-const defPic = picture("配置図");
-const tray = live<DefenceView>((v) => defenceTray(v, putKind));
+const defPic = picture("配置図", true);
+const room = live<{ used: number; add?: number }>(defenceRoom);
+const slots = slotTray({
+  tap: (i, keys) => {
+    holdKind(KIND_ORDER[i]);
+    // Chosen from the keys, the plan takes the keys next, on the first post the kind can stand on.
+    if (keys && heldKind) defPic.canvas.focus(), keyHover();
+  },
+  drag: (i, x, y) => carryKind(KIND_ORDER[i], x, y),
+  drop: (i, x, y) => dropKind(KIND_ORDER[i], x, y),
+});
+const eraseB = live<boolean>((on) => button("消去モード", { icon: "erase", chosen: on, id: "erase", onPress: () => setErase(!erase) }));
 const BODIES: Record<Tab, Kid[]> = {
   attack: [cards([versusTile.el, logTile.el])],
   scout: [
@@ -255,7 +267,7 @@ const BODIES: Record<Tab, Kid[]> = {
     ),
   ],
   troops: [cards(troopCards.map((l) => l.el))],
-  defence: [split([defPic.el], [tray.el])],
+  defence: [editor(defPic.el, slots.el, [room.el, eraseB.el])],
 };
 const FOOT: Partial<Record<Tab, Kid>> = {
   troops: button("配置を編集", { icon: "plan", id: "edit", onPress: () => showTab("defence") }),
@@ -400,8 +412,19 @@ function keepProfile(p: Profile) {
     // A private window without storage plays on without saving.
   }
 }
-/** The post chosen on the defence tab: at first the first one empty. */
-let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
+/*
+ * The defence tab is Clash of Clans' Layout Editor (P-7): a slot dragged onto a post puts it there,
+ * a soldier dragged to another post moves (the one there swapping in), 消去モード sends a soldier
+ * pressed back to the slots, and a slot pressed without a drag is held for a press on a post.
+ */
+/** The kind held from the slots, waiting for a press on a post. */
+let heldKind: Kind | null = null;
+/** 消去モード: a press on a soldier takes it off. */
+let erase = false;
+/** What is being carried: a kind from the slots (`from` null) or the soldier of post `from`, and where it is over the plan. */
+let drag: { kind: Kind; from: number | null; at: { x: number; y: number } | null; keys?: boolean } | null = null;
+/** The post a drag would let go on. */
+let hover: number | null = null;
 /** A level whose time has come stands; the screens' 資材 and cards follow. */
 function look() {
   const p = finishUpgrade(profile, now());
@@ -411,21 +434,75 @@ function look() {
   campRes.set(profile.res);
   syncDefence();
   TROOP_ORDER.forEach((k, i) => troopCards[i].set(troopData(profile, k, t)));
-  tray.set(defenceView(profile, pick));
+  showRoom();
+  slots.set(defenceSlots(profile), heldKind ? KIND_ORDER.indexOf(heldKind) : null);
+  eraseB.set(erase);
 }
 function up(k: Kind) {
   keepProfile(startUpgrade(profile, k, now()));
   look();
 }
-function putKind(k: Kind | null) {
-  const p = place(profile, SPOTS[pick].id, k);
+/** A change to the defence kept, the soldiers behind the menu standing where it put them. */
+function commit(p: Profile) {
   if (p === profile) return;
   keepProfile(p);
   layout = ownLayout(profile);
   preview();
   look();
 }
-
+/** The barracks' room, with what the kind carried from the slots or held would take (CoC's army capacity). */
+function showRoom() {
+  const k = drag && drag.from === null ? drag.kind : heldKind;
+  room.set({ used: slotsUsed(profile.defence), add: k ? KINDS[k].slots : undefined });
+}
+function holdKind(k: Kind) {
+  erase = false;
+  heldKind = heldKind === k ? null : k;
+  drawMenu();
+  look();
+}
+function setErase(on: boolean) {
+  erase = on;
+  heldKind = null;
+  drawMenu();
+  look();
+}
+/** The post under a point of the page that takes `kind` (lifted off post `from`), within `reach` CSS pixels. */
+function postAt(cx: number, cy: number, kind: Kind | null, from: number | null, reach: number): number | null {
+  if (!planFrame || tab !== "defence") return null;
+  const r = defPic.canvas.getBoundingClientRect();
+  const x = cx - r.left, y = cy - r.top;
+  const ok = kind ? takes(profile, kind, from === null ? null : SPOTS[from].id) : null;
+  let near: number | null = null, nd = reach;
+  SPOTS.forEach((s, i) => {
+    if (ok && !ok[i]) return;
+    const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
+    if (d < nd) [near, nd] = [i, d];
+  });
+  return near;
+}
+/** A finger's reach for a press on a post, and the wider pull of a drag let go near one. */
+const PRESS = 30, PULL = 48;
+function carryKind(k: Kind, x: number, y: number) {
+  erase = false;
+  heldKind = null;
+  // Over the plan the soldier is drawn on it at the plan's scale, as CoC draws a building dragged
+  // out of the slots on the village; off it, the slot's mark follows the finger.
+  const r = defPic.canvas.getBoundingClientRect();
+  const over = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  if (over) slots.carry(null);
+  drag = { kind: k, from: null, at: over ? { x: x - r.left, y: y - r.top } : null };
+  hover = postAt(x, y, k, null, PULL);
+  drawMenu();
+}
+function dropKind(k: Kind, x: number, y: number) {
+  const to = postAt(x, y, k, null, PULL);
+  drag = null;
+  hover = null;
+  if (to !== null) commit(putOn(profile, k, SPOTS[to].id, null));
+  drawMenu();
+  look();
+}
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
 
 /** What the server told of other players. `on` goes false once it is not there (no server, no
@@ -558,6 +635,10 @@ function drawVersus() {
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
+  heldKind = null;
+  erase = false;
+  drag = null;
+  hover = null;
   for (const u of TABS) shown(screens[u], screen === "menu" && t === u);
   // 配置 shows the player's own soldiers behind it; the others what 攻める would attack.
   const want = t === "defence" ? ownLayout(profile) : target();
@@ -582,8 +663,27 @@ function drawMenu() {
   const pic = planPic();
   // Only 偵察 and 配置 have a plan.
   if (!pic) return void (planFrame = null);
-  const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
-  planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
+  if (tab !== "defence") {
+    planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, { soldiers: layout.soldiers, entry, sight: true });
+    return;
+  }
+  showRoom();
+  const kind = drag?.kind ?? heldKind;
+  const ok = kind ? takes(profile, kind, drag?.from != null ? SPOTS[drag.from].id : null) : null;
+  const posts = SPOTS.map((s, i) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id], takes: ok ? ok[i] : undefined }));
+  const lifted = drag?.from != null && (drag.at || drag.keys) ? drag.from : undefined;
+  planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, {
+    soldiers: layout.soldiers,
+    entry,
+    sight: true,
+    posts,
+    hover: hover ?? undefined,
+    lifted,
+    carry: drag?.at ? { kind: drag.kind, ...drag.at } : undefined,
+    erase,
+    view: fill(FORT, pic.el.clientWidth, pic.el.clientHeight),
+    own: true,
+  });
 }
 
 /** Shows the chosen layout behind the menu, its soldiers standing at their posts. */
@@ -594,35 +694,181 @@ function preview() {
   drawMenu();
 }
 
-// A press on the plan picks the nearest way in (where Clash of Clans' troops are put down), or on 配置 the nearest post.
-for (const pic of [scoutPic, defPic])
-  pic.canvas.addEventListener("pointerdown", (e) => {
-    if (!planFrame || planPic() !== pic) return;
-    const rect = pic.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    if (tab === "defence") {
-      let near = -1, nd = 30;
-      SPOTS.forEach((s, i) => {
-        const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
-        if (d < nd) [near, nd] = [i, d];
-      });
-      if (near >= 0) {
-        pick = near;
-        drawMenu();
-        look();
-      }
-      return;
-    }
-    let best = -1, bd = 40;
-    ENTRIES.forEach((en, i) => {
-      const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
-      if (d < bd) [best, bd] = [i, d];
-    });
-    if (best >= 0) {
-      entry = best;
-      preview();
-    }
+/** The editor shows the fort: its posts, its core and its ways in, a margin round them. */
+const FORT = (() => {
+  const pts = [...SPOTS, ...ENTRIES, CORE];
+  const m = 10;
+  return {
+    x0: Math.max(WORLD.x0, Math.min(...pts.map((p) => p.x)) - m),
+    x1: Math.min(WORLD.x1, Math.max(...pts.map((p) => p.x)) + m),
+    z0: Math.max(WORLD.z0, Math.min(...pts.map((p) => p.z)) - m),
+    z1: Math.min(WORLD.z1, Math.max(...pts.map((p) => p.z)) + m),
+  };
+})();
+
+/**
+ * The fort's view widened to the picture's shape, so the plan fills the screen edge to edge (CoC's
+ * editor shows the village across the whole screen) with the ground round the fort at the sides.
+ */
+function fill(v: typeof FORT, w: number, h: number): typeof FORT {
+  if (!w || !h) return v;
+  const vw = v.x1 - v.x0, vh = v.z1 - v.z0, want = w / h;
+  if (vw / vh < want) {
+    const half = (vh * want) / 2, mid = (v.x0 + v.x1) / 2;
+    const x0 = Math.max(WORLD.x0, mid - half), x1 = Math.min(WORLD.x1, mid + half);
+    return { ...v, x0, x1 };
+  }
+  const half = vw / want / 2, mid = (v.z0 + v.z1) / 2;
+  return { ...v, z0: Math.max(WORLD.z0, mid - half), z1: Math.min(WORLD.z1, mid + half) };
+}
+
+// 偵察: a press on the plan picks the nearest way in (where Clash of Clans' troops are put down).
+scoutPic.canvas.addEventListener("pointerdown", (e) => {
+  if (!planFrame || planPic() !== scoutPic) return;
+  const rect = scoutPic.canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  let best = -1, bd = 40;
+  ENTRIES.forEach((en, i) => {
+    const d = Math.hypot(planFrame!.px(en.x) - x, planFrame!.pz(en.z) - y);
+    if (d < bd) [best, bd] = [i, d];
   });
+  if (best >= 0) {
+    entry = best;
+    preview();
+  }
+});
+
+// 配置: a press on a soldier in 消去モード takes it off, on a post with a kind held puts it there,
+// and on a soldier picks it up to be dragged to another post (Clash of Clans' editor).
+let pressAt: { x: number; y: number } | null = null;
+defPic.canvas.addEventListener("pointerdown", (e) => {
+  if (!planFrame || planPic() !== defPic) return;
+  const i = postAt(e.clientX, e.clientY, null, null, PRESS);
+  const on = i === null ? undefined : profile.defence[SPOTS[i].id];
+  if (erase) {
+    if (i !== null && on) commit(place(profile, SPOTS[i].id, null));
+    return;
+  }
+  if (heldKind) {
+    if (i !== null) {
+      const p = putOn(profile, heldKind, SPOTS[i].id, null);
+      if (p !== profile) heldKind = null;
+      commit(p);
+      drawMenu();
+      look();
+    }
+    return;
+  }
+  if (i === null || !on) return;
+  drag = { kind: on, from: i, at: null };
+  pressAt = { x: e.clientX, y: e.clientY };
+  defPic.canvas.setPointerCapture(e.pointerId);
+});
+defPic.canvas.addEventListener("pointermove", (e) => {
+  if (!drag || drag.from === null || !pressAt) return;
+  if (!drag.at && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) < 6) return;
+  const r = defPic.canvas.getBoundingClientRect();
+  drag.at = { x: e.clientX - r.left, y: e.clientY - r.top };
+  hover = postAt(e.clientX, e.clientY, drag.kind, drag.from, PULL);
+  if (hover === drag.from) hover = null;
+  drawMenu();
+});
+const letGo = () => {
+  if (!drag || drag.from === null) return;
+  const d = drag;
+  const to = hover;
+  drag = null;
+  hover = null;
+  pressAt = null;
+  if (d.at && to !== null) commit(putOn(profile, d.kind, SPOTS[to].id, SPOTS[d.from!].id));
+  drawMenu();
+};
+defPic.canvas.addEventListener("pointerup", letGo);
+
+// 配置 from the keys, the same presses as a pointer's: with the plan focused the arrows step to the
+// nearest post that way of those a press would act on, Enter or Space presses it, and Esc lets go of
+// what is held. Nothing held, a soldier pressed is picked up, and the next press puts it down.
+/** The posts a press on the plan would act on now. */
+function keyPosts(): number[] {
+  const kind = drag?.kind ?? heldKind;
+  if (kind) {
+    const ok = takes(profile, kind, drag?.from != null ? SPOTS[drag.from].id : null);
+    return SPOTS.flatMap((_, i) => (ok[i] && i !== drag?.from ? [i] : []));
+  }
+  return SPOTS.flatMap((s, i) => (profile.defence[s.id] ? [i] : []));
+}
+/** The chosen post kept if a press still acts on it, else the first that does. */
+function keyHover() {
+  const list = keyPosts();
+  hover = hover !== null && list.includes(hover) ? hover : (list[0] ?? null);
+  drawMenu();
+}
+/** The nearest post of `keyPosts()` from the chosen one in the direction (dx, dy) on the plan. */
+function keyStep(dx: number, dy: number) {
+  const list = keyPosts();
+  if (!planFrame || !list.length) return void (hover = null);
+  if (hover === null || !list.includes(hover)) return void (hover = list[0]);
+  const f = planFrame;
+  const at = (i: number) => ({ x: f.px(SPOTS[i].x), y: f.pz(SPOTS[i].z) });
+  const from = at(hover);
+  let best: number | null = null, bd = Infinity;
+  for (const i of list) {
+    const p = at(i), ax = p.x - from.x, ay = p.y - from.y;
+    const ahead = ax * dx + ay * dy;
+    if (i === hover || ahead <= 0) continue;
+    const d = ahead + 2 * Math.abs(ax * dy - ay * dx);
+    if (d < bd) [best, bd] = [i, d];
+  }
+  if (best !== null) hover = best;
+}
+function keyPress() {
+  const i = hover;
+  if (i === null) return keyHover();
+  const on = profile.defence[SPOTS[i].id];
+  if (erase) {
+    if (on) commit(place(profile, SPOTS[i].id, null));
+  } else if (heldKind) {
+    const p = putOn(profile, heldKind, SPOTS[i].id, null);
+    if (p !== profile) heldKind = null;
+    commit(p);
+  } else if (drag?.keys && drag.from !== null) {
+    commit(putOn(profile, drag.kind, SPOTS[i].id, SPOTS[drag.from].id));
+    drag = null;
+  } else if (on) {
+    drag = { kind: on, from: i, at: null, keys: true };
+  }
+  keyHover();
+  look();
+}
+defPic.canvas.addEventListener("keydown", (e) => {
+  if (planPic() !== defPic) return;
+  const step: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (step[e.code]) {
+    keyStep(...step[e.code]);
+    drawMenu();
+  } else if (e.code === "Enter" || e.code === "Space") keyPress();
+  else if (e.code === "Escape" && (heldKind || erase || drag)) {
+    heldKind = null;
+    erase = false;
+    drag = null;
+    keyHover();
+    look();
+  } else return;
+  e.preventDefault();
+  e.stopPropagation();
+});
+defPic.canvas.addEventListener("focus", () => {
+  if (defPic.canvas.matches(":focus-visible")) keyHover();
+});
+defPic.canvas.addEventListener("blur", () => {
+  if (drag?.keys) drag = null;
+  if (!drag) hover = null;
+  drawMenu();
+});
+defPic.canvas.addEventListener("pointercancel", () => {
+  hover = null;
+  letGo();
+});
 
 // --- Starting, pausing, the result -----------------------------------------------------------------
 
@@ -1228,6 +1474,7 @@ declare global {
   interface Window {
     keep: {
       raid(layoutId: string, entry: number, seed?: number): void;
+      lineup(d?: number, level?: number): void;
       menu(entry?: number): void;
       stand(x: number, y: number, z: number, yaw: number, pitch: number): void;
       step(input: Partial<RaidInput>, ms: number): Raid;
@@ -1239,7 +1486,8 @@ declare global {
       profile(p?: unknown): Profile;
       skip(ms: number): void;
       tab(t: "attack" | "scout" | "defence" | "troops"): void;
-      pick(i: number): void;
+      /** Where post `i` stands on the page (client pixels), on the defence tab. */
+      post(i: number): { x: number; y: number; kind: Kind | null } | null;
       camp(back?: boolean): void;
       use(): void;
       near(): Station | null;
@@ -1262,6 +1510,24 @@ window.keep = {
     input.pitch = 0;
     freshHud();
     show("raid");
+  },
+  /**
+   * Every kind in a row on the open sand south of the fort, `d` metres ahead of the player at the
+   * south entry and facing them, for the shots that compare how the kinds look (docs/keep/design.md).
+   */
+  lineup(d = 12, level = 1) {
+    const row: Layout = {
+      id: "lineup", name: "並び", stars: 0,
+      soldiers: KIND_ORDER.map((kind, i) => ({ kind, x: (i - (KIND_ORDER.length - 1) / 2) * 3.2, y: 0, z: ENTRIES[0].z - d, yaw: Math.PI, level })),
+    };
+    LAYOUTS.push(row);
+    try {
+      window.keep.raid("lineup", 0, 1);
+    } finally {
+      LAYOUTS.pop();
+    }
+    // The drone hovers low over its spot, so it stands in the row's picture.
+    for (const s of raid.soldiers) if (s.kind === "drone") (s.x -= 9), (s.y = 2.2);
   },
   menu(e) {
     manual = true;
@@ -1313,10 +1579,10 @@ window.keep = {
     if (screen !== "menu") show("menu");
     showTab(t);
   },
-  pick(i) {
-    pick = i;
-    drawMenu();
-    look();
+  post(i) {
+    if (!planFrame || tab !== "defence") return null;
+    const r = defPic.canvas.getBoundingClientRect();
+    return { x: r.left + planFrame.px(SPOTS[i].x), y: r.top + planFrame.pz(SPOTS[i].z), kind: profile.defence[SPOTS[i].id] ?? null };
   },
   camp(back = false) {
     manual = true;

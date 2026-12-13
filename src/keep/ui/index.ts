@@ -14,6 +14,7 @@ import { BADGE, BAR, CARD, CHIP, LIST, PIPS, PLATE, STARS } from "./parts/show";
 import { EDGE, HURT, LIVE, OVERLAY, PICTURE, PIN, SPLIT, TOUCH } from "./parts/play";
 import { CROSSHAIR, DAMAGE, HEAD_TAG, OVER } from "./parts/world";
 import { CARDS, DEVICE, PAGE, SCREEN, SHEET, TEST_GROUND } from "./parts/frame";
+import { TRAY } from "./parts/tray";
 
 export const PARTS: readonly Part[] = [
   BASE,
@@ -47,6 +48,7 @@ export const PARTS: readonly Part[] = [
   OVERLAY,
   PICTURE,
   SPLIT,
+  TRAY,
   TOUCH,
   SCREEN,
   SHEET,
@@ -77,12 +79,14 @@ export function mountUi(doc: Document = document): void {
 export { SETS, SET_LABEL, FONT_LINK, type SetName } from "./tokens";
 export type { Step, Tone } from "./part";
 export type { Mark } from "./icons";
-export { mark } from "./icons";
+export { mark, KIND_SHAPES } from "./icons";
 export { anchor, stack, row, grow, type Place } from "./parts/layout";
 export { heading, label, body, stat } from "./parts/text";
 export { button, key, close, tabs, type ButtonOpts } from "./parts/press";
 export { plate, bar, setBar, pips, chip, stars, badge, list, signed, troopCard, opponentCard, type TroopCardData, type OpponentCardData } from "./parts/show";
 export { over, damage, headTag, crosshair, type HitKind } from "./parts/world";
 export { live, shown, pin, placePin, hurtArc, setHurt, edge, overlay, picture, split, touchPad, setDown, type Live } from "./parts/play";
+export { tray, editor, type Tray, type TrayItem, type TrayHands } from "./parts/tray";
+export { MEANING as ink } from "./tokens";
 export { state, type State, type Kid } from "./dom";
 export { uiRoot, screen, sheet, cards, testGround, pressable, device, page, columns, DEVICES, type Device } from "./parts/frame";

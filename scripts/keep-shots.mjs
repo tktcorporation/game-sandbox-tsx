@@ -100,9 +100,10 @@ const step = (inp, ms) => pg.evaluate(([inp, ms]) => {
   return { hp: r.hp, ammo: r.ammo, capture: r.capture, end: r.end, alarm: r.alarm, fights: r.soldiers.filter((s) => s.mode === "fight").length, tele: r.soldiers.filter((s) => s.tele > 0).map((s) => s.kind) };
 }, [inp, ms]);
 const draw = () => pg.evaluate(() => window.keep.draw());
-/** A troop card's button on 強化, and a kind on 配置's tray, by the kind's name. */
+/** A troop card's button on 強化, by the kind's name. */
 const troopButton = (page, name) => page.locator("#troops article").filter({ has: page.locator("h2", { hasText: new RegExp(`^${name}$`) }) }).locator("button");
-const kindButton = (page, name) => page.locator("#defence button", { hasText: name });
+/** A kind's slot in 配置's bar along the bottom, by the kind's name. */
+const kindButton = (page, name) => page.locator("#defence .k-tray-item", { hasText: name });
 /** The screen's ×: back to the hall. */
 const home = async (page = pg) => page.click(`#${await page.evaluate(() => window.kt.tab())} .k-close`);
 
@@ -274,7 +275,15 @@ if (await pg.evaluate(() => !window.kt.tab())) errors.push("troops: Enter on a b
 await pg.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
 await shot("30-defence");
 const unplaced = await pg.evaluate(() => window.keep.profile());
-await kindButton(pg, "重装").click();
+// As Clash of Clans' layout editor: the slot dragged out of the bar onto an empty post.
+{
+  const slot = await kindButton(pg, "重装").boundingBox();
+  const to = await pg.evaluate(() => [...Array(29).keys()].map((i) => window.keep.post(i)).find((p) => p && !p.kind));
+  await pg.mouse.move(slot.x + slot.width / 2, slot.y + slot.height / 2);
+  await pg.mouse.down();
+  for (let k = 1; k <= 6; k++) await pg.mouse.move(slot.x + slot.width / 2 + ((to.x - slot.x - slot.width / 2) * k) / 6, slot.y + slot.height / 2 + ((to.y - slot.y - slot.height / 2) * k) / 6);
+  await pg.mouse.up();
+}
 await pg.evaluate(() => window.keep.draw());
 await shot("31-defence-placed");
 const placed = await pg.evaluate(() => window.keep.profile());
@@ -474,7 +483,7 @@ if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD ca
   await ph.evaluate(() => (window.keep.profile({ v: 1, res: 1600, levels: { rifle: 3, heavy: 2, charger: 1, drone: 1, sniper: 1, turret: 1 }, up: { kind: "rifle", to: 4, from: Date.now() - 30 * 60_000, done: Date.now() + 90 * 60_000 } }), window.keep.tab("troops"), window.keep.draw()));
   await ph.screenshot({ path: `${out}/12b-phone-troops.png` });
   console.log("shot 12b-phone-troops");
-  await ph.evaluate(() => (window.keep.tab("defence"), window.keep.pick(3), window.keep.draw()));
+  await ph.evaluate(() => (window.keep.tab("defence"), window.keep.draw()));
   await ph.screenshot({ path: `${out}/12c-phone-defence.png` });
   console.log("shot 12c-phone-defence");
   await ph.evaluate(() => window.keep.tab("attack"));

@@ -18,8 +18,12 @@ import {
   opponentCard,
   over,
   page,
+  picture,
   pips,
+  tray,
+  editor,
   row,
+  split,
   screen,
   sheet,
   stack,
@@ -96,6 +100,25 @@ function kit(set: SetName): HTMLElement {
   ]);
 }
 
+/** 配置 on a phone: the plan over the editor's bar, 歩兵 held, the two that take two slots out for want of room (P-7). */
+function defence(set: SetName): HTMLElement {
+  const pic = picture("配置図");
+  const slots = tray({ tap: () => {}, drag: () => {}, drop: () => {} }, `sample-${set}`);
+  slots.set(
+    [
+      { mark: "rifle", name: "歩兵", cost: 1 },
+      { mark: "heavy", name: "重装", cost: 2, out: true },
+      { mark: "charger", name: "突撃", cost: 1 },
+      { mark: "drone", name: "見張り", cost: 1 },
+      { mark: "sniper", name: "狙撃", cost: 2, out: true },
+      { mark: "turret", name: "砲台", cost: 2, out: true },
+    ],
+    0,
+  );
+  const room = stack([row([label("兵舎の枠", 1), stat("15+1", { step: 2, unit: "/ 16" })], "in", "between"), pips(15, 16, 1)]);
+  return device(set, "phone", [screen({ title: "配置" }, [editor(pic.el, slots.el, [room, button("消去モード", { icon: "erase", chosen: false })])])]);
+}
+
 function column(set: SetName): HTMLElement {
   return stack(
     [
@@ -104,6 +127,7 @@ function column(set: SetName): HTMLElement {
       stack([label("戦い・スマホ"), fight(set, "phone")]),
       stack([label("偵察・PC"), scout(set)]),
       stack([label("兵舎・PC"), barracks(set)]),
+      stack([label("配置・スマホ"), defence(set)]),
       stack([label("部品・PC"), kit(set)]),
     ],
     "group",

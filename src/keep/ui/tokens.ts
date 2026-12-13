@@ -268,6 +268,12 @@ export function derive(set: SetName): Token[] {
   // What the right thumb's buttons take from the screen's right edge: the HUD's bottom right stands left of it.
   put("touch-clear", "calc(var(--k-touch-main) + var(--k-touch) + var(--k-gap-group) * 2)", "P-4");
   put("stick-off", "calc(var(--k-stick) / -2)", "P-4");
+  // P-7: a slot of the editor's bar, a press and a half square: its mark, its name and its room.
+  put("slot", "calc(var(--k-touch) * 1.2)", "P-7");
+  put("square", "1", "P-7");
+  put("share", "minmax(0, 1fr)", "P-7");
+  // P-7: a slot shrinks to a press when the bar is short of room, never smaller.
+  put("slot-fit", "minmax(var(--k-touch), var(--k-slot))", "P-7");
   put("half-back", "-50%", "P-3");
   put("side-max", "45%", "S-3");
   // P-5: where a hit came from, on a ring round the middle; the edge while health is low.

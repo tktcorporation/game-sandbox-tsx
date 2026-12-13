@@ -115,6 +115,97 @@ async function run(phone) {
     return !!e && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && !e.closest("[hidden]");
   }, sel);
 
+  // The defence is Clash of Clans' layout editor (P-7): a slot dragged from the bar onto a post puts
+  // it there, a soldier dragged to another post moves, 消去モード takes one off.
+  const posts = () => pg.evaluate(() => [...Array(29).keys()].map((i) => window.keep.post(i)));
+  const placed = () => pg.evaluate(() => window.keep.profile().defence);
+  const count = (d) => Object.keys(d).length;
+  /** A press, a move in steps and a let-go, as a mouse or a finger does it. */
+  const dragTo = async (from, to, before) => {
+    await pg.mouse.move(from.x, from.y);
+    await pg.mouse.down();
+    for (let k = 1; k <= 6; k++) await pg.mouse.move(from.x + ((to.x - from.x) * k) / 6, from.y + ((to.y - from.y) * k) / 6);
+    if (before) await before();
+    await pg.mouse.up();
+  };
+  const centre = async (sel) => {
+    const b = await pg.locator(sel).boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const defenceEdit = async () => {
+    if (!(await visible("#slot-0"))) return void errors.push(`${set}: defence: no slots along the bottom`);
+    // The slots stand inside the screen.
+    // Inside the bar's own box too: a slot the bar cuts off cannot be reached on a phone without a pan.
+    const out = await pg.evaluate(() => [...document.querySelectorAll("[id^=slot-]")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      const p = b.closest(".k-editor-slots").getBoundingClientRect();
+      return r.right > Math.min(innerWidth, p.right) + 1 || r.bottom > innerHeight + 1 || r.left < Math.max(0, p.left) - 1;
+    }).map((b) => b.id));
+    if (out.length) errors.push(`${set}: defence: slots off the screen (${out.join(", ")})`);
+    // 突撃 (slot 2) dragged onto the first empty post: the posts light up while it is carried.
+    let ps = await posts();
+    const empty = ps.findIndex((p) => p && !p.kind);
+    const n0 = count(await placed());
+    await dragTo(await centre("#slot-2"), ps[empty], () => shot("defence-drag"));
+    let d = await placed();
+    if (count(d) !== n0 + 1 || !Object.values(d).includes("charger")) errors.push(`${set}: defence: a slot dragged onto an empty post was not put there`);
+    await shot("defence-put");
+    // A soldier dragged to an empty post moves there.
+    ps = await posts();
+    const from = ps.findIndex((p) => p && p.kind === "charger");
+    const to = ps.findIndex((p, i) => p && !p.kind && i !== from && Math.hypot(p.x - ps[from].x, p.y - ps[from].y) > 40);
+    await dragTo(ps[from], ps[to]);
+    ps = await posts();
+    if (ps[from].kind || ps[to].kind !== "charger") errors.push(`${set}: defence: a soldier dragged to another post did not move`);
+    // 消去モード: a press on the soldier takes it off.
+    await pg.click("#erase");
+    await shot("defence-erase");
+    await pg.mouse.click(ps[to].x, ps[to].y);
+    ps = await posts();
+    if (ps[to].kind) errors.push(`${set}: defence: 消去モード did not take the soldier off`);
+    await pg.click("#erase");
+    // A slot pressed without a drag is held, and a press on a post puts it there.
+    await pg.click("#slot-0");
+    if ((await pg.getAttribute("#slot-0", "aria-pressed")) !== "true") errors.push(`${set}: defence: a slot pressed was not held`);
+    await pg.mouse.click(ps[to].x, ps[to].y);
+    ps = await posts();
+    if (ps[to].kind !== "rifle") errors.push(`${set}: defence: a held slot was not put on the post pressed`);
+    // Enter on a focused slot holds it, as a press does (a keyboard has no pointer).
+    if (!(await pg.$eval("#slot-1", (b) => b.disabled))) {
+      await pg.focus("#slot-1");
+      await pg.keyboard.press("Enter");
+      if ((await pg.getAttribute("#slot-1", "aria-pressed")) !== "true") errors.push(`${set}: defence: Enter on a slot did not hold it`);
+      // The plan then takes the keys: the arrows choose a post the kind can stand on, Enter puts it there.
+      if (!(await pg.evaluate(() => document.activeElement?.matches("#defence canvas")))) errors.push(`${set}: defence: the plan did not take the keys after a slot was held`);
+      const n1 = count(await placed());
+      await pg.keyboard.press("ArrowRight");
+      await shot("defence-keys");
+      await pg.keyboard.press("Enter");
+      if (count(await placed()) !== n1 + 1) errors.push(`${set}: defence: Enter on the plan did not put the held slot on a post`);
+      // Nothing held, Enter picks a soldier up, the arrows carry it and Enter puts it down.
+      const before = JSON.stringify(await placed());
+      await pg.keyboard.press("Enter");
+      await pg.keyboard.press("ArrowLeft");
+      await pg.keyboard.press("Enter");
+      const after = await placed();
+      if (JSON.stringify(after) === before || count(after) !== n1 + 1) errors.push(`${set}: defence: a soldier was not moved from the keys`);
+      // Esc lets go of a soldier picked up, and stays on the plan.
+      await pg.keyboard.press("Enter");
+      await pg.keyboard.press("Escape");
+      if (!(await visible("#defence")) || JSON.stringify(await placed()) !== JSON.stringify(after)) errors.push(`${set}: defence: Esc did not just let go of the soldier picked up`);
+    }
+  };
+
+  // Every kind in a row (歩兵・重装・突撃・見張り・狙撃・砲台, left to right), near and far, to compare how they read.
+  const lineup = async () => {
+    for (const d of [10, 30]) {
+      await pg.evaluate((d) => window.keep.lineup(d), d);
+      await stand(0, 0, 94, 0, -0.02);
+      await step({}, 300);
+      await shot(`lineup-${d}`);
+    }
+  };
+
   await pg.goto(`${origin}/keep/`, { waitUntil: "networkidle" });
   await pg.evaluate(() => document.fonts.ready);
 
@@ -132,6 +223,54 @@ async function run(phone) {
     await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("scout")));
     await pg.waitForFunction(() => window.keep.versus().rival);
     await shot("scout");
+    await pg.evaluate(() => window.keep.tab("defence"));
+    await shot("defence");
+    await defenceEdit();
+    await lineup();
+    await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("defence")));
+    // A small phone held sideways: the slots shrink to a press, and where they still run past the bar
+    // a finger swiping along it moves it (a real touch swipe; the bar is not a drag of a soldier).
+    await pg.setViewportSize({ width: 568, height: 320 });
+    await pg.evaluate(() => window.keep.draw());
+    await shot("small-defence");
+    const bar = () => pg.evaluate(() => {
+      const p = document.querySelector("#defence .k-editor-slots");
+      const last = [...p.querySelectorAll("[id^=slot-]")].pop().getBoundingClientRect();
+      return { over: p.scrollWidth > p.clientWidth + 1, left: p.scrollLeft, touch: getComputedStyle(p.querySelector("[id^=slot-]")).touchAction, lastIn: last.right <= p.getBoundingClientRect().right + 1 };
+    });
+    const b0 = await bar();
+    if (b0.over) {
+      if (b0.touch !== "pan-x") errors.push(`${set}: small: the bar runs past the screen but its slots do not pan (${b0.touch})`);
+      const n = count(await placed());
+      const cdp = await ctx.newCDPSession(pg);
+      /** A finger pressed at `from`, moved in steps to `to` and lifted: real touches, not a mouse. */
+      const swipe = async (from, to) => {
+        const at = (k) => [{ x: Math.round(from.x + ((to.x - from.x) * k) / 10), y: Math.round(from.y + ((to.y - from.y) * k) / 10) }];
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+        for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) }), await pg.waitForTimeout(16);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await pg.waitForTimeout(300);
+      };
+      const at = await centre("#slot-1");
+      await swipe(at, { x: at.x - 200, y: at.y });
+      const b1 = await bar();
+      if (!(b1.left > b0.left) || !b1.lastIn) errors.push(`${set}: small: a swipe along the bar did not bring its last slot in (${JSON.stringify([b0, b1])})`);
+      if (count(await placed()) !== n || (await pg.evaluate(() => !document.querySelector(".k-tray-ghost").hidden))) errors.push(`${set}: small: a swipe along the bar was taken for a drag`);
+      // A finger pulling the last slot up onto an empty post still lifts it and puts it there.
+      const ps = await posts();
+      const empty = ps.find((p) => p && !p.kind && p.x > 0 && p.y > 0 && p.y < 200);
+      const last = await pg.evaluate(() => [...document.querySelectorAll("#defence [id^=slot-]")].filter((b) => !b.disabled).pop()?.id);
+      if (empty && last) {
+        await swipe(await centre(`#${last}`), empty);
+        if (count(await placed()) !== n + 1) errors.push(`${set}: small: a finger pulling a slot up did not put it on the post`);
+      }
+    } else if (!b0.lastIn) errors.push(`${set}: small: the last slot is cut off`);
+    // Held upright, the plan takes the screen's width and the slots stand under it (P-7, P-8).
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.evaluate(() => window.keep.draw());
+    await shot("portrait-defence");
+    const upright = await pg.evaluate(() => [...document.querySelectorAll("#defence [id^=slot-]")].map((b) => { const r = b.getBoundingClientRect(); return r.width > 20 && r.left >= 0 && r.bottom <= innerHeight; }));
+    if (!upright.length || !upright[0]) errors.push(`${set}: upright: the slots along the bottom are not shown (${JSON.stringify(upright)})`);
     await ctx.close();
     return;
   }
@@ -158,6 +297,7 @@ async function run(phone) {
   await shot("troops");
   await pg.evaluate(() => window.keep.tab("defence"));
   await shot("defence");
+  await defenceEdit();
 
   // A fight: a rifle winds up, the player is hit, and shoots back.
   await pg.evaluate(() => window.keep.raid("light", 0, 3));
@@ -186,6 +326,7 @@ async function run(phone) {
   await pg.evaluate(() => window.keep.result());
   await shot("result");
   if (!(await visible("#back"))) errors.push(`${set}: result: no 広間へ戻る`);
+  await lineup();
   await ctx.close();
 }
 
