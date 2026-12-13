@@ -12,10 +12,12 @@ import { label, pips, row, stack, stat, type Kid, type TrayItem } from "../ui";
  * there. As Clash of Clans' editor there is no attack on it here: it is tried by being attacked.
  */
 
-/** The slots: each kind with the room it takes, out when the barracks has no room for it anywhere. */
+/**
+ * The slots: each kind with the room it takes, out when no post takes it (the barracks full counts
+ * the room a soldier it would replace gives back, so a full barracks still swaps one kind for another).
+ */
 export function defenceSlots(p: Profile): TrayItem[] {
-  const free = BARRACKS.slots - slotsUsed(p.defence);
-  return KIND_ORDER.map((k) => ({ mark: k, name: KINDS[k].name, cost: KINDS[k].slots, out: KINDS[k].slots > free }));
+  return KIND_ORDER.map((k) => ({ mark: k, name: KINDS[k].name, cost: KINDS[k].slots, out: !takes(p, k, null).some(Boolean) }));
 }
 
 /**
