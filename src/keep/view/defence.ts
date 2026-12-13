@@ -1,41 +1,63 @@
 import { KINDS, type Kind } from "../sim/kinds";
 import { SPOTS } from "../sim/spots";
 import { BARRACKS, cannotPlace, KIND_ORDER, slotsUsed, type Profile } from "../meta/profile";
-import { chip, label, pips, row, stack, stat, type Kid, type RingOpts } from "../ui";
+import { label, pips, row, stack, stat, type Kid, type TrayItem } from "../ui";
 
 /*
- * The defence screen (docs/keep/design.md, 自分の守り; docs/keep/ui/rules.md, P-7): a post is pressed
- * on the plan and the ring of the six kinds opens on it (each with the room it takes), 外す too when
- * the post has someone. The side shows counts only: the barracks' room as pips and the soldiers
- * placed by kind. As Clash of Clans' Edit Layout there is no attack on it here: it is tried by being
- * attacked.
+ * The defence screen (docs/keep/design.md, 自分の守り; docs/keep/ui/rules.md, P-7), after Clash of
+ * Clans' Layout Editor: the plan fills the screen and the six kinds wait in the item slots along the
+ * bottom. A slot is dragged onto a post (the posts that take it light up as it is carried, the one
+ * under it ringed), a soldier on the plan is dragged to another post, and 消去モード sends a soldier
+ * pressed back to the slots. A slot pressed without a drag is held, and a press on a post puts it
+ * there. As Clash of Clans' editor there is no attack on it here: it is tried by being attacked.
  */
 
-/** What the side shows. */
-export function defenceView(p: Profile) {
-  const count: [Kind, number][] = KIND_ORDER.map((k) => [k, Object.values(p.defence).filter((d) => d === k).length]);
-  return { used: slotsUsed(p.defence), placed: count.filter(([, n]) => n > 0) };
-}
-export type DefenceView = ReturnType<typeof defenceView>;
-
-/** The side's parts: the barracks' room, and the soldiers placed by kind. */
-export function defenceSide(v: DefenceView): Kid[] {
-  return [
-    stack([row([label("兵舎の枠", 2), stat(v.used, { step: 2, unit: `/ ${BARRACKS.slots}` })], "in", "between"), pips(v.used, BARRACKS.slots)]),
-    row(v.placed.map(([k, n]) => chip(k, n, "mine"))),
-  ];
+/** The slots: each kind with the room it takes, out when the barracks has no room for it anywhere. */
+export function defenceSlots(p: Profile): TrayItem[] {
+  const free = BARRACKS.slots - slotsUsed(p.defence);
+  return KIND_ORDER.map((k) => ({ mark: k, name: KINDS[k].name, cost: KINDS[k].slots, out: KINDS[k].slots > free }));
 }
 
-/** The ring on post `pick` (an index into SPOTS): a press on a kind (or 外す, null) calls `put`. */
-export function defenceRing(p: Profile, pick: number, put: (k: Kind | null) => void): RingOpts {
-  const spot = SPOTS[pick];
-  const on = p.defence[spot.id];
-  return {
-    id: "post",
-    choices: KIND_ORDER.map((k) => {
-      const why = cannotPlace(p, spot.id, k);
-      return { mark: k, name: KINDS[k].name, cost: KINDS[k].slots, out: why === "room" || why === "here", chosen: on === k, onPress: () => put(k) };
-    }),
-    remove: on ? { name: "外す", onPress: () => put(null) } : null,
-  };
+/**
+ * The barracks' room (Clash of Clans' army capacity): the room used of all, and while a kind is
+ * carried or held the room it would take, outlined after it, the count turning red past the whole.
+ */
+export function defenceRoom(r: { used: number; add?: number }): Kid {
+  const add = r.add ?? 0;
+  const over = r.used + add > BARRACKS.slots;
+  return stack([
+    row([label("兵舎の枠", 1), stat(add ? `${r.used}+${add}` : r.used, { step: 2, unit: `/ ${BARRACKS.slots}`, tone: over ? "loss" : undefined })], "in", "between"),
+    pips(r.used, BARRACKS.slots, add),
+  ]);
+}
+
+/** Whether `kind` may stand on each post, were the soldier on post `from` (if any) lifted off first. */
+export function takes(p: Profile, kind: Kind, from: string | null): boolean[] {
+  const lifted = from ? lift(p, from) : p;
+  return SPOTS.map((s) => !cannotPlace(lifted, s.id, kind));
+}
+
+const lift = (p: Profile, id: string): Profile => {
+  const defence = { ...p.defence };
+  delete defence[id];
+  return { ...p, defence };
+};
+
+/**
+ * The profile with `kind` put on post `to`: from the slots (`from` null), or moved from post `from`,
+ * the soldier standing on `to` going to `from` in its place (Clash of Clans swaps two buildings of a
+ * size). The same profile when it cannot be.
+ */
+export function putOn(p: Profile, kind: Kind, to: string, from: string | null): Profile {
+  if (from === to) return p;
+  const there = p.defence[to];
+  let q = from ? lift(p, from) : p;
+  q = lift(q, to);
+  if (cannotPlace(q, to, kind)) return p;
+  q = { ...q, defence: { ...q.defence, [to]: kind } };
+  if (there && from) {
+    if (cannotPlace(q, from, there)) return p;
+    q = { ...q, defence: { ...q.defence, [from]: there } };
+  }
+  return q;
 }

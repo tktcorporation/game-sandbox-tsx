@@ -23,12 +23,16 @@ export function bar(share: number, tone: Tone = "mine", step: Step = 1): HTMLEle
 }
 
 /** A level as pips: `of` of them, `n` lit. */
-export function pips(n: number, of: number): HTMLElement {
+/**
+ * `n` lit of `of`. `add` more stand outlined after them: what a choice would take (Clash of Clans'
+ * army capacity as a troop is added), the pips past `of` not drawn and the row marked as over.
+ */
+export function pips(n: number, of: number, add = 0): HTMLElement {
   return el(
     "span",
-    "k-pips",
-    Array.from({ length: of }, (_, i) => el("i", cls("k-pip", i < n && "k-pip-on"))),
-    { role: "img", "aria-label": `${n} / ${of}` },
+    cls("k-pips", n + add > of && "k-pips-over"),
+    Array.from({ length: of }, (_, i) => el("i", cls("k-pip", i < n && "k-pip-on", i >= n && i < n + add && "k-pip-next"))),
+    { role: "img", "aria-label": add ? `${n} + ${add} / ${of}` : `${n} / ${of}` },
   );
 }
 
@@ -189,6 +193,8 @@ export const PIPS: Part = {
 .k-pips { display: inline-flex; gap: var(--k-line-strong); }
 .k-pip { display: block; width: var(--k-cap-1); height: var(--k-cap-1); background: var(--k-track); border: var(--k-line) solid var(--k-outline); border-radius: var(--k-radius); }
 .k-pip-on { background: var(--k-highlight); }
+.k-pip-next { border-color: var(--k-highlight); }
+.k-pips-over .k-pip { border-color: var(--k-c-loss); }
 `,
 };
 

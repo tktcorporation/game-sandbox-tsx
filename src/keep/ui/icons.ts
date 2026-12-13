@@ -27,7 +27,8 @@ export type Mark =
   | "next"
   | "core"
   | "mouse"
-  | "from";
+  | "from"
+  | "erase";
 
 const PATHS: Record<Mark, string> = {
   cup: `<path d="M5 2h10v4a5 5 0 0 1-4 4.9V14h3v4H6v-4h3v-3.1A5 5 0 0 1 5 6Z M5 4H2.6v1.4A3.2 3.2 0 0 0 5.8 8.6 M15 4h2.4v1.4a3.2 3.2 0 0 1-3.2 3.2"/>`,
@@ -49,6 +50,7 @@ const PATHS: Record<Mark, string> = {
   core: `<path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/>`,
   mouse: `<path fill-rule="evenodd" d="M10 1.5c-3.3 0-5.5 2.4-5.5 5.5v6c0 3 2.2 5.5 5.5 5.5s5.5-2.5 5.5-5.5V7c0-3.1-2.2-5.5-5.5-5.5Z M9.2 4h1.6v4H9.2Z"/>`,
   from: `<path d="M10 2 18 16H2Z"/>`,
+  erase: `<path fill-rule="evenodd" d="M12 2 18.5 8.5 10 17H5L1.5 13.5Z M7.4 7.6 3.6 11.4 5.9 13.7H8.6L11 11.2Z M11 17H18.5V18.6H11Z"/>`,
   close: `<path d="M4.3 2.2 10 7.9l5.7-5.7 2.1 2.1-5.7 5.7 5.7 5.7-2.1 2.1-5.7-5.7-5.7 5.7-2.1-2.1 5.7-5.7-5.7-5.7Z"/>`,
 };
 
