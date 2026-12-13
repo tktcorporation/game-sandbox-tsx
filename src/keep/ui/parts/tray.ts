@@ -76,7 +76,12 @@ export function tray(hands: TrayHands, id = "slot"): Tray {
     });
     b.addEventListener("pointermove", (e) => {
       if (!from) return;
-      if (!dragging && Math.hypot(e.clientX - from.x, e.clientY - from.y) < SLOP) return;
+      const dx = e.clientX - from.x;
+      const dy = e.clientY - from.y;
+      if (!dragging && Math.hypot(dx, dy) < SLOP) return;
+      // A finger swiping along a bar that runs past the screen moves the bar (the browser pans it
+      // and cancels this press); only a pull up lifts the soldier out, as in Clash of Clans.
+      if (!dragging && e.pointerType !== "mouse" && box.hasAttribute("data-scroll") && Math.abs(dx) > Math.abs(dy)) return;
       dragging = true;
       carry(it.mark, e.clientX, e.clientY);
       hands.drag(i, e.clientX, e.clientY);
@@ -101,6 +106,12 @@ export function tray(hands: TrayHands, id = "slot"): Tray {
     });
     return b;
   };
+  // A bar with more slots than the screen holds runs sideways: its slots then let a finger pan it.
+  const fit = () => {
+    const port = box.parentElement;
+    box.toggleAttribute("data-scroll", !!port && port.scrollWidth > port.clientWidth + 1);
+  };
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(box);
   return {
     el: box,
     set(items, held) {
@@ -112,6 +123,7 @@ export function tray(hands: TrayHands, id = "slot"): Tray {
         box.replaceChildren(...items.map(slot));
       }
       [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === held)));
+      fit();
     },
     carry,
   };
@@ -133,18 +145,19 @@ export const TRAY: Part = {
 .k-editor-bar { flex: none; display: flex; align-items: flex-end; gap: var(--k-gap-group); }
 .k-editor-slots { flex: 1; min-width: 0; overflow-x: auto; }
 .k-editor-tools { flex: none; display: flex; align-items: flex-end; gap: var(--k-gap-in); }
-.k-tray { display: flex; gap: var(--k-gap-in); }
+.k-tray { display: grid; grid-auto-flow: column; grid-auto-columns: var(--k-slot-fit); gap: var(--k-gap-in); }
 .k-tray .k-tray-item,
 .k-tray .k-tray-item:active:not(:disabled),
-.k-tray .k-tray-item:disabled { position: relative; flex: none; width: var(--k-slot); height: var(--k-slot); padding: 0; flex-direction: column; gap: 0; touch-action: none; }
+.k-tray .k-tray-item:disabled { position: relative; width: auto; height: auto; aspect-ratio: var(--k-square); padding: 0; flex-direction: column; gap: 0; }
+.k-tray .k-tray-item { touch-action: none; }
+.k-tray[data-scroll] .k-tray-item { touch-action: pan-x; }
 .k-tray .k-tray-item:active:not(:disabled) { box-shadow: none; }
 .k-tray-ghost { position: fixed; left: var(--k-at-x, 0); top: var(--k-at-y, 0); transform: translate(var(--k-half-back), var(--k-half-back)); width: var(--k-touch); height: var(--k-touch); display: flex; align-items: center; justify-content: center; background: var(--k-highlight); color: var(--k-outline); border-radius: var(--k-radius); clip-path: var(--k-clip); pointer-events: none; z-index: 10; }
 .k-tray-ghost[hidden] { display: none; }
 @media (orientation: portrait) {
   .k-editor-bar { flex-direction: column; align-items: stretch; }
   .k-editor-tools { justify-content: space-between; }
-  .k-tray { display: grid; grid-auto-flow: column; grid-auto-columns: var(--k-share); }
-  .k-tray .k-tray-item, .k-tray .k-tray-item:active:not(:disabled), .k-tray .k-tray-item:disabled { width: auto; height: auto; aspect-ratio: var(--k-square); }
+  .k-tray { grid-auto-columns: var(--k-share); }
 }
 `,
 };

@@ -135,7 +135,12 @@ async function run(phone) {
   const defenceEdit = async () => {
     if (!(await visible("#slot-0"))) return void errors.push(`${set}: defence: no slots along the bottom`);
     // The slots stand inside the screen.
-    const out = await pg.evaluate(() => [...document.querySelectorAll("[id^=slot-]")].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1; }).map((b) => b.id));
+    // Inside the bar's own box too: a slot the bar cuts off cannot be reached on a phone without a pan.
+    const out = await pg.evaluate(() => [...document.querySelectorAll("[id^=slot-]")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      const p = b.closest(".k-editor-slots").getBoundingClientRect();
+      return r.right > Math.min(innerWidth, p.right) + 1 || r.bottom > innerHeight + 1 || r.left < Math.max(0, p.left) - 1;
+    }).map((b) => b.id));
     if (out.length) errors.push(`${set}: defence: slots off the screen (${out.join(", ")})`);
     // 突撃 (slot 2) dragged onto the first empty post: the posts light up while it is carried.
     let ps = await posts();
@@ -194,6 +199,43 @@ async function run(phone) {
     await pg.evaluate(() => window.keep.tab("defence"));
     await shot("defence");
     await defenceEdit();
+    // A small phone held sideways: the slots shrink to a press, and where they still run past the bar
+    // a finger swiping along it moves it (a real touch swipe; the bar is not a drag of a soldier).
+    await pg.setViewportSize({ width: 568, height: 320 });
+    await pg.evaluate(() => window.keep.draw());
+    await shot("small-defence");
+    const bar = () => pg.evaluate(() => {
+      const p = document.querySelector("#defence .k-editor-slots");
+      const last = [...p.querySelectorAll("[id^=slot-]")].pop().getBoundingClientRect();
+      return { over: p.scrollWidth > p.clientWidth + 1, left: p.scrollLeft, touch: getComputedStyle(p.querySelector("[id^=slot-]")).touchAction, lastIn: last.right <= p.getBoundingClientRect().right + 1 };
+    });
+    const b0 = await bar();
+    if (b0.over) {
+      if (b0.touch !== "pan-x") errors.push(`${set}: small: the bar runs past the screen but its slots do not pan (${b0.touch})`);
+      const n = count(await placed());
+      const cdp = await ctx.newCDPSession(pg);
+      /** A finger pressed at `from`, moved in steps to `to` and lifted: real touches, not a mouse. */
+      const swipe = async (from, to) => {
+        const at = (k) => [{ x: Math.round(from.x + ((to.x - from.x) * k) / 10), y: Math.round(from.y + ((to.y - from.y) * k) / 10) }];
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+        for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) }), await pg.waitForTimeout(16);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await pg.waitForTimeout(300);
+      };
+      const at = await centre("#slot-1");
+      await swipe(at, { x: at.x - 200, y: at.y });
+      const b1 = await bar();
+      if (!(b1.left > b0.left) || !b1.lastIn) errors.push(`${set}: small: a swipe along the bar did not bring its last slot in (${JSON.stringify([b0, b1])})`);
+      if (count(await placed()) !== n || (await pg.evaluate(() => !document.querySelector(".k-tray-ghost").hidden))) errors.push(`${set}: small: a swipe along the bar was taken for a drag`);
+      // A finger pulling the last slot up onto an empty post still lifts it and puts it there.
+      const ps = await posts();
+      const empty = ps.find((p) => p && !p.kind && p.x > 0 && p.y > 0 && p.y < 200);
+      const last = await pg.evaluate(() => [...document.querySelectorAll("#defence [id^=slot-]")].filter((b) => !b.disabled).pop()?.id);
+      if (empty && last) {
+        await swipe(await centre(`#${last}`), empty);
+        if (count(await placed()) !== n + 1) errors.push(`${set}: small: a finger pulling a slot up did not put it on the post`);
+      }
+    } else if (!b0.lastIn) errors.push(`${set}: small: the last slot is cut off`);
     // Held upright, the plan takes the screen's width and the slots stand under it (P-7, P-8).
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.evaluate(() => window.keep.draw());
