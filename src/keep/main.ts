@@ -12,7 +12,7 @@ import { Sound } from "./view/sound";
 import { World } from "./view/world";
 import { finishUpgrade, newProfile, OWN, ownLayout, parseProfile, place, raidPay, settle, startUpgrade, type Pay, type Profile } from "./meta/profile";
 import { SPOTS } from "./sim/spots";
-import { defenceTray, defenceView, type DefenceView } from "./view/defence";
+import { defenceRing, defenceSide, defenceView, type DefenceView } from "./view/defence";
 import { troopData, TROOP_ORDER } from "./view/troops";
 import { findRival, readMe, reportAttack, sendDefence } from "./net";
 import { localRival } from "./meta/bots";
@@ -45,6 +45,7 @@ import {
   picture,
   pin,
   placePin,
+  ring,
   plate,
   row,
   screen as screenPart,
@@ -241,7 +242,8 @@ const troopCards = TROOP_ORDER.map((k) =>
   live<TroopCardData>((d) => troopCard({ ...d, press: d.press && { ...d.press, onPress: () => up(k) } })),
 );
 const defPic = picture("配置図");
-const tray = live<DefenceView>((v) => defenceTray(v, putKind));
+const tray = live<DefenceView>((v) => defenceSide(v));
+const postRing = ring(defPic);
 const BODIES: Record<Tab, Kid[]> = {
   attack: [cards([versusTile.el, logTile.el])],
   scout: [
@@ -400,8 +402,8 @@ function keepProfile(p: Profile) {
     // A private window without storage plays on without saving.
   }
 }
-/** The post chosen on the defence tab: at first the first one empty. */
-let pick = Math.max(0, SPOTS.findIndex((s) => !profile.defence[s.id]));
+/** The post pressed on the defence tab, its ring open (P-7); none as the tab opens. */
+let pick: number | null = null;
 /** A level whose time has come stands; the screens' 資材 and cards follow. */
 function look() {
   const p = finishUpgrade(profile, now());
@@ -411,19 +413,30 @@ function look() {
   campRes.set(profile.res);
   syncDefence();
   TROOP_ORDER.forEach((k, i) => troopCards[i].set(troopData(profile, k, t)));
-  tray.set(defenceView(profile, pick));
+  tray.set(defenceView(profile));
+  openRing();
 }
 function up(k: Kind) {
   keepProfile(startUpgrade(profile, k, now()));
   look();
 }
 function putKind(k: Kind | null) {
+  if (pick === null) return;
   const p = place(profile, SPOTS[pick].id, k);
-  if (p === profile) return;
-  keepProfile(p);
-  layout = ownLayout(profile);
+  // The ring closes once a choice is made, the one already there included: the post shows what stands on it.
+  pick = null;
+  if (p !== profile) {
+    keepProfile(p);
+    layout = ownLayout(profile);
+  }
   preview();
   look();
+}
+/** The ring on the post pressed, while the defence tab shows. */
+function openRing() {
+  const s = pick === null ? null : SPOTS[pick];
+  if (tab !== "defence" || !s || !planFrame) return postRing.show(null);
+  postRing.show({ x: planFrame.px(s.x), y: planFrame.pz(s.z) }, defenceRing(profile, pick!, putKind));
 }
 
 // --- Other players: the defence kept on the server, an opponent found, the attacks on ours -------
@@ -558,6 +571,7 @@ function drawVersus() {
 let tab: Tab = "attack";
 function showTab(t: Tab) {
   tab = t;
+  pick = null;
   for (const u of TABS) shown(screens[u], screen === "menu" && t === u);
   // 配置 shows the player's own soldiers behind it; the others what 攻める would attack.
   const want = t === "defence" ? ownLayout(profile) : target();
@@ -583,7 +597,8 @@ function drawMenu() {
   // Only 偵察 and 配置 have a plan.
   if (!pic) return void (planFrame = null);
   const posts = tab === "defence" ? SPOTS.map((s) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id] })) : undefined;
-  planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick });
+  planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, { soldiers: layout.soldiers, entry, sight: true, posts, pick: pick ?? undefined, own: tab === "defence" });
+  openRing();
 }
 
 /** Shows the chosen layout behind the menu, its soldiers standing at their posts. */
@@ -601,16 +616,14 @@ for (const pic of [scoutPic, defPic])
     const rect = pic.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     if (tab === "defence") {
+      // P-4: a post takes a press within a finger's reach of it; elsewhere on the plan closes the ring.
       let near = -1, nd = 30;
       SPOTS.forEach((s, i) => {
         const d = Math.hypot(planFrame!.px(s.x) - x, planFrame!.pz(s.z) - y);
         if (d < nd) [near, nd] = [i, d];
       });
-      if (near >= 0) {
-        pick = near;
-        drawMenu();
-        look();
-      }
+      pick = near >= 0 && near !== pick ? near : null;
+      drawMenu();
       return;
     }
     let best = -1, bd = 40;

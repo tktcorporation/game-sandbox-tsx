@@ -4,6 +4,7 @@ import { KINDS } from "../sim/kinds";
 import type { Placed } from "../sim/layouts";
 import { BOXES, CORE, ENTRIES, WORLD } from "../sim/map";
 import { DUNES } from "../sim/terrain";
+import { ink } from "../ui";
 
 /*
  * The fort from above, for the menu (the layout to attack, with each soldier's mark and what it
@@ -59,6 +60,8 @@ export interface PlanView {
   /** The posts of the player's own defence: those empty as hollow rings, the chosen one ringed. */
   posts?: { x: number; z: number; empty: boolean }[];
   pick?: number;
+  /** The player's own defence (P-7, C-1): its soldiers, their sight and its posts in the player's colour, the ways in the attackers'. */
+  own?: boolean;
 }
 
 export interface PlanFrame {
@@ -109,7 +112,7 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
   const s = Math.max(3.5, scale * 1.6);
   if (v.sight) {
     // What each soldier sees from its post: a wedge out to its sight, faint.
-    c.fillStyle = `${UI.alert}1c`;
+    c.fillStyle = `${v.own ? ink.mine : UI.alert}1c`;
     for (const p of v.soldiers) {
       if (p.down) continue;
       const k = KINDS[p.kind];
@@ -144,10 +147,20 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
         c.stroke();
       }
       if (!q.empty) return;
+      // An empty post is a press waiting (P-7): a ring in the player's colour with a plus in it.
+      const r = s * 1.5, x = px(q.x), y = pz(q.z);
       c.beginPath();
-      c.arc(px(q.x), pz(q.z), s * 0.9, 0, Math.PI * 2);
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fillStyle = `${UI.night}c0`;
+      c.fill();
       c.lineWidth = 1.5;
-      c.strokeStyle = UI.mist;
+      c.strokeStyle = v.own ? ink.mine : UI.mist;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - r * 0.55, y);
+      c.lineTo(x + r * 0.55, y);
+      c.moveTo(x, y - r * 0.55);
+      c.lineTo(x, y + r * 0.55);
       c.stroke();
     });
   }
@@ -160,12 +173,12 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
       c.beginPath();
       c.moveTo(x, y);
       c.lineTo(x + Math.sin(p.yaw) * s * 2.6, y - Math.cos(p.yaw) * s * 2.6);
-      c.strokeStyle = UI.foeBright;
+      c.strokeStyle = v.own ? ink.mine : UI.foeBright;
       c.lineWidth = 1.5;
       c.stroke();
     }
     markPath(c, p.kind, x, y, s);
-    c.fillStyle = p.down ? UI.slateDim : p.y > 2 ? UI.amber : UI.foeBright;
+    c.fillStyle = p.down ? UI.slateDim : v.own ? ink.mine : p.y > 2 ? UI.amber : UI.foeBright;
     c.fill("evenodd");
     c.strokeStyle = UI.night;
     c.lineWidth = 1.2;
@@ -176,9 +189,10 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
     c.beginPath();
     c.arc(px(e.x), pz(e.z), s * 2, 0, Math.PI * 2);
     c.lineWidth = 3;
-    c.strokeStyle = UI.ownBright;
+    // On the player's own defence the ways in are where the attackers come from.
+    c.strokeStyle = v.own ? ink.enemy : UI.ownBright;
     c.stroke();
-    if (i === v.entry) {
+    if (i === v.entry && !v.own) {
       c.fillStyle = UI.ownBright;
       c.fill();
     }

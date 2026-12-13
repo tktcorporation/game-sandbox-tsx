@@ -18,8 +18,11 @@ import {
   opponentCard,
   over,
   page,
+  picture,
   pips,
+  ring,
   row,
+  split,
   screen,
   sheet,
   stack,
@@ -28,6 +31,7 @@ import {
   testGround,
   troopCard,
   type Device,
+  type RingOpts,
   type SetName,
   type TroopCardData,
 } from "./ui";
@@ -96,6 +100,28 @@ function kit(set: SetName): HTMLElement {
   ]);
 }
 
+/** 配置 on a phone: a post pressed, the ring of kinds open on it (P-7), one out for want of room. */
+const RING_SAMPLE: RingOpts = {
+  choices: [
+    { mark: "rifle", name: "歩兵", cost: 1, chosen: true, onPress: () => {} },
+    { mark: "heavy", name: "重装", cost: 2, onPress: () => {} },
+    { mark: "charger", name: "突撃", cost: 1, onPress: () => {} },
+    { mark: "drone", name: "見張り", cost: 1, onPress: () => {} },
+    { mark: "sniper", name: "狙撃", cost: 2, out: true, onPress: () => {} },
+    { mark: "turret", name: "砲台", cost: 2, out: true, onPress: () => {} },
+  ],
+  remove: { name: "外す", onPress: () => {} },
+};
+const rings: (() => void)[] = [];
+function defence(set: SetName): HTMLElement {
+  const pic = picture("配置図");
+  const r = ring(pic);
+  rings.push(() => r.show({ x: 150, y: 75 }, RING_SAMPLE));
+  return device(set, "phone", [
+    screen({ title: "配置" }, [split([pic.el], [stack([row([label("兵舎の枠", 2), stat(15, { step: 2, unit: "/ 16" })], "in", "between"), pips(15, 16)]), row([chip("rifle", 5, "mine"), chip("heavy", 2, "mine")])])]),
+  ]);
+}
+
 function column(set: SetName): HTMLElement {
   return stack(
     [
@@ -104,6 +130,7 @@ function column(set: SetName): HTMLElement {
       stack([label("戦い・スマホ"), fight(set, "phone")]),
       stack([label("偵察・PC"), scout(set)]),
       stack([label("兵舎・PC"), barracks(set)]),
+      stack([label("配置・スマホ"), defence(set)]),
       stack([label("部品・PC"), kit(set)]),
     ],
     "group",
@@ -113,6 +140,8 @@ function column(set: SetName): HTMLElement {
 function draw(): void {
   const p = page(SETS[0], [stack([heading("KEEP 部品集", 3), columns(SETS.map(column))], "group")]);
   document.body.replaceChildren(p);
+  // A ring measures itself, so it opens once the page stands.
+  requestAnimationFrame(() => rings.forEach((f) => f()));
 }
 
 mountUi();

@@ -115,6 +115,20 @@ async function run(phone) {
     return !!e && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && !e.closest("[hidden]");
   }, sel);
 
+  // The defence: a post pressed opens the ring of kinds on it (P-7), and a kind pressed puts it there.
+  const defenceRing = async () => {
+    await pg.evaluate(() => window.keep.pick(5));
+    await shot("defence-ring");
+    if (!(await visible("#post-0"))) errors.push(`${set}: defence: no ring on the post`);
+    const placed = () => pg.evaluate(() => JSON.stringify(window.keep.profile().defence));
+    const before = await placed();
+    const was = await pg.getAttribute("#post-1", "aria-pressed");
+    await pg.click("#post-1");
+    if (await visible("#post-0")) errors.push(`${set}: defence: the ring stayed after a kind was put`);
+    if (was !== "true" && (await placed()) === before) errors.push(`${set}: defence: the kind was not put`);
+    await shot("defence-put");
+  };
+
   await pg.goto(`${origin}/keep/`, { waitUntil: "networkidle" });
   await pg.evaluate(() => document.fonts.ready);
 
@@ -132,6 +146,9 @@ async function run(phone) {
     await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("scout")));
     await pg.waitForFunction(() => window.keep.versus().rival);
     await shot("scout");
+    await pg.evaluate(() => window.keep.tab("defence"));
+    await shot("defence");
+    await defenceRing();
     await ctx.close();
     return;
   }
@@ -158,6 +175,7 @@ async function run(phone) {
   await shot("troops");
   await pg.evaluate(() => window.keep.tab("defence"));
   await shot("defence");
+  await defenceRing();
 
   // A fight: a rifle winds up, the player is hit, and shoots back.
   await pg.evaluate(() => window.keep.raid("light", 0, 3));

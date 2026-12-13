@@ -268,6 +268,11 @@ export function derive(set: SetName): Token[] {
   // What the right thumb's buttons take from the screen's right edge: the HUD's bottom right stands left of it.
   put("touch-clear", "calc(var(--k-touch-main) + var(--k-touch) + var(--k-gap-group) * 2)", "P-4");
   put("stick-off", "calc(var(--k-stick) / -2)", "P-4");
+  // P-7: the ring of choices round a post: seven presses of P-4's size round a circle, neighbours a gap apart
+  // (the chord between two of seven is 2 sin(π/7) = 0.868 of the radius).
+  put("ring", "calc((var(--k-touch) + var(--k-gap-in)) / 0.868)", "P-7");
+  put("ring-out", "calc(var(--k-ring) + var(--k-touch) / 2)", "P-7");
+  put("ring-size", "calc(var(--k-ring-out) * 2)", "P-7");
   put("half-back", "-50%", "P-3");
   put("side-max", "45%", "S-3");
   // P-5: where a hit came from, on a ring round the middle; the edge while health is low.
