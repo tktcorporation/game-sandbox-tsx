@@ -72,9 +72,12 @@ export function overlay(set: SetName, kids: readonly Kid[]): HTMLElement {
   return el("div", "k-root k-overlay", kids, { "data-ui": set });
 }
 
-/** A canvas in the middle of its place, for a screen that draws (the map, the plan): the screen sizes it to the place. */
-export function picture(name: string): { el: HTMLElement; canvas: HTMLCanvasElement } {
-  const canvas = el("canvas", "k-picture-canvas", [], { "aria-label": name });
+/**
+ * A canvas in the middle of its place, for a screen that draws (the map, the plan): the screen sizes it to the place.
+ * `keys`: the picture is worked from the keyboard too (the defence plan), so Tab reaches it and its focus shows.
+ */
+export function picture(name: string, keys = false): { el: HTMLElement; canvas: HTMLCanvasElement } {
+  const canvas = el("canvas", "k-picture-canvas", [], keys ? { "aria-label": name, tabindex: "0" } : { "aria-label": name });
   return { el: el("div", "k-picture", [canvas]), canvas };
 }
 
@@ -173,6 +176,8 @@ export const PICTURE: Part = {
   css: `
 .k-picture { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; background: var(--k-inset); border-radius: var(--k-radius); clip-path: var(--k-clip); overflow: hidden; }
 .k-picture-canvas { display: block; flex: none; }
+.k-picture-canvas:focus { outline: none; }
+.k-picture-canvas:focus-visible { outline: var(--k-line-strong) solid var(--k-highlight); outline-offset: calc(-1 * var(--k-line-strong)); }
 `,
 };
 

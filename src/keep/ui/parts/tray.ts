@@ -22,8 +22,8 @@ export interface TrayItem {
   out?: boolean;
 }
 export interface TrayHands {
-  /** A slot pressed and let go without a drag. */
-  tap(i: number): void;
+  /** A slot pressed and let go without a drag, or chosen from the keys (`keys`: the plan is then next). */
+  tap(i: number, keys?: boolean): void;
   /** A slot being dragged, the pointer at (x, y) on the page (client pixels). */
   drag(i: number, x: number, y: number): void;
   /** A slot let go at (x, y) on the page. */
@@ -96,7 +96,7 @@ export function tray(hands: TrayHands, id = "slot"): Tray {
     // Enter or Space on a focused slot: a click with no pointer behind it (detail 0) holds it, as a
     // press does. A pointer's own click is left to pointerup, which already told a press from a drag.
     b.addEventListener("click", (e) => {
-      if (e.detail === 0 && !b.disabled) hands.tap(i);
+      if (e.detail === 0 && !b.disabled) hands.tap(i, true);
     });
     b.addEventListener("pointercancel", () => {
       if (!from) return;

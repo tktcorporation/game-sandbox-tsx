@@ -242,10 +242,14 @@ goB.addEventListener("pointerup", (e) => go(e.pointerType));
 const troopCards = TROOP_ORDER.map((k) =>
   live<TroopCardData>((d) => troopCard({ ...d, press: d.press && { ...d.press, onPress: () => up(k) } })),
 );
-const defPic = picture("配置図");
+const defPic = picture("配置図", true);
 const room = live<{ used: number; add?: number }>(defenceRoom);
 const slots = slotTray({
-  tap: (i) => holdKind(KIND_ORDER[i]),
+  tap: (i, keys) => {
+    holdKind(KIND_ORDER[i]);
+    // Chosen from the keys, the plan takes the keys next, on the first post the kind can stand on.
+    if (keys && heldKind) defPic.canvas.focus(), keyHover();
+  },
   drag: (i, x, y) => carryKind(KIND_ORDER[i], x, y),
   drop: (i, x, y) => dropKind(KIND_ORDER[i], x, y),
 });
@@ -418,7 +422,7 @@ let heldKind: Kind | null = null;
 /** 消去モード: a press on a soldier takes it off. */
 let erase = false;
 /** What is being carried: a kind from the slots (`from` null) or the soldier of post `from`, and where it is over the plan. */
-let drag: { kind: Kind; from: number | null; at: { x: number; y: number } | null } | null = null;
+let drag: { kind: Kind; from: number | null; at: { x: number; y: number } | null; keys?: boolean } | null = null;
 /** The post a drag would let go on. */
 let hover: number | null = null;
 /** A level whose time has come stands; the screens' 資材 and cards follow. */
@@ -667,7 +671,7 @@ function drawMenu() {
   const kind = drag?.kind ?? heldKind;
   const ok = kind ? takes(profile, kind, drag?.from != null ? SPOTS[drag.from].id : null) : null;
   const posts = SPOTS.map((s, i) => ({ x: s.x, z: s.z, empty: !profile.defence[s.id], takes: ok ? ok[i] : undefined }));
-  const lifted = drag?.from != null && drag.at ? drag.from : undefined;
+  const lifted = drag?.from != null && (drag.at || drag.keys) ? drag.from : undefined;
   planFrame = drawPlan(pic.canvas, pic.el.clientWidth, pic.el.clientHeight, {
     soldiers: layout.soldiers,
     entry,
@@ -780,6 +784,87 @@ const letGo = () => {
   drawMenu();
 };
 defPic.canvas.addEventListener("pointerup", letGo);
+
+// 配置 from the keys, the same presses as a pointer's: with the plan focused the arrows step to the
+// nearest post that way of those a press would act on, Enter or Space presses it, and Esc lets go of
+// what is held. Nothing held, a soldier pressed is picked up, and the next press puts it down.
+/** The posts a press on the plan would act on now. */
+function keyPosts(): number[] {
+  const kind = drag?.kind ?? heldKind;
+  if (kind) {
+    const ok = takes(profile, kind, drag?.from != null ? SPOTS[drag.from].id : null);
+    return SPOTS.flatMap((_, i) => (ok[i] && i !== drag?.from ? [i] : []));
+  }
+  return SPOTS.flatMap((s, i) => (profile.defence[s.id] ? [i] : []));
+}
+/** The chosen post kept if a press still acts on it, else the first that does. */
+function keyHover() {
+  const list = keyPosts();
+  hover = hover !== null && list.includes(hover) ? hover : (list[0] ?? null);
+  drawMenu();
+}
+/** The nearest post of `keyPosts()` from the chosen one in the direction (dx, dy) on the plan. */
+function keyStep(dx: number, dy: number) {
+  const list = keyPosts();
+  if (!planFrame || !list.length) return void (hover = null);
+  if (hover === null || !list.includes(hover)) return void (hover = list[0]);
+  const f = planFrame;
+  const at = (i: number) => ({ x: f.px(SPOTS[i].x), y: f.pz(SPOTS[i].z) });
+  const from = at(hover);
+  let best: number | null = null, bd = Infinity;
+  for (const i of list) {
+    const p = at(i), ax = p.x - from.x, ay = p.y - from.y;
+    const ahead = ax * dx + ay * dy;
+    if (i === hover || ahead <= 0) continue;
+    const d = ahead + 2 * Math.abs(ax * dy - ay * dx);
+    if (d < bd) [best, bd] = [i, d];
+  }
+  if (best !== null) hover = best;
+}
+function keyPress() {
+  const i = hover;
+  if (i === null) return keyHover();
+  const on = profile.defence[SPOTS[i].id];
+  if (erase) {
+    if (on) commit(place(profile, SPOTS[i].id, null));
+  } else if (heldKind) {
+    const p = putOn(profile, heldKind, SPOTS[i].id, null);
+    if (p !== profile) heldKind = null;
+    commit(p);
+  } else if (drag?.keys && drag.from !== null) {
+    commit(putOn(profile, drag.kind, SPOTS[i].id, SPOTS[drag.from].id));
+    drag = null;
+  } else if (on) {
+    drag = { kind: on, from: i, at: null, keys: true };
+  }
+  keyHover();
+  look();
+}
+defPic.canvas.addEventListener("keydown", (e) => {
+  if (planPic() !== defPic) return;
+  const step: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (step[e.code]) {
+    keyStep(...step[e.code]);
+    drawMenu();
+  } else if (e.code === "Enter" || e.code === "Space") keyPress();
+  else if (e.code === "Escape" && (heldKind || erase || drag)) {
+    heldKind = null;
+    erase = false;
+    drag = null;
+    keyHover();
+    look();
+  } else return;
+  e.preventDefault();
+  e.stopPropagation();
+});
+defPic.canvas.addEventListener("focus", () => {
+  if (defPic.canvas.matches(":focus-visible")) keyHover();
+});
+defPic.canvas.addEventListener("blur", () => {
+  if (drag?.keys) drag = null;
+  if (!drag) hover = null;
+  drawMenu();
+});
 defPic.canvas.addEventListener("pointercancel", () => {
   hover = null;
   letGo();

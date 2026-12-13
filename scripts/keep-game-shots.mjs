@@ -175,7 +175,24 @@ async function run(phone) {
       await pg.focus("#slot-1");
       await pg.keyboard.press("Enter");
       if ((await pg.getAttribute("#slot-1", "aria-pressed")) !== "true") errors.push(`${set}: defence: Enter on a slot did not hold it`);
+      // The plan then takes the keys: the arrows choose a post the kind can stand on, Enter puts it there.
+      if (!(await pg.evaluate(() => document.activeElement?.matches("#defence canvas")))) errors.push(`${set}: defence: the plan did not take the keys after a slot was held`);
+      const n1 = count(await placed());
+      await pg.keyboard.press("ArrowRight");
+      await shot("defence-keys");
       await pg.keyboard.press("Enter");
+      if (count(await placed()) !== n1 + 1) errors.push(`${set}: defence: Enter on the plan did not put the held slot on a post`);
+      // Nothing held, Enter picks a soldier up, the arrows carry it and Enter puts it down.
+      const before = JSON.stringify(await placed());
+      await pg.keyboard.press("Enter");
+      await pg.keyboard.press("ArrowLeft");
+      await pg.keyboard.press("Enter");
+      const after = await placed();
+      if (JSON.stringify(after) === before || count(after) !== n1 + 1) errors.push(`${set}: defence: a soldier was not moved from the keys`);
+      // Esc lets go of a soldier picked up, and stays on the plan.
+      await pg.keyboard.press("Enter");
+      await pg.keyboard.press("Escape");
+      if (!(await visible("#defence")) || JSON.stringify(await placed()) !== JSON.stringify(after)) errors.push(`${set}: defence: Esc did not just let go of the soldier picked up`);
     }
   };
 
