@@ -88,6 +88,11 @@ export function tray(hands: TrayHands, id = "slot"): Tray {
       if (dragging) hands.drop(i, e.clientX, e.clientY);
       else hands.tap(i);
     });
+    // Enter or Space on a focused slot: a click with no pointer behind it (detail 0) holds it, as a
+    // press does. A pointer's own click is left to pointerup, which already told a press from a drag.
+    b.addEventListener("click", (e) => {
+      if (e.detail === 0 && !b.disabled) hands.tap(i);
+    });
     b.addEventListener("pointercancel", () => {
       if (!from) return;
       from = null;

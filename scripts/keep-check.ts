@@ -48,6 +48,7 @@ import { newPlayer, stepPlayer, TICK, type Input } from "../src/keep/sim/player"
 import { BARRACKS, cannotPlace, cannotUpgrade, finishUpgrade, newProfile, ownLayout, parseProfile, PAY, place, raidPay, settle, slotsUsed, startUpgrade, upgradeCost, upgradeMs } from "../src/keep/meta/profile";
 import { ORBIT_HITS, SEES_IN, SPOTS } from "../src/keep/sim/spots";
 import type { Kind } from "../src/keep/sim/kinds";
+import { putOn, takes } from "../src/keep/view/defence";
 import { CAMP_START, GATE, inHall, newCamp, stationNear, stepCamp, TABLES, type Station } from "../src/keep/sim/camp";
 import { MOVE } from "../src/keep/sim/player";
 import { CLEAR, DUNES, duneAt, duneOver, ENTRY_CLEAR, WASH } from "../src/keep/sim/terrain";
@@ -391,6 +392,19 @@ ok(unaware > back, `an unaware soldier (${unaware.toFixed(1)}) takes more than a
   const full = p;
   p = place(p, empty[i].id, "heavy");
   ok(p === full && cannotPlace(full, empty[i].id, "heavy") === "room" && slotsUsed(full.defence) <= BARRACKS.slots, `a heavy past the barracks' ${BARRACKS.slots} slots is refused`);
+  {
+    // The posts lit for a drag are exactly those a drop takes: a swap whose other soldier may not
+    // stand where the carried one came from is not lit (P-7).
+    const ban = SPOTS.find((s) => s.not.length)!;
+    const banned = ban.not[0];
+    const other = SPOTS.find((s) => s.id !== ban.id && !s.not.includes(banned))!;
+    let q = newProfile();
+    q = { ...q, defence: { [ban.id]: "rifle", [other.id]: banned } };
+    const lit = takes(q, "rifle", ban.id);
+    const k = SPOTS.findIndex((s) => s.id === other.id);
+    ok(!lit[k] && putOn(q, "rifle", other.id, ban.id) === q, `a swap that would put a ${banned} on ${ban.id} is neither lit nor taken`);
+    ok(SPOTS.every((s, j) => s.id === ban.id || lit[j] === (putOn(q, "rifle", s.id, ban.id) !== q)), "every post lit for a drag is one a drop takes");
+  }
   p = { ...full, levels: { ...full.levels, heavy: 3 } };
   const own = ownLayout(p);
   const r = newRaid(own, 0);

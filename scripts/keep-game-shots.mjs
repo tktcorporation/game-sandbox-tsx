@@ -165,6 +165,13 @@ async function run(phone) {
     await pg.mouse.click(ps[to].x, ps[to].y);
     ps = await posts();
     if (ps[to].kind !== "rifle") errors.push(`${set}: defence: a held slot was not put on the post pressed`);
+    // Enter on a focused slot holds it, as a press does (a keyboard has no pointer).
+    if (!(await pg.$eval("#slot-1", (b) => b.disabled))) {
+      await pg.focus("#slot-1");
+      await pg.keyboard.press("Enter");
+      if ((await pg.getAttribute("#slot-1", "aria-pressed")) !== "true") errors.push(`${set}: defence: Enter on a slot did not hold it`);
+      await pg.keyboard.press("Enter");
+    }
   };
 
   await pg.goto(`${origin}/keep/`, { waitUntil: "networkidle" });

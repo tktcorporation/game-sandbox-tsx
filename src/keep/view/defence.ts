@@ -31,10 +31,12 @@ export function defenceRoom(r: { used: number; add?: number }): Kid {
   ]);
 }
 
-/** Whether `kind` may stand on each post, were the soldier on post `from` (if any) lifted off first. */
+/**
+ * Whether `kind`, from the slots or carried from post `from`, may be dropped on each post: exactly
+ * where `putOn()` would take it, so a swap whose other soldier cannot stand on `from` is not lit.
+ */
 export function takes(p: Profile, kind: Kind, from: string | null): boolean[] {
-  const lifted = from ? lift(p, from) : p;
-  return SPOTS.map((s) => !cannotPlace(lifted, s.id, kind));
+  return SPOTS.map((s) => s.id === from || putOn(p, kind, s.id, from) !== p);
 }
 
 const lift = (p: Profile, id: string): Profile => {
