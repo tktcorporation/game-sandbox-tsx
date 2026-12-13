@@ -120,6 +120,14 @@ async function run(phone) {
     await pg.evaluate(() => window.keep.pick(5));
     await shot("defence-ring");
     if (!(await visible("#post-0"))) errors.push(`${set}: defence: no ring on the post`);
+    // The menu's once-a-second refresh (look(), which keep.profile() runs too) keeps the ring's
+    // buttons, so a press across it is not lost.
+    await pg.evaluate(() => {
+      window.__ringItem = document.getElementById("post-1");
+      window.keep.profile();
+    });
+    if (!(await pg.evaluate(() => document.getElementById("post-1") === window.__ringItem)))
+      errors.push(`${set}: defence: the ring's buttons were rebuilt by the menu's refresh`);
     const placed = () => pg.evaluate(() => JSON.stringify(window.keep.profile().defence));
     const before = await placed();
     const was = await pg.getAttribute("#post-1", "aria-pressed");

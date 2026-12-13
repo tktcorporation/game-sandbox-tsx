@@ -60,23 +60,35 @@ function item(kids: readonly (Node | null)[], j: number, o: { danger?: boolean; 
 export function ring(pic: { el: HTMLElement; canvas: HTMLCanvasElement }): Ring {
   const r = el("div", "k-ring", [], { hidden: "", role: "menu" });
   pic.el.append(r);
+  // The buttons are kept while what they show is the same, so a screen redrawn on a timer does not
+  // take a button away under a press or a focus; a press calls the latest choices' handlers.
+  let cur: RingOpts | null = null;
+  let built = "";
   return {
     el: r,
     show(at, o) {
       r.hidden = !at || !o;
-      if (!at || !o) return r.replaceChildren();
+      cur = at && o ? o : null;
+      if (!at || !o) {
+        built = "";
+        return r.replaceChildren();
+      }
       const id = o.id ?? "ring";
-      const items = [
-        ...o.choices.map((c, i) =>
-          item(
-            [mark(c.mark), el("span", "k-d k-s1", [c.name]), el("span", "k-ring-cost k-d k-s1", [num(c.cost)])],
-            i + 1,
-            { out: c.out, chosen: c.chosen ?? false, label: `${c.name} 枠${c.cost}`, id: `${id}-${i}`, onPress: c.onPress },
+      const key = JSON.stringify([id, o.choices.map((c) => [c.mark, c.name, c.cost, !!c.out, !!c.chosen]), o.remove?.name ?? null]);
+      if (key !== built) {
+        built = key;
+        const items = [
+          ...o.choices.map((c, i) =>
+            item(
+              [mark(c.mark), el("span", "k-d k-s1", [c.name]), el("span", "k-ring-cost k-d k-s1", [num(c.cost)])],
+              i + 1,
+              { out: c.out, chosen: c.chosen ?? false, label: `${c.name} 枠${c.cost}`, id: `${id}-${i}`, onPress: () => cur?.choices[i]?.onPress() },
+            ),
           ),
-        ),
-      ];
-      if (o.remove) items.push(item([el("span", "k-d k-s1", [o.remove.name])], 0, { danger: true, label: o.remove.name, id: `${id}-remove`, onPress: o.remove.onPress }));
-      r.replaceChildren(...items);
+        ];
+        if (o.remove) items.push(item([el("span", "k-d k-s1", [o.remove.name])], 0, { danger: true, label: o.remove.name, id: `${id}-remove`, onPress: () => cur?.remove?.onPress() }));
+        r.replaceChildren(...items);
+      }
       // The canvas stands in the middle of its place; the ring's middle is kept a ring's reach inside it.
       const reach = r.offsetWidth / 2;
       const w = pic.el.clientWidth, h = pic.el.clientHeight;
