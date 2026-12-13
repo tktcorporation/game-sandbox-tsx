@@ -179,6 +179,16 @@ async function run(phone) {
     }
   };
 
+  // Every kind in a row (歩兵・重装・突撃・見張り・狙撃・砲台, left to right), near and far, to compare how they read.
+  const lineup = async () => {
+    for (const d of [10, 30]) {
+      await pg.evaluate((d) => window.keep.lineup(d), d);
+      await stand(0, 0, 94, 0, -0.02);
+      await step({}, 300);
+      await shot(`lineup-${d}`);
+    }
+  };
+
   await pg.goto(`${origin}/keep/`, { waitUntil: "networkidle" });
   await pg.evaluate(() => document.fonts.ready);
 
@@ -199,6 +209,8 @@ async function run(phone) {
     await pg.evaluate(() => window.keep.tab("defence"));
     await shot("defence");
     await defenceEdit();
+    await lineup();
+    await pg.evaluate(() => (window.keep.menu(0), window.keep.tab("defence")));
     // A small phone held sideways: the slots shrink to a press, and where they still run past the bar
     // a finger swiping along it moves it (a real touch swipe; the bar is not a drag of a soldier).
     await pg.setViewportSize({ width: 568, height: 320 });
@@ -297,6 +309,7 @@ async function run(phone) {
   await pg.evaluate(() => window.keep.result());
   await shot("result");
   if (!(await visible("#back"))) errors.push(`${set}: result: no 広間へ戻る`);
+  await lineup();
   await ctx.close();
 }
 

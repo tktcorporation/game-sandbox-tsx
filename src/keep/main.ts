@@ -1389,6 +1389,7 @@ declare global {
   interface Window {
     keep: {
       raid(layoutId: string, entry: number, seed?: number): void;
+      lineup(d?: number, level?: number): void;
       menu(entry?: number): void;
       stand(x: number, y: number, z: number, yaw: number, pitch: number): void;
       step(input: Partial<RaidInput>, ms: number): Raid;
@@ -1424,6 +1425,24 @@ window.keep = {
     input.pitch = 0;
     freshHud();
     show("raid");
+  },
+  /**
+   * Every kind in a row on the open sand south of the fort, `d` metres ahead of the player at the
+   * south entry and facing them, for the shots that compare how the kinds look (docs/keep/design.md).
+   */
+  lineup(d = 12, level = 1) {
+    const row: Layout = {
+      id: "lineup", name: "並び", stars: 0,
+      soldiers: KIND_ORDER.map((kind, i) => ({ kind, x: (i - (KIND_ORDER.length - 1) / 2) * 3.2, y: 0, z: ENTRIES[0].z - d, yaw: Math.PI, level })),
+    };
+    LAYOUTS.push(row);
+    try {
+      window.keep.raid("lineup", 0, 1);
+    } finally {
+      LAYOUTS.pop();
+    }
+    // The drone hovers low over its spot, so it stands in the row's picture.
+    for (const s of raid.soldiers) if (s.kind === "drone") (s.x -= 9), (s.y = 2.2);
   },
   menu(e) {
     manual = true;

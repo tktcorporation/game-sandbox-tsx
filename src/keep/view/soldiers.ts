@@ -7,7 +7,7 @@ import { alive, dropOf, eyeY, type Raid, type Soldier } from "../sim/raid";
 
 /*
  * The soldiers drawn, as Ringfall's robots (src/ringfall/view/models.ts) scaled to KEEP's bodies:
- * the rifle and the sniper are its grunt, the heavy its heavy, the charger its charger, the drone
+ * the rifle and the sniper are its grunt (the sniper slighter, pale and hooded), the heavy its heavy, the charger its charger, the drone
  * its drone; the turret is KEEP's own. They walk on their legs, flinch away from each hit and
  * flash white, reel when staggered, and go over as wrecks (Ringfall's view/world.ts). The eye's
  * colour says how sure the soldier is the player is there (yellow calm, red fighting), and it
@@ -22,8 +22,22 @@ const MODEL: Partial<Record<Kind, { kind: EnemyKind; scale: number; muzzle: [num
   charger: { kind: "charger", scale: 1, muzzle: [0, 0.5, -1] },
   drone: { kind: "drone", scale: 1, muzzle: [0, -0.3, -0.6] },
 };
-/** The sniper's armour: a cooler grey so it reads apart from the rifle at a glance. */
-const SNIPER_TINT = 0x5a5f78;
+/**
+ * Each kind's armour (main, trim) where it is not Ringfall's navy: the kinds read apart by colour
+ * as well as by build, as Clash of Clans' troops do (each its own colour and outline, the giant big,
+ * the archer slight). The rifle keeps the navy; the sniper is pale so it never reads as a rifle
+ * from afar. Muted, and none of them the eye's yellow or red, which say how sure a soldier is.
+ */
+const ARMOUR: Partial<Record<Kind, [number, number]>> = {
+  sniper: [0xa7abb4, 0xd0d3da],
+  heavy: [0x3a3e47, 0x5b616e],
+  charger: [0x2b5f55, 0x478676],
+  drone: [0x52467c, 0x7767a4],
+};
+/** The turret's casing, KEEP's own model. */
+const TURRET_TINT = 0x5c6a3a;
+/** The sniper is slighter than the rifle across (a narrower outline, Overwatch's read by build). */
+const SNIPER_SLIM = 0.86;
 
 const DARK = new THREE.MeshLambertMaterial({ color: 0x2a2a30, flatShading: true });
 const CALM = new THREE.Color(0xf2d24a);
@@ -93,6 +107,8 @@ function figure(s: Soldier): Figure {
     m.shield.visible = false;
     root.add(m.root);
     m.root.scale.setScalar(spec.scale);
+    const tint = ARMOUR[s.kind];
+    if (tint) m.mats.forEach((mat, i) => mat.color.setHex(tint[Math.min(i, 1)]));
     body = m.body;
     eyeMesh = m.eye;
     eye = m.eye.material as THREE.MeshBasicMaterial;
@@ -103,9 +119,13 @@ function figure(s: Soldier): Figure {
     legs = m.legs;
     knees = m.knees;
     if (s.kind === "sniper") {
-      for (const mat of mats) mat.color.setHex(SNIPER_TINT);
-      // A long barrel on the rifle, so it reads as a sniper from afar.
+      m.root.scale.set(spec.scale * SNIPER_SLIM, spec.scale, spec.scale * SNIPER_SLIM);
+      // A long barrel and a scope on the rifle, and a hood over the head and down the back: a
+      // shape of its own from afar, not the rifle's square head.
       m.body.add(box(0.07, 0.07, 1.0, DARK, 0.13, 1.47, -1.2));
+      m.body.add(box(0.09, 0.11, 0.34, DARK, 0.13, 1.6, -0.6));
+      m.body.add(box(0.5, 0.34, 0.42, mats[0], 0, 2.08, 0.1));
+      m.body.add(box(0.56, 0.78, 0.07, mats[0], 0, 1.58, 0.5));
     }
     if (s.kind === "drone") rotor = m.body;
     muzzle.position.set(...spec.muzzle);
@@ -115,7 +135,7 @@ function figure(s: Soldier): Figure {
     root.add(g);
     body = g;
     eye = new THREE.MeshBasicMaterial({ color: CALM, toneMapped: false });
-    const mat = new THREE.MeshLambertMaterial({ color: 0x55504c, flatShading: true });
+    const mat = new THREE.MeshLambertMaterial({ color: TURRET_TINT, flatShading: true });
     eyeMesh = turret(s, g, eye, mat);
     mats = [mat];
     owned.push(eye, mat);

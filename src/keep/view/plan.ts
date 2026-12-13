@@ -4,7 +4,7 @@ import { KINDS } from "../sim/kinds";
 import type { Placed } from "../sim/layouts";
 import { BOXES, CORE, ENTRIES, WORLD } from "../sim/map";
 import { DUNES } from "../sim/terrain";
-import { ink } from "../ui";
+import { ink, KIND_SHAPES } from "../ui";
 
 /*
  * The fort from above, for the menu (the layout to attack, with each soldier's mark and what it
@@ -12,43 +12,34 @@ import { ink } from "../ui";
  * the HUD (the library's marks, src/keep/ui/icons.ts), so a layout reads without words. Draws only.
  */
 
-/** The shape of each kind's mark, in a 2x2 square round the origin. */
-function markPath(c: CanvasRenderingContext2D, kind: Kind, x: number, y: number, s: number) {
-  c.beginPath();
-  switch (kind) {
-    case "rifle":
-      c.arc(x, y, s * 0.8, 0, Math.PI * 2);
-      break;
-    case "heavy":
-      c.rect(x - s, y - s, s * 2, s * 2);
-      break;
-    case "charger":
-      c.moveTo(x, y - s * 1.1);
-      c.lineTo(x + s, y + s * 0.8);
-      c.lineTo(x - s, y + s * 0.8);
-      c.closePath();
-      break;
-    case "sniper":
-      c.moveTo(x, y - s * 1.15);
-      c.lineTo(x + s * 0.8, y);
-      c.lineTo(x, y + s * 1.15);
-      c.lineTo(x - s * 0.8, y);
-      c.closePath();
-      break;
-    case "turret":
-      c.moveTo(x - s, y + s * 0.9);
-      c.lineTo(x - s, y - s * 0.2);
-      c.lineTo(x, y - s);
-      c.lineTo(x + s, y - s * 0.2);
-      c.lineTo(x + s, y + s * 0.9);
-      c.closePath();
-      break;
-    case "drone":
-      c.arc(x, y, s * 0.95, 0, Math.PI * 2);
-      c.moveTo(x + s * 0.4, y);
-      c.arc(x, y, s * 0.4, 0, Math.PI * 2, true);
-      break;
-  }
+/** Each kind's mark as a Path2D in the library's 20 by 20 box (KIND_SHAPES), made once. */
+const SHAPES = new Map<Kind, Path2D>();
+
+/**
+ * How large each kind's mark stands on the plan against the rifle's: the heavy and the turret
+ * larger, the drone smaller, so the shape and the size both tell a kind (a strategic icon's shape
+ * per type, Clash of Clans' giant drawn big and its goblin small).
+ */
+const WEIGHT: Record<Kind, number> = { rifle: 1, heavy: 1.3, charger: 1.1, sniper: 1.05, turret: 1.3, drone: 0.9 };
+
+/**
+ * A kind's mark at (x, y), `s` the plan's mark size: an outline in the night colour round the
+ * shape filled in `fill`, so it stands out on a lit roof as on the sand.
+ */
+function drawMark(c: CanvasRenderingContext2D, kind: Kind, x: number, y: number, s: number, fill: string) {
+  let path = SHAPES.get(kind);
+  if (!path) SHAPES.set(kind, (path = new Path2D(KIND_SHAPES[kind])));
+  const k = (s * WEIGHT[kind]) / 7;
+  c.save();
+  c.translate(x - 10 * k, y - 10 * k);
+  c.scale(k, k);
+  c.lineJoin = "round";
+  c.lineWidth = 4.5 / k;
+  c.strokeStyle = UI.night;
+  c.stroke(path);
+  c.fillStyle = fill;
+  c.fill(path, "evenodd");
+  c.restore();
 }
 
 export interface PlanView {
@@ -123,6 +114,8 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
     c.fillRect(px(b.x0), pz(b.z0), Math.max(1, (b.x1 - b.x0) * scale), Math.max(1, (b.z1 - b.z0) * scale));
   }
   const s = Math.max(3.5, scale * 1.6);
+  // The soldiers' marks, larger than the rest so a kind's shape reads at a glance.
+  const m = Math.max(7, scale * 3.2);
   const lifted = v.lifted !== undefined && v.posts ? v.posts[v.lifted] : null;
   if (v.sight) {
     // What each soldier sees from its post: a wedge out to its sight, faint.
@@ -155,7 +148,7 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
       const x = px(q.x), y = pz(q.z), carrying = q.takes !== undefined;
       if (i === v.hover) {
         c.beginPath();
-        c.arc(x, y, s * 2.6, 0, Math.PI * 2);
+        c.arc(x, y, Math.max(s * 2.6, m * 1.7), 0, Math.PI * 2);
         c.fillStyle = `${UI.hot}40`;
         c.fill();
         c.lineWidth = 2.5;
@@ -178,7 +171,7 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
     const x = px(p.x), y = pz(p.z);
     if (v.erase) {
       c.beginPath();
-      c.arc(x, y, s * 1.9, 0, Math.PI * 2);
+      c.arc(x, y, m * 1.6, 0, Math.PI * 2);
       c.lineWidth = 2.5;
       c.strokeStyle = UI.alert;
       c.stroke();
@@ -188,17 +181,12 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
     if (!p.down) {
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x + Math.sin(p.yaw) * s * 2.6, y - Math.cos(p.yaw) * s * 2.6);
+      c.lineTo(x + Math.sin(p.yaw) * m * 2.1, y - Math.cos(p.yaw) * m * 2.1);
       c.strokeStyle = v.own ? ink.mine : UI.foeBright;
       c.lineWidth = 1.5;
       c.stroke();
     }
-    markPath(c, p.kind, x, y, s);
-    c.fillStyle = p.down ? UI.slateDim : v.own ? ink.mine : p.y > 2 ? UI.amber : UI.foeBright;
-    c.fill("evenodd");
-    c.strokeStyle = UI.night;
-    c.lineWidth = 1.2;
-    c.stroke();
+    drawMark(c, p.kind, x, y, m, p.down ? UI.slateDim : v.own ? ink.mine : p.y > 2 ? UI.amber : UI.foeBright);
   }
   // The ways in: rings, the chosen one filled.
   ENTRIES.forEach((e, i) => {
@@ -217,12 +205,7 @@ export function drawPlan(cv: HTMLCanvasElement, w: number, h: number, v: PlanVie
     // What a drag carries, a size larger than those standing: snapped onto the post it would be let
     // go on (CoC's building snapping to the grid under the finger), else under the pointer.
     const on = v.hover !== undefined && v.posts ? v.posts[v.hover] : undefined;
-    markPath(c, v.carry.kind, on ? px(on.x) : v.carry.x, on ? pz(on.z) : v.carry.y, s * 1.6);
-    c.fillStyle = ink.mine;
-    c.fill("evenodd");
-    c.strokeStyle = UI.night;
-    c.lineWidth = 1.5;
-    c.stroke();
+    drawMark(c, v.carry.kind, on ? px(on.x) : v.carry.x, on ? pz(on.z) : v.carry.y, m * 1.3, ink.mine);
   }
   if (v.player) {
     const { x, z, yaw } = v.player;

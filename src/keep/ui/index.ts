@@ -79,7 +79,7 @@ export function mountUi(doc: Document = document): void {
 export { SETS, SET_LABEL, FONT_LINK, type SetName } from "./tokens";
 export type { Step, Tone } from "./part";
 export type { Mark } from "./icons";
-export { mark } from "./icons";
+export { mark, KIND_SHAPES } from "./icons";
 export { anchor, stack, row, grow, type Place } from "./parts/layout";
 export { heading, label, body, stat } from "./parts/text";
 export { button, key, close, tabs, type ButtonOpts } from "./parts/press";
