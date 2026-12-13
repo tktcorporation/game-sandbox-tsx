@@ -264,7 +264,7 @@ await pg.evaluate(() => (window.keep.skip(5 * 60_000), window.keep.draw()));
 await shot("29-troops-risen");
 const risen = await pg.evaluate(() => window.keep.profile());
 if (risen.levels.rifle !== 2 || risen.up) errors.push(`troops: the rifle is Lv${risen.levels.rifle} 5 minutes on`);
-// Enter belongs to the scouting screen: on the barracks, with a button focused, it starts no raid.
+// Enter presses only the button focused (P-9): on the barracks it starts no raid.
 await troopButton(pg, "重装").focus();
 await pg.keyboard.press("Enter");
 if (await pg.evaluate(() => !window.kt.tab())) errors.push("troops: Enter on a barracks button started a raid");
@@ -376,16 +376,22 @@ if (leftOver.raid.length || !leftOver.camp) errors.push(`camp: the raid's HUD ca
   const second = await pg.evaluate(() => window.keep.versus().rival.id);
   if (second === first) errors.push("rival: 次へ found the same player");
   if (await pg.evaluate(() => window.keep.versus().trophies) !== 0) errors.push("rival: a new player's trophies are not 0");
-  // Attack MINATO: found again if the second was HARU (N, as the keyboard's 次へ).
+  // Attack MINATO: found again if the second was HARU (次へ focused and pressed with Enter, a pad's A).
   if (second !== MINATO_ID) {
-    await pg.evaluate(() => document.activeElement?.blur());
-    await pg.keyboard.press("KeyN");
+    await pg.focus("#next");
+    await pg.keyboard.press("Enter");
     await pg.waitForFunction((m) => window.keep.versus().rival?.id === m, MINATO_ID);
   }
-  // The way in is picked on the plan by the arrows.
+  // The way in is picked on the plan by the arrows, with the plan focused (P-9).
   const was = await pg.evaluate(() => window.keep.state().entry);
-  await pg.keyboard.press("ArrowRight");
-  if (await pg.evaluate((w) => window.keep.state().entry === w, was)) errors.push("rival: → on the scouting screen chose no other way in");
+  await pg.focus("#scout canvas");
+  let moved = false;
+  for (const k of ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"]) {
+    await pg.keyboard.press(k);
+    if ((moved = await pg.evaluate((w) => window.keep.state().entry !== w, was))) break;
+    await pg.focus("#scout canvas");
+  }
+  if (!moved) errors.push("rival: the arrows on the focused plan chose no other way in");
   await pg.evaluate(() => window.keep.draw());
   await shot("51-rival-chosen");
   // やめる: home; the battle menu again, 対戦 and the record alone.

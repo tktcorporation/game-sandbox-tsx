@@ -82,7 +82,7 @@ export type { Mark } from "./icons";
 export { mark, KIND_SHAPES } from "./icons";
 export { anchor, stack, row, grow, type Place } from "./parts/layout";
 export { heading, label, body, stat } from "./parts/text";
-export { button, key, close, tabs, type ButtonOpts } from "./parts/press";
+export { button, key, close, tabs, directional, nearestThatWay, type ButtonOpts } from "./parts/press";
 export { plate, bar, setBar, pips, chip, stars, badge, list, signed, troopCard, opponentCard, type TroopCardData, type OpponentCardData } from "./parts/show";
 export { over, damage, headTag, crosshair, type HitKind } from "./parts/world";
 export { live, shown, pin, placePin, hurtArc, setHurt, edge, overlay, picture, split, touchPad, setDown, type Live } from "./parts/play";
