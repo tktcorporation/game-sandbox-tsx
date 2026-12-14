@@ -282,11 +282,13 @@ function end() {
   show("result");
   sync();
   const retry = () => start(target, entry);
-  const next = target.test
-    ? edit
-    : () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
-  const scout = target.test ? edit : () => choose(target, entry);
-  dispose = result(ui, { ...record, name: target.name, cause: game.end }, { retry, next, home, scout });
+  const next = () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
+  const scout = target.test ? () => choose(target, entry, true) : () => choose(target, entry);
+  dispose = result(
+    ui,
+    { ...record, name: target.name, cause: game.end, test: target.test },
+    { retry, next, home, scout },
+  );
 }
 function emit(kind, data) {
   world.emit(kind, data);

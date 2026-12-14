@@ -155,7 +155,7 @@ export function result(ui, record, { retry, next, home, scout }) {
   const root = shell(ui, "作戦結果", "RAID REPORT", [
     ["ホーム", home],
     ["次の相手", next],
-    ...(scout ? [["侵入口を変える", scout, "kr-scout"]] : []),
+    ...(scout ? [[record.test ? "配置を見直す" : "侵入口を変える", scout, "kr-scout"]] : []),
     ["再挑戦", retry, "primary"],
   ]);
   const map = details(root.querySelector("article"), record);
