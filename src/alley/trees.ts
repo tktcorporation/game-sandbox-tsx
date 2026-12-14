@@ -124,7 +124,7 @@ class Parts {
   }
 }
 
-export function trees(parent: T.Group) {
+export function trees(parent: T.Group, parcels = lots, placeLot = lot) {
   let seed = 4181;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const jitter = () => random() - 0.5;
@@ -226,9 +226,9 @@ export function trees(parent: T.Group) {
       }
     }
   }
-  for (const s of lots) {
+  for (const s of parcels) {
     for (const side of [-1, 1]) {
-      const frame = lot(parent, s, side);
+      const frame = placeLot(parent, s, side);
       frame.updateMatrix();
       const place = (x: number, y: number, z: number) => new V(x, y, z).applyMatrix4(frame.matrix);
       const hero = (s === 3 && side === 1) || (s === 12 && side === -1);

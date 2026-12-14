@@ -72,7 +72,7 @@ function label(kind: "wrap" | "ward" | "tag" | "mirror") {
   return new T.MeshStandardMaterial({ map, roughness: 0.61 });
 }
 
-export function poles(parent: T.Group) {
+export function poles(parent: T.Group, layout?: { rows: number[][]; point: (s: number, side: number) => T.Vector3 }) {
   lamps.length = poleBases.length = 0;
   const concrete = weather("concrete", 0x99958a);
   const iron = weather("metal", 0x645e53);
@@ -198,16 +198,19 @@ export function poles(parent: T.Group) {
     const brim = mesh(support, hood, red, v(0, 2.43, 0.126));
     brim.rotation.x = -Math.PI / 2;
   }
-  const rows = [
-    [-13, 4.5, 23, 42.3, 61],
-    [-9, 10, 31.4, 52],
-  ].map((positions, k) => {
+  const rows = (
+    layout?.rows ?? [
+      [-13, 4.5, 23, 42.3, 61],
+      [-9, 10, 31.4, 52],
+    ]
+  ).map((positions, k) => {
     const side = k ? 1 : -1;
     return positions.map((s, i) => {
       const g = new T.Group();
-      g.rotation.y = yaw(s);
+      g.rotation.y = layout ? 0 : yaw(s);
       g.position.set(center(s), 0, -s);
-      g.translateX(side * 2.46);
+      if (layout) g.position.copy(layout.point(s, side));
+      else g.translateX(side * 2.46);
       parent.add(g);
       poleBases.push(g.position.clone());
       const h = k === 0 ? 10.74 + 0.09 * i : 9.98 + 0.12 * i;
@@ -290,6 +293,7 @@ export function poles(parent: T.Group) {
         const end = v(side * 4.92, 5.13, 0)
           .applyAxisAngle(up, yaw(s))
           .add(v(center(s), 0, -s));
+        if (layout) end.copy(p.g.position).add(v(side * 2.45, 5.13, -offset * 0.64));
         span(p.at(side * 0.31, 6.58), end, 0.41, 0.014);
         span(p.at(side * 0.32, 5.29), end.clone().add(v(0, -0.55, 0.25)), 0.23, 0.009);
       }

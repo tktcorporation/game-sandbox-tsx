@@ -82,11 +82,15 @@ function contact(g: Host, x: number, z: number, w: number, d: number) {
   mesh(g, plane, contactMaterial, x, 0.003, z).scale.set(w, 1, d);
 }
 // A short, upright Japanese city car. Vary the width and shoulder radius along the body.
-function car(parent: Host) {
+function car(parent: Host, parked?: T.Vector3) {
   const g = new T.Group();
   parent.add(g);
   g.position.set(center(carStation) + 0.45, 0, -carStation);
   g.rotation.y = yaw(carStation);
+  if (parked) {
+    g.position.copy(parked);
+    g.rotation.y = 0;
+  }
   contact(g, 0, 0, 2.76, 5.18);
   const silver = paint(0xc2c9c7, 0.24, 0.36);
   const glass = paint(0x26313a, 0.065, 0.34);
@@ -287,7 +291,7 @@ function compressor(g: Host, z: number, sticker: Mat) {
   }
   for (let i = 0; i < 3; i++) box(g, steel, 2.696, 0.374 + i * 0.512, z + 0.521, 0.154, 0.024, 0.117);
 }
-function pots(parent: Host) {
+function pots(parent: Host, placeLot: typeof lot) {
   let seed = 525;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pots = [0xad603b, 0x78452e, 0x965132, 0x827565, 0x475e62, 0xbca586].map((c) => paint(c, 0.81));
@@ -357,13 +361,13 @@ function pots(parent: Host) {
     [30, 1, -1.6, 4],
     [39, 1, 0.01, 3],
   ]) {
-    const g = lot(parent, s, side);
+    const g = placeLot(parent, s, side);
     for (let j = 0; j < count; j++) plant(g, start + j * 0.422);
   }
 }
-export function props(parent: T.Group) {
+export function props(parent: T.Group, placeLot = lot, parked?: T.Vector3) {
   headlights.length = 0;
-  car(parent);
+  car(parent, parked);
   const sticker = label(218, 116, (c) => {
     c.fillStyle = "#ecdcbc";
     c.fillRect(0, 0, 218, 116);
@@ -386,7 +390,7 @@ export function props(parent: T.Group) {
     [-6, -1, 0.59],
     [30, -1, -0.64],
   ])
-    compressor(lot(parent, s, side), z, sticker);
-  bicycle(lot(parent, 12, -1), -3.07);
-  pots(parent);
+    compressor(placeLot(parent, s, side), z, sticker);
+  bicycle(placeLot(parent, 12, -1), -3.07);
+  pots(parent, placeLot);
 }
