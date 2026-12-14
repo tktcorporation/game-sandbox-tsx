@@ -1,7 +1,7 @@
 import "./style.css";
 import { music } from "./music";
 import * as T from "three";
-import { scene, animateCourt, cam, renderer, overview, gem, posts, coreZ } from "./fort";
+import { scene, drawRaid, animateCourt, cam, renderer, overview, gem, posts, coreZ } from "./fort";
 import { deploy, Battle, controls, mute, muted, tone } from "./battle";
 import { icon, insignia } from "./icons";
 import { KINDS, type Kind } from "../keep/sim/kinds";
@@ -88,7 +88,7 @@ function resize() {
     edit = mode === "edit",
     scout = mode === "scout";
   const size = Math.max(edit ? 57 : scout ? 55 : 51, (edit ? 49 : 60) / aspect);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(1800000 / (w * h))));
   renderer.setSize(w, h);
   cam.aspect = aspect;
   cam.fov = aspect < 1 ? 88 : 72;
@@ -537,7 +537,10 @@ function frame(t: number) {
     }
   }
   if (cover.hidden) animateCourt(t * 0.001, mode === "fight" || mode === "pause");
-  if (cover.hidden) renderer.render(scene, mode === "fight" || mode === "pause" ? cam : overview);
+  if (cover.hidden) {
+    if (mode === "fight" || mode === "pause") drawRaid(dt);
+    else renderer.render(scene, overview);
+  }
   requestAnimationFrame(frame);
 }
 show("home");

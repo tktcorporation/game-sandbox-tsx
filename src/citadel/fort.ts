@@ -1,3 +1,4 @@
+import { rain, facade } from "./rain";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SPOTS } from "../keep/sim/spots";
@@ -47,18 +48,18 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 scene.background = new T.Color(0xcbe6ff);
 scene.fog = new T.FogExp2(0xc2daff, 0.007);
-const sun = new T.DirectionalLight(0xffefdb, 2.4);
+const sun = new T.DirectionalLight(0xffd3be, 0.81);
 sun.position.set(-34, 48, -19);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, far: 115 });
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.normalBias = 0.035;
-sun.shadow.bias = -0.00025;
-scene.add(new T.HemisphereLight(0xc7d8ff, 0xbda1ea, 1.63), sun, cam);
-const stone = 0xfff4e4,
+sun.shadow.normalBias = 0.08;
+sun.shadow.bias = -0.00085;
+scene.add(new T.HemisphereLight(0x9ebdff, 0x9990ce, 1.45), sun, cam);
+const stone = 0xb6a59e,
   base = 0x7b82a4,
   trim = 0xf3bd58,
-  blue = 0x2d4694,
+  blue = 0x25324e,
   ink = 0x203353;
 let seed = 54;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -83,15 +84,32 @@ function bake(shadow: boolean) {
   batch.length = 0;
   return mesh;
 }
-const vista = new T.TextureLoader().load("/keep/sky.webp");
+const vista = new T.TextureLoader().load("/alley/clouds.webp");
 vista.colorSpace = T.SRGBColorSpace;
-const sky = new T.TextureLoader().load("/keep/sky.webp");
-sky.colorSpace = T.SRGBColorSpace;
-sky.wrapS = T.MirroredRepeatWrapping;
-sky.repeat.x = 2;
+
+const cloudMap = new T.TextureLoader().load("/alley/clouds.webp");
+cloudMap.colorSpace = T.SRGBColorSpace;
+cloudMap.wrapS = T.MirroredRepeatWrapping;
+// The panorama is authored in display space. Reconstruct a linear high-range
+// source with a hot horizon and cooler diffuse radiance above the clouds.
 const dome = new T.Mesh(
-  new T.SphereGeometry(145, 64, 32),
-  new T.MeshBasicMaterial({ map: sky, side: T.BackSide, fog: false, depthWrite: false }),
+  new T.SphereGeometry(110, 48, 24),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { clouds: { value: cloudMap } },
+    vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform sampler2D clouds;varying vec3 dir;
+ void main(){
+ vec3 d=normalize(dir);float a=atan(d.x,-d.z);
+ vec2 uv=vec2(.478+a*.315,.262+asin(clamp(d.y,-1.,1.))*.88);
+ vec3 sky=texture2D(clouds,uv).rgb;
+ float sun=pow(max(dot(d,normalize(vec3(.12,.09,-1.))),0.),32.);
+ vec3 c=sky*(.99+sun*1.89)+vec3(.045,.10,.225)*smoothstep(0.,.52,d.y);
+ c=mix(vec3(.04,.038,.069),c,smoothstep(-.19,.015,d.y));
+ gl_FragColor=vec4(mix(c,vec3(.025,.058,.14),smoothstep(.62,.96,d.y)),1.);
+ }`,
+  }),
 );
 dome.renderOrder = -1;
 scene.add(dome);
@@ -100,7 +118,7 @@ const shaft = new T.CylinderGeometry(1, 1, 1, 16).toNonIndexed();
 const tip = new T.CylinderGeometry(0.06, 1, 1, 12).toNonIndexed();
 const urn = new T.CylinderGeometry(1, 0.65, 1, 12).toNonIndexed();
 const leaf = new T.IcosahedronGeometry(1, 0);
-const chalk = 0xd2d4eb,
+const chalk = 0x5e5357,
   brass = 0xac7242;
 function disc(x: number, y: number, z: number, r: number, h: number, c: number, geo = shaft) {
   shape(x, y, z, r, h, r, c, geo);
@@ -169,6 +187,8 @@ for (let i = 0; i < 48; i++) {
   );
 }
 const district = bake(false);
+shape(0, -1.88, 0, 64, 3.65, 64, ink);
+shape(0, -0.21, 0, 64.2, 0.16, 64.2, brass);
 export const walls: T.Box3[] = [];
 function pillar(x: number, y: number, z: number, r: number, h: number) {
   disc(x, y + h / 2, z, r, h, stone);
@@ -184,7 +204,7 @@ function pillar(x: number, y: number, z: number, r: number, h: number) {
 }
 function wall(x: number, z: number, w: number, d: number, h: number) {
   walls.push(new T.Box3(new T.Vector3(x - w / 2, 0, z - d / 2), new T.Vector3(x + w / 2, h, z + d / 2)));
-  shape(x, h / 2, z, w, h, d, stone);
+  facade(x, z, w, d, h);
   for (const [y, o, t, c] of [
     [0.28, 0.18, 0.56, chalk],
     [0.57, 0.16, 0.065, trim],
@@ -267,37 +287,9 @@ for (let i = 0; i < 4; i++) {
 }
 shape(0, -1.3, 0, 41, 2.3, 41, base);
 shape(0, -0.28, 0, 41.4, 0.22, 41.4, trim);
-shape(0, -0.095, 0, 40, 0.16, 40, 0x81a374);
-for (let i = -9; i <= 9; i++)
-  for (let j = -9; j <= 9; j++) {
-    const x = i * 2,
-      z = j * 2,
-      inner = Math.hypot(x, z - coreZ) < 6;
-    if (Math.abs(i) < 2 || Math.abs(j - 1) < 2 || inner || Math.abs(i) === 7 || j === 6 || j === -6) {
-      shape(x, 0, z, 1.982, 0.07, 1.982, rand() > 0.44 ? 0xf3eee9 : 0xe1e0ed);
-      for (const s of [-1, 1]) {
-        shape(x + s, 0.041, z + 1, 0.21, 0.018, 0.21, brass, block, 0.785);
-        shape(x + s * 0.91, 0.039, z, 0.012, 0.005, 1.82, 0xc2b7a3);
-        shape(x, 0.039, z + s * 0.91, 1.82, 0.005, 0.012, 0xc2b7a3);
-      }
-    } else {
-      for (let b = 0; b < 15; b++)
-        shape(
-          x + rand() * 2 - 1,
-          0.03,
-          z + rand() * 2 - 1,
-          0.075,
-          0.07 + rand() * 0.22,
-          0.075,
-          [0xbdde74, 0x68865c, 0xfffcff, 0x9976ef][b % 4],
-          leaf,
-        );
-    }
-  }
 for (const s of [-1, 1]) {
-  shape(s * 2.74, 0.045, 0, 0.11, 0.012, 38, trim);
-  shape(s * 2.57, 0.045, 0, 0.044, 0.012, 38, brass);
-  shape(0, 0.042, 2 + s * 2.74, 38, 0.009, 0.11, trim);
+  shape(s * 2.74, 0.005, 0, 0.046, 0.008, 38, brass);
+  shape(0, 0.005, 2 + s * 2.74, 38, 0.008, 0.046, brass);
   tower(16 * s, -16, 8);
   tower(16 * s, 16, 6.2);
   tower(4.6 * s, 16, 6);
@@ -341,6 +333,7 @@ for (const z of [2, coreZ]) {
 for (let i = 0; i < 3; i++) disc(0, 0.095 + i * 0.12, coreZ, 3.5 - i * 0.22, 0.13, [base, trim, blue][i]);
 circ(0, 0.38, coreZ, 2.86, 0.043, 0xffefad);
 bake(true);
+export const drawRaid = rain(scene, renderer, cam, dome);
 export const gem = new T.Mesh(
   new T.OctahedronGeometry(1.13),
   new T.MeshStandardMaterial({ color: 0x14ddff, emissive: 0x006cff, flatShading: true }),
@@ -382,7 +375,7 @@ export function animateCourt(t: number, raid: boolean) {
   stars.rotation.y = t * 0.033;
   stars.position.y = Math.sin(t * 0.25) * 3;
 }
-const mist = new T.FogExp2(0xb4ceff, 0.016);
+const mist = new T.FogExp2(0x655f87, 0.019);
 const paints = new Map<number, T.Material>();
 export function part(g: T.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, c: number) {
   if (!paints.has(c)) paints.set(c, new T.MeshLambertMaterial({ color: c }));

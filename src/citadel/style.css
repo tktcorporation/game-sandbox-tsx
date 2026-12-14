@@ -39,7 +39,15 @@ canvas,
   background:
     linear-gradient(90deg, #041433c9, #071f4944 36%, transparent 60%),
     linear-gradient(0deg, #0a1538ad, transparent 29%),
-    url(/keep/sera.webp) 60% 24% / cover;
+    url(/keep/rain.jpg) 95% 50% / cover;
+}
+#cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #30133299, transparent 45%), url(/keep/sera.webp) 60% 24% / cover;
+  mask-image: linear-gradient(108deg, transparent 28%, black 61%);
+  filter: saturate(.94) hue-rotate(13deg);
 }
 #cover i {
   position: absolute;
@@ -623,8 +631,11 @@ progress {
     --unit: min(2.32vw, 1.47vh);
   }
   #cover {
+    background-position: 50% 65%;
+  }
+  #cover::before {
     background-position: 70% 20%;
-    background-image: linear-gradient(0deg, #071636fa, #061d45ab 36%, transparent 69%), url(/keep/sera.webp);
+    mask-image: linear-gradient(black 30%, transparent 77%);
   }
   main {
     width: 100%;
