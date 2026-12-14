@@ -1,41 +1,10 @@
-import { rain, facade } from "./rain";
+import { rain, blocks, positions } from "./rain";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SPOTS } from "../keep/sim/spots";
 import type { Kind } from "../keep/sim/kinds";
 
 // Keep stable post IDs for existing saves and server snapshots.
-const positions = [
-  [0, 13],
-  [4, 10],
-  [-14, 4],
-  [14, -4],
-  [4, 3],
-  [5, -9],
-  [0, -8],
-  [-5, -13],
-  [-5, 10],
-  [9, 13],
-  [-14, 8],
-  [-10, 2],
-  [-13, -8],
-  [13, 4],
-  [12, -12],
-  [-4, 3],
-  [0, -4],
-  [9, -9],
-  [-5, -9],
-  [-9, 13],
-  [-13, 12],
-  [14, 10],
-  [-14, 0],
-  [-13, -13],
-  [14, 0],
-  [11, -2],
-  [7, 0],
-  [-2, -13],
-  [3, -13],
-];
 export const posts = SPOTS.map(({ id }, i) => ({ id, x: positions[i][0], z: positions[i][1] }));
 export const coreZ = -10;
 export const scene = new T.Scene(),
@@ -48,14 +17,15 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 scene.background = new T.Color(0xcbe6ff);
 scene.fog = new T.FogExp2(0xc2daff, 0.007);
-const sun = new T.DirectionalLight(0xffd3be, 0.81);
+const sun = new T.DirectionalLight(0xd7d6ff, 0.46);
 sun.position.set(-34, 48, -19);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, far: 115 });
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.08;
 sun.shadow.bias = -0.00085;
-scene.add(new T.HemisphereLight(0x9ebdff, 0x9990ce, 1.45), sun, cam);
+const fill = new T.HemisphereLight(0x90b1ff, 0x9192ce, 1.22);
+scene.add(fill, sun, cam);
 const stone = 0xb6a59e,
   base = 0x7b82a4,
   trim = 0xf3bd58,
@@ -117,9 +87,7 @@ const prism = new T.OctahedronGeometry(1);
 const shaft = new T.CylinderGeometry(1, 1, 1, 16).toNonIndexed();
 const tip = new T.CylinderGeometry(0.06, 1, 1, 12).toNonIndexed();
 const urn = new T.CylinderGeometry(1, 0.65, 1, 12).toNonIndexed();
-const leaf = new T.IcosahedronGeometry(1, 0);
-const chalk = 0x5e5357,
-  brass = 0xac7242;
+const brass = 0xac7242;
 function disc(x: number, y: number, z: number, r: number, h: number, c: number, geo = shaft) {
   shape(x, y, z, r, h, r, c, geo);
 }
@@ -156,21 +124,8 @@ function needle(x: number, y: number, z: number, r: number, h: number) {
     shape(x + Math.sin(a) * r, y + h * 0.6, z + Math.cos(a) * r, r * 0.18, h * 0.43, r * 0.09, ink, prism, a);
   }
 }
-// The distant city frames the court without affecting the playable floor.
-for (let i = 0; i < 12; i++) {
-  const a = i * 2.399,
-    r = 36 + rand() * 29,
-    x = r * Math.sin(a),
-    z = r * Math.cos(a),
-    y = rand() * 20 - 15;
-  disc(x, y - 6, z, 5, 12, base, urn);
-  disc(x, y, z, 5.3, 0.5, stone);
-  for (let j = 0; j < 3; j++) needle(x + j * 2 - 2, y, z + rand() * 2, 1 + rand() * 0.6, 3 + rand() * 14);
-}
-for (const s of [-1, 1])
-  for (let i = 0; i < 5; i++) {
-    needle(s * (i * 4 + 2), -4, -24, 1.6, 12 + rand() * 8);
-  }
+// The star ring rises over the roofs beyond the core.
+for (let j = -2; j <= 2; j++) needle(j * 4, -2, -29, 1.35, 7 + rand() * 6);
 for (let i = 0; i < 3; i++)
   shape(0, 10, -25, 1, 1, 1, trim, new T.TorusGeometry(14 + i * 0.61, i === 1 ? 0.23 : 0.065, 8, 120).toNonIndexed());
 for (let i = 0; i < 48; i++) {
@@ -187,142 +142,9 @@ for (let i = 0; i < 48; i++) {
   );
 }
 const district = bake(false);
-shape(0, -1.88, 0, 64, 3.65, 64, ink);
-shape(0, -0.21, 0, 64.2, 0.16, 64.2, brass);
-export const walls: T.Box3[] = [];
-function pillar(x: number, y: number, z: number, r: number, h: number) {
-  disc(x, y + h / 2, z, r, h, stone);
-  for (const [v, s, col] of [
-    [0.04, 1.4, base],
-    [0.13, 1.28, trim],
-    [0.85, 1.11, trim],
-    [0.91, 1.36, chalk],
-    [0.96, 1.48, trim],
-  ]) {
-    disc(x, y + h * v, z, r * s, h * 0.048, col);
-  }
-}
-function wall(x: number, z: number, w: number, d: number, h: number) {
-  walls.push(new T.Box3(new T.Vector3(x - w / 2, 0, z - d / 2), new T.Vector3(x + w / 2, h, z + d / 2)));
-  facade(x, z, w, d, h);
-  for (const [y, o, t, c] of [
-    [0.28, 0.18, 0.56, chalk],
-    [0.57, 0.16, 0.065, trim],
-    [0.69, 0.09, 0.09, base],
-    [h - 0.37, 0.09, 0.13, brass],
-    [h - 0.2, 0.28, 0.24, stone],
-    [h, 0.36, 0.16, trim],
-    [h + 0.1, 0.28, 0.1, stone],
-  ]) {
-    shape(x, y, z, w + o, t, d + o, c);
-  }
-  const n = Math.ceil(Math.max(w, d) / 3.1),
-    wide = w > d;
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n - 0.5) * (Math.max(w, d) - 0.28);
-    for (const s of [-1, 1]) {
-      const px = x + (wide ? t : (s * w) / 2),
-        pz = z + (wide ? (s * d) / 2 : t);
-      shape(px, h / 2, pz, 0.32, h, 0.32, chalk);
-      shape(px, h - 0.55, pz, 0.4, 0.12, 0.4, trim);
-      shape(px, h + 0.22, pz, 0.24, 0.16, 0.24, brass);
-      if (i % 2 === 0) shape(px, h + 0.48, pz, 0.12, 0.38, 0.12, trim, prism);
-    }
-  }
-}
-function tower(x: number, z: number, h: number) {
-  walls.push(new T.Box3(new T.Vector3(x - 1.72, 0, z - 1.72), new T.Vector3(x + 1.72, h, z + 1.72)));
-  needle(x, 0, z, 1.84, h);
-  for (const side of [-1, 1]) {
-    pillar(x + side * 1.32, 0, z + 1.32, 0.26, h * 0.89);
-  }
-  shape(x, h * 0.5, z + 1.85, 1.05, h * 0.59, 0.08, blue);
-  for (const s of [-1, 1]) shape(x + 0.46 * s, h * 0.5, z + 1.91, 0.04, h * 0.59, 0.04, trim);
-  shape(x, h * 0.46, z + 1.96, 0.34, 0.86, 0.09, trim, prism);
-  shape(x, h * 0.46, z + 2, 0.46, 0.12, 0.09, trim, prism);
-  shape(x, h * 0.29, z + 1.93, 0.85, 0.06, 0.05, trim);
-}
-function garden(x: number, z: number, h: number) {
-  disc(x, h * 0.36, z, 0.13, h * 0.72, brass);
-  for (let j = 0; j < 32; j++) {
-    const y = rand(),
-      r = (1 - y * 0.76) * h * 0.14;
-    shape(
-      x + r * (rand() - 0.5),
-      h * (y * 0.7 + 0.39),
-      z + r * (rand() - 0.5),
-      r,
-      h * 0.22,
-      r,
-      [0x195070, 0x208370, 0x70aa6a, 0xb1d774][Math.floor(y * 4)],
-      leaf,
-      rand() * 6,
-    );
-  }
-  for (let j = 0; j < 30; j++) {
-    const a = rand() * 6.28,
-      d = rand() * 1.4;
-    shape(
-      x + d * Math.sin(a),
-      0.18,
-      z + d * Math.cos(a),
-      0.26,
-      rand() * 0.4 + 0.1,
-      0.24,
-      j % 3 ? 0x488e6c : 0x9067ce,
-      leaf,
-      a,
-    );
-  }
-}
-for (let i = 0; i < 4; i++) {
-  const s = i % 2 ? 1 : -1;
-  for (let j = -18; j <= 18; j += 3) {
-    const x = i < 2 ? 20 * s : j,
-      z = i < 2 ? j : 20 * s;
-    disc(x, -2.5, z, 0.74, 4, stone, urn);
-    disc(x, -2.1, z, 0.69, 0.14, trim);
-    shape(x, -4.48, z, 0.44, 1.35, 0.44, trim, prism);
-  }
-}
-shape(0, -1.3, 0, 41, 2.3, 41, base);
-shape(0, -0.28, 0, 41.4, 0.22, 41.4, trim);
-for (const s of [-1, 1]) {
-  shape(s * 2.74, 0.005, 0, 0.046, 0.008, 38, brass);
-  shape(0, 0.005, 2 + s * 2.74, 38, 0.008, 0.046, brass);
-  tower(16 * s, -16, 8);
-  tower(16 * s, 16, 6.2);
-  tower(4.6 * s, 16, 6);
-  wall(s * 10, 16, 9, 1.6, 3);
-  wall(16 * s, -8.6, 1.6, 13, 3.5);
-  wall(16 * s, 10, 1.6, 9, 3);
-  wall(s * 8, -4, 2.3, 5, 2.7);
-  wall(s * 8, 7, 6, 1.8, 2.1);
-  tower(s * 8, -13, 9);
-  wall(s * 4.8, -5.5, 5, 1.4, 3.5);
-  pillar(s * 2.62, 0, -5.5, 0.39, 4.7);
-  for (const z of [-5, 7, 12]) garden(11.7 * s, z + 0.5, 3.8 + rand() * 2);
-  for (let j = -17; j <= 17; j += 3) if (Math.abs(j - 2) > 3) garden(18.5 * s, j, 3 + rand() * 5);
-  for (const z of [-12, -7, 10, 14]) pillar(s * 16, 3, z, 0.34, 3.3);
-  wall(s * 20, -9, 0.18, 21, 0.85);
-  wall(s * 20, 12, 0.18, 15, 0.85);
-}
-wall(0, -16, 30, 1.6, 4.2);
-for (let j = -4; j <= 4; j++) pillar(j * 3.5, 4.2, -16, 0.51, 4.8);
-shape(0, 9.15, -16, 30, 0.4, 2, stone);
-shape(0, 9.44, -16, 30, 0.16, 2.22, trim);
-function arch(z: number, y: number, r: number) {
-  for (const [w, col] of [
-    [0.31, stone],
-    [0.12, trim],
-  ]) {
-    const geo = new T.TorusGeometry(r + (w === 0.31 ? 0 : -0.28), w, 8, 40, Math.PI).toNonIndexed();
-    shape(0, y, z, 1, 1, 1, col, geo);
-  }
-  shape(0, y + r, z + 0.23, 0.39, 0.81, 0.4, trim, prism);
-}
-arch(16, 4.3, 3.2);
-arch(-5.5, 4.36, 2.64);
+export const walls = blocks;
+shape(0, -1.26, 0, 41, 2.48, 41, ink);
+shape(0, -0.25, 0, 41.1, 0.09, 41.1, trim);
 for (const z of [2, coreZ]) {
   for (const r of [2.55, 3.21, 3.53]) circ(0, 0.052, z, r, 0.033, trim);
   for (let j = 0; j < 16; j++) {
@@ -359,6 +181,8 @@ const stars = new T.Points(
 );
 scene.add(stars);
 export function animateCourt(t: number, raid: boolean) {
+  fill.intensity = raid ? 1.22 : 4.6;
+  sun.intensity = raid ? 0.46 : 2.25;
   dome.visible = district.visible = raid;
   scene.background = raid ? null : vista;
   if (!raid) {

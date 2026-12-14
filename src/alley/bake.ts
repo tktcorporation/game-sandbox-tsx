@@ -82,12 +82,16 @@ export function pack(source: T.Group, scene: T.Scene) {
 // Sweep sky visibility, inject direct illumination, then gather two diffuse
 // bounces along the 26 lattice directions. The HDR volume stores incident
 // radiance and sky access, sampled just outside each fragment at runtime.
-const nx = 80,
-  ny = 31,
-  nz = 212,
-  stride = nx * ny,
-  N = stride * nz;
-export function irradiance(meshes: T.Mesh[], sources: { p: T.Vector3; c: T.Color }[]) {
+export function irradiance(
+  meshes: T.Mesh[],
+  sources: { p: T.Vector3; c: T.Color }[],
+  grid = { width: 80, depth: 212, originX: 25, originZ: 155 },
+) {
+  const { width: nx, depth: nz, originX, originZ } = grid;
+  const ny = 31,
+    stride = nx * ny,
+    N = stride * nz;
+
   const albedo = new Float32Array(N * 3),
     emission = new Float32Array(N * 3);
   const solid = new Uint8Array(N),
@@ -110,9 +114,9 @@ export function irradiance(meshes: T.Mesh[], sources: { p: T.Vector3; c: T.Color
       const n = Math.max(1, Math.ceil(Math.max(b.length(), c.length()) * 3.4));
       for (let u = 0; u <= n; u++)
         for (let v = 0; u + v <= n; v++) {
-          const x = Math.floor(25 + 2.5 * (a.x + (b.x * u + c.x * v) / n));
+          const x = Math.floor(originX + 2.5 * (a.x + (b.x * u + c.x * v) / n));
           const y = Math.floor(1.5 + 2.5 * (a.y + (b.y * u + c.y * v) / n));
-          const z = Math.floor(155 + 2.5 * (a.z + (b.z * u + c.z * v) / n));
+          const z = Math.floor(originZ + 2.5 * (a.z + (b.z * u + c.z * v) / n));
           if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) continue;
           const k = x + y * nx + z * stride;
           solid[k] = 1;
@@ -152,7 +156,7 @@ export function irradiance(meshes: T.Mesh[], sources: { p: T.Vector3; c: T.Color
         const k = x + y * nx + z * stride;
         if (!solid[k]) continue;
         const sky = ao[k],
-          P = new T.Vector3((x - 24.5) * 0.4, (y - 1) * 0.4, (z - 154.5) * 0.4);
+          P = new T.Vector3((x - originX + 0.5) * 0.4, (y - 1) * 0.4, (z - originZ + 0.5) * 0.4);
         let r = sky * 0.18,
           g = sky * 0.33,
           b = sky * 0.58;
@@ -227,7 +231,7 @@ export function irradiance(meshes: T.Mesh[], sources: { p: T.Vector3; c: T.Color
             "#include <lights_fragment_end>",
             `
     vec3 wn=inverseTransformDirection(normal,viewMatrix);
-    vec3 tc=((alleyPoint+wn*.32)*2.5+vec3(25.,1.5,155.))/vec3(80.,31.,212.);
+    vec3 tc=((alleyPoint+wn*.32)*2.5+vec3(${originX}.,1.5,${originZ}.))/vec3(${nx}.,31.,${nz}.);
     vec4 bounce=texture(bounceMap,clamp(tc,.003,.997));
     irradiance*=.18+.82*bounce.w;
     iblIrradiance*=.22+.78*bounce.w;

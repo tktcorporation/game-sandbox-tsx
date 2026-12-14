@@ -93,7 +93,7 @@ function resize() {
   cam.aspect = aspect;
   cam.fov = aspect < 1 ? 88 : 72;
   cam.updateProjectionMatrix();
-  overview.position.set(edit ? 0 : 26, edit ? 85 : 53, edit ? 8 : 62);
+  overview.position.set(edit ? 0 : 8, 85, edit ? 8 : 32);
   overview.lookAt(0, edit ? -2 : 1, 0);
   overview.updateMatrixWorld();
   Object.assign(overview, { left: (-size * aspect) / 2, right: (size * aspect) / 2, top: size / 2, bottom: -size / 2 });

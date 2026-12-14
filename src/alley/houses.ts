@@ -102,7 +102,7 @@ function enamel(n: number) {
 }
 
 // Positive X runs into the property. Surfaces facing the street are on the negative X side.
-export function houses(parent: T.Group) {
+export function houses(parent: T.Group, parcels = lots, placeLot = lot) {
   const frames = [0x332a24, 0x584b3b, 0x403d3e].map((c) => weather("metal", c));
   const plasters = [0xe0d7c4, 0xbdb5a3, 0xd4c8ae, 0xadb2ad, 0xd4cbbf].map((c) => weather("stucco", c));
   const blocks = [0xada99d, 0x97968d, 0xb9b5aa, 0xa6a49b].map((c) => weather("concrete", c));
@@ -254,16 +254,16 @@ export function houses(parent: T.Group) {
     piece(g, steel, -0.802, base + 1.894, z, 0.018, w + 0.19, 0.018, pipe).rotation.x = Math.PI / 2;
     piece(g, m, -0.631, base + 2.506, z, 1.3, 0.054, w + 0.173).rotation.z = 0.086;
   }
-  for (const [i, s] of lots.entries())
+  for (const [i, s] of parcels.entries())
     for (const side of [-1, 1]) {
       const n = i * 2 + (side === 1 ? 1 : 0);
       const close = s >= -6 && s <= 30;
-      const site = lot(parent, s, side);
+      const site = placeLot(parent, s, side);
       const x = 4.7;
       // The tangents of neighbouring properties separate on the outside
       // of the bend. A short garden return closes the seam between fences.
-      if (i > 0) {
-        const prev = lots[i - 1],
+      if (i > 0 && placeLot === lot) {
+        const prev = parcels[i - 1],
           theta = yaw(prev);
         const end = new T.Vector3(
           center(prev) + side * 2.93 * Math.cos(theta) - 4.46 * Math.sin(theta),
