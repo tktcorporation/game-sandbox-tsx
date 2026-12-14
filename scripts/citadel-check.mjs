@@ -41,6 +41,8 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 400 }, hasTouch: true });
+  // Software WebGL may queue both the mirrored and main pass for 80 simulated frames.
+  page.setDefaultTimeout(180000);
   const errors = [],
     results = [];
   page.on("pageerror", (e) => errors.push(e.message));
