@@ -1,35 +1,56 @@
-import {save} from './base.js'
-import './options.css'
+import { save } from "./base.js";
+import "./options.css";
 
-const keys={
- KeyW:'前進', KeyS:'後退', KeyA:'左移動', KeyD:'右移動',
- ShiftLeft:'スプリント', Space:'ジャンプ・乗り越え',
- KeyC:'しゃがみ・スライド', ControlLeft:'しゃがみ・スライド ②',
- KeyQ:'加速', KeyE:'回復（長押し）', KeyR:'再充填', Digit1:'パルス', Digit2:'チャージ',
- ControlRight:'しゃがみ・スライド ③', ShiftRight:'スプリント ②'
-}
-const names={Space:'Space',ControlLeft:'Ctrl 左',ControlRight:'Ctrl 右',ShiftLeft:'Shift 左',ShiftRight:'Shift 右',
- ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}
-const keyName=code=>names[code]||code.replace(/^(Key|Digit)/,'')
-const allowed=/^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Control(Left|Right)|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight)$/
+const keys = {
+  KeyW: "前進",
+  KeyS: "後退",
+  KeyA: "左移動",
+  KeyD: "右移動",
+  ShiftLeft: "スプリント",
+  Space: "ジャンプ・乗り越え",
+  KeyC: "しゃがみ・スライド",
+  ControlLeft: "しゃがみ・スライド ②",
+  KeyQ: "加速",
+  KeyE: "回復（長押し）",
+  KeyR: "再充填",
+  Digit1: "パルス",
+  Digit2: "チャージ",
+  ControlRight: "しゃがみ・スライド ③",
+  ShiftRight: "スプリント ②",
+};
+const names = {
+  Space: "Space",
+  ControlLeft: "Ctrl 左",
+  ControlRight: "Ctrl 右",
+  ShiftLeft: "Shift 左",
+  ShiftRight: "Shift 右",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+};
+const keyName = (code) => names[code] || code.replace(/^(Key|Digit)/, "");
+const allowed =
+  /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Control(Left|Right)|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight)$/;
 
-export function options(ui,db,back,resize){
- const s=db.settings
- const slider=(id,label,min=0,max=1,step=.01)=>`<label><span>${label}</span><input type="range" aria-label="${label}" data-opt="${id}" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output></output></label>`
- ui.innerHTML=`<div class="ko">
+export function options(ui, db, back, resize) {
+  const s = db.settings;
+  const slider = (id, label, min = 0, max = 1, step = 0.01) =>
+    `<label><span>${label}</span><input type="range" aria-label="${label}" data-opt="${id}" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output></output></label>`;
+  ui.innerHTML = `<div class="ko">
   <header><div><small>SYSTEM</small><h1>設定</h1></div>
    <output role="status"></output><button class="primary">戻る</button></header>
   <div class="ko-grid">
    <section>
     <h2>操作・映像</h2>
-    ${slider('sens','マウス感度',.1,3,.05)}
-    ${slider('aim','ADS 感度',.1,1.5,.05)}
-    ${slider('fov','水平視野角',80,120,1)}
-    ${slider('shake','カメラ揺れ')}
-    <label>上下反転<input data-opt="invert" type="checkbox" ${s.invert?'checked':''}></label>
-    <label>描画品質<select data-opt="quality">${['低','中','高'].map((q,i)=>`<option value="${i}" ${s.quality===i?'selected':''}>${q}</option>`).join('')}</select></label>
+    ${slider("sens", "マウス感度", 0.1, 3, 0.05)}
+    ${slider("aim", "ADS 感度", 0.1, 1.5, 0.05)}
+    ${slider("fov", "水平視野角", 80, 120, 1)}
+    ${slider("shake", "カメラ揺れ")}
+    <label>上下反転<input data-opt="invert" type="checkbox" ${s.invert ? "checked" : ""}></label>
+    <label>描画品質<select data-opt="quality">${["低", "中", "高"].map((q, i) => `<option value="${i}" ${s.quality === i ? "selected" : ""}>${q}</option>`).join("")}</select></label>
     <h2>サウンド</h2>
-    ${slider('music','音楽')}${slider('ambient','環境音')}${slider('sfx','効果音')}${slider('ui','操作音')}
+    ${slider("music", "音楽")}${slider("ambient", "環境音")}${slider("sfx", "効果音")}${slider("ui", "操作音")}
    </section>
    <section>
     <h2>キー割り当て</h2>
@@ -49,64 +70,90 @@ export function options(ui,db,back,resize){
     <a href="./?range" target="_blank" rel="noopener">射撃テストを別タブで開く ↗</a>
    </section>
   </div>
- </div>`
- const root=ui.firstChild, status=root.querySelector('header output')
- const persist=()=>{status.textContent=save(db)?'保存済み':'端末に保存できません'}
- root.querySelector('header button').onclick=()=>back()
- for(const elem of root.querySelectorAll('[data-opt]')){
-  const id=elem.dataset.opt
-  function display(){
-   if(elem.type==='range')elem.nextElementSibling.textContent=id==='fov'?s[id]+'°':
-    ['sens','aim'].includes(id)?s[id].toFixed(2)+'×':Math.round(s[id]*100)+'%'
+ </div>`;
+  const root = ui.firstChild,
+    status = root.querySelector("header output");
+  const persist = () => {
+    status.textContent = save(db) ? "保存済み" : "端末に保存できません";
+  };
+  root.querySelector("header button").onclick = () => back();
+  for (const elem of root.querySelectorAll("[data-opt]")) {
+    const id = elem.dataset.opt;
+    function display() {
+      if (elem.type === "range")
+        elem.nextElementSibling.textContent =
+          id === "fov"
+            ? s[id] + "°"
+            : ["sens", "aim"].includes(id)
+              ? s[id].toFixed(2) + "×"
+              : Math.round(s[id] * 100) + "%";
+    }
+    display();
+    elem.oninput = () => {
+      s[id] = elem.type === "checkbox" ? elem.checked : Number(elem.value);
+      display();
+      if (id === "quality") resize();
+      persist();
+    };
   }
-  display()
-  elem.oninput=()=>{
-   s[id]=elem.type==='checkbox'?elem.checked:Number(elem.value)
-   display()
-   if(id==='quality')resize()
-   persist()
+  const controls = root.querySelector(".ko-keys");
+  let listen = null;
+  const assigned = (action) => Object.keys(s.bind).find((k) => s.bind[k] === action) || action;
+  function refresh() {
+    for (const button of controls.children) {
+      const a = button.dataset.action;
+      button.lastChild.textContent = listen === a ? "入力待ち" : keyName(assigned(a));
+      button.classList.toggle("ko-wait", listen === a);
+    }
   }
- }
- const controls=root.querySelector('.ko-keys')
- let listen=null
- const assigned=action=>Object.keys(s.bind).find(k=>s.bind[k]===action)||action
- function refresh(){
-  for(const button of controls.children){
-   const a=button.dataset.action
-   button.lastChild.textContent=listen===a?'入力待ち':keyName(assigned(a))
-   button.classList.toggle('ko-wait',listen===a)
+  for (const [a, label] of Object.entries(keys)) {
+    const btn = document.createElement("button");
+    btn.dataset.action = a;
+    btn.append(label, document.createElement("kbd"));
+    btn.onclick = () => {
+      listen = listen === a ? null : a;
+      refresh();
+    };
+    btn.onblur = () => {
+      listen = null;
+      refresh();
+    };
+    controls.append(btn);
   }
- }
- for(const [a,label] of Object.entries(keys)){
-  const btn=document.createElement('button')
-  btn.dataset.action=a
-  btn.append(label,document.createElement('kbd'))
-  btn.onclick=()=>{listen=listen===a?null:a;refresh()}
-  btn.onblur=()=>{listen=null;refresh()}
-  controls.append(btn)
- }
- refresh()
- root.querySelector('.ko-reset').onclick=()=>{s.bind={};listen=null;refresh();persist()}
- function capture(e){
-  if(!root.isConnected)return
-  if(!listen){
-   if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
-   return
+  refresh();
+  root.querySelector(".ko-reset").onclick = () => {
+    s.bind = {};
+    listen = null;
+    refresh();
+    persist();
+  };
+  function capture(e) {
+    if (!root.isConnected) return;
+    if (!listen) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        back();
+      }
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.code !== "Escape") {
+      if (!allowed.test(e.code)) {
+        status.textContent = "別のキーを選んでください";
+        return;
+      }
+      const old = assigned(listen);
+      s.bind[old] = s.bind[e.code] || e.code;
+      s.bind[e.code] = listen;
+      for (const key of Object.keys(s.bind)) if (s.bind[key] === key) delete s.bind[key];
+      persist();
+    } else status.textContent = "";
+    listen = null;
+    refresh();
   }
-  e.preventDefault()
-  e.stopImmediatePropagation()
-  if(e.repeat)return
-  if(e.code!=='Escape'){
-   if(!allowed.test(e.code)){status.textContent='別のキーを選んでください';return}
-   const old=assigned(listen)
-   s.bind[old]=s.bind[e.code]||e.code
-   s.bind[e.code]=listen
-   for(const key of Object.keys(s.bind))if(s.bind[key]===key)delete s.bind[key]
-   persist()
-  }else status.textContent=''
-  listen=null
-  refresh()
- }
- window.addEventListener('keydown',capture,true)
- return ()=>window.removeEventListener('keydown',capture,true)
+  window.addEventListener("keydown", capture, true);
+  return () => window.removeEventListener("keydown", capture, true);
 }

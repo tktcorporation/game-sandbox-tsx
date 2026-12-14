@@ -1,57 +1,84 @@
-import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
-import assert from 'node:assert/strict'
-import { handleDusk } from '../../worker/dusk.ts'
-import { publish, opponents, report, inbox } from '../net.js'
-import { settle, load } from '../base.js'
-import { raid, presets } from '../raid.js'
-import { tick } from '../sim.js'
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { handleDusk } from "../../worker/dusk.ts";
+import { publish, opponents, report, inbox } from "../net.js";
+import { settle, load } from "../base.js";
+import { raid, presets } from "../raid.js";
+import { tick } from "../sim.js";
 
-const sqlite = new DatabaseSync(':memory:')
-const migrations = [{name:'0007_dusk.sql',sql:readFileSync(new URL('../../migrations/0007_dusk.sql',import.meta.url),'utf8')}]
+const sqlite = new DatabaseSync(":memory:");
+const migrations = [
+  {
+    name: "0007_dusk.sql",
+    sql: readFileSync(new URL("../../migrations/0007_dusk.sql", import.meta.url), "utf8"),
+  },
+];
 const db = {
   prepare(query) {
-    const stmt = () => sqlite.prepare(query.replace(/\?\d+/g,"?"))
-    let params = []
+    const stmt = () => sqlite.prepare(query.replace(/\?\d+/g, "?"));
+    let params = [];
     return {
-      bind(...values){ params = values; return this },
-      run(){ return stmt().run(...params) },
-      all(){ return {results:stmt().all(...params)} }
-    }
+      bind(...values) {
+        params = values;
+        return this;
+      },
+      run() {
+        return stmt().run(...params);
+      },
+      all() {
+        return { results: stmt().all(...params) };
+      },
+    };
   },
-  batch(q){ return q.map(stmt => stmt.run()) }
-}
-globalThis.fetch = (path,init) => handleDusk(new Request('https://dusk.test'+path,init),db,migrations)
-const browser = () => ({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
-const defender=browser(), attacker=browser()
-globalThis.localStorage=defender
-const base=await publish(presets[0],1)
-assert.deepEqual(await publish(presets[0],1),base)
-await assert.rejects(publish(presets[1],1),/409/)
-await assert.rejects(publish([{...presets[0][0],type:'<b>'}],2),/400/)
-await assert.rejects(publish([{...presets[0][0],z:22}],2),/400/)
-assert.equal((await opponents()).length,0)
+  batch(q) {
+    return q.map((stmt) => stmt.run());
+  },
+};
+globalThis.fetch = (path, init) => handleDusk(new Request("https://dusk.test" + path, init), db, migrations);
+const browser = () => ({
+  getItem(k) {
+    return this[k];
+  },
+  setItem(k, v) {
+    this[k] = v;
+  },
+});
+const defender = browser(),
+  attacker = browser();
+globalThis.localStorage = defender;
+const base = await publish(presets[0], 1);
+assert.deepEqual(await publish(presets[0], 1), base);
+await assert.rejects(publish(presets[1], 1), /409/);
+await assert.rejects(publish([{ ...presets[0][0], type: "<b>" }], 2), /400/);
+await assert.rejects(publish([{ ...presets[0][0], z: 22 }], 2), /400/);
+assert.equal((await opponents()).length, 0);
 
-globalThis.localStorage=attacker
-const [target]=await opponents()
-assert.equal(target.id,base.id)
-assert.deepEqual(target.specs,presets[0])
-const match=raid(target.specs)
-globalThis.localStorage=defender
-await publish(presets[1],2)
-globalThis.localStorage=attacker
-assert.equal((await opponents())[0].version,2)
-while(!match.end)tick(match,{})
-const result=settle(load(),match,target)
-await assert.rejects(report(target,{...result,events:[[0,'<script>']]}),/400/)
-await assert.rejects(report(target,{...result,path:[[0,41]]}),/400/)
-await assert.rejects(report({...target,version:999},result),/404/)
-await report(target,result)
-await report(target,result)
-assert.deepEqual(await inbox(),[])
-globalThis.localStorage=defender
-assert.deepEqual(await inbox(),[result])
-await assert.rejects(report(target,result),/400/)
-assert.equal((await handleDusk(new Request('https://dusk.test/api/dusk/inbox'),undefined,migrations)).status,503)
-sqlite.close()
-console.log('Dusk network: two guests, version changes during raid, typed inputs, duplicate reports and offline handling OK')
+globalThis.localStorage = attacker;
+const [target] = await opponents();
+assert.equal(target.id, base.id);
+assert.deepEqual(target.specs, presets[0]);
+const match = raid(target.specs);
+globalThis.localStorage = defender;
+await publish(presets[1], 2);
+globalThis.localStorage = attacker;
+assert.equal((await opponents())[0].version, 2);
+while (!match.end) tick(match, {});
+const result = settle(load(), match, target);
+await assert.rejects(report(target, { ...result, events: [[0, "<script>"]] }), /400/);
+await assert.rejects(report(target, { ...result, path: [[0, 41]] }), /400/);
+await assert.rejects(report({ ...target, version: 999 }, result), /404/);
+await report(target, result);
+await report(target, result);
+assert.deepEqual(await inbox(), []);
+globalThis.localStorage = defender;
+assert.deepEqual(await inbox(), [result]);
+await assert.rejects(report(target, result), /400/);
+assert.equal(
+  (await handleDusk(new Request("https://dusk.test/api/dusk/inbox"), undefined, migrations)).status,
+  503,
+);
+sqlite.close();
+console.log(
+  "Dusk network: two guests, version changes during raid, typed inputs, duplicate reports and offline handling OK",
+);

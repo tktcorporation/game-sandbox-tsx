@@ -1,0 +1,67 @@
+spawn {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+ads {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0.967,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+kill {"x":0,"y":0,"z":35,"yaw":0,"pitch":0.008,"ads":1,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":22,"slot":1,"reload":0,"kills":1,"hits":8,"shots":8,"cool":0,"locked":true}
+tracking {"x":0,"y":0,"z":35,"yaw":-0.007,"pitch":-0.011,"ads":1,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":13,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+hip {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0.025,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":13,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+reload {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0.001,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":13,"slot":1,"reload":1.325,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+ready {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+secondary {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":4,"slot":2,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+primary {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+diagonal {"x":-0.559,"y":0,"z":35.475,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":-3.58,"vz":3.515,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+reverse {"x":4.312,"y":0,"z":35.726,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":5.25,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+stop {"x":4.606,"y":0,"z":35.726,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0.025,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":15,"shots":17,"cool":0,"locked":true}
+stair & fire {"x":4.607,"y":0.84,"z":28.77,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-5.25,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+wall {"x":7.17,"y":0.739,"z":28.145,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":false,"vx":0,"vz":-0.001,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+wall slide {"x":7.17,"y":0,"z":27.399,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-3.63,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+sprint {"x":7.17,"y":0,"z":26.413,"yaw":0,"pitch":0.042,"ads":0,"sprint":true,"slide":0,"ground":true,"vx":0,"vz":-7.135,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+slide {"x":7.17,"y":0,"z":23.702,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0.605,"ground":true,"vx":0,"vz":-9.562,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+jump {"x":7.17,"y":0.42,"z":22.951,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":false,"vx":0,"vz":-8.486,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+land {"x":7.17,"y":0,"z":20.137,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-1.32,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":0,"locked":true}
+dash {"x":7.17,"y":0,"z":18.92,"yaw":0,"pitch":0.042,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-18,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":4.942,"locked":true}
+mouse {"x":7.17,"y":0,"z":15.973,"yaw":-1.248,"pitch":-0.494,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-0.322,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":4.642,"locked":true}
+resume {"x":7.17,"y":0,"z":15.96,"yaw":-1.248,"pitch":-0.494,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-0.002,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":15,"shots":31,"cool":4.417,"locked":true}
+reset {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+Failed to load resource: the server responded with a status of 404 (File not found)
+3.17 0 22.00 35.00 100 75.0 0 0 false 0.00
+4.31 0 22.00 32.26 100 75.0 0 0 false 0.00
+6.61 0 22.00 14.66 100 75.0 0 0 false 0.00
+7.69 0 22.00 6.38 100 75.0 0 0 false 0.00
+9.73 0 22.00 0.94 100 75.0 0 0 false 0.00
+10.88 0 22.00 0.94 100 75.0 0 0 false 0.00
+11.94 1 22.00 -0.78 100 75.0 0 0 true 0.00
+13.11 1 22.00 -8.72 100 75.0 0 0 true 0.00
+14.31 2 23.21 -12.86 100 75.0 0 0 true 0.00
+15.59 3 26.01 -15.96 100 75.0 0 0 true 0.00
+16.86 4 24.86 -22.84 100 75.0 0 0 true 0.00
+19.87 4 24.86 -22.85 100 53.0 1 29 true 0.00
+21.01 4 18.83 -24.16 100 53.0 1 30 true 0.00
+22.31 5 13.59 -25.00 100 60.5 1 30 true 0.00
+23.42 5 13.58 -25.00 100 43.9 1 37 true 0.00
+24.62 5 13.58 -25.00 100 21.9 1 41 true 0.00
+26.01 5 13.58 -25.00 99 0.0 1 48 true 0.00
+27.17 5 13.58 -25.00 99 0.0 2 51 true 0.00
+28.32 5 10.04 -24.85 99 0.0 2 51 true 0.00
+29.37 6 8.63 -26.88 99 0.0 2 51 true 0.00
+30.59 7 5.32 -29.66 99 16.2 2 51 true 0.00
+31.66 7 1.20 -29.92 99 35.4 2 51 true 0.18
+33.09 7 1.20 -29.92 99 61.2 2 51 true 0.46
+34.17 7 1.20 -29.92 99 75.0 2 51 true 0.68
+35.19 7 1.20 -29.92 99 75.0 2 51 true 0.89
+Chromium / SwiftShader, 960x540 low, including test capture pauses {
+  samples: 222,
+  avgMs: 150.21936936936942,
+  worstMs: 433.2999999999993,
+  p99Ms: 283.39999999999964,
+  fps: 6.656931154737664,
+  simMs: 0.5242553191527011,
+  drawCalls: 78.27659574468085,
+  triangles: 131123.55744680853,
+  textures: 23
+}
+outcome true 36 24 2 222 [
+  [ 11, 'B 制圧' ],
+  [ 17, 'Wisp 撃破', 3 ],
+  [ 26, 'Sentinel 撃破', 2 ],
+  [ 30, 'コア到達' ],
+  [ 35, 'CORE 制圧' ]
+]
