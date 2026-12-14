@@ -6,8 +6,8 @@ export const cost={Sentinel:2,Bastion:5,Wisp:2,Hound:3,Anchor:4}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const presets=[
  [['Sentinel',2,4],['Hound',-20,-9],['Sentinel',0,-30],['Wisp',8,-25]],
- [['Sentinel',-2,3],['Wisp',2,-6],['Anchor',-9,-26,2.2],['Hound',-20,-5],['Bastion',0,-30],['Sentinel',20,-12]],
- [['Anchor',9,-26,4.15],['Anchor',-9,-26,1.72],['Bastion',1,-30],['Sentinel',-2,-19],['Hound',-14,-28],['Wisp',0,-12]]
+ [['Sentinel',22,-15],['Wisp',2,-6],['Anchor',9,-26,4.15],['Hound',11,-28],['Bastion',0,-30],['Sentinel',19,-12]],
+ [['Anchor',9,-26,4.15],['Anchor',-9,-26,1.72],['Bastion',0,-30],['Sentinel',22,-16],['Hound',-12,-29],['Wisp',8,-30]]
 ].map((list,i)=>list.map(([type,x,z,yaw=Math.PI])=>{
  for(let r=0;r<12;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
  if(valid(x+a,z+b,.81))return {type,x:x+a,z:z+b,level:i+1,yaw,patrol:z<-26?0:2}
