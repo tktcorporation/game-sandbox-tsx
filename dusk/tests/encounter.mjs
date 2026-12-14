@@ -48,7 +48,8 @@ try {
   const retry=await wait("retry",()=>game.p.hp===100&&game.p.shield===75&&game.p.ammo>0)
   assert.equal(retry.slot,1)
   assert.equal(retry.ammo,30)
-  await wait("second damage",()=>game.p.shield<75)
+  const second=await wait("second damage",()=>game.p.shield<75)
+  assert.ok(second.t<2,"Retry must reset the shared enemy warning cooldown")
   const m=page.mouse
   let mx=480,my=270
   await m.move(mx,my)

@@ -3,7 +3,7 @@ import {combat} from './combat.js'
 export const tuning={time:150,regen:18,med:45,healTime:1.35,capture:[7,5,3.5],relay:3,step:1/120}
 export function init(data){
  const p=Object.assign({yaw:0,pitch:0,eye:1.62,ads:0,y:0,hp:100,shield:75,hurt:0,taken:0,med:1,heal:0},data.p)
- return {...data,p,t:0,path:[],events:[],end:null}
+ return {...data,p,t:0,nextWarning:0,safeUntil:0,path:[],events:[],end:null}
 }
 export function tick(g,keys,emit=()=>{}){
  if(g.end)return

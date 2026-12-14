@@ -18,7 +18,12 @@ const settings={sens:1,aim:.65,fov:104,shake:1}
 const ui=document.querySelector('#ui'),hud=document.querySelector('#hud')
 let running=false,audio,t=0,mark=0
 const controls=input(renderer.domElement,()=>running&&game.p,pause,settings)
-const data=range()
+import {raid,presets,sites} from './raid.js'
+const gray=location.search.includes('gray')
+const data=gray?raid(presets[1]):range()
+if(gray){
+ for(const site of sites)cube(site.x,1,site.z,1,2,1,0x11ffff)
+}else 
 if(location.search.includes('encounter')){
  data.enemies=[unit({x:0,z:22,yaw:Math.PI,type:'Sentinel',level:1,patrol:0})]
  data.think=think
@@ -51,7 +56,7 @@ function emit(kind){
 function step(dt){
  t+=dt;mark-=dt
  tick(game,keys,emit)
- if(game.end){
+ if(game.end&&!gray){
   pause();ui.innerHTML='<button id="retry">再挑戦</button>'
   ui.firstChild.onclick=()=>{
    Object.assign(game,init({...range(),enemies:[unit({x:0,z:22,type:'Sentinel',yaw:Math.PI,level:1,patrol:0})]}))
@@ -66,7 +71,7 @@ function render(){
  cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
  cam.fov=360/Math.PI*Math.atan(Math.tan((settings.fov-p.ads*32+(p.sprint?6:0))*Math.PI/360)/cam.aspect)
  cam.updateProjectionMatrix()
- hud.innerHTML='<b id="dot">'+(mark>0?'✕':'+')+'</b>'+Math.ceil(p.shield)+' SP '+p.hp+' HP ／ '+p.ammo+(p.reload?' RELOAD':'')
+ hud.innerHTML='<b id="dot">'+(mark>0?'✕':'+')+'</b>'+Math.ceil(p.shield)+' SP '+p.hp+' HP ／ '+p.ammo+(p.reload?' RELOAD':'')+' '+(game.end||Math.round(100*(game.core||0))+'%')
  renderer.render(scene,cam)
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight}
