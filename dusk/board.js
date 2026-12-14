@@ -262,7 +262,7 @@ export function board(el,specs,{edit=false,change=()=>{},entry,onEntry,path}={})
  }
  refresh()
  return {
-  refresh,checkpoint,select,
+  refresh,checkpoint,select,setEntry(i){entry=i;refresh()},
   get selected(){return selected},
   undo(){
    const old=history.pop()
