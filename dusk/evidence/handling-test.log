@@ -1,0 +1,203 @@
+=== before-raid ===
+3.11 0 22.00 35.00 100 75.0 0 0 false 0.00
+4.24 0 22.00 32.26 100 75.0 0 0 false 0.00
+6.53 0 22.00 14.79 100 75.0 0 0 false 0.00
+7.58 0 22.00 6.76 100 75.0 0 0 false 0.00
+9.93 0 22.00 0.32 100 75.0 0 0 false 0.00
+11.08 0 22.00 0.32 100 75.0 0 0 false 0.00
+12.17 1 22.00 -2.55 100 75.0 0 0 true 0.00
+13.29 1 22.00 -9.83 100 75.0 0 0 true 0.00
+14.44 2 22.61 -12.86 100 75.0 0 0 true 0.00
+15.61 3 26.17 -15.01 100 75.0 0 0 true 0.00
+16.86 3 25.15 -21.07 100 75.0 0 0 true 0.00
+19.21 4 24.69 -23.86 100 66.0 1 14 true 0.00
+20.34 4 20.15 -24.45 100 66.0 1 16 true 0.00
+22.11 4 18.92 -24.71 100 44.0 1 16 true 0.00
+23.37 5 14.91 -24.75 100 44.0 1 16 true 0.00
+25.56 5 14.91 -24.75 100 0.0 1 21 true 0.00
+27.09 5 14.91 -24.75 78 0.0 1 30 true 0.00
+29.16 5 14.91 -24.75 78 0.0 2 34 true 0.00
+30.66 5 11.28 -24.78 78 0.0 2 34 true 0.00
+31.72 6 7.93 -25.15 78 18.6 2 34 true 0.00
+32.99 7 9.28 -30.33 78 41.4 2 34 true 0.00
+34.14 7 2.74 -30.10 78 62.1 2 34 true 0.05
+35.22 7 0.69 -30.02 78 75.0 2 34 true 0.27
+37.17 7 0.69 -30.02 78 75.0 2 34 true 0.66
+38.24 7 0.69 -30.02 78 75.0 2 34 true 0.87
+Chromium / SwiftShader, 960x540 low, including test capture pauses {
+  samples: 178,
+  avgMs: 236.03988764044942,
+  worstMs: 700,
+  p99Ms: 633.2999999999956,
+  fps: 4.236572089558278,
+  simMs: 1.0832460732808755,
+  drawCalls: 83.01047120418848,
+  triangles: 135317.48691099478,
+  textures: 25
+}
+outcome true 39 35 2 221 [
+  [ 11, 'B 制圧' ],
+  [ 17, 'Wisp 被弾', 3 ],
+  [ 18, 'Wisp 撃破', 3 ],
+  [ 27, 'Sentinel 撃破', 2 ],
+  [ 33, 'コア到達' ],
+  [ 38, 'CORE 制圧' ]
+]
+=== feel-node ===
+Sub-frame click and remapped tap delivered once, hold preserved
+motion tests passed -14.140145271504574
+Combat OK: cover, raised surfaces, cadence, shield, nearest target, reload, charge, slot memory, yaw
+Edge tracking, elevation & occlusion OK. Ideal 10m ADS TTK 0.7s Sentinel (120), 1.9s Bastion (210 front).
+[ 'Sentinel' ] 11.458333333333323 0
+[ 'Bastion' ] 10.733333333333364 0
+[ 'Wisp' ] 49.5166666666645 0
+[ 'Anchor' ] 9.033333333333461 0
+[ 'Hound' ] 10.475000000000046 0
+[ 'Bastion', 'Wisp', 'Anchor', 'Sentinel', 'Hound' ] 4.716666666666691 0
+Committed rush, recovery, evasions, cover, peek and physical interception passed
+Interrupted treatment, single use and delayed shield OK
+Route 0 sprint (seconds) 9.06 peak 0
+Route 1 sprint (seconds) 12.31 peak 0
+Route 2 sprint (seconds) 11.57 peak 3
+Placement limits, upgrades, save, duplicate settlement and failure OK
+All nine spawns safe; contest, grace, decay and 3 capture times OK
+Core pulse countdown, jump bonus, exit, relay, lethal and dash tested 6.166666666666763
+Dusk network: two guests, version changes during raid, typed inputs, duplicate reports and offline handling OK
+=== ff-browser ===
+spawn {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+ads {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0.956,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+kill {"x":0,"y":0,"z":35,"yaw":0,"pitch":0.007,"ads":1,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":22,"slot":1,"reload":0,"kills":1,"hits":8,"shots":8,"cool":0,"locked":true}
+tracking {"x":0,"y":0,"z":35,"yaw":-0.086,"pitch":-0.013,"ads":1,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+hip {"x":0,"y":0,"z":35,"yaw":0,"pitch":-0.001,"ads":0.044,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+reload {"x":0,"y":0,"z":35,"yaw":0,"pitch":-0.001,"ads":0.033,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":16,"slot":1,"reload":1.442,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+ready {"x":0,"y":0,"z":35,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+secondary {"x":0,"y":0,"z":35,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":4,"slot":2,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+primary {"x":0,"y":0,"z":35,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+diagonal {"x":-0.417,"y":0,"z":35.417,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":-3.454,"vz":3.454,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+reverse {"x":4.345,"y":0,"z":35.598,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":5.25,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+stop {"x":4.549,"y":0,"z":35.598,"yaw":0,"pitch":-0.001,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0.077,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":1,"hits":14,"shots":14,"cool":0,"locked":true}
+stair & fire {"x":4.554,"y":0.84,"z":28.817,"yaw":0,"pitch":0.028,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-5.25,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+wall {"x":7.17,"y":0.771,"z":28.335,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0,"ground":false,"vx":0,"vz":-0.002,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+wall slide {"x":7.17,"y":0,"z":27.631,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-3.588,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+sprint {"x":7.17,"y":0,"z":27.277,"yaw":0,"pitch":0.026,"ads":0,"sprint":true,"slide":0,"ground":true,"vx":0,"vz":-6.252,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+slide {"x":7.17,"y":0,"z":26.782,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0.672,"ground":true,"vx":0,"vz":-9.395,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+jump {"x":7.17,"y":0.324,"z":26.315,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0,"ground":false,"vx":0,"vz":-9.292,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+land {"x":7.17,"y":0,"z":21.109,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-6.735,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":0,"locked":true}
+dash {"x":7.17,"y":0,"z":20.509,"yaw":0,"pitch":0.026,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-18,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":4.975,"locked":true}
+mouse {"x":7.17,"y":0,"z":19.309,"yaw":-1.248,"pitch":-0.522,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-18,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":4.908,"locked":true}
+resume {"x":7.17,"y":0,"z":17.659,"yaw":-1.248,"pitch":-0.522,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":-18,"ammo":16,"slot":1,"reload":0,"kills":1,"hits":14,"shots":28,"cool":4.817,"locked":true}
+reset {"x":0,"y":0,"z":35,"yaw":0,"pitch":0,"ads":0,"sprint":false,"slide":0,"ground":true,"vx":0,"vz":0,"ammo":30,"slot":1,"reload":0,"kills":0,"hits":0,"shots":0,"cool":0,"locked":true}
+=== ff-encounter ===
+start {"x":0,"z":35,"hp":100,"shield":75,"hurt":0,"slot":1,"ammo":30,"t":0.23,"enemies":[["Sentinel",0,22,"warn"]]}
+shield damage {"x":0,"z":35,"hp":100,"shield":53,"hurt":3.99,"slot":1,"ammo":30,"t":0.7,"enemies":[["Sentinel",0,22,"engage"]]}
+injured {"x":0,"z":35,"hp":65,"shield":0,"hurt":4,"slot":1,"ammo":30,"t":6.84,"enemies":[["Sentinel",-1.06,22.04,"engage"]]}
+healed {"x":0,"z":35,"hp":100,"shield":0,"hurt":2.63,"slot":1,"ammo":30,"t":8.21,"enemies":[["Sentinel",-2.83,22.31,"warn"]]}
+switch before defeat {"x":0,"z":35,"hp":100,"shield":0,"hurt":2.52,"slot":2,"ammo":4,"t":8.33,"enemies":[["Sentinel",-2.83,22.31,"warn"]]}
+retry {"x":0,"z":35,"hp":100,"shield":75,"hurt":0,"slot":1,"ammo":30,"t":0.02,"enemies":[["Sentinel",0,22,"warn"]]}
+second damage {"x":0,"z":35,"hp":100,"shield":53,"hurt":3.99,"slot":1,"ammo":30,"t":0.7,"enemies":[["Sentinel",0,22,"engage"]]}
+counter {"x":0,"z":35,"hp":100,"shield":53,"hurt":2.83,"slot":1,"ammo":21,"t":1.86,"enemies":[["Sentinel",0,22,"dead"]]}
+regen {"x":0,"z":35,"hp":100,"shield":75,"hurt":0,"slot":1,"ammo":21,"t":5.93,"enemies":[["Sentinel",0,22,"dead"]]}
+=== ff-play ===
+Failed to load resource: the server responded with a status of 404 (File not found)
+3.50 0 22.00 35.00 100 75.0 0 0 false 0.00
+4.50 0 22.00 33.53 100 75.0 0 0 false 0.00
+5.50 0 22.00 25.88 100 75.0 0 0 false 0.00
+7.48 0 22.00 10.78 100 75.0 0 0 false 0.00
+8.69 0 22.00 1.85 100 75.0 0 0 false 0.00
+10.54 0 22.00 0.33 100 75.0 0 0 false 0.00
+11.66 0 22.00 0.33 100 75.0 0 0 true 0.00
+12.72 1 22.00 -3.81 100 75.0 0 0 true 0.00
+13.76 1 22.00 -10.34 100 75.0 0 0 true 0.00
+14.84 2 22.64 -13.21 100 75.0 0 0 true 0.00
+15.92 3 26.17 -14.66 100 75.0 0 0 true 0.00
+17.11 3 25.26 -20.38 100 75.0 0 0 true 0.00
+19.86 4 25.02 -21.88 100 44.0 0 0 true 0.00
+23.21 4 25.02 -21.88 91 0.0 1 26 true 0.00
+24.27 4 20.24 -24.84 69 0.0 1 29 true 0.00
+25.39 5 18.68 -25.81 47 0.0 1 30 true 0.00
+26.51 5 18.68 -25.81 47 0.0 1 30 true 0.00
+27.62 5 18.68 -25.81 70 0.0 1 33 true 0.00
+29.36 5 18.68 -25.81 48 0.0 2 50 true 0.00
+30.49 5 12.68 -26.12 48 0.0 2 52 true 0.00
+31.64 6 8.45 -25.47 48 0.0 2 52 true 0.00
+32.96 6 8.94 -28.62 48 10.1 2 52 true 0.00
+34.12 7 6.66 -30.53 48 31.0 2 52 true 0.00
+35.14 7 1.18 -30.10 48 49.3 2 52 true 0.13
+37.56 7 1.17 -30.10 48 75.0 2 52 true 0.62
+38.62 7 1.17 -30.10 48 75.0 2 52 true 0.83
+Chromium / SwiftShader, 960x540 low, including test capture pauses {
+  samples: 161,
+  avgMs: 239.94844720496903,
+  worstMs: 583.2999999999993,
+  p99Ms: 433.1999999999971,
+  fps: 4.167561872762523,
+  simMs: 0.6195402298786346,
+  drawCalls: 94.36781609195403,
+  triangles: 167868.8620689655,
+  textures: 28
+}
+outcome true 39 23 2 220 [
+  [ 11, 'B 制圧' ],
+  [ 18, 'Wisp 被弾', 3 ],
+  [ 20, 'Wisp 撃破', 3 ],
+  [ 28, 'Sentinel 撃破', 2 ],
+  [ 34, 'コア到達' ],
+  [ 39, 'CORE 制圧' ]
+]
+=== ff-mark ===
+Standing {
+  warn: 1.6583333333333299,
+  locked: 1.8999999999999957,
+  launch: 2.2166666666666615,
+  hit: 2.4083333333333274,
+  shield: 50
+}
+Dodge {
+  t: 3.9416666666666553,
+  shield: 60,
+  cool: 2.7666666666666573,
+  counter: 4.400000000000008,
+  kill: 4.6250000000000195
+}
+=== ff-release ===
+Handling {
+  burstHits: 2,
+  reloadRemaining: '0.050',
+  kills: 1,
+  fluxSpent: 1,
+  refill: 3
+}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   'cancelled reload granted free ammo',
++   'manual reload not active',
++   'manual reload interruption',
++   'empty magazine did not reload',
++   'dry tap bypassed reload',
++   'dry tap queued too long'
++ ]
+- []
+
+    at file:///tmp/keep-full/dusk/tests/handling.mjs:142:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    'cancelled reload granted free ammo',
+    'manual reload not active',
+    'manual reload interruption',
+    'empty magazine did not reload',
+    'dry tap bypassed reload',
+    'dry tap queued too long'
+  ],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.19.0

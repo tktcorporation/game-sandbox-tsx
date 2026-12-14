@@ -1,4 +1,4 @@
-import { lineClear } from "./combat.js";
+import { gear, lineClear } from "./combat.js";
 
 // The four buses share a short reflection tail and a limiter. Sources are
 // scheduled against audio time, even if multiple simulation ticks arrive at once.
@@ -12,7 +12,16 @@ export function sound(settings) {
     motif = 0,
     drop = 0,
     traffic = 0,
-    phrase = 0;
+    phrase = 0,
+    equipment;
+  // A charge and a reload both schedule sounds ahead of time. Duck their
+  // common output on interruption, including clicks that have yet to play.
+  function releaseEquipment() {
+    if (!equipment) return;
+    const { gate } = equipment;
+    gate.gain.setTargetAtTime(0, ac.currentTime, 0.004);
+    equipment = undefined;
+  }
   const bus = {};
   function levels() {
     for (const name in bus) {
@@ -76,14 +85,14 @@ export function sound(settings) {
       src.start();
     }
   }
-  function voice(channel, pan = 0, gain = 1, blocked = false) {
+  function voice(channel, pan = 0, gain = 1, blocked = false, destination = bus[channel]) {
     const out = ac.createStereoPanner();
     out.pan.value = Math.max(-1, Math.min(1, pan));
     if (blocked) {
       const f = ac.createBiquadFilter();
       f.frequency.value = 920;
-      out.connect(f).connect(bus[channel]);
-    } else out.connect(bus[channel]);
+      out.connect(f).connect(destination);
+    } else out.connect(destination);
     return (hz, end, duration, volume, wave = "sine", delay = 0, attack = 0.004) => {
       const when = ac.currentTime + delay;
       const g = ac.createGain();
@@ -132,14 +141,45 @@ export function sound(settings) {
         );
       gain = ((blocked ? 0.65 : 1) * 12) / (12 + d);
     }
-    const note = voice(["hover", "click", "level"].includes(kind) ? "ui" : "sfx", pan, gain, blocked);
+    if (["reload", "charge", "cancel", "switch", "shot", "win", "loss"].includes(kind)) releaseEquipment();
+    let target;
+    if (kind === "reload" || kind === "charge") {
+      target = ac.createGain();
+      target.connect(bus.sfx);
+      equipment = { gate: target, kind };
+    }
+    const note = voice(["hover", "click", "level"].includes(kind) ? "ui" : "sfx", pan, gain, blocked, target);
     const dust = (hz, end, len, vol, delay) => note(hz, end, len, vol, "noise", delay);
     switch (kind) {
       case "shot": {
         const heavy = data?.slot === 2;
-        dust(5600, 400, heavy ? 0.42 : 0.14, 0.37);
-        note(heavy ? 162 : 274, 45, heavy ? 0.55 : 0.17, 0.47, "triangle");
-        note(heavy ? 1680 : 970, 127, heavy ? 0.32 : 0.11, 0.14);
+        const power = heavy ? Math.min(1, Math.max(0, data.power ?? 1)) : 1;
+        const remaining = data?.ammo ?? p?.ammo;
+        const low = remaining <= (heavy ? 1 : 5);
+        const pitch = low ? 1.05 : 1;
+        dust(5600, 400, heavy ? 0.42 : 0.14, 0.37 * power);
+        note(
+          heavy ? 241 - 79 * power : 274 * pitch,
+          45,
+          heavy ? 0.55 * power : 0.17,
+          0.47 * power,
+          "triangle",
+        );
+        note(heavy ? 1680 : 970 * pitch, 127, heavy ? 0.32 * power : 0.11, 0.14);
+        if (heavy) {
+          note(103, 38, 0.48 * power, 0.24 * power, "sine", 0.016);
+          note(3200, 510, 0.21 * power, 0.075 * power, "triangle", 0.02);
+          if (power >= 0.99) note(1244, 622, 0.36, 0.083, "sine", 0.036);
+        }
+        // Falling residual chime as the cell empties, with a distinct dry latch on zero.
+        if (low) {
+          const f = 900 + remaining * 120;
+          note(f, f * 0.985, 0.13, 0.087, "triangle", 0.046);
+          if (!remaining) {
+            dust(4900, 810, 0.085, 0.3, 0.058);
+            note(368, 158, 0.105, 0.14, "triangle", 0.062);
+          }
+        }
         break;
       }
       case "hit":
@@ -155,16 +195,37 @@ export function sound(settings) {
         note(784, 784, 0.26, 0.19);
         note(1174, 1174, 0.39, 0.18, "sine", 0.057);
         break;
-      case "reload":
+      case "reload": {
+        const time = gear[data?.slot || 1].refill;
+        dust(720, 2200, 0.13, 0.25);
+        dust(6000, 910, 0.14, 0.31, time * 0.28);
+        note(340, 110, 0.083, 0.19, "triangle", time * 0.29);
+        note(290, 72, 0.23, 0.095, "triangle", time * 0.33);
+        dust(900, 4200, 0.22, 0.2, time * 0.58);
+        dust(5900, 640, 0.1, 0.37, time * 0.72);
+        note(225, 94, 0.14, 0.22, "triangle", time * 0.73);
+        note(622, 623, 0.15, 0.08, "sine", time * 0.83);
+        note(932, 933, 0.14, 0.072, "sine", time * 0.89);
+        break;
+      }
+      case "cancel":
+        dust(2200, 390, 0.095, 0.2);
+        note(320, 142, 0.075, 0.09, "triangle");
+        break;
       case "switch":
         dust(720, 2200, 0.13, 0.3);
-        dust(6000, 910, 0.14, 0.31, kind === "reload" ? 0.47 : 0.09);
-        note(340, 110, 0.083, 0.19, "triangle", kind === "reload" ? 0.48 : 0.099);
+        dust(6000, 910, 0.14, 0.31, 0.09);
+        note(340, 110, 0.083, 0.19, "triangle", 0.099);
         break;
-      case "charge":
-        note(105, 1350, 0.48, 0.16, "triangle", 0, 0.34);
-        dust(500, 5400, 0.45, 0.09);
+      case "charge": {
+        const { windup, minimum } = gear[2];
+        note(105, 1350, windup + 0.04, 0.14, "triangle", 0, windup * 0.96);
+        note(212, 1320, windup + 0.04, 0.09, "sine", 0, windup * 0.93);
+        note(500, 5400, windup, 0.16, "noise", 0, windup * 0.81);
+        // Mark the first instant at which releasing will produce a pulse.
+        note(1318, 1318, 0.105, 0.105, "sine", windup * minimum);
         break;
+      }
       case "hurt":
         note(185, 41, 0.44, 0.59, "triangle");
         dust(1100, 820, 0.34, 0.58);
@@ -176,6 +237,15 @@ export function sound(settings) {
         break;
       }
       case "attack":
+        if (enemy?.type === "Hound") {
+          const duration = Math.max(0.09, Math.min(0.31, (enemy.rushLeft ?? 4) / 17));
+          // Short leg-drive clacks followed by the rush of air.
+          dust(3600, 490, 0.098, 0.38);
+          note(240, 90, 0.12, 0.2, "triangle", 0.025);
+          note(125, 410, duration, 0.21, "sawtooth", 0, duration * 0.45);
+          note(450, 4600, duration + 0.09, 0.42, "noise", 0.02, duration * 0.61);
+          break;
+        }
         note(740, 96, 0.31, 0.38, "sawtooth");
         dust(2800, 270, 0.31, 0.44);
         break;
@@ -225,6 +295,7 @@ export function sound(settings) {
   function update(p, t, mode) {
     if (!ac) return;
     levels();
+    if (equipment && (mode !== "raid" || !p?.[equipment.kind])) releaseEquipment();
     if (t < last) drop = traffic = motif = 0;
     last = t;
     if (t > drop) {

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { gear, lineClear } from "./combat.js";
-import { profiles } from "./ai.js";
+import { profiles, rush } from "./ai.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
@@ -272,7 +272,8 @@ export function hud(el, game, controls, pause, settings = {}) {
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     const occupied = [];
     for (const e of enemies) {
-      if (e.hp <= 0 || !(e.warn > 0 || e.flash > 0 || game.blockers?.includes(e))) continue;
+      if (e.hp <= 0 || !(e.warn > 0 || e.flash > 0 || e.state === "recover" || game.blockers?.includes(e)))
+        continue;
       point.set(e.x, e.y + e.h + 0.25, e.z).project(cam);
       if (point.z > 0 && point.z < 1) occupied.push({ x: X * (1 + point.x), y: Y * (1 - point.y) });
     }
@@ -326,15 +327,24 @@ export function hud(el, game, controls, pause, settings = {}) {
         }
         continue;
       }
-      const x = X * (1 + point.x),
-        y = Y * (1 - point.y);
-      if (e.warn > 0 || block || e.flash > 0) {
+      const x = X * (1 + point.x);
+      let y = Y * (1 - point.y);
+      if (Math.abs(x - X) < 96 && Math.abs(y - Y) < 46) y = Y - 48;
+      if (e.warn > 0 || block || e.flash > 0 || e.state === "recover") {
         label(
-          (block ? "妨害  " : e.warn ? "!  " : "") + e.type,
+          (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
+            ? "突進  "
+            : block
+              ? "妨害  "
+              : e.warn
+                ? "!  "
+                : e.state === "recover"
+                  ? "隙  "
+                  : "") + e.type,
           x,
           y - 8,
           14,
-          e.warn || block ? danger : white,
+          e.warn || block ? danger : e.state === "recover" ? cyan : white,
         );
         rect(x - 31, y - 3, 62, 5, navy);
         if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / profiles[e.type][1], 2, cyan);
@@ -407,8 +417,13 @@ export function hud(el, game, controls, pause, settings = {}) {
       c.beginPath();
       c.arc(0, 0, radius, -Math.PI / 2, Math.PI * (2 * p.charge - 0.5));
       c.lineWidth = 2;
-      c.strokeStyle = cyan;
+      const threshold = gear[p.slot].minimum;
+      c.strokeStyle = p.charge + 1e-8 >= threshold ? "#ffbb53" : cyan;
       c.stroke();
+      c.save();
+      c.rotate(2 * Math.PI * threshold);
+      rect(-1.5, -radius - 4, 3, 8, "#ffbb53");
+      c.restore();
     }
     const finish = t - kill < 0.31;
     const broken = t - fracture < 0.25;

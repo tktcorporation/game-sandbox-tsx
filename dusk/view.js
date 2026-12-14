@@ -7,7 +7,8 @@ import { boxes, entries } from "./map.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
-import { unit } from "./ai.js";
+import { sparks } from "./sparks.js";
+import { unit, rush } from "./ai.js";
 
 const V = T.Vector3;
 export function view(renderer, settings) {
@@ -110,7 +111,55 @@ export function view(renderer, settings) {
       crystal.rotation.y = -t;
     };
   });
-  const aimLines = [];
+  const aimLines = [],
+    paths = [];
+  const lane = new T.PlaneGeometry(2 * rush.contact, 1);
+  lane.rotateX(-Math.PI / 2);
+  // A single transparent decal. Arrowheads point along local +Z, toward
+  // the committed destination. Thin borders mark the actual contact radius.
+  const stamp = document.createElement("canvas");
+  stamp.width = 256;
+  stamp.height = 512;
+  const ink = stamp.getContext("2d");
+  ink.fillStyle = "#ff491516";
+  ink.fillRect(0, 0, 256, 512);
+  ink.fillStyle = "#ff5226";
+  ink.fillRect(0, 0, 6, 512);
+  ink.fillRect(250, 0, 6, 512);
+  for (let y = 46; y < 512; y += 105) {
+    ink.beginPath();
+    ink.moveTo(95, y);
+    ink.lineTo(128, y + 23);
+    ink.lineTo(161, y);
+    ink.strokeStyle = "#55140c";
+    ink.lineWidth = 13;
+    ink.stroke();
+    ink.strokeStyle = "#ff773c";
+    ink.lineWidth = 8;
+    ink.stroke();
+  }
+  const map = new T.CanvasTexture(stamp);
+  map.colorSpace = T.SRGBColorSpace;
+  const laneMat = new T.MeshBasicMaterial({
+    map,
+    toneMapped: false,
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+  });
+  function rushLane(e, i) {
+    const dx = e.aim.x - e.x,
+      dz = e.aim.z - e.z;
+    if (!paths[i]) {
+      paths[i] = new T.Mesh(lane, laneMat);
+      scene.add(paths[i]);
+    }
+    const path = paths[i];
+    path.visible = true;
+    path.scale.z = Math.hypot(dx, dz);
+    path.position.set(e.x + dx / 2, e.y + 0.042, e.z + dz / 2);
+    path.rotation.y = Math.atan2(dx, dz);
+  }
   const warningMaterial = new T.MeshBasicMaterial({
     color: new T.Color(3, 0.3, 0.04),
     transparent: true,
@@ -118,11 +167,13 @@ export function view(renderer, settings) {
     depthWrite: false,
   });
   function trackingBeam(e, i) {
+    if (paths[i]) paths[i].visible = false;
     let beam = aimLines[i];
     if (beam) beam.visible = false;
-    if (!(e.hp > 0 && e.warn > 0 && e.warn < 0.36 && e.aim)) return;
+    if (!(e.hp > 0 && e.warn > 0 && e.warn <= (e.type === "Hound" ? rush.lock : 0.35) && e.aim)) return;
     const start = new V(e.x, e.y + e.h * 0.78, e.z);
     if (!lineClear(start, e.aim, boxes)) return;
+    if (e.type === "Hound") return rushLane(e, i);
     if (!beam) {
       beam = aimLines[i] = new T.Mesh(trail, warningMaterial);
       scene.add(beam);
@@ -135,7 +186,11 @@ export function view(renderer, settings) {
     beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v);
   }
   function clear() {
-    aimLines.forEach((beam) => { beam.visible = false; });
+    debris.clear();
+    paths.forEach((p) => (p.visible = false));
+    aimLines.forEach((beam) => {
+      beam.visible = false;
+    });
     actors.forEach((a) => scene.remove(a));
     for (const f of fx) scene.remove(f);
     actors = [];
@@ -159,7 +214,8 @@ export function view(renderer, settings) {
       return a;
     });
   }
-  const spark = new T.OctahedronGeometry(0.055);
+  const debris = sparks(scene);
+  let fresh = false;
   const trail = new T.CylinderGeometry(0.012, 0.007, 1, 5);
   const mats = [0xff5028, 0x48ffff, 0xffc235].map(
     (c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(3) }),
@@ -179,29 +235,30 @@ export function view(renderer, settings) {
     if (kind === "shot" || kind === "attack") {
       const enemy = kind === "attack",
         e = data.enemy;
+      if (enemy && e.type === "Hound") {
+        debris.burst(new V(e.x, e.y + 0.08, e.z), "launch", false);
+        return;
+      }
       const start = enemy
         ? new V(e.x, e.y + e.h * 0.78, e.z)
-        : new V(0.16, -0.12, -0.6).applyQuaternion(cam.quaternion).add(cam.position);
-      const line = new T.Mesh(trail, mats[enemy ? 0 : 1]);
+        : new V(0.16 * (1 - data.ads), -0.11 + 0.065 * data.ads, -0.63)
+            .applyEuler(new T.Euler(data.pitch, data.yaw, 0, "YXZ"))
+            .add(data.origin);
+      const line = new T.Mesh(trail, mats[enemy ? 0 : data.slot === 2 ? 2 : 1]);
       line.position.lerpVectors(start, hit, 0.5);
       line.scale.y = start.distanceTo(hit);
       line.quaternion.setFromUnitVectors(new V(0, 1, 0), hit.clone().sub(start).normalize());
-      line.life = 0.09;
+      line.scale.x = line.scale.z = enemy ? 1 : data.slot === 2 ? 1.6 * data.power : 0.54;
+      line.life = enemy ? 0.09 : 0.061;
+      fresh = true;
       scene.add(line);
       fx.push(line);
       flash.position.copy(start);
-      flash.color.set(enemy ? 0xff3b15 : 0x44ffff);
-      flash.intensity = data.slot === 2 ? 26 : 12;
+      flash.color.set(enemy ? 0xff3b15 : data.slot === 2 ? 0xff9d36 : 0x44ffff);
+      flash.intensity = data.slot === 2 ? 26 * data.power : 12;
     }
     if (["shot", "kill", "break"].includes(kind)) {
-      for (let i = 0; i < (kind === "kill" ? 32 : kind === "break" ? 16 : 4); i++) {
-        const s = new T.Mesh(spark, mats[kind === "break" ? 1 : 2]);
-        s.position.copy(hit);
-        s.vel = new V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(5);
-        s.life = 0.16 + Math.random() * 0.28;
-        scene.add(s);
-        fx.push(s);
-      }
+      debris.burst(hit, kind, data.slot === 2);
     }
   }
   function render(t, dt, g, preview) {
@@ -226,17 +283,16 @@ export function view(renderer, settings) {
               Math.max(1.26, aspect),
           ),
       );
+      debris.update(dt);
       for (const a of fx) {
+        if (a.shown) a.life -= dt;
+        a.shown = true;
         if (a.sweep) a.scale.setScalar(0.18 + 15 * (0.38 - a.life));
-        if (a.vel) {
-          a.position.addScaledVector(a.vel, dt);
-          a.vel.y -= 12 * dt;
-          a.scale.setScalar(a.life * 2);
-        }
-        if ((a.life -= dt) <= 0) scene.remove(a);
+        if (a.life <= 0) scene.remove(a);
       }
       fx = fx.filter((a) => a.life > 0);
-      flash.intensity *= Math.exp(-22 * dt);
+      if (!fresh) flash.intensity *= Math.exp(-22 * dt);
+      fresh = false;
     } else if (preview != null) {
       cam.position.set(entries[preview].x, 1.64, 35);
       cam.rotation.set(0, 0, 0);
@@ -252,7 +308,7 @@ export function view(renderer, settings) {
       cam.rotation.set(narrow ? 0.03 : 0.052, -0.15, 0, "YXZ");
     }
     cam.updateProjectionMatrix();
-    sky(t, cam);
+    sky(t, cam, flash);
     renderer.render(scene, cam);
     if (g) draw(renderer, g.p, t, aspect, settings);
   }

@@ -28,7 +28,7 @@ export const presets = [
     ["Anchor", -9, -26, 1.72],
     ["Bastion", 0, -30],
     ["Sentinel", 22, -16],
-    ["Hound", -12, -29],
+    ["Hound", -14, -30],
     ["Wisp", 8, -30],
   ],
 ].map((list, i) =>

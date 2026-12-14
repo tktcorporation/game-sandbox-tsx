@@ -35,12 +35,14 @@ export function input(el, active, pause, settings) {
   });
   el.oncontextmenu = (e) => e.preventDefault();
   el.onmousedown = (e) => {
-    if (active()) {
+    if (active() && (e.button === 0 || e.button === 2)) {
       press(e.button === 2 ? "Aim" : "Fire");
       if (!document.pointerLockElement) lock();
     }
   };
-  addEventListener("mouseup", (e) => release(e.button === 2 ? "Aim" : "Fire"));
+  addEventListener("mouseup", (e) => {
+    if (e.button === 0 || e.button === 2) release(e.button === 2 ? "Aim" : "Fire");
+  });
   function look(dx, dy) {
     const p = active();
     if (!p) return;

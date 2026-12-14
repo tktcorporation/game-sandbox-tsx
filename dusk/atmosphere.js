@@ -49,7 +49,9 @@ export function atmosphere(scene, settings) {
     512,
     512,
   );
-  grain.magFilter = grain.minFilter = T.LinearFilter;
+  grain.magFilter = T.LinearFilter;
+  grain.minFilter = T.LinearMipmapLinearFilter;
+  grain.generateMipmaps = true;
   grain.wrapS = grain.wrapT = T.RepeatWrapping;
   grain.needsUpdate = true;
   const uniforms = { grain: { value: grain }, time: { value: 0 } };
@@ -97,31 +99,51 @@ export function atmosphere(scene, settings) {
   });
   floor.rotation.x = -Math.PI / 2;
   const mat = floor.material;
-  Object.assign(mat.uniforms, uniforms, { quality: { value: settings.quality } });
+  Object.assign(mat.uniforms, uniforms, {
+    origin: { value: new T.Vector3() },
+    flare: { value: new T.Color() },
+    quality: { value: settings.quality },
+  });
   mat.vertexShader = "varying vec2 world;" + mat.vertexShader.replace("vUv =", "world=position.xy; vUv =");
-  mat.fragmentShader = `varying vec2 world; varying vec4 vUv;uniform float time,quality;uniform sampler2D tDiffuse;
+  mat.fragmentShader = `uniform vec3 origin,flare; varying vec2 world; varying vec4 vUv;uniform float time,quality;uniform sampler2D tDiffuse;
  ${noise}
  void main(){
  vec2 uv=vUv.xy/vUv.w;
  vec2 p=world;
- float a=n(p*74.),rough=fb(p*1.45),wet=smoothstep(.39,.56,rough+.065*a);
- float ripple=sin(length(fract(p*.4)-.5)*100.-time*8.)*.08;
- vec2 d=(texture2D(grain,p*.15).rg-.5+vec2(0.,ripple))*vec2(.012,.077)*mix(1.,.22,wet);
- vec3 ref=texture2D(tDiffuse,uv+d).rgb;
- ref+=texture2D(tDiffuse,uv-d*.63).rgb;
- ref+=texture2D(tDiffuse,uv+d*.4).rgb;
- ref=quality<1.?vec3(.16,.12,.22):ref/3.;
+ float a=n(p*74.),rough=fb(p*1.45),wet=smoothstep(.39,.57,rough+.065*a);
+ vec2 cell=floor(p*.58);
+ float seed=n(cell*15.74);
+ vec2 local=fract(p*.58)-.5+vec2(seed-.5,n(cell*3.75)-.5)*.36;
+ float phase=fract(time*.59+seed*12.);
+ float crest=length(local)-phase*.36;
+ float ripple=sin(crest*148.)*exp(-34.*abs(crest))*(1.-phase)*wet;
+ vec2 d=(texture2D(grain,p*.15).rg-.5)*vec2(.012,.077)*mix(1.,.22,wet)+local*ripple*.1;
  float angle=abs(normalize(cameraPosition-vec3(p.x,0.,-p.y)).y);
+ vec3 ref;
+ if(quality>.5){
+   ref=(texture2D(tDiffuse,uv+d).rgb+texture2D(tDiffuse,uv-d*.63).rgb+texture2D(tDiffuse,uv+d*.4).rgb)/3.;
+ }else{
+   ref=mix(vec3(.26,.17,.28),vec3(.085,.09,.19),smoothstep(.02,.53,angle));
+ }
+ float road=1.-smoothstep(23.3,23.5,p.y);
+ float crosswalk=smoothstep(2.7,3.2,min(abs(p.y+12.),abs(p.y-10.)))*road;
  float curb=abs(abs(p.x)-3.85);
- float line=1.-smoothstep(.045,.065,curb);
- float lane=(1.-smoothstep(.055,.08,abs(p.x)))*step(.5,fract(p.y*.17));
- float drain=step(4.45,abs(p.x))*step(abs(p.x),4.94);
+ float line=(1.-smoothstep(.045,.065,curb))*crosswalk;
+ float lane=(1.-smoothstep(.055,.08,abs(p.x)))*step(.5,fract(p.y*.17))*road;
+ float drain=step(4.45,abs(p.x))*step(abs(p.x),4.94)*crosswalk;
+ float paint=smoothstep(.14,.58,.78*a+.22*n(p*6.));
  float patchMask=step(.62,rough)*.015;
  vec3 c=vec3(.044,.047,.069)*(.42+a*.76+rough*.44)+patchMask;
- c+=vec3(.42,.41,.36)*(line+lane)*(.38+.6*a)+drain*.045;
+ c+=vec3(.42,.41,.36)*(line+lane)*paint*(.48+.54*a)+drain*.045;
  c*=1.-.55*drain*step(.92,fract(p.y*1.45));
  c+=min(vec3(4.),ref)*(.065+.65*wet)*(1.-angle*.81)*(.6+.55*a);
- c+=vec3(1.,.32,.08)*.19*exp(-.63*length(vec2(abs(p.x)-3.6,mod(p.y+1.,14.)-7.)));
+ float lamps=abs(p.x)<13.?3.42:(p.x>0.?25.:24.7);
+ float dz=mod(p.y+(p.x>0.?9.:13.),14.)-7.;
+ vec2 pool=vec2(abs(p.x)-lamps,dz);
+ c+=vec3(1.,.37,.12)*(.24+.68*wet)*exp(-.76*length(pool*vec2(1.38,.81)));
+ vec3 offset=origin-vec3(p.x,0.,-p.y);
+ c+=flare*(.5+wet)/pow(1.+dot(offset,offset),2.);
+ c+=.035*ripple;
  float ao=smoothstep(.0,1.25,abs(abs(p.x)-5.));
  c*=.68+.32*ao;
  gl_FragColor=vec4(c,1.);
@@ -195,12 +217,23 @@ export function atmosphere(scene, settings) {
     scene.add(mesh);
     parts.forEach((g) => g.dispose());
   }
-  const light = new T.PointLight(0xffa45e, 30, 9);
-  scene.add(light);
-  return (t, cam) => {
+  const lights = [-1, 1].map(() => new T.PointLight(0xffa45e, 30, 9));
+  scene.add(...lights);
+  return (t, cam, flash) => {
     uniforms.time.value = t;
-    const x = cam.position.x > 0 ? 4.42 : -4.42,
-      z = x > 0 ? 30 : 34;
-    light.position.set(x - Math.sign(x), 5.25, z + Math.round((cam.position.z - z) / 14) * 14);
+    mat.uniforms.origin.value.copy(flash.position);
+    mat.uniforms.flare.value.copy(flash.color).multiplyScalar(flash.intensity * 0.08);
+    // Fade out before changing rows or handing the light to another lamp.
+    lights.forEach((light, i) => {
+      const outer = Math.abs(cam.position.x) > 13;
+      const x = outer ? (i ? 25 : -24.7) : i ? 3.42 : -3.42;
+      const base = i ? 30 : 34;
+      const z = base - 14 * T.MathUtils.clamp(Math.round((base - cam.position.z) / 14), 0, 5);
+      light.position.set(x, 5.25, z);
+      light.intensity =
+        28 *
+        (1 - T.MathUtils.smoothstep(Math.abs(cam.position.z - z), 4.5, 7)) *
+        (1 - T.MathUtils.smoothstep(Math.abs(cam.position.x - x), 6, 9));
+    });
   };
 }

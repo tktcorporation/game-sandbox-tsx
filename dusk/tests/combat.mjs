@@ -82,3 +82,16 @@ assert.equal(ttk("Bastion"), 1.9);
 console.log(
   "Edge tracking, elevation & occlusion OK. Ideal 10m ADS TTK 0.7s Sentinel (120), 1.9s Bastion (210 front).",
 );
+
+for (const ticks of [32, 33, 48, 66]) {
+  const p = { ...player(), slot: 2 },
+    e = target(-4);
+  for (let i = 0; i < ticks; i++) combat(p, { Fire: true }, 1 / 120, [], [e]);
+  combat(p, {}, 1 / 120, [], [e]);
+  const expected = ticks < 33 ? 0 : Math.round((95 * ticks) / 66);
+  assert.equal(120 - e.shield - e.hp, expected);
+  assert.equal(p.shots, Number(expected > 0));
+  const peak = p.pitch;
+  for (let i = 0; i < 60; i++) combat(p, {}, 1 / 120, [], [e]);
+  if (expected) assert(p.pitch > 0 && p.pitch < peak * 0.3);
+}

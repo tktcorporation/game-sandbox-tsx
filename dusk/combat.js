@@ -1,7 +1,7 @@
 // Units in metres and seconds. Slots are one-based to match the HUD.
 export const gear = {
   1: { capacity: 30, interval: 0.1, refill: 1.45, damage: 15, range: 38 },
-  2: { capacity: 4, interval: 0.34, refill: 1.8, damage: 95, range: 14, windup: 0.55 },
+  2: { capacity: 4, interval: 0.34, refill: 1.8, damage: 95, range: 14, windup: 0.55, minimum: 0.5 },
 };
 
 // Intersect the closed solid against a parametric ray. Handle parallel
@@ -50,7 +50,14 @@ function contact(a, dx, dy, dz, e) {
   return enter <= exit ? enter : Infinity;
 }
 
-function pulse(p, g, boxes, enemies, emit) {
+export const handling = { buffer: 0.085, settle: 14, swap: 0.18 };
+
+export function releaseTrigger(p) {
+  p.fireHeld = false;
+  p.bufferedFire = 0;
+  p.charge = 0;
+}
+function pulse(p, g, boxes, enemies, emit, power = 1) {
   const a = { x: p.x, y: p.y + p.eye, z: p.z };
   const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
   const dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
@@ -66,7 +73,20 @@ function pulse(p, g, boxes, enemies, emit) {
       enemy = e;
     }
   }
-  const data = { x: a.x + dist * dx, y: a.y + dist * dy, z: a.z + dist * dz, enemy, damage: 0, slot: p.slot };
+  const data = {
+    x: a.x + dist * dx,
+    y: a.y + dist * dy,
+    z: a.z + dist * dz,
+    enemy,
+    damage: 0,
+    slot: p.slot,
+    power,
+    ads: p.ads,
+    ammo: p.ammo - 1,
+    origin: a,
+    yaw: p.yaw,
+    pitch: p.pitch,
+  };
   p.ammo--;
   p.shots++;
   p.charge = 0;
@@ -74,14 +94,18 @@ function pulse(p, g, boxes, enemies, emit) {
   p.kick = 1;
   emit("shot", data);
   // Kick is applied to the actual sight line after tracing. No random cone.
-  p.pitch = Math.min(1.54, p.pitch + (p.slot === 1 ? 0.003 : 0.018) * (1 - 0.65 * p.ads));
+  const kick = (p.slot === 1 ? 0.005 : 0.026 * power) * (1 - 0.64 * p.ads);
+  const nextPitch = Math.min(1.53, p.pitch + kick);
+  // A short impulse settles, while sustained bursts still require manual correction.
+  p.settlePitch += (nextPitch - p.pitch) * (p.slot === 1 ? 0.62 : 0.81);
+  p.pitch = nextPitch;
   if (!enemy) return;
   p.hits++;
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
     enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
   const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
-  const damage = Math.round(g.damage * falloff * (armored ? 0.76 : 1));
+  const damage = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1));
   const shield = enemy.shield ?? 0;
   data.damage = Math.min(shield + enemy.hp, damage);
   enemy.shield = Math.max(0, shield - damage);
@@ -105,6 +129,12 @@ export function combat(p, keys, dt, boxes, enemies, emit = () => {}) {
   p.charge ??= 0;
   p.reload ??= 0;
   p.ads ??= 0;
+  const relax = (p.settlePitch || 0) * (1 - Math.exp(-dt * handling.settle));
+  p.pitch = Math.max(-1.53, p.pitch - relax);
+  p.settlePitch = (p.settlePitch || 0) - relax;
+  const trigger = keys.Fire && !p.fireHeld;
+  p.fireHeld = !!keys.Fire;
+  p.bufferedFire = Math.max(0, (p.bufferedFire || 0) - dt);
   p.kick = Math.max(0, (p.kick || 0) - dt * 8);
   p.noise = Math.max(0, (p.noise || 0) - dt);
   for (const e of enemies) e.flash = Math.max(0, (e.flash || 0) - dt);
@@ -115,25 +145,38 @@ export function combat(p, keys, dt, boxes, enemies, emit = () => {}) {
     p.slot = slot;
     p.ammo = p.reserve[slot];
     p.reload = p.charge = 0;
-    p.delay = 0.18;
+    p.delay = handling.swap;
+    p.bufferedFire = 0;
     emit("switch", { slot });
   }
   p.delay = Math.max(0, (p.delay || 0) - dt);
+  if (trigger && !g.windup) p.bufferedFire = handling.buffer;
+  // With rounds left, firing can interrupt a voluntary recharge. In its final
+  // few milliseconds finish the refill first, then consume the queued tap.
+  if (trigger && p.ammo > 0 && p.reload > handling.buffer) {
+    p.reload = 0;
+    emit("cancel", { slot });
+  }
   if (p.reload > 0) {
     p.reload -= dt;
     if (p.reload > 1e-8) return;
     p.reload = 0;
     p.ammo = g.capacity;
   }
-  if (!p.ammo || (keys.KeyR && !p.heldReload && p.ammo < g.capacity)) {
+  if (!p.ammo || (!trigger && keys.KeyR && !p.heldReload && p.ammo < g.capacity)) {
     p.heldReload = !!keys.KeyR;
     p.charge = 0;
+    p.bufferedFire = 0;
     p.reload = g.refill;
     emit("reload", { slot });
     return;
   }
   p.heldReload = !!keys.KeyR;
-  if (!keys.Fire) {
+  if (!keys.Fire && !p.bufferedFire) {
+    if (g.windup && p.charge + 1e-8 >= g.minimum && p.delay <= 1e-8) {
+      pulse(p, g, boxes, enemies, emit, Math.max(g.minimum, p.charge));
+      p.delay = g.interval;
+    }
     p.charge = 0;
     return;
   }
@@ -143,6 +186,7 @@ export function combat(p, keys, dt, boxes, enemies, emit = () => {}) {
     p.charge = Math.min(1, p.charge + dt / g.windup);
     if (p.charge < 1 - 1e-8) return;
   }
+  p.bufferedFire = 0;
   pulse(p, g, boxes, enemies, emit);
   p.delay = g.interval;
 }

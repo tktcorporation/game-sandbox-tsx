@@ -48,6 +48,7 @@ export function unit(spec) {
     walk: 0,
     flash: 0,
     seen: -100,
+    protecting: -1,
   };
 }
 
@@ -158,6 +159,7 @@ function sense(g, e, d) {
     lineClear(eye(e), at(p, p.eye), boxes);
   if (e.visible) {
     remember(e, p, t);
+    e.last.y = p.y + p.eye;
     if (e.type === "Wisp") {
       for (const u of enemies) if (u !== e && distance(e, u) < 14 && !u.visible) remember(u, p, t);
     }
@@ -182,24 +184,17 @@ function discharge(g, e, emit) {
   const f = ((p.x - e.x) * dx + (p.z - e.z) * dz) / Math.max(0.001, dx * dx + dz * dz);
   const q = { x: e.x + dx * f, y: origin.y + (a.y - origin.y) * f, z: e.z + dz * f };
   const gap = distance(p, q),
-    radius = e.type === "Hound" ? 1.35 : 0.65;
+    radius = 0.65;
   if (
     f > 0 &&
     gap > radius &&
     gap < 4.4 &&
     distance(e, p) <= e.reach + 1 &&
     t - p.lastEvasive <= dodge.grace &&
-    t >= (g.nextEvade || 0) &&
     lineClear(origin, q, boxes) &&
     lineClear(origin, at(p, p.eye), boxes)
   ) {
-    const refund = Math.min(p.cool || 0, dodge.refund),
-      restored = Math.min(75 - p.shield, dodge.shield);
-    p.cool -= refund;
-    p.shield += restored;
-    g.nextEvade = t + dodge.interval;
-    p.evades = (p.evades || 0) + 1;
-    emit("evade", { ...data, refund, restored });
+    creditDodge(g, data, emit);
   }
   if (
     f < 0 ||
@@ -208,10 +203,25 @@ function discharge(g, e, emit) {
     q.y < p.y ||
     q.y > p.y + p.eye + 0.17 ||
     !lineClear(origin, q, boxes) ||
-    !lineClear(origin, at(p, p.eye), boxes) ||
-    t < (g.safeUntil || 0)
+    !lineClear(origin, at(p, p.eye), boxes)
   )
     return;
+  hurt(g, e, data, emit);
+}
+function creditDodge(g, data, emit) {
+  const { p, t } = g;
+  if (t < (g.nextEvade || 0)) return;
+  const refund = Math.min(p.cool || 0, dodge.refund),
+    restored = Math.min(75 - p.shield, dodge.shield);
+  p.cool = (p.cool || 0) - refund;
+  p.shield += restored;
+  g.nextEvade = t + dodge.interval;
+  p.evades = (p.evades || 0) + 1;
+  emit("evade", { ...data, refund, restored });
+}
+function hurt(g, e, data, emit) {
+  const { p, t } = g;
+  if (t < (g.safeUntil || 0)) return;
   g.safeUntil = t + 0.42;
   const damage = Math.min(e.damage, Math.floor(p.shield) + p.hp);
   // Regeneration is continuous, but the HP display and damage accounting use whole points.
@@ -224,22 +234,149 @@ function discharge(g, e, emit) {
   e.dealt += damage;
   emit("hurt", { ...data, damage });
 }
+// A Hound commits to a straight ground path. Once released it has no steering
+// or target updates, even if the player retreats or crosses behind it.
+export const rush = { speed: 17, contact: 1.15, jump: 0.85, lock: 0.4 };
+function canRush(e, boxes) {
+  // A player against a wall can be reached even when the wider Hound would
+  // overlap the wall at the player's centre. Check only up to first contact.
+  const f = Math.min(1, 1 / Math.max(0.01, distance(e, e.last)));
+  const near = { x: e.last.x + (e.x - e.last.x) * f, z: e.last.z + (e.z - e.last.z) * f };
+  return direct(e, near, terrain(e, boxes));
+}
+function launch(e, emit) {
+  const d = distance(e, e.aim);
+  if (d > 0.01) e.yaw = angle(e, e.aim);
+  e.rushLeft = Math.min(e.reach + 0.5, d + 0.5);
+  e.rushOrigin = eye(e);
+  e.rushDodge = false;
+  e.state = "lunge";
+  emit("attack", { ...e.aim, enemy: e, damage: 0 });
+}
+function lunge(g, e, dt, emit) {
+  const { p, boxes, t } = g;
+  const travel = Math.min(dt * rush.speed, e.rushLeft);
+  const x = e.x - Math.sin(e.yaw) * travel,
+    z = e.z - Math.cos(e.yaw) * travel;
+  const clear =
+    terrain(e, boxes).clear(x, z) &&
+    !g.enemies.some(
+      (u) => u !== e && u.hp > 0 && Math.abs(u.y - e.y) < 1.5 && distance(u, { x, z }) < u.r + e.r,
+    );
+  if (clear) {
+    e.x = x;
+    e.z = z;
+    e.rushLeft -= travel;
+  }
+  const gap = distance(e, p);
+  const touch = gap <= rush.contact && p.y - e.y < rush.jump && lineClear(eye(e), at(p, 0.5), boxes);
+  const data = { ...e.aim, enemy: e, damage: 0 };
+  if (t - p.lastEvasive <= dodge.grace && gap < 4.4 && lineClear(e.rushOrigin, at(p, p.eye), boxes))
+    e.rushDodge = true;
+  if (!touch && clear && e.rushLeft > 0) return;
+  if (touch) hurt(g, e, data, emit);
+  else if (e.rushDodge && clear) creditDodge(g, data, emit);
+  e.state = "recover";
+  e.ready = t + e.recovery;
+}
+
+// Find a shadow of nearby solid cover using the last confirmed sightline.
+// Commit to a brief hide and a return peek, instead of pursuing blindly
+// the instant the obstacle breaks visibility.
+function findCover(g, e) {
+  const m = terrain(e, g.boxes),
+    face = angle(e, e.last);
+  for (const r of [1.25, 2.25, 3])
+    for (const offset of [0, 0.55, -0.55])
+      for (const side of [-1, 1]) {
+        const a = face + offset;
+        const q = { x: e.x + Math.cos(a) * r * side, z: e.z - Math.sin(a) * r * side, y: e.y };
+        if (!m.clear(q.x, q.z) || !direct(e, q, m) || distance(q, e.home) > 11) continue;
+        const threat = e.last;
+        if (
+          lineClear(eye({ ...q, h: e.h }), threat, g.boxes) ||
+          lineClear(at(q, e.h * 0.45), threat, g.boxes)
+        )
+          continue;
+        return {
+          hide: q,
+          peek: { x: e.x, z: e.z },
+          until: g.t + r / e.speed + 0.4,
+          expiry: g.t + (2 * r) / e.speed + 1,
+        };
+      }
+}
+function reposition(g, e, dt) {
+  if (e.type !== "Sentinel" || e.home.y > 0) return false;
+  if (!e.retreat && g.t < (e.pressuredUntil || 0) && g.t >= (e.tryCover || 0) && e.visible) {
+    e.retreat = findCover(g, e);
+    e.tryCover = g.t + (e.retreat ? 4 : 0.4);
+  }
+  const r = e.retreat;
+  if (!r) return false;
+  const peek = g.t >= r.until;
+  if (g.t > r.expiry || (peek && (e.visible || distance(e, r.peek) < 0.16))) {
+    e.retreat = null;
+    return false;
+  }
+  e.state = peek ? "peek" : "cover";
+  e.yaw += clamp(delta(angle(e, e.last) - e.yaw), 4 * dt);
+  travel(g, e, peek ? r.peek : r.hide, dt, 1.28);
+  return true;
+}
+
+// Interpose the actual collision hull on a nearby ally's line to the intruder.
+// The Bastion must see the threat and physically reach the intercept point.
+function protect(g, e) {
+  let goal = null,
+    best = Infinity;
+  for (const [index, u] of g.enemies.entries()) {
+    if (
+      u.hp <= 0 ||
+      u.type === "Bastion" ||
+      u.type === "Wisp" ||
+      u.state === "disabled" ||
+      distance(e, u) > 5
+    )
+      continue;
+    const d = distance(u, e.last);
+    if (d < 3 || !lineClear(eye(u), e.last, g.boxes)) continue;
+    const f = (e.r + u.r + 0.45) / d;
+    const q = { x: u.x + (e.last.x - u.x) * f, z: u.z + (e.last.z - u.z) * f };
+    const score = distance(e, q) + (u.flash > 0 ? 0 : 1);
+    if (score >= best || distance(e.home, q) > 3.5 || !direct(e, q, terrain(e, g.boxes))) continue;
+    e.protecting = index;
+    best = score;
+    goal = q;
+  }
+  return goal;
+}
 function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
+  e.protecting = -1;
   if (e.hp <= 0 || (g.b && e.type === "Anchor")) {
     e.state = e.hp <= 0 ? "dead" : "disabled";
     e.warn = 0;
     return;
   }
+  const dog = e.type === "Hound";
+  if (e.state === "lunge") return lunge(g, e, dt, emit);
+  if (e.state === "recover" && t < e.ready) return;
+  if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
   e.sense -= dt;
   const d = distance(e, p);
   if (e.sense <= 0) sense(g, e, d);
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
-    if (e.visible && e.warn > 0.35 && lineClear(eye(e), at(p, p.eye), boxes)) e.aim = at(p, p.eye * 0.86);
-    if (!e.warn) discharge(g, e, emit);
+    if (e.visible && e.warn > (dog ? rush.lock : 0.35) && lineClear(eye(e), at(p, p.eye), boxes))
+      e.aim = at(p, p.eye * 0.86);
+    if (!e.warn) {
+      if (dog) launch(e, emit);
+      else discharge(g, e, emit);
+    }
     return;
   }
+  if (reposition(g, e, dt)) return;
   const age = t - e.seen,
     base = e.home;
   const stationary = e.type === "Anchor";
@@ -250,14 +387,16 @@ function guard(g, e, dt, emit) {
     pace = 0.65;
   if (age < 4.6) {
     face = angle(e, e.last);
-    if (visible && d <= e.reach) {
+    if (visible && d <= e.reach && (!dog || canRush(e, boxes))) {
       e.state = "engage";
+      const intercept = e.type === "Bastion" && protect(g, e);
       if (
         t >= e.ready &&
         t >= (g.nextWarning || 0) &&
         (stationary || Math.abs(delta(face - e.yaw)) < 0.31) &&
         lineClear(eye(e), at(p, p.eye), boxes)
       ) {
+        e.protecting = -1;
         g.nextWarning = t + 0.42;
         e.warn = e.windup;
         e.state = "warn";
@@ -269,23 +408,11 @@ function guard(g, e, dt, emit) {
         const side = Math.sin(t * 1.6 + base.z) > 0 ? 1 : -1;
         goal = { x: e.x + Math.cos(face) * side, z: e.z - Math.sin(face) * side };
         pace = 0.85;
-        if (!e.shield && e.ready > t + 0.42) {
-          const m = terrain(e, boxes);
-          for (const s of [side, -side]) {
-            const q = {
-              x: e.x + Math.cos(face) * s * 2,
-              z: e.z - Math.sin(face) * s * 2,
-              y: e.y + e.h * 0.78,
-            };
-            if (direct(e, q, m) && !lineClear(q, at(p, p.eye), boxes)) {
-              goal = q;
-              e.state = "cover";
-              pace = 1;
-              break;
-            }
-          }
-        }
         if (!direct(e, goal, terrain(e, boxes))) goal = e;
+      } else if (intercept) {
+        goal = intercept;
+        pace = 1;
+        e.state = "guard";
       } else goal = e;
     } else {
       goal = e.last;
