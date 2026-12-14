@@ -105,6 +105,10 @@ try {
   await mouse.up();
   await page.locator("#resume").press("Enter");
   await advance(192);
+  assert.ok(
+    await page.evaluate(() => document.pointerLockElement && !document.querySelector("#resume")?.offsetWidth),
+    "lost pointer lock on immediate resume",
+  );
   const resumed = await read();
   check(resumed.charge === 0 && resumed.shots === flux.shots, "phantom shot on resume");
   await keyboard.press("1");

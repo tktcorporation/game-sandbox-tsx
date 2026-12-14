@@ -201,3 +201,27 @@ AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 }
 
 Node.js v24.19.0
+=== recheck-1 ===
+Handling {
+  burstHits: 2,
+  reloadRemaining: '0.050',
+  kills: 1,
+  fluxSpent: 1,
+  refill: 30
+}
+=== recheck-2 ===
+Handling {
+  burstHits: 2,
+  reloadRemaining: '0.050',
+  kills: 1,
+  fluxSpent: 1,
+  refill: 30
+}
+=== recheck-3 ===
+Handling {
+  burstHits: 2,
+  reloadRemaining: '0.050',
+  kills: 1,
+  fluxSpent: 1,
+  refill: 30
+}

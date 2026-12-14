@@ -17,7 +17,9 @@ export function input(el, active, pause, settings) {
     for (const code of pending) if (!held.has(code)) keys[code] = false;
     pending.clear();
   }
+  let acquired = false;
   function clear() {
+    acquired = false;
     held.clear();
     pending.clear();
     for (const k in keys) delete keys[k];
@@ -54,7 +56,11 @@ export function input(el, active, pause, settings) {
     if (document.pointerLockElement || e.buttons) look(e.movementX, e.movementY);
   });
   document.addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement && active()) pause();
+    // An unlock queued by the previous pause may arrive after resume.
+    // Only lose a lock that this run actually acquired.
+    const lost = acquired && !document.pointerLockElement;
+    acquired = document.pointerLockElement === el && !!active();
+    if (lost && active()) pause();
   });
   function lock() {
     if (!matchMedia("(pointer:coarse)").matches) el.requestPointerLock?.()?.catch(() => {});
