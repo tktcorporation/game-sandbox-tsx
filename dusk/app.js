@@ -251,7 +251,7 @@ function start(t, i) {
   game.keys = controls.keys;
   game.p.shake = s.shake;
   world.raid(game);
-  meter = hud(overlay, game, controls, pause);
+  meter = hud(overlay, game, controls, pause, s);
   resume();
 }
 function resume() {
@@ -285,7 +285,8 @@ function end() {
   const next = target.test
     ? edit
     : () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
-  dispose = result(ui, { ...record, name: target.name, cause: game.end }, { retry, next, home });
+  const scout = target.test ? edit : () => choose(target, entry);
+  dispose = result(ui, { ...record, name: target.name, cause: game.end }, { retry, next, home, scout });
 }
 function emit(kind, data) {
   world.emit(kind, data);
@@ -353,6 +354,13 @@ renderer.setAnimationLoop((now) => {
     }
     const sim = performance.now() - before;
     if (game.end) return end();
+    if (game.pulseAt > game.t) {
+      const beat = Math.ceil((game.pulseAt - game.t) / 0.4);
+      if (beat !== game.beat) {
+        audio.play("pulseTick");
+        game.beat = beat;
+      }
+    }
     world.render(game.t, dt, game);
     meter.update(world.cam);
     frames.push([

@@ -190,7 +190,9 @@ export function hands() {
     dash = 0,
     swap = 0,
     prev = 0,
-    old = 1;
+    old = 1,
+    recoil = 0,
+    previousPlayer;
   return (renderer, p, t, aspect, settings = {}) => {
     const slot = p.slot || 1,
       { rig, body, left } = models[slot],
@@ -198,7 +200,8 @@ export function hands() {
     models[3 - slot].rig.visible = false;
     rig.visible = true;
     const ammo = p.ammo ?? g.capacity,
-      key = slot + ":" + ammo;
+      chargeBars = Math.round((p.charge || 0) * 15),
+      key = slot + ":" + ammo + ":" + chargeBars;
     if (last !== key) {
       last = key;
       ctx.fillStyle = "#061520";
@@ -209,7 +212,9 @@ export function hands() {
       ctx.fillText(slot === 1 ? "K / PULSE" : "K / FLUX", 128, 32);
       ctx.font = "bold 112px monospace";
       ctx.fillText(String(ammo).padStart(2, "0"), 128, 133);
-      for (let i = 0; i < (ammo / g.capacity) * 15; i++) ctx.fillRect(18 + i * 15, 151, 11, 14);
+      if (chargeBars) ctx.fillStyle = chargeBars > 12 ? "#fffad8" : "#ff9160";
+      for (let i = 0; i < (chargeBars || (ammo / g.capacity) * 15); i++)
+        ctx.fillRect(18 + i * 15, 151, 11, 14);
       map.needsUpdate = true;
     }
     const dt = Math.min(0.1, Math.max(0, t - prev)),
@@ -228,7 +233,15 @@ export function hands() {
     const sway = hip * Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 5) * (settings.shake ?? 1);
     const wave = Math.sin(p.bob || 0) * sway,
       beat = Math.cos(2 * (p.bob || 0)) * sway;
-    const kick = (p.kick || 0) * (slot === 1 ? 1 : 2);
+    // Smooth the recovery separately from the sharp leading edge. ADS keeps
+    // the frame fixed on the reticle and only displaces it along the view axis.
+    if (previousPlayer !== p) {
+      previousPlayer = p;
+      recoil = 0;
+    }
+    const impulse = (p.kick || 0) ** 2 * (slot === 1 ? 1 : 2);
+    recoil += (impulse - recoil) * (1 - Math.exp(-dt * (impulse > recoil ? 62 : 25)));
+    const kick = 0.35 * impulse + 0.65 * recoil;
     const drop = swap + dash * 0.5 + Math.sin((p.heal || 0) * 2.33) * 0.75;
     rig.position.set(
       (17 + wave * (0.8 + run) - run * 3) * hip * Math.min(1, aspect / 1.34) - reload * 5,
@@ -245,7 +258,9 @@ export function hands() {
     glow.position.copy(rig.position);
     glow.position.z -= 9;
     glow.position.y += 6;
-    glow.intensity = 35 + kick * 110 + (p.charge || 0) * 190;
+    const charge = p.charge || 0;
+    glow.color.setHex(charge > 0 ? 0xff7434 : 0x29edff);
+    glow.intensity = 35 + impulse * 220 + charge * (210 + 42 * Math.sin(charge * 31));
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     const clear = renderer.autoClear;

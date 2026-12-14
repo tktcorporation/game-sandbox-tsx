@@ -74,8 +74,19 @@ function validateReport(r: Row, base: Spec[]) {
       (e) =>
         Array.isArray(e) &&
         between(e[0], 0, 151) &&
-        ((e.length === 2 && ["コア到達", "A 制圧", "B 制圧", "CORE 制圧"].includes(e[1])) ||
-          (e.length === 3 && integer(e[2], 0, base.length - 1) && e[1] === base[e[2]].type + " 撃破")),
+        ((e.length === 2 &&
+          [
+            "コア到達",
+            "コア波動 被弾",
+            "波動回避",
+            "波動回避 加速",
+            "A 制圧",
+            "B 制圧",
+            "CORE 制圧",
+          ].includes(e[1])) ||
+          (e.length === 3 &&
+            integer(e[2], 0, base.length - 1) &&
+            [" 撃破", " 被弾"].some((suffix) => e[1] === base[e[2]].type + suffix))),
     )
   )
     return;

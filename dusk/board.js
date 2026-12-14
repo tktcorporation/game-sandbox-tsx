@@ -20,7 +20,11 @@ function dispose(root) {
   root.clear();
 }
 
-export function board(el, specs, { edit = false, change = () => {}, entry, onEntry, path } = {}) {
+export function board(
+  el,
+  specs,
+  { edit = false, change = () => {}, entry, onEntry, path, events = [], time } = {},
+) {
   const root = document.createElement("div");
   root.style.cssText =
     "position:absolute;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse,#19374b,#081420 80%)";
@@ -117,15 +121,75 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
     ring(base, s, i === 2 ? 4 : 3, aqua);
     ring(base, s, i === 2 ? 3.6 : 2.6, aqua);
   }
+  // Recorded positions are sampled at 2 Hz. Events carry whole seconds and
+  // actor indices, so only the attacker's motion is interpolated.
+  const duration = time ?? Math.max(0, ((path?.length || 1) - 1) / 2);
+  let playhead = duration;
+  const defeated = new Set(),
+    captured = new Set();
+  function syncEvents() {
+    defeated.clear();
+    captured.clear();
+    for (const [when, title, id] of events) {
+      if (when > playhead) continue;
+      if (Number.isInteger(id) && title.endsWith(" 撃破")) defeated.add(id);
+      else if (title.endsWith(" 制圧")) captured.add(title.split(" ")[0]);
+    }
+  }
+  const firstHit = events.find(([, title]) => title.endsWith(" 被弾"));
+  let renderPath;
   if (path?.length) {
-    const trail = line(
-      base,
-      path.map(([x, z]) => v(x, 0.4, z)),
-      gold,
-    );
-    trail.material.depthTest = false;
-    trail.renderOrder = 4;
-    for (let i = 0; i < path.length; i += 6) ring(base, { x: path[i][0], z: path[i][1] }, 0.38, gold, 0.4);
+    syncEvents();
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden";
+    svg.innerHTML = `
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="#061522" stroke-width="5" opacity=".75"/>
+        <path stroke="${gold}" stroke-width="2.5"/>
+        <rect width="8" height="8" x="-4" y="-4" fill="#061522" stroke="${gold}" stroke-width="2"/>
+        <g stroke="#061522" stroke-width="1.5">
+          <circle r="10" fill="${gold}" opacity=".35"/>
+          <circle r="6" fill="${gold}" stroke="#fff6db"/>
+          <circle r="2.3" fill="#061522"/>
+        </g>
+      </g>`;
+    root.append(svg);
+    const [outline, stroke, origin, marker] = svg.firstElementChild.children;
+    const point = v(0, 0, 0);
+    const project = ([x, z]) => {
+      point.set(x, 0.4, z).project(camera);
+      return [((point.x + 1) * width) / 2, ((1 - point.y) * height) / 2];
+    };
+    renderPath = () => {
+      const sample = playhead >= duration ? path.length - 1 : Math.min(playhead * 2, path.length - 1);
+      const index = Math.floor(sample),
+        next = path[index + 1] || path[index];
+      const current = path[index].map((value, i) => value + (next[i] - value) * (sample - index));
+      const pos = project(current);
+      const d =
+        "M" +
+        path
+          .slice(0, index + 1)
+          .map(project)
+          .join("L") +
+        "L" +
+        pos;
+      outline.setAttribute("d", d);
+      stroke.setAttribute("d", d);
+      origin.setAttribute("transform", "translate(" + project(path[0]) + ")");
+      marker.setAttribute("transform", "translate(" + pos + ")");
+      marker.lastElementChild.setAttribute("r", playhead >= duration ? "3.6" : "2");
+    };
+  }
+  function seek(seconds) {
+    if (dead || !renderPath || !Number.isFinite(seconds)) return;
+    const previous = playhead;
+    playhead = Math.max(0, Math.min(seconds, duration));
+    if (events.some(([when]) => when <= playhead !== when <= previous)) {
+      syncEvents();
+      refresh();
+    } else renderPath();
   }
   function label(point, text, color, priority, action) {
     const node = document.createElement("span");
@@ -148,6 +212,7 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
   function draw() {
     if (dead || !width || !height) return;
     renderer.render(scene, camera);
+    renderPath?.();
     const taken = [];
     for (const { point, node, tether } of labels) {
       const vec = v(point.x, 1, point.z).project(camera);
@@ -243,6 +308,7 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
     );
     if (s.patrol) ring(overlay, s, s.patrol, gold, 0.18);
     for (const u of specs) {
+      if (defeated.has(specs.indexOf(u)) || (u.type === "Anchor" && captured.has("B"))) continue;
       if (u === s || !(s.type === "Wisp" || u.type === "Wisp") || Math.hypot(u.x - s.x, u.z - s.z) >= 14)
         continue;
       const link = line(overlay, [v(s.x, 1, s.z), v(u.x, 1, u.z)], aqua, 0.9);
@@ -257,7 +323,7 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
       tether.remove();
     }
     labels = [];
-    if (!specs[selected]) selected = -1;
+    if (!specs[selected] || defeated.has(selected)) selected = -1;
     if (edit && selected >= 0) {
       const points = [],
         colors = [];
@@ -277,13 +343,22 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
       );
     }
     if (selected >= 0) coverage(specs[selected]);
-    for (const s of sites) label(s, s.name, aqua, 3);
+    for (const s of sites) {
+      const owned = captured.has(s.name);
+      label(s, s.name + (owned ? " ✓" : ""), owned ? gold : aqua, 3);
+      if (owned) ring(overlay, s, s.name === "CORE" ? 4.4 : 3.4, gold);
+    }
+    if (renderPath && firstHit && firstHit[0] <= playhead) {
+      const [x, z] = path[Math.min(path.length - 1, Math.max(0, Math.round(firstHit[0] * 2)))];
+      label({ x, z }, "初被弾", red, 4);
+      ring(overlay, { x, z }, 1.2, red, 0.4);
+    }
     entries.forEach((p, i) => {
       const color = entry === i ? gold : fog;
       ring(overlay, p, 1.4, color);
       label(
         p,
-        ["南", "西", "東"][i] + " ▼",
+        ["南", "西", "東"][i] + (renderPath && i === entry ? " IN" : " ▼"),
         color,
         2,
         onEntry
@@ -295,6 +370,12 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
       );
     });
     specs.forEach((s, i) => {
+      if (defeated.has(i) || (s.type === "Anchor" && captured.has("B"))) {
+        for (const sign of [-1, 1]) {
+          line(overlay, [v(s.x - 1, 0.32, s.z - sign), v(s.x + 1, 0.32, s.z + sign)], fog);
+        }
+        return;
+      }
       const color = i === selected ? gold : edit ? aqua : red;
       const shape = new T.Mesh(new T.ConeGeometry(0.98, 2.5, 4), new T.MeshBasicMaterial({ color }));
       shape.position.set(s.x, 1, s.z);
@@ -379,6 +460,8 @@ export function board(el, specs, { edit = false, change = () => {}, entry, onEnt
   refresh();
   return {
     refresh,
+    seek,
+    setTime: seek,
     checkpoint,
     select,
     setEntry(i) {
