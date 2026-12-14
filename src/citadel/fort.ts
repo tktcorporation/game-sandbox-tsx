@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { rain, blocks, positions } from "./rain";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -26,17 +27,15 @@ sun.shadow.normalBias = 0.08;
 sun.shadow.bias = -0.00085;
 const fill = new T.HemisphereLight(0x90b1ff, 0x9192ce, 1.22);
 scene.add(fill, sun, cam);
-const stone = 0xb6a59e,
-  base = 0x7b82a4,
-  trim = 0xf3bd58,
-  blue = 0x25324e,
-  ink = 0x203353;
+const stone = 0xd8dccf,
+  base = 0x2e4146,
+  trim = 0xff6c24,
+  blue = 0x213235,
+  ink = 0x152127;
 let seed = 54;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const batch: T.BufferGeometry[] = [];
-const cube = new T.BoxGeometry(),
-  rock = new T.DodecahedronGeometry(1),
-  cone = new T.ConeGeometry(1, 1, 7).toNonIndexed();
+const cube = new T.BoxGeometry();
 const block = cube.toNonIndexed();
 function shape(x: number, y: number, z: number, w: number, h: number, d: number, color: number, geo = block, rotation = 0) {
   const g = geo.clone().scale(w, h, d).rotateY(rotation).translate(x, y, z);
@@ -54,9 +53,25 @@ function bake(shadow: boolean) {
   batch.length = 0;
   return mesh;
 }
-const vista = new T.TextureLoader().load("/alley/clouds.webp");
+// Blueprint grid under the orthographic planning view.
+const grid = document.createElement("canvas");
+grid.width = grid.height = 192;
+const pen = grid.getContext("2d")!;
+pen.fillStyle = "#121d22";
+pen.fillRect(0, 0, 192, 192);
+for (let i = 0; i < 192; i += 24) {
+  pen.fillStyle = i ? "#1b2a30" : "#26373c";
+  pen.fillRect(i, 0, 1, 192);
+  pen.fillRect(0, i, 192, 1);
+}
+pen.fillStyle = "#698182";
+pen.fillRect(0, 0, 5, 1);
+pen.fillRect(0, 0, 1, 5);
+pen.fillRect(188, 0, 4, 1);
+pen.fillRect(0, 188, 1, 4);
+const vista = new T.CanvasTexture(grid);
+vista.wrapS = vista.wrapT = T.RepeatWrapping;
 vista.colorSpace = T.SRGBColorSpace;
-
 const cloudMap = new T.TextureLoader().load("/alley/clouds.webp");
 cloudMap.colorSpace = T.SRGBColorSpace;
 cloudMap.wrapS = T.MirroredRepeatWrapping;
@@ -85,75 +100,37 @@ dome.renderOrder = -1;
 scene.add(dome);
 const prism = new T.OctahedronGeometry(1);
 const shaft = new T.CylinderGeometry(1, 1, 1, 16).toNonIndexed();
-const tip = new T.CylinderGeometry(0.06, 1, 1, 12).toNonIndexed();
-const urn = new T.CylinderGeometry(1, 0.65, 1, 12).toNonIndexed();
-const brass = 0xac7242;
 function disc(x: number, y: number, z: number, r: number, h: number, c: number, geo = shaft) {
   shape(x, y, z, r, h, r, c, geo);
 }
 function circ(x: number, y: number, z: number, r: number, width: number, c: number) {
   shape(x, y, z, 1, 1, 1, c, new T.TorusGeometry(r, width, 5, 48).rotateX(Math.PI / 2).toNonIndexed());
 }
-function needle(x: number, y: number, z: number, r: number, h: number) {
-  disc(x, y + h * 0.5, z, r, h, stone);
-  for (const [v, s, col] of [
-    [0.03, 1.14, base],
-    [0.09, 1.1, trim],
-    [0.83, 1.06, trim],
-    [0.9, 1.22, stone],
-    [0.96, 1.29, trim],
-  ]) {
-    disc(x, y + h * v, z, r * s, r * 0.19, col);
+// Apartment blocks and rooftop tanks behind the playable streets.
+for (const side of [-1, 1])
+  for (let i = 0; i < 11; i++) {
+    const x = (i - 5) * 6.5,
+      z = side * (33 + rand() * 11),
+      h = 3 + rand() * 8;
+    shape(x, h / 2 - 1, z, 6.3, h + 2, 6, 0x3c4957);
+    shape(x, h, z, 6.6, 0.22, 6.2, ink);
+    if (i % 3 === 0) disc(x, h + 0.8, z, 1, 1.6, 0x747474);
+    for (let j = 2; j < h - 0.5; j += 2.65)
+      for (let t = -2; t <= 2; t += 2) shape(x + t, j, z - side * 3.02, 1.25, 1, 0.1, rand() < 0.33 ? 0xffb667 : ink);
   }
-  disc(x, y + h + r * 1.35, z, r * 1.29, r * 2.8, blue, tip);
-  disc(x, y + h + r * 3.3, z, r * 0.23, r * 1.8, trim, tip);
-  disc(x, y + h + r * 0.15, z, r * 1.18, 0.1, trim);
-  disc(x, y + h + r * 1.92, z, r * 0.43, 0.14, trim);
-  disc(x, y + h + r * 2.65, z, r * 0.18, 0.16, trim);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    const rib = block
-      .clone()
-      .scale(0.045, 3.03 * r, 0.046)
-      .rotateX(-0.411)
-      .rotateY(a);
-    shape(x + Math.sin(a) * r * 0.688, y + h + r * 1.35, z + Math.cos(a) * r * 0.688, 1, 1, 1, trim, rib);
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    shape(x + Math.sin(a) * r, y + h * 0.6, z + Math.cos(a) * r, r * 0.18, h * 0.43, r * 0.09, ink, prism, a);
-  }
-}
-// The star ring rises over the roofs beyond the core.
-for (let j = -2; j <= 2; j++) needle(j * 4, -2, -29, 1.35, 7 + rand() * 6);
-for (let i = 0; i < 3; i++)
-  shape(0, 10, -25, 1, 1, 1, trim, new T.TorusGeometry(14 + i * 0.61, i === 1 ? 0.23 : 0.065, 8, 120).toNonIndexed());
-for (let i = 0; i < 48; i++) {
-  const a = (i * Math.PI) / 24;
-  shape(
-    14.65 * Math.cos(a),
-    10 + 14.65 * Math.sin(a),
-    -25,
-    0.17,
-    i % 4 ? 0.32 : 1.4,
-    0.3,
-    trim,
-    prism.clone().rotateZ(a - Math.PI / 2),
-  );
-}
 const district = bake(false);
 export const walls = blocks;
 shape(0, -1.26, 0, 41, 2.48, 41, ink);
 shape(0, -0.25, 0, 41.1, 0.09, 41.1, trim);
-for (const z of [2, coreZ]) {
+for (const z of [coreZ]) {
   for (const r of [2.55, 3.21, 3.53]) circ(0, 0.052, z, r, 0.033, trim);
   for (let j = 0; j < 16; j++) {
     const a = (j * Math.PI) / 8;
-    shape(Math.sin(a) * 2.5, 0.056, z + Math.cos(a) * 2.5, 0.17, 0.01, j % 2 ? 0.36 : 1.03, brass, prism, a);
+    shape(Math.sin(a) * 2.5, 0.056, z + Math.cos(a) * 2.5, 0.17, 0.01, j % 2 ? 0.36 : 1.03, stone, block, a);
   }
 }
 for (let i = 0; i < 3; i++) disc(0, 0.095 + i * 0.12, coreZ, 3.5 - i * 0.22, 0.13, [base, trim, blue][i]);
-circ(0, 0.38, coreZ, 2.86, 0.043, 0xffefad);
+circ(0, 0.38, coreZ, 2.86, 0.043, 0xf9be61);
 bake(true);
 export const drawRaid = rain(scene, renderer, cam, dome);
 export const gem = new T.Mesh(
@@ -166,9 +143,9 @@ scene.add(gem);
 const glow = new T.PointLight(0x20faff, 34, 8);
 glow.position.set(0, 2, coreZ);
 scene.add(glow);
-const halo = new T.MeshBasicMaterial({ color: 0xffdc81 });
+const halo = new T.MeshBasicMaterial({ color: 0x9afaf7 });
 const rings = Array.from({ length: 3 }, (_, i) => {
-  const torus = new T.Mesh(new T.TorusGeometry(2.03 + 0.19 * i, 0.035, 8, 80), halo);
+  const torus = new T.Mesh(new T.TorusGeometry(1.65 + 0.19 * i, 0.024, 8, 80, 4.5), halo);
   scene.add(torus);
   return torus;
 });
@@ -187,7 +164,7 @@ export function animateCourt(t: number, raid: boolean) {
   scene.background = raid ? null : vista;
   if (!raid) {
     const aspect = innerWidth / innerHeight;
-    vista.repeat.set(Math.min(1, aspect / 2), Math.min(1, 2 / aspect));
+    vista.repeat.set(aspect * 5, 5);
     vista.offset.set((1 - vista.repeat.x) / 2, (1 - vista.repeat.y) / 2);
   }
   dome.position.copy(cam.position);
@@ -210,70 +187,101 @@ export function part(g: T.Object3D, x: number, y: number, z: number, w: number, 
   m.castShadow = false;
   return m;
 }
+const legs = new Map<string, T.BufferGeometry>();
 const models = new Map<string, T.BufferGeometry>();
-const shell = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 });
-const light = new T.MeshBasicMaterial({ color: 0xffef95 });
-const auraGeo = new T.TorusGeometry(0.39, 0.014, 6, 36);
-const foot = new T.CircleGeometry(0.63, 24);
-const footMat = new T.MeshBasicMaterial({ color: 0x231937, opacity: 0.28, transparent: true, depthWrite: false });
-// Each portrait projects a floating armored familiar. Batch rigid plates by type.
+const shell = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.18 });
+const light = new T.MeshBasicMaterial({ color: new T.Color(5, 1.3, 0.09) });
+const friendly = new T.MeshBasicMaterial({ color: new T.Color(0.1, 2, 2) });
+const foot = new T.CircleGeometry(0.55, 24);
+const footMat = new T.MeshBasicMaterial({ color: 0x05090c, opacity: 0.58, transparent: true, depthWrite: false });
+const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.16);
+const joint = new T.SphereGeometry(1, 14, 9).toNonIndexed();
+const hub = shaft.clone().rotateX(Math.PI / 2);
+const rotor = new T.TorusGeometry(0.305, 0.054, 6, 24).rotateX(Math.PI / 2).toNonIndexed();
+// Each static assembly is batched once. The visor remains separate for warning pulses.
 function armor(k: Kind, enemy: boolean) {
   const id = k + enemy;
   if (models.has(id)) return models.get(id)!;
-  const color = { rifle: 0x375bb1, heavy: 0x93661c, charger: 0xe13623, drone: 0x13afa5, sniper: 0x8831b0, turret: 0x494289 }[
-    k
-  ];
-  const dark = 0x201c38,
-    accent = enemy ? 0xec3753 : 0x37f7ff;
-  const owl = k === "drone",
-    tank = k === "heavy",
-    caster = k === "sniper" || k === "turret";
-  if (!owl) {
-    shape(0, 1.06, 0, 0.42, 0.55, 0.27, dark, rock);
-    shape(0, 1.28, 0.04, 0.51, 0.34, 0.31, stone, prism);
-    shape(0, 1.22, 0.31, 0.18, 0.2, 0.085, trim, prism);
-    shape(0, 1.22, 0.36, 0.11, 0.14, 0.08, accent, prism);
-    disc(0, 0.74, 0, 0.33, 0.16, trim);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      shape(0.31 * Math.sin(a), 0.55, 0.28 * Math.cos(a), 0.21, 0.44, 0.11, i % 2 ? color : dark, prism, a);
-    }
-  } else shape(0, 1.29, 0, 0.68, 0.64, 0.52, stone, rock);
-  shape(0, 1.68, 0, 0.33, 0.36, 0.32, dark, rock);
-  shape(0, 1.82, -0.04, 0.37, 0.29, 0.34, owl ? stone : color, rock);
-  shape(0, 1.85, 0.25, 0.12, 0.29, 0.13, trim, prism);
-  shape(0, 1.95, 0.35, 0.06, 0.15, 0.05, accent, prism);
-  for (const s of [-1, 1]) {
-    const tilt = (a: number) => prism.clone().rotateZ(a * s);
-    shape(s * 0.235, 1.64, 0.15, 0.16, 0.34, 0.17, stone, tilt(-0.31));
-    shape(s * 0.32, 1.93, 0.04, 0.093, 0.4, 0.1, trim, tilt(-0.5));
-    if (!owl) {
-      shape(0.48 * s, 1.31, 0, tank ? 0.38 : 0.245, tank ? 0.45 : 0.24, 0.33, stone, tilt(-0.69));
-      shape(0.49 * s, 1.29, 0.21, 0.21, 0.064, 0.12, trim, tilt(-0.55));
-      shape(0.55 * s, 0.96, 0.08, 0.16, 0.32, 0.19, ink, tilt(0.22));
-      shape(0.56 * s, 0.87, 0.2, 0.155, 0.21, 0.14, trim, prism);
-      shape(0.56 * s, 0.85, 0.28, 0.14, 0.16, 0.14, color, prism);
-    }
-    if (tank) {
-      shape(s * 0.72, 1.04, 0.4, 0.34, 0.67, 0.15, trim, prism);
-      shape(s * 0.72, 1.04, 0.45, 0.28, 0.58, 0.15, blue, prism);
-      shape(s * 0.72, 1.04, 0.54, 0.08, 0.27, 0.11, accent, prism);
-    }
-    if (owl || caster || k === "charger") {
-      for (let j = 0; j < 4; j++) {
-        shape(
-          s * (0.87 - 0.063 * j),
-          1.55 - j * 0.18,
-          -0.21,
-          0.115,
-          0.6 - j * 0.055,
-          0.15,
-          j === 0 ? trim : j === 1 ? stone : color,
-          tilt(-0.88 - j * 0.26),
-        );
+  const color = { rifle: stone, heavy: 0xeaaa2b, charger: 0xd34426, drone: stone, sniper: 0x5180a4, turret: 0x708259 }[k];
+  const black = 0x141b24,
+    steel = 0x68767a,
+    stripe = enemy ? trim : 0x31eacc;
+  const tank = k === "heavy",
+    drone = k === "drone",
+    turret = k === "turret",
+    scope = k === "sniper";
+  const plate = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) =>
+    shape(x, y, z, w, h, d, c, rounded);
+  if (drone) {
+    plate(0, 1.66, 0, 0.84, 0.43, 0.76, color);
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        plate(0.43 * a, 1.7, 0.25 * b, 0.52, 0.08, 0.18, black);
+        shape(0.645 * a, 1.73, 0.39 * b, 1, 1, 1, steel, rotor);
+        disc(0.645 * a, 1.73, 0.39 * b, 0.084, 0.14, black);
+        shape(0.645 * a, 1.74, 0.39 * b, 0.51, 0.02, 0.052, ink, block, a * 0.52);
       }
+  } else if (turret) {
+    disc(0, 0.14, 0, 0.63, 0.26, black);
+    disc(0, 0.52, 0, 0.47, 0.65, color);
+    disc(0, 0.98, 0, 0.33, 0.42, steel);
+    for (let i = 0; i < 4; i++) disc(0, 0.85 + 0.09 * i, 0, 0.42, 0.042, black);
+    disc(0, 1.31, 0, 0.58, 0.29, color);
+    disc(0, 1.6, 0, 0.55, 0.32, black);
+    shape(0, 1.8, 0, 0.57, 0.36, 0.57, color, joint);
+  } else {
+    const width = tank ? 0.96 : scope ? 0.54 : 0.73;
+    for (const side of [-1, 1]) {
+      const x = side * width * 0.32;
+      const start = batch.length;
+      plate(x, 0.11, 0.04, 0.3, 0.21, 0.46, black);
+      plate(x, 0.31, 0, 0.24, 0.38, 0.26, color);
+      plate(x, 0.52, 0, 0.27, 0.19, 0.28, black);
+      plate(x, 0.53, 0.14, 0.19, 0.12, 0.05, steel);
+      plate(x, 0.694, 0, 0.19, 0.29, 0.22, steel);
+      plate(x, 0.33, 0.137, 0.16, 0.04, 0.018, steel);
+      const limb = mergeGeometries(batch.splice(start));
+      legs.set(id + side, limb);
+      const arm = side * (width * 0.5 + 0.115);
+      plate(arm, 1.15, 0, tank ? 0.36 : 0.24, tank ? 0.54 : 0.34, 0.43, color);
+      plate(arm, 1.16, 0.22, 0.18, 0.068, 0.02, stripe);
+      plate(arm, 0.736, 0.192, 0.15, 0.11, 0.032, steel);
+      plate(arm, 0.736, 0.213, 0.11, 0.055, 0.014, black);
+      plate(arm, 1.245, 0.218, 0.11, 0.025, 0.021, steel);
+      for (const dx of [-1, 1]) shape(arm + dx * 0.072, 1.064, 0.21, 0.014, 0.035, 0.014, black, hub);
+      plate(arm, 0.92, 0, 0.2, 0.31, 0.24, black);
+      plate(arm, 0.736, 0.045, 0.22, 0.34, 0.31, color);
+      plate(arm, 0.55, 0.093, 0.19, 0.16, 0.23, black);
     }
-    if (k === "turret") shape(s * 0.81, 1.54, 0.31, 0.19, 0.39, 0.16, trim, prism);
+    plate(0, 0.836, 0, width * 0.8, 0.22, 0.34, black);
+    plate(0, 1.124, 0, width, 0.44, 0.5, color);
+    plate(0, 1.14, 0.25, 0.28, 0.19, 0.06, black);
+    plate(0, 0.986, 0.239, width * 0.89, 0.045, 0.02, steel);
+    for (const side of [-1, 1]) {
+      plate(side * 0.236, 1.26, 0.254, 0.091, 0.032, 0.019, stripe);
+      shape(side * 0.255, 1.076, 0.247, 0.022, 0.03, 0.022, steel, hub);
+    }
+    for (let i = 0; i < 3; i++) shape(0, 1.08 + i * 0.06, 0.282, 0.19, 0.018, 0.01, steel);
+    disc(0, 1.38, 0, 0.16, 0.22, black);
+    for (let i = 0; i < 3; i++) disc(0, 1.35 + i * 0.052, 0, 0.18, 0.021, steel);
+    plate(0, 1.67, 0, scope ? 0.54 : 0.72, 0.47, 0.55, color);
+    for (const side of [-1, 1]) {
+      plate(0.35 * side, 1.65, 0, 0.085, 0.26, 0.23, black);
+      if (k === "charger") shape(0.28 * side, 1.9, -0.15, 0.084, 0.11, 0.56, color, block, -side * 0.4);
+    }
+    if (scope || k === "rifle") {
+      disc(-0.29, 1.99, -0.1, 0.017, 0.49, black);
+      disc(-0.29, 2.22, -0.1, 0.026, 0.05, stripe);
+    }
+  }
+  if (scope || drone) {
+    shape(0, 1.63, 0.31, 0.245, 0.38, 0.245, black, hub);
+    shape(0, 1.63, 0.5, 0.205, 0.04, 0.205, steel, hub);
+    shape(0, 1.63, 0.526, 0.169, 0.025, 0.169, black, hub);
+  } else if (!turret) {
+    plate(0, 1.63, 0.257, 0.63, 0.246, 0.114, black);
+    plate(0, 1.789, 0.28, 0.64, 0.045, 0.08, color);
+    for (const side of [-1, 1]) plate(0.264 * side, 1.628, 0.319, 0.028, 0.096, 0.02, steel);
   }
   const geo = mergeGeometries(batch);
   batch.length = 0;
@@ -285,17 +293,23 @@ export function bot(k: Kind, enemy: boolean) {
     body = new T.Group();
   g.add(body);
   body.add(new T.Mesh(armor(k, enemy), shell));
-  const eye = new T.Mesh(prism, light);
-  eye.scale.set(0.125, 0.15, 0.06);
-  eye.position.set(0, 1.63, 0.306);
+  const feet: T.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const limb = legs.get(k + enemy + side);
+    if (limb) {
+      const shoe = new T.Mesh(limb, shell);
+      body.add(shoe);
+      feet.push(shoe);
+    }
+  }
+  const eye = new T.Mesh(rounded, enemy ? light : friendly);
+  const lens = k === "drone" || k === "sniper";
+  eye.scale.set(lens ? 0.225 : 0.36, 0.055, 0.032);
+  eye.position.set(0, 1.63, lens ? 0.55 : k === "turret" ? 0.552 : 0.327);
   body.add(eye);
-  const crown = new T.Mesh(auraGeo, halo);
-  crown.rotation.x = 1.29;
-  crown.position.y = 2.17;
-  body.add(crown);
   const shadow = new T.Mesh(foot, footMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.078;
+  shadow.position.y = 0.012;
   g.add(shadow);
   if (k === "heavy") g.scale.setScalar(1.25);
   if (k === "charger") g.scale.setScalar(0.88);
@@ -309,7 +323,7 @@ export function bot(k: Kind, enemy: boolean) {
   g.add(bar);
   part(bar, 0, 0, 0, 1.7, 0.12, 0.05, ink);
   const fill = part(bar, 0, 0, 0.05, 1.62, 0.075, 0.04, 0xff4551);
-  return { g, body, eye, bar, fill };
+  return { g, body, eye, bar, fill, feet };
 }
 const rayPaint = new T.MeshBasicMaterial({
   color: 0x9fffff,
@@ -323,7 +337,7 @@ scene.add(streak);
 export const focusStone = new T.Group();
 cam.add(focusStone);
 const crystal = new T.Mesh(prism, gem.material);
-crystal.scale.set(0.062, 0.117, 0.062);
+crystal.scale.set(0.04, 0.064, 0.04);
 focusStone.add(crystal);
 // Additive light is kept local to the active crystal.
 const swatch = document.createElement("canvas");
@@ -343,30 +357,46 @@ const shine = new T.SpriteMaterial({
   blending: T.AdditiveBlending,
 });
 const glint = new T.Sprite(shine);
-glint.scale.setScalar(0.48);
+glint.scale.setScalar(0.157);
 glint.position.z = 0.061;
 focusStone.add(glint);
 const beacon = glint.clone();
-beacon.scale.setScalar(7);
+beacon.scale.setScalar(4.5);
 beacon.position.set(0, 3, coreZ + 1);
 scene.add(beacon);
 const pivot = new T.Group();
 focusStone.add(pivot);
-for (let j = 0; j < 3; j++) {
-  const r = new T.Mesh(auraGeo, halo);
-  r.rotation.x = j * 0.9;
-  r.rotation.y = j * 0.73;
-  r.scale.setScalar(0.36 + j * 0.044);
-  pivot.add(r);
+// Portable receiver matching the orange casing on the survey uniform.
+const casing = new T.MeshStandardMaterial({ color: 0xea5e1c, roughness: 0.42 });
+const rubber = new T.MeshStandardMaterial({ color: 0x202a30 });
+const dial = new T.Mesh(new T.TorusGeometry(0.096, 0.018, 10, 40), rubber);
+focusStone.add(dial);
+for (let i = 0; i < 4; i++) {
+  const rim = new T.Mesh(new T.TorusGeometry(0.097, 0.014, 8, 18, 1.24), casing);
+  rim.rotation.z = (i * Math.PI) / 2;
+  rim.position.z = 0.011;
+  focusStone.add(rim);
 }
-for (let j = 0; j < 8; j++) {
-  const a = (j * Math.PI) / 4,
-    m = new T.Mesh(prism, halo);
-  m.position.set(0.15 * Math.cos(a), 0.15 * Math.sin(a), 0);
-  m.scale.set(0.012, j % 2 ? 0.024 : 0.055, 0.012);
-  m.rotation.z = a - Math.PI / 2;
+for (let i = 0; i < 16; i++) {
+  const a = (i * Math.PI) / 8,
+    m = new T.Mesh(cube, halo);
+  m.scale.set(0.003, i % 4 ? 0.007 : 0.02, 0.005);
+  m.rotation.z = a;
+  m.position.set(-Math.sin(a) * 0.076, Math.cos(a) * 0.076, 0.016);
   pivot.add(m);
 }
+for (const [x, y, w, h, m] of [
+  [0, -0.235, 0.123, 0.32, rubber],
+  [0, -0.144, 0.137, 0.116, casing],
+  [0, -0.146, 0.105, 0.067, rubber],
+  [0.053, 0.091, 0.018, 0.117, rubber],
+] as const) {
+  const part = new T.Mesh(rounded, m);
+  part.position.set(x, y, m === rubber ? 0.014 : 0);
+  part.scale.set(w, h, 0.053);
+  focusStone.add(part);
+}
+for (let i = 0; i < 5; i++) part(focusStone, -0.038 + i * 0.019, -0.147, 0.044, 0.011, 0.036, 0.004, 0x68ffea);
 const specks = new T.BufferGeometry();
 const pos = new T.BufferAttribute(new Float32Array(3 * 120), 3);
 specks.setAttribute("position", pos);

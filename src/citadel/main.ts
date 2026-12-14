@@ -39,7 +39,7 @@ const panel = (title: string, body: string, actions = button("home", "戻る")) 
   `<div class="shade"><section class="panel"><h2>${title}</h2>${body}<div class="row">${actions}</div></section></div>`;
 const names = ["正門", "西門", "東門"],
   roles = ["左右に移動", "高い耐久力", "接近して突進", "空中を移動", "遠距離から攻撃", "定位置で連射"];
-const roster = ["リュカ", "アルゴ", "イグナ", "フィル", "リュネ", "ノクス"];
+const roster = ["シロ", "ヤマブキ", "アカネ", "ツバメ", "アオイ", "モス"];
 const portrait = (i: number) =>
   `<i class="portrait" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 100}%"></i>`;
 const saveKey = "keep.profile";
@@ -120,12 +120,12 @@ function draw() {
   const back = button("home", "戻る");
   let html = "";
   if (mode === "home") {
-    html = `<header class="top"><div class="player">${icon("crest")}<div>${esc(me.name)}<small>ASTRAL KEEPER</small></div></div>
+    html = `<header class="top"><div class="player">${icon("crest")}<div><small>KEEPER</small>${esc(me.name)}</div></div>
  <div class="row"><div class="badge" title="トロフィー">${icon("cup")}<span id="cups">${info?.trophies ?? 0}</span></div>${money}${button("sound", icon(muted ? "off" : "sound"), "round", muted ? "音をオン" : "音をオフ")}${button("help", icon("help"), "round", "遊び方")}</div></header>
- <main>${insignia}<h1>KEEP</h1><div class="sub"><i></i>星環の砦<i></i></div>
- ${button("attack", icon("raid") + "砦を攻める" + icon("arrow"), "attack gold")}
- <nav>${button("army", icon("army") + "守備隊", "menu")}${button("edit", icon("map") + "配置", "menu")}${button("log", icon("log") + "防衛記録", "menu")}</nav></main>
- <aside><small>S E R A</small>星詠みのセラ　${icon("crest")}</aside>`;
+ <main><h1>${insignia}</h1><div class="sub">夕凪二丁目 <span>YŪNAGI / 02</span></div>
+ <nav>${button("attack", icon("raid") + "砦を攻める" + icon("arrow"), "attack gold")}
+ ${button("army", icon("army") + "守備隊<small>UNITS</small>", "menu")}${button("edit", icon("map") + "防衛配置<small>DEPLOY</small>", "menu")}${button("log", icon("log") + "防衛記録<small>LOG</small>", "menu")}</nav></main>
+ <aside><span class="signal"></span> 18:42 <i></i> 雨上がり</aside>`;
   } else if (mode === "edit") {
     html = `<div class="top"><div class="bar">配置　${slotsUsed(profile.defence)} / 16 枠</div>${button("home", "完了", "gold")}</div>`;
     for (const { x, z, id } of posts) {
@@ -163,7 +163,7 @@ function draw() {
   } else if (mode === "help") {
     html = panel(
       "遊び方",
-      "<p>「配置」で兵種と持ち場を順に選び、自分の核を守ろう。守りは対戦相手の攻撃に自動で応戦します。</p><p>「砦を攻める」で相手の砦へ。奥の青い核の近くにいる守備兵を倒し、金色の輪の中に10秒間立つと勝利。集めた資材で兵士を強化できます。</p><p>" +
+      "<p>「防衛配置」で兵種と持ち場を順に選び、自分の核を守ろう。守りは対戦相手の攻撃に自動で応戦します。</p><p>「砦を攻める」で相手の砦へ。奥の青い核の近くにいる守備兵を倒し、オレンジの輪の中に10秒間立つと勝利。集めた資材で兵士を強化できます。</p><p>" +
         instructions() +
         "</p>",
     );
@@ -188,10 +188,17 @@ function draw() {
       [18, 2],
     ][entry];
     const pin = new T.Vector3(gx, 1, gz).project(overview);
-    html = `<div class="gate" style="top:${50 - pin.y * 50}%;left:${50 + pin.x * 50}%">${names[entry]}</div><div class="top"><div class="bar">${esc(rival.name)} ${rival.bot ? "AI" : ""}　<strong>${"★".repeat(rivalStars(rival.soldiers))}</strong><br><small>守備兵 ${rival.soldiers.length} 体　${online ? "対戦" : "オフライン"}</small></div>${back}</div>
- <div class="orders">核を10秒間占領せよ　·　${touch ? "左で移動、右で視点操作" : "WASD 移動　マウス 視点・射撃"}</div><div class="row foot">${button("next", "次の相手")}${names.map((n, i) => button("gate" + i, n, i === entry ? "picked" : "")).join("")}${button("go", "出撃", "gold")}</div>`;
+    const markers = rival.soldiers
+      .map((soldier) => {
+        const site = posts.find((p) => p.id === soldier.spot)!;
+        const v = new T.Vector3(site.x, 1, site.z).project(overview);
+        return `<span class="marker" style="left:${50 + v.x * 50}%;top:${50 - v.y * 50}%" aria-label="${KINDS[soldier.kind].name}">${KINDS[soldier.kind].name[0]}</span>`;
+      })
+      .join("");
+    html = `${markers}<div class="gate" style="top:${50 - pin.y * 50}%;left:${50 + pin.x * 50}%">${names[entry]}</div><div class="top"><div class="bar">${esc(rival.name)} ${rival.bot ? "AI" : ""}　<strong>${"★".repeat(rivalStars(rival.soldiers))}</strong><br><small>守備兵 ${rival.soldiers.length} 体　${online ? "対戦" : "オフライン"}</small></div>${back}</div>
+ <div class="orders">入口を選択　 /　核を10秒間占領　　${touch ? "左で移動、右で視点操作" : "WASD 移動　マウス 視点・射撃"}</div><div class="row foot">${button("next", "次の相手")}${names.map((n, i) => button("gate" + i, n, i === entry ? "picked" : "")).join("")}${button("go", "出撃", "gold")}</div>`;
   } else if (mode === "fight") {
-    html = `<div class="top"><div class="bar" id="goal"></div>${button("pause", "Ⅱ", "round", "一時停止")}</div><div id="aim"></div><div id="occupation"><i></i></div><div id="cross">＋</div><div class="bottom"><div class="bar" id="health"></div>${button("ward", "星護", "ward")}${button("reload", "", "bar", "リロード")}</div>${touch ? '<div id="pad"><i></i></div><button class="shoot">射撃</button>' : ""}`;
+    html = `<div class="top"><div class="bar" id="goal"></div>${button("pause", "Ⅱ", "round", "一時停止")}</div><div id="aim"></div><div id="occupation"><i></i></div><div id="cross"></div><div class="bottom"><div class="bar" id="health"></div>${button("ward", "シールド", "ward")}${button("reload", "", "bar", "リロード")}</div>${touch ? '<div id="pad"><i></i></div><button class="shoot">射撃</button>' : ""}`;
   } else if (mode === "pause")
     html = panel("一時停止", "<p>" + instructions() + "</p>", button("leave", "撤退") + button("resume", "続ける", "gold"));
   else if (mode === "result") html = result;
@@ -212,8 +219,8 @@ function draw() {
 }
 function instructions() {
   return touch
-    ? "左のパッドで移動、右側をスワイプして視点移動。射撃を長押し。「星護」で2.5秒間ダメージを防ぎます。"
-    : "WASD で移動、マウスで視点移動、左クリックで連射。Shift で走り、R で再装填。E で星護を発動し、2.5秒間無敵。Esc で一時停止。";
+    ? "左のパッドで移動、右側をスワイプして視点移動。射撃を長押し。「シールド」で2.5秒間ダメージを防ぎます。"
+    : "WASD で移動、マウスで視点移動、左クリックで連射。Shift で走り、R で再装填。E でシールドを発動し、2.5秒間無敵。Esc で一時停止。";
 }
 async function search(skip?: string) {
   show("search");
@@ -233,9 +240,9 @@ function end(win: boolean) {
   save(false);
   battle.clear();
   result = panel(
-    insignia + (win ? "核を奪取！" : "攻略失敗"),
+    win ? "核を奪取！" : "攻略失敗",
     `<p>${esc(rival.name)}　撃破 ${battle.downs} / ${rival.soldiers.length}</p><h2>${icon("box")} +${earned}</h2><p id="score">${online ? "集計中…" : "オフライン戦"}</p>`,
-    button("home", "砦に戻る", "gold"),
+    button("home", "ホームに戻る", "gold"),
   );
   show("result");
   if (win) ui.classList.add("victory");
@@ -305,7 +312,7 @@ function act(id: string) {
       else if (id.startsWith("at")) {
         const spot = id.slice(2),
           err = cannotPlace(profile, spot, choice);
-        if (err) notice = err === "room" ? "兵舎の空きが足りません" : "ここには配置できません";
+        if (err) notice = err === "room" ? "配置枠の空きが足りません" : "ここには配置できません";
         else {
           profile = place(profile, spot, choice);
           deploy(troops());
@@ -490,18 +497,18 @@ function frame(t: number) {
     if (el("health").dataset.hp !== String(battle.hp)) {
       el("health").dataset.hp = String(battle.hp);
       el("health").innerHTML =
-        `<div class="sera"></div><div class="status"><div>セラ <b>${battle.hp} / 150</b></div><progress max="150" value="${battle.hp}"></progress></div>`;
+        `<div class="status"><div>HP <b>${battle.hp} / 150</b></div><progress max="150" value="${battle.hp}"></progress></div>`;
     }
     ui.querySelector<HTMLElement>("[data-id=reload]")!.textContent = battle.reload > 0 ? "再装填中" : battle.ammo + " / 30";
     const ward = ui.querySelector<HTMLElement>(".ward")!;
     const wardLabel =
       battle.ward > 0
-        ? "星護　" + battle.ward.toFixed(1)
+        ? "シールド　" + battle.ward.toFixed(1)
         : battle.cooldown > 0
-          ? "星護　" + Math.ceil(battle.cooldown) + "s"
+          ? "シールド　" + Math.ceil(battle.cooldown) + "s"
           : touch
-            ? "星護"
-            : "星護　E";
+            ? "シールド"
+            : "シールド　E";
     if (ward.textContent !== wardLabel) ward.textContent = wardLabel;
     ui.classList.toggle("protected", battle.ward > 0);
     const angle = Math.atan2(-p.x, p.z - coreZ) + battle.yaw;

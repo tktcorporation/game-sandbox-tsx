@@ -31,11 +31,25 @@ export function tone(f: number, time = 0.1, end = f * 0.6) {
 }
 function unit(post: Posted, enemy: boolean) {
   const p = posts.find((p) => p.id === post.spot)!;
-  const { g, body, eye, bar, fill } = bot(post.kind, enemy);
+  const { g, body, eye, bar, fill, feet } = bot(post.kind, enemy);
   g.position.set(p.x, post.kind === "drone" ? 1.4 : 0, p.z);
   if (!enemy) g.scale.multiplyScalar(1.35);
   scene.add(g);
-  return { ...post, g, body, eye, bar, fill, p, hp: KINDS[post.kind].hp * levelHp(post.level), delay: 1, flash: 0 };
+  return {
+    ...post,
+    g,
+    body,
+    eye,
+    bar,
+    fill,
+    feet,
+    stride: 0,
+    previous: g.position.clone(),
+    p,
+    hp: KINDS[post.kind].hp * levelHp(post.level),
+    delay: 1,
+    flash: 0,
+  };
 }
 export let units: ReturnType<typeof unit>[] = [];
 export function deploy(list: Posted[], enemy = false) {
@@ -189,10 +203,26 @@ export class Battle {
     this.guarded = false;
     for (const u of units) {
       if (u.hp <= 0) continue;
-      u.body.position.y = 0.07 * Math.sin(this.elapsed * 3 + u.p.z);
+      u.body.position.y = u.kind === "drone" ? 0.07 * Math.sin(this.elapsed * 3 + u.p.z) : 0;
       const pos = u.g.position,
         k = u.kind;
       if (k === "drone") pos.y = 1.4 + Math.sin(this.elapsed * 3) * 0.32;
+      // Distance drives the alternating step, including sideways patrols.
+      if (u.feet.length) {
+        const dx = pos.x - u.previous.x,
+          dz = pos.z - u.previous.z;
+        const travelled = Math.hypot(dx, dz);
+        u.stride += travelled * 7;
+        const weight = Math.min(1, travelled / Math.max(0.001, dt * 1.7));
+        const yaw = u.g.rotation.y;
+        const angle = Math.atan2(dx, dz) - yaw;
+        u.feet.forEach((foot, i) => {
+          const phase = u.stride + i * Math.PI;
+          const swing = 0.155 * weight * Math.sin(phase);
+          foot.position.set(Math.sin(angle) * swing, 0.114 * weight * Math.max(0, Math.cos(phase)), Math.cos(angle) * swing);
+        });
+        u.previous.copy(pos);
+      }
       const from = pos.clone();
       from.y += 1.32 * u.g.scale.y;
       const aim = p.clone().sub(from),
