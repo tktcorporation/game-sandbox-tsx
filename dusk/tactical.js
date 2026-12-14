@@ -42,7 +42,7 @@ export function tactical(
        .join("")}</div>`
         : `<label>攻略対象<select aria-label="攻略対象"></select></label>
      <p><b>CORE</b>　半径4mを7秒間制圧。範囲内の地上機を排除しよう。</p>
-     <p><b>A</b>　全回復・補給　 <b>B</b>　Anchor 停止<br>中継制圧ごとに 7 → 5 → 3.5 秒へ短縮。</p>`
+     <p><b>A</b>　全回復・補給　 <b>B</b>　固定機と波動を停止<br>中継制圧ごとに 7 → 5 → 3.5 秒へ短縮。<br>コアの波動をジャンプでかわすと制圧が加速。</p>`
     }
     <div class="tac-unit"></div>
     <p class="tac-tip">ドラッグで回転　右ドラッグで移動<br>ホイール・ピンチで拡大縮小</p>

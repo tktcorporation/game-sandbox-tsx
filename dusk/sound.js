@@ -179,6 +179,22 @@ export function sound(settings) {
         note(740, 96, 0.31, 0.38, "sawtooth");
         dust(2800, 270, 0.31, 0.44);
         break;
+      case "evade":
+        dust(3700, 600, 0.29, 0.14);
+        note(523, 784, 0.21, 0.12);
+        note(1046, 1046, 0.27, 0.09, "sine", 0.067);
+        break;
+      case "chargePulse":
+        note(58, 163, 0.77, 0.21, "triangle");
+        break;
+      case "pulseTick":
+        note(660, 830, 0.14, 0.2, "triangle");
+        break;
+      case "pulse":
+        note(145, 33, 0.48, 0.46, "triangle");
+        dust(2400, 110, 0.56, 0.32);
+        if (data?.bonus) note(660, 1320, 0.39, 0.21);
+        break;
       case "dash":
         dust(4700, 170, 0.45, 0.42);
         note(79, 320, 0.24, 0.15);

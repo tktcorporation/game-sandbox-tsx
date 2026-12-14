@@ -46,3 +46,14 @@
   background: #ffffff60;
   border-radius: 50%;
 }
+.keep-touch span {
+  transition:
+    background-color 90ms,
+    border-color 90ms,
+    box-shadow 90ms;
+}
+.keep-touch .fire.on {
+  border-color: #ffaf80;
+  background: #ff603db0;
+  box-shadow: 0 0 15px #ff67375e;
+}

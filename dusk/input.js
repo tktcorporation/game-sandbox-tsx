@@ -57,5 +57,5 @@ export function input(el, active, pause, settings) {
   function lock() {
     if (!matchMedia("(pointer:coarse)").matches) el.requestPointerLock?.()?.catch(() => {});
   }
-  return { keys, lock, clear, look, consumed };
+  return { keys, lock, clear, look, consumed, press, release };
 }

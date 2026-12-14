@@ -166,6 +166,8 @@ function sense(g, e, d) {
   }
   e.sense = 0.08;
 }
+// Award one close dodge per second. Ordinary movement can still avoid a hit.
+export const dodge = { refund: 2, shield: 10, grace: 0.16, interval: 1 };
 function discharge(g, e, emit) {
   const { p, boxes, t } = g;
   const a = e.aim;
@@ -179,10 +181,30 @@ function discharge(g, e, emit) {
     dz = a.z - e.z;
   const f = ((p.x - e.x) * dx + (p.z - e.z) * dz) / Math.max(0.001, dx * dx + dz * dz);
   const q = { x: e.x + dx * f, y: origin.y + (a.y - origin.y) * f, z: e.z + dz * f };
+  const gap = distance(p, q),
+    radius = e.type === "Hound" ? 1.35 : 0.65;
+  if (
+    f > 0 &&
+    gap > radius &&
+    gap < 4.4 &&
+    distance(e, p) <= e.reach + 1 &&
+    t - p.lastEvasive <= dodge.grace &&
+    t >= (g.nextEvade || 0) &&
+    lineClear(origin, q, boxes) &&
+    lineClear(origin, at(p, p.eye), boxes)
+  ) {
+    const refund = Math.min(p.cool || 0, dodge.refund),
+      restored = Math.min(75 - p.shield, dodge.shield);
+    p.cool -= refund;
+    p.shield += restored;
+    g.nextEvade = t + dodge.interval;
+    p.evades = (p.evades || 0) + 1;
+    emit("evade", { ...data, refund, restored });
+  }
   if (
     f < 0 ||
     distance(e, p) > e.reach + 0.5 ||
-    distance(p, q) > (e.type === "Hound" ? 1.35 : 0.65) ||
+    gap > radius ||
     q.y < p.y ||
     q.y > p.y + p.eye + 0.17 ||
     !lineClear(origin, q, boxes) ||

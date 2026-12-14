@@ -5,6 +5,8 @@ import { robot } from "./robot.js";
 import { hands } from "./hands.js";
 import { boxes, entries } from "./map.js";
 import { sites } from "./raid.js";
+import { tuning } from "./sim.js";
+import { lineClear } from "./combat.js";
 import { unit } from "./ai.js";
 
 const V = T.Vector3;
@@ -61,6 +63,25 @@ export function view(renderer, settings) {
     const lamp = new T.PointLight(0x28ffff, 13, 5);
     lamp.position.y = 1.8;
     group.add(lamp);
+    const arc = new T.Mesh(
+      new T.RingGeometry(r - 0.24, r - 0.1, 96),
+      new T.MeshBasicMaterial({ color: new T.Color(0.05, 2, 1.4), depthWrite: false }),
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.position.y = 0.05;
+    group.add(arc);
+    const wave = new T.Mesh(
+      new T.RingGeometry(0.86, 1, 72),
+      new T.MeshBasicMaterial({
+        color: new T.Color(3, 0.29, 0.065),
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    wave.rotation.x = -Math.PI / 2;
+    wave.position.y = 0.12;
+    group.add(wave);
     scene.add(group);
     return (t, g) => {
       const fade = g ? T.MathUtils.smoothstep(Math.hypot(g.p.x - x, g.p.z - z), 1.6, 7) : 1;
@@ -70,12 +91,51 @@ export function view(renderer, settings) {
       frame.material.transparent = true;
       frame.material.opacity = 0.11 + 0.82 * fade;
       group.visible = !!g && g.progress[i] < 1;
+      if (!group.visible) return;
+      const phase = g.progress[i],
+        alert = i === 2 && g.pulseAt > t;
+      arc.geometry.setDrawRange(0, Math.floor(phase * 96) * 6);
+      arc.rotation.z = t * 0.35;
+      wave.visible = alert;
+      if (alert) {
+        const remaining = (g.pulseAt - t) / tuning.pulseDelay;
+        wave.scale.setScalar(0.15 + remaining * r);
+        wave.material.opacity = 0.55 + 0.42 * Math.cos(remaining * 8 * Math.PI);
+      }
+      mat.color.setRGB(...(alert ? [2.8, 0.16, 0.03] : [0.08, 2.7, 3.5]));
+      lamp.color.setHex(alert ? 0xff5522 : 0x28ffff);
+      lamp.intensity = 13 + phase * 8 + phase * 7 * Math.sin(14 * t);
       frame.position.y = crystal.position.y = 1.75 + 0.14 * Math.sin(t * 2);
-      frame.rotation.set(t * 0.3, t, 0);
+      frame.rotation.set(t * 0.3, t + phase * 8, 0);
       crystal.rotation.y = -t;
     };
   });
+  const aimLines = [];
+  const warningMaterial = new T.MeshBasicMaterial({
+    color: new T.Color(3, 0.3, 0.04),
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  });
+  function trackingBeam(e, i) {
+    let beam = aimLines[i];
+    if (beam) beam.visible = false;
+    if (!(e.hp > 0 && e.warn > 0 && e.warn < 0.36 && e.aim)) return;
+    const start = new V(e.x, e.y + e.h * 0.78, e.z);
+    if (!lineClear(start, e.aim, boxes)) return;
+    if (!beam) {
+      beam = aimLines[i] = new T.Mesh(trail, warningMaterial);
+      scene.add(beam);
+    }
+    const v = new V().copy(e.aim).sub(start);
+    const length = Math.max(0.01, v.length() - 0.6);
+    beam.visible = true;
+    beam.scale.set(0.62, length, 0.62);
+    beam.position.copy(start).addScaledVector(v.normalize(), length / 2);
+    beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v);
+  }
   function clear() {
+    aimLines.forEach((beam) => { beam.visible = false; });
     actors.forEach((a) => scene.remove(a));
     for (const f of fx) scene.remove(f);
     actors = [];
@@ -104,7 +164,17 @@ export function view(renderer, settings) {
   const mats = [0xff5028, 0x48ffff, 0xffc235].map(
     (c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(3) }),
   );
+  const sweepGeo = new T.RingGeometry(0.87, 1, 72);
   function emit(kind, data) {
+    if (kind === "pulse" || kind === "capture") {
+      const sweep = new T.Mesh(sweepGeo, mats[kind === "capture" || data.bonus ? 1 : 0]);
+      sweep.rotation.x = -Math.PI / 2;
+      sweep.position.set(data.x, 0.11, data.z);
+      sweep.life = 0.38;
+      sweep.sweep = true;
+      scene.add(sweep);
+      fx.push(sweep);
+    }
     const hit = new V(data.x, data.y, data.z);
     if (kind === "shot" || kind === "attack") {
       const enemy = kind === "attack",
@@ -140,7 +210,10 @@ export function view(renderer, settings) {
     beacons.forEach((f) => f(t, g));
     if (g) {
       const p = g.p;
-      actors.forEach((a, i) => a.update(g.enemies[i], t));
+      actors.forEach((a, i) => {
+        a.update(g.enemies[i], t);
+        trackingBeam(g.enemies[i], i);
+      });
       run = T.MathUtils.damp(run, p.sprint ? 1 : 0, 9, dt);
       cam.position.set(p.x, p.y + p.eye, p.z);
       const roll = (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) * -0.002 * settings.shake;
@@ -154,6 +227,7 @@ export function view(renderer, settings) {
           ),
       );
       for (const a of fx) {
+        if (a.sweep) a.scale.setScalar(0.18 + 15 * (0.38 - a.life));
         if (a.vel) {
           a.position.addScaledVector(a.vel, dt);
           a.vel.y -= 12 * dt;

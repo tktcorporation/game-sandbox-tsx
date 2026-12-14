@@ -38,7 +38,7 @@
 リポジトリのルートで以下を実行する。
 
 ```sh
-for test in move combat taps ai recovery map objectives base balance; do node "dusk/tests/$test.mjs" || exit 1; done
+for test in move combat taps ai recovery map objectives pulse base balance; do node "dusk/tests/$test.mjs" || exit 1; done
 node --import tsx dusk/tests/network.mjs
 npm run build
 ```
@@ -46,7 +46,7 @@ npm run build
 単独の Vite サーバーを 3000 番で起動してから、Chromium がある同じ環境でテストする。play は実時間の入力で勝利を試みる負荷依存の試験。敗北時には失敗として画像を出力する。flow は保存動作も試すのでローカル単独サーバーを使う。
 
 ```sh
-for test in browser encounter board tactical audio menus flow play; do node "dusk/tests/$test.mjs" || exit 1; done
+for test in browser encounter board tactical audio menus flow touch finale play; do node "dusk/tests/$test.mjs" || exit 1; done
 ```
 
 ## 最終の単独再試験
@@ -54,3 +54,13 @@ for test in browser encounter board tactical audio menus flow play; do node "dus
 npm ci 後のリポジトリ全体を npm run build でビルドし、出力された静的資産の /dusk/ に対して browser.mjs と play.mjs を順に実行した。射撃場でADS静止標的8/8、追従後の累計15/17、段差・壁・スライド・再開とリセットを確認。本編は東入口、11秒でB制圧、17秒と26秒で2機撃破、30秒で到達、結果画面で36秒、命中率24%、222 CR。再挑戦・撤退後も重複なし。
 
 同じソフトウェア描画で低画質、960×540、撮影込み、動的解像度あり。222間隔の平均150.22ms、平均6.66fps、99パーセンタイル283.4ms、最長433.3ms、更新CPU平均0.524ms、平均78.28描画呼び出し、平均131,124三角形、テクスチャ最大23個。前の試行と同時負荷が異なり、改善量を描画変更の効果だけに帰属させることはできない。サーバー側のAPIを含まないため、対戦相手一覧の取得は失敗してAI拠点に切り替わった。実機GPUのフレームレート、VRAM使用量、初回起動の保証値は未測定。
+
+## 追加調整と再試験
+
+- 敵を倒してコア到達後に待ち時間だけが残るケースに、予告付きの波動を追加。tests/pulse.mjs で通常被害、ジャンプの12ポイント加算、範囲外退避、B停止、致死、加速回避を検証。tests/finale.mjs は試験のため敵HPと開始地点を設定し、実際のSpaceキー入力で[予告](evidence/pulse.jpg)から[跳躍](evidence/jump.jpg)まで確認。無傷で制圧加速が発生し、再生と入口選択復帰にも成功。
+- [147試行](tests/balance.md)を再実行。自動攻略は波動のタイミングでジャンプしない。初級の東経路はBなしで平均被害77、Bありで47。標準と上級で有利な経路が異なる傾向は維持した。
+- 744×390のタッチ入力で短い射撃、装備変更、加速が更新前に消え、復帰後にADSの色が残った。キーボードと同じ入力保持処理を使用し、表示を実状態と同期した。tests/touch.mjs で射撃1回、装備往復、加速、ポーズ解除後の照準表示を再確認。端末自体の検証は引き続き必要。
+- 旧版の記録には初被弾の時刻がない。記録がある戦闘だけ地図に表示する。tests/menus.mjs は模擬イベントで巻き戻し、イベント時刻への移動、プレイ中断、リザルトからの偵察復帰を確認。非同期の入力検査も新しいイベントに対応。
+- 交戦時の予告線は実際に攻撃した個体の分だけ作る。最初の個体が攻撃しなかった回で再挑戦を押すと、まだ存在しない線を片付けようとして例外になった。生成済みの要素だけをリセットするように修正した。
+- 修正後に本番用ビルドで初級・東を再走した。11秒でBを制圧し、17秒に初被弾、28秒にコア到達、33秒で[勝利](evidence/timeline.jpg)。命中率31%、撃破2、223 CR。再挑戦で正常に開始し、即撤退後の履歴2件と残高が一致。Chromiumで例外なし。静的サーバーではオンライン一覧取得だけが404になりAIへ切り替わった。
+- [追加調整後の計測](evidence/polish-test.log)も同じくSwiftShaderの960×540低画質で撮影込み。214フレーム間隔、平均143.53ms（6.97fps）、99パーセンタイル266.7ms、最長400ms。状態更新平均0.490ms、82.26描画呼び出し、134,701三角形、テクスチャ最大25個。
