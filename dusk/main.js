@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {move} from './move.js'
-import {combat} from './combat.js'
+import {tick,init} from './sim.js'
+import {unit,think} from './ai.js'
 import {range} from './range.js'
 import {input} from './input.js'
 const renderer=new T.WebGLRenderer({antialias:true})
@@ -18,8 +18,13 @@ const settings={sens:1,aim:.65,fov:104,shake:1}
 const ui=document.querySelector('#ui'),hud=document.querySelector('#hud')
 let running=false,audio,t=0,mark=0
 const controls=input(renderer.domElement,()=>running&&game.p,pause,settings)
-const game=window.game={...range(),keys:controls.keys}
-const {boxes,enemies,p,keys}=game
+const data=range()
+if(location.search.includes('encounter')){
+ data.enemies=[unit({x:0,z:22,yaw:Math.PI,type:'Sentinel',level:1,patrol:0})]
+ data.think=think
+}else data.range=true
+const game=window.game=init({...data,keys:controls.keys})
+let {boxes,enemies,p,keys}=game
 cube(0,-.1,0,80,.2,80,0x465061)
 scene.add(new T.GridHelper(80,80))
 boxes.forEach(b=>cube(b.x,b.h/2,b.z,b.w,b.h,b.d,0x8593aa))
@@ -45,18 +50,23 @@ function emit(kind){
 }
 function step(dt){
  t+=dt;mark-=dt
- p.ads=T.MathUtils.damp(p.ads,keys.Aim?1:0,17,dt)
- move(p,keys,dt,boxes)
- enemies[2].x=3+Math.sin(t*1.8)*3
- combat(p,keys,dt,boxes,enemies,emit)
+ tick(game,keys,emit)
+ if(game.end){
+  pause();ui.innerHTML='<button id="retry">再挑戦</button>'
+  ui.firstChild.onclick=()=>{
+   Object.assign(game,init({...range(),enemies:[unit({x:0,z:22,type:'Sentinel',yaw:Math.PI,level:1,patrol:0})]}))
+   ;({p,enemies}=game)
+   play()
+  }
+ }
 }
 function render(){
- targets.forEach((m,i)=>{const e=enemies[i];m.visible=e.hp>0;m.position.x=e.x;m.material.emissive.setHex(e.flash>0?0xffffff:0)})
+ targets.forEach((m,i)=>{const e=enemies[i];m.visible=e.hp>0;m.position.set(e.x,e.y+e.h/2,e.z);m.material.color.setHex(e.warn>0?0xffff11:0xff4522);m.material.emissive.setHex(e.flash>0?0xffffff:0)})
  cam.position.set(p.x,p.y+p.eye,p.z)
  cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
  cam.fov=360/Math.PI*Math.atan(Math.tan((settings.fov-p.ads*32+(p.sprint?6:0))*Math.PI/360)/cam.aspect)
  cam.updateProjectionMatrix()
- hud.innerHTML='<b id="dot">'+(mark>0?'✕':'+')+'</b>'+p.hp+' HP ／ '+p.ammo+(p.reload?' RELOAD':'')
+ hud.innerHTML='<b id="dot">'+(mark>0?'✕':'+')+'</b>'+Math.ceil(p.shield)+' SP '+p.hp+' HP ／ '+p.ammo+(p.reload?' RELOAD':'')
  renderer.render(scene,cam)
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight}
