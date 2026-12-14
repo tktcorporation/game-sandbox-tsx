@@ -13,7 +13,7 @@ function packed(file: string) {
 
 // Packed linear data, see scripts/alley-asphalt.py. Sample at both aggregate and
 // asphalt-patch scales. The reflected view is linear HDR, before exposure.
-function wetSurface(reflection: T.Texture, matrix: T.Matrix4) {
+export function wetSurface(reflection: T.Texture, matrix: T.Matrix4) {
   const mat = new T.MeshStandardMaterial({ color: 0x494848 });
   const chips = packed("chip"),
     wear = packed("wear");
