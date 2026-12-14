@@ -28,7 +28,7 @@ export const presets = [
     ["Anchor", -9, -26, 1.72],
     ["Bastion", 0, -30],
     ["Sentinel", 22, -16],
-    ["Hound", -12, -29],
+    ["Hound", -14, -30],
     ["Wisp", 8, -30],
   ],
 ].map((list, i) =>
@@ -60,6 +60,35 @@ export function raid(specs, entry = 0) {
 }
 export function objectives(g, dt, emit) {
   const { p, progress, last, t } = g;
+  // A single ground pulse per raid. Leaving the ring is also a safe option.
+  if (g.pulseAt && t >= g.pulseAt) {
+    g.pulseAt = 0;
+    const site = sites[2],
+      inside = dist(p, site) < 4;
+    const jumped = inside && p.y >= tuning.pulseJump;
+    const damage =
+      inside && !jumped && t >= (g.safeUntil || 0)
+        ? Math.min(tuning.pulseDamage, Math.floor(p.shield) + p.hp)
+        : 0;
+    if (damage) {
+      p.hp -= Math.max(0, damage - Math.floor(p.shield));
+      p.shield = Math.max(0, p.shield - damage);
+      p.cause = "コア波動";
+      p.taken += damage;
+      p.hurt = 4;
+      g.safeUntil = t + 0.42;
+    }
+    const bonus =
+      jumped &&
+      !g.enemies.some((e) => e.hp > 0 && e.type !== "Anchor" && e.type !== "Wisp" && dist(e, site) <= 4);
+    if (bonus) progress[2] = Math.min(0.99, progress[2] + tuning.pulseBonus);
+    g.events.push([Math.floor(t), damage ? "コア波動 被弾" : bonus ? "波動回避 加速" : "波動回避"]);
+    emit("pulse", { ...site, y: 0, damage, bonus, jumped });
+    if (p.hp <= 0) {
+      g.end = p.cause;
+      return;
+    }
+  }
   g.zone = -1;
   g.blockers = [];
   for (let i = 0; i < 3; i++) {
@@ -75,6 +104,7 @@ export function objectives(g, dt, emit) {
     if (i === 2) {
       if (!g.reached) {
         g.reached = true;
+        emit("breach", { ...site, alarm: !g.b });
         g.events.push([Math.floor(t), "コア到達"]);
       }
       g.blockers = g.enemies.filter(
@@ -83,6 +113,11 @@ export function objectives(g, dt, emit) {
       if (g.blockers.length) continue;
     }
     progress[i] = Math.min(1, progress[i] + dt / (i === 2 ? tuning.capture[+g.a + +g.b] : tuning.relay));
+    if (i === 2 && !g.b && !g.pulseUsed && progress[2] >= tuning.pulseThreshold) {
+      g.pulseUsed = true;
+      g.pulseAt = t + tuning.pulseDelay;
+      emit("chargePulse", { ...site, y: 0 });
+    }
     if (progress[i] >= 1) {
       g.events.push([Math.floor(t), site.name + " 制圧"]);
       if (!i) {

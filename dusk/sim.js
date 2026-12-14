@@ -7,6 +7,11 @@ export const tuning = {
   healTime: 1.35,
   capture: [7, 5, 3.5],
   relay: 3,
+  pulseDelay: 1.6,
+  pulseDamage: 30,
+  pulseThreshold: 0.28,
+  pulseJump: 0.48,
+  pulseBonus: 0.12,
   step: 1 / 120,
 };
 export function init(data) {
@@ -63,7 +68,14 @@ export function tick(g, keys, emit = () => {}) {
       g.events.push([Math.floor(g.t), data.enemy.type + " 撃破", enemies.indexOf(data.enemy)]);
     emit(kind, data);
   });
-  g.think?.(g, dt, emit);
+  if (p.dash || p.slide) p.lastEvasive = g.t;
+  g.think?.(g, dt, (kind, data) => {
+    if (kind === "hurt" && !g.firstHurt) {
+      g.firstHurt = true;
+      g.events.push([Math.floor(g.t), data.enemy.type + " 被弾", enemies.indexOf(data.enemy)]);
+    }
+    emit(kind, data);
+  });
   if (p.hp <= 0) g.end = p.cause || "機能停止";
   else if (!g.range && g.t >= tuning.time) g.end = "時間切れ";
   else g.objectives?.(g, dt, emit);

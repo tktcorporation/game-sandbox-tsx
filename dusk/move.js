@@ -12,6 +12,12 @@ export const motion = {
   duration: 0.19,
   recharge: 5,
   slideTime: 0.68,
+  slideTop: 10.4,
+  slideRecovery: 0.55,
+  slideBuffer: 0.13,
+  slideGrace: 0.075,
+  airTurn: 10,
+  coastDrag: 0.22,
 };
 const clamp = (a, l, h) => Math.min(h, Math.max(l, a));
 const decay = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -88,8 +94,39 @@ function collide(p, boxes, h, dt) {
     p.vy = 0;
   } else p.ground = false;
 }
+// Steering changes heading within the current speed budget. Turning across
+// a slide jump cannot generate extra speed, even when alternating left/right.
+function steer(p, x, z, speed, dt) {
+  const v = Math.hypot(p.vx, p.vz);
+  const align = v ? (x * p.vx + z * p.vz) / v : 0;
+  if (p.glide && v > speed && align > -0.3) {
+    const next = Math.max(speed, v * Math.exp(-motion.coastDrag * dt));
+    const turn = ((p.vx * z - p.vz * x) * motion.airTurn * dt) / (v * v);
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    const vx = p.vx;
+    p.vx = ((vx * c - p.vz * s) * next) / v;
+    p.vz = ((vx * s + p.vz * c) * next) / v;
+    return;
+  }
+  // Brake on deliberate reversal. On ordinary jumps allow some lateral
+  // correction without treating every sideways tap as a full stop.
+  const t = decay(2.3, dt);
+  if (v > 1 && (x || z) && Math.abs(align) < 0.3) {
+    const vx = p.vx + x * motion.airTurn * dt;
+    const vz = p.vz + z * motion.airTurn * dt;
+    const scale = Math.min(1, Math.max(v, speed) / Math.hypot(vx, vz));
+    p.vx = vx * scale;
+    p.vz = vz * scale;
+  } else {
+    p.vx += (x * speed - p.vx) * t;
+    p.vz += (z * speed - p.vz) * t;
+  }
+}
+
 function step(p, k, dt, boxes) {
-  for (const key of ["cool", "slide", "dash", "buffer", "grace"]) p[key] = Math.max(0, p[key] - dt);
+  for (const key of ["cool", "slide", "dash", "buffer", "grace", "pendingSlide", "slideLock", "slideGrace"])
+    p[key] = Math.max(0, p[key] - dt);
   p.land *= Math.exp(-13 * dt);
   p.stair *= Math.exp(-18 * dt);
   if (p.ground) p.grace = 0.09;
@@ -104,35 +141,52 @@ function step(p, k, dt, boxes) {
     z = (-right * sin - forward * cos) / mag;
   const low = !!(k.KeyC || k.ControlLeft || k.ControlRight);
   const ads = clamp(+p.ads || 0, 0, 1);
-  if (low && !p.lowHeld && p.ground && p.sprint && Math.hypot(p.vx, p.vz) > 6) {
-    p.slide = motion.slideTime;
-    p.vx *= 1.36;
-    p.vz *= 1.36;
+  const wantsRun = forward > 0 && (k.ShiftLeft || k.ShiftRight) && ads < 0.1;
+  if (p.ground) p.glide = false;
+  if (low && !p.lowHeld && (p.sprint || wantsRun) && !p.dash && !p.slideLock) {
+    p.pendingSlide = motion.slideBuffer;
   }
   p.lowHeld = low;
-  if (!low) p.slide = 0;
+  if (!low) p.slide = p.pendingSlide = 0;
+  if (p.pendingSlide && p.ground) {
+    const v = Math.hypot(p.vx, p.vz);
+    if (v > 6 && ads < 0.1) {
+      p.slide = motion.slideTime;
+      p.slideLock = motion.slideRecovery;
+      const boost = Math.min(1.36, motion.slideTop / v);
+      p.vx *= boost;
+      p.vz *= boost;
+    }
+    p.pendingSlide = 0;
+  }
+  if (p.slide) p.slideGrace = motion.slideGrace;
   p.crouch = low || blocked(p, boxes, p.y, motion.height);
   const h = p.crouch ? motion.low : motion.height;
-  p.sprint = !!(forward > 0 && !p.crouch && (k.ShiftLeft || k.ShiftRight) && ads < 0.1);
+  p.sprint = !!(wantsRun && !p.crouch);
   const speed = (p.sprint ? motion.run : p.crouch ? 2.6 : motion.walk) * (1 - 0.37 * ads);
   if (k.KeyQ && !p.dashHeld && !p.cool) {
     p.cool = motion.recharge;
     p.dash = motion.duration;
     p.vx = (forward || right ? x : -sin) * motion.dash;
     p.vz = (forward || right ? z : -cos) * motion.dash;
-    p.slide = 0;
+    p.slide = p.slideGrace = p.pendingSlide = 0;
+    p.glide = false;
   }
   p.dashHeld = !!k.KeyQ;
+  const jump = p.buffer && p.grace && !blocked(p, boxes, p.y, h + 0.04);
+  if (jump && p.slideGrace) p.glide = true;
   if (!p.dash) {
-    const rate = p.slide ? 1.35 : p.ground ? (forward || right ? 16 : 23) : 2.3;
-    const t = decay(rate, dt);
-    p.vx += (x * speed - p.vx) * t;
-    p.vz += (z * speed - p.vz) * t;
+    if (p.glide || (!p.ground && !p.slide)) steer(p, x, z, speed, dt);
+    else {
+      const t = decay(p.slide ? 1.35 : forward || right ? 16 : 23, dt);
+      p.vx += (x * speed - p.vx) * t;
+      p.vz += (z * speed - p.vz) * t;
+    }
   }
-  if (p.buffer && p.grace && !blocked(p, boxes, p.y, h + 0.04)) {
+  if (jump) {
     p.vaultLimit = p.y + 1.4;
     p.vy = motion.jump;
-    p.buffer = p.grace = p.slide = 0;
+    p.buffer = p.grace = p.slide = p.slideGrace = 0;
     p.ground = false;
   }
   collide(p, boxes, h, dt);
@@ -157,6 +211,9 @@ export function move(p, keys, dt, boxes) {
       "cool",
       "dash",
       "slide",
+      "slideLock",
+      "pendingSlide",
+      "slideGrace",
       "bob",
       "land",
       "buffer",

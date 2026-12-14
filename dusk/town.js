@@ -65,10 +65,26 @@ export function town(scene, boxes) {
     quad(shade, white, [-x, 0.012, z], [x, 0.012, z], [x, 0.012, -z], [-x, 0.012, -z]);
   }
   const solid = surface();
+  // The same seed keeps facade choices independent of texture detail.
+  function weather(c, height, depth) {
+    const saved = seed;
+    for (let k = 0; k < 36; k++) {
+      const x = rand() * 512,
+        len = depth * (0.15 + rand() * 0.85);
+      const wash = c.createLinearGradient(x, height, x, height + len);
+      wash.addColorStop(0, "#261d1550");
+      wash.addColorStop(1, "#291e1a00");
+      for (let i = 0; i < 4; i++) rect(c, wash, x + rand() * 8, height, 0.4 + rand() * 2, len);
+    }
+    seed = saved;
+  }
   const plaster = surface((c) => {
     rect(c, "#dfd9d2", 0, 0, 512, 512);
     grit(c, 85000);
     for (let i = 0; i < 1500; i++) rect(c, "#3429200b", rand() * 512, rand() * 512, rand() * 8, rand() * 85);
+    weather(c, 0, 150);
+    weather(c, 512, -115);
+    weather(c, 253, 86);
     shadow(c, 0, 512, 512, -90);
     shadow(c, 0, 0, 512, 85);
     shadow(c, 0, 253, 512, 55);
@@ -82,6 +98,12 @@ export function town(scene, boxes) {
     }
     for (let i = 0; i < 8000; i++)
       rect(c, rand() > 0.5 ? "#0002" : "#fff1", rand() * 512, rand() * 512, 0.9, 30 + rand() * 100);
+    weather(c, 0, 142);
+    weather(c, 512, -215);
+    for (let x = 2; x < 512; x += 16) {
+      rect(c, "#f9dca937", x, 0, 1, 512);
+      rect(c, "#30212165", x + 12, 0, 2, 512);
+    }
     grit(c, 18000);
     shadow(c, 0, 0, 512, 120);
     shadow(c, 0, 512, 512, -100);
@@ -111,6 +133,9 @@ export function town(scene, boxes) {
         rect(c, "hsl(30 3% " + (60 + rand() * 14) + "%)", x + 1, y + 1, 125, 61);
         rect(c, "#ddd", x + 2, y + 1, 123, 2);
       }
+    weather(c, 0, 235);
+    weather(c, 512, -171);
+    shadow(c, 0, 0, 512, 55);
     grit(c, 90000);
   });
   const panes = [0, 1, 2, 3].map((k) =>
@@ -122,16 +147,53 @@ export function town(scene, boxes) {
       rect(c, grad, 0, 0, 512, 512);
       for (let x = 0; x < 512; x += 4) rect(c, "rgba(40,18,18," + rand() * 0.17 + ")", x, 0, 4, 512);
       for (let i = 0; i < 5; i++) rect(c, "#21150e4a", rand() * 512, 512, 40 + rand() * 80, -rand() * 160);
-      if (k !== 2)
+      // Curved linen folds, partially open blinds and a paper screen.
+      if (k === 2 || k === 0) {
+        for (let x = 0; x < 512; x++) {
+          const a = Math.sin(0.16 * x + Math.cos(x * 0.027)) * 0.5 + 0.5;
+          if (k || x < 154 || x > 399)
+            rect(c, "rgba(32,21,20," + (0.08 + 0.45 * a * a) + ")", x, 0, 1, 504 - 4 * a);
+        }
+        rect(c, "#150e2088", 275, 0, 4, 512);
+      }
+      if (k === 3) {
+        for (let y = 0; y < 250; y += 19) {
+          rect(c, "#281b1aad", 0, y, 512, 10);
+          rect(c, "#fff2bd6b", 0, y + 10, 512, 2);
+        }
+        rect(c, "#1d171ecc", 0, 248, 512, 12);
+      }
+      if (k === 1)
         for (let i = 1; i < 8; i++) {
           rect(c, "#120f1888", i * 64, 0, 4, 512);
           rect(c, "#120f1888", 0, i * 64, 512, 4);
         }
       shadow(c, 0, 0, 512, 100);
       shadow(c, 0, 512, 512, -60);
+      shadow(c, 0, 0, 62, 512, true);
+      shadow(c, 512, 0, -62, 512, true);
       grit(c, 14000);
     }, [0.12, 2.5, 1.55, 0.93][k]),
   );
+  // Baked warm bounce on nearby plaster and pooled light beneath doors.
+  const bounce = surface((c) => {
+    const g = c.createRadialGradient(256, 256, 10, 256, 256, 256);
+    g.addColorStop(0, "#ffb667cc");
+    g.addColorStop(0.48, "#fa8c4480");
+    g.addColorStop(0.78, "#fc7d3919");
+    g.addColorStop(1, "#fa903f00");
+    rect(c, g, 0, 0, 512, 512);
+  });
+  bounce.mat = new T.MeshBasicMaterial({
+    map: bounce.mat.map,
+    blending: T.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    vertexColors: true,
+    side: T.DoubleSide,
+    opacity: 0.47,
+    fog: false,
+  });
   const lantern = surface((c) => {
     rect(c, "#ff8c52", 0, 0, 512, 512);
     rect(c, "#ffe5a3", 45, 30, 422, 452);
@@ -282,7 +344,29 @@ export function town(scene, boxes) {
   function windowBay(x, y, z, w, h, shutters) {
     box(x, y, z + 0.035, w + 0.16, h + 0.18, 0.1, dark);
     const glass = pick([0, 0, 0, 1, 2, 3]);
-    panel(panes[glass], x, y, z + 0.09, w, h);
+    const variant = Math.floor(Math.abs(ox * 7 + oz * 13 + x * 43 + y * 4)) % 5;
+    panel(panes[glass], x, y, z + 0.09, variant % 2 ? -w : w, h);
+    if (glass) {
+      panel(bounce, x, y, z + 0.018, w + 2.6, h + 1.82, glass === 1 ? white : 0xb8a389);
+      if (y < 2.3)
+        quad(
+          bounce,
+          0xc89256,
+          [x - w * 0.69, 0.022, z + 1.83],
+          [x + w * 0.69, 0.022, z + 1.83],
+          [x + w * 0.69, 0.022, z - 1.83],
+          [x - w * 0.69, 0.022, z - 1.83],
+        );
+    }
+    if (!glass && variant < 2) {
+      const right = variant ? 1 : -1;
+      const X = x + right * w * 0.31;
+      box(X, y, z + 0.143, w * 0.38, h, 0.048, 0x484041);
+      for (let i = 1; i < 19; i++)
+        panel(solid, X, y - h / 2 + (i * h) / 19, z + 0.173, w * 0.38, 0.025, 0x695d54);
+    }
+    // Dark contact under the sill and rain tracks on its ends.
+    panel(shade, x, y - h * 0.5 - 0.098, z + 0.015, w + 0.47, 0.24, 0x9d9d9d);
     box(x, y - h / 2 - 0.045, z + 0.13, w + 0.22, 0.08, 0.27, iron);
     for (let i = 1; i < (shutters ? 4 : 2); i++) {
       box(x + w * (i / (shutters ? 4 : 2) - 0.5), y, z + 0.11, 0.052, h, 0.05, trim);
@@ -332,6 +416,16 @@ export function town(scene, boxes) {
         panel(plate, x + 1.18, 1.55, z + 0.15, 0.39, 0.102);
         box(x + 1.18, 2, z + 0.16, 0.21, 0.41, 0.16, dark);
         panel(lantern, x + 1.18, 2, z + 0.245, 0.18, 0.33);
+        panel(bounce, x + 1.18, 2, z + 0.03, 1.74, 2.09);
+        panel(bounce, x, 2.24, z + 0.191, 2.86, 1.13, 0xad915a);
+        quad(
+          bounce,
+          white,
+          [x - 1.5, 0.023, z + 1.93],
+          [x + 1.5, 0.023, z + 1.93],
+          [x + 1.5, 0.023, z - 1.41],
+          [x - 1.5, 0.023, z - 1.41],
+        );
         plant(k - 0.71, z + 0.18, 1.2 + rand() * 1.84);
         plant(k - 1.27, z + 0.18, 0.73);
         box(k - 2.32, 0.4, z + 0.18, 0.89, 0.68, 0.36, 0xafa899);
@@ -371,6 +465,20 @@ export function town(scene, boxes) {
         F = (f + 0.7) * s;
       quad(slate, tile, [-A, h, F], [A, h, F], [A, r, 0], [-A, r, 0], A * 0.52, f * 0.25);
       quad(plaster, paint, [a * s, h, -f], [a * s, h, f], [a * s, r, 0], [a * s, r, 0]);
+      // Shallow interlocking tile caps and raised overlaps cast a serrated silhouette.
+      const count = Math.ceil(A * 7);
+      for (let j = 0; j < count; j++) {
+        const x = A * ((2 * (j + 0.5)) / count - 1);
+        for (const dir of [-1, 1]) {
+          const X = x + 0.061 * dir;
+          quad(solid, tile, [x, h + 0.054, F], [X, h, F], [X, r, 0], [x, r + 0.054, 0]);
+        }
+      }
+      for (let j = 1; j < f * 3; j++) {
+        const y = h + ((r - h) * j) / (f * 3),
+          z = F * (1 - j / (f * 3));
+        quad(solid, 0x242a35, [-A, y, z], [A, y, z], [A, y + 0.032, z], [-A, y + 0.032, z]);
+      }
       box(0, h - 0.08, F, A * 2, 0.18, 0.16, dark);
       for (let i = 0; i < 2; i++) {
         const x = i ? A : -A;
@@ -405,6 +513,24 @@ export function town(scene, boxes) {
     for (let x = 0; x < 512; x += 44) rect(c, "#8d0d1544", x, 0, 6, 512);
   }, 1.6);
   seed = previousSeed;
+  const enamel = surface((c) => {
+    const g = c.createLinearGradient(0, 0, 0, 512);
+    for (const [stop, col] of [
+      [0, "#dddfee"],
+      [0.1, "#ffffff"],
+      [0.24, "#d2d2db"],
+      [0.52, "#a69790"],
+      [0.71, "#817d80"],
+      [0.78, "#cbc0ba"],
+      [1, "#423e48"],
+    ])
+      g.addColorStop(stop, col);
+    rect(c, g, 0, 0, 512, 512);
+    shadow(c, 0, 0, 62, 512, true);
+    shadow(c, 512, 0, -62, 512, true);
+  });
+  enamel.mat.roughness = 0.31;
+  enamel.mat.metalness = 0.1;
   function car(b) {
     const l = Math.max(b.w, b.d) / 2,
       w = Math.min(b.w, b.d) / 2;
@@ -435,7 +561,7 @@ export function town(scene, boxes) {
         [x, y, -z * w],
       );
     }
-    box(0, 0.51, 0, l * 1.94, 0.6, w * 1.94, paint);
+    box(0, 0.51, 0, l * 1.94, 0.6, w * 1.94, paint, enamel);
     box(0, 0.25, 0, l * 1.93, 0.17, w * 1.93, 0x292638);
     box(0, 0.83, 0, l * 1.85, 0.08, w * 1.99, paint);
     box(-0.41, 1.48, 0, 1.94, 0.068, w * 1.71, paint);
@@ -513,6 +639,203 @@ export function town(scene, boxes) {
       box(0, h / 2, 0, w, h, d, 0xc5c4bf, block, w / 3, h / 1.5);
       box(0, h - 0.035, 0, w + 0.03, 0.075, d + 0.035, iron);
       if (b.kind === "step") box(0, h - 0.023, 0.23, w, 0.055, 0.05, 0xffb34b);
+    }
+  }
+  // Public notices and backlit blades share a glyph atlas. All positions
+  // anchor at a wall face; only hanging signs extend over the pavement.
+  const district = surface(
+    (c) => {
+      const paint = (word, y, size, color, x = 128) => {
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.font = "bold " + size + 'px "Noto Sans CJK JP",sans-serif';
+        c.fillStyle = color;
+        c.fillText(word, x, y, 232);
+      };
+      const tiles = [
+        ["夕凪湯", "#083244", "#ffefbc"],
+        ["朝日商店", "#a62318", "#ffedcf"],
+        ["薬局", "#13503e", "#fffde5"],
+        ["珈琲", "#382623", "#ffb35e"],
+        ["月極駐車場", "#19356d", "#f9faff"],
+        ["夕凪祭", "#eee4c8", "#233154"],
+        ["町内会", "#e7ded0", "#72313a"],
+        ["路地裏", "#2b3441", "#f6f5e3"],
+      ];
+      for (const [i, [text, bg, fg]] of tiles.entries()) {
+        c.save();
+        c.translate((i % 4) * 256, Math.floor(i / 4) * 512);
+        rect(c, bg, 0, 0, 256, 512);
+        c.strokeStyle = fg;
+        c.lineWidth = 4;
+        c.strokeRect(12, 12, 232, 488);
+        if (i < 5) {
+          if (i === 4) paint("P", 94, 158, fg);
+          const top = i === 4 ? 175 : 30,
+            step = (482 - top) / text.length;
+          [...text].forEach((t, j) => paint(t, top + (j + 0.5) * step, step * 0.88, fg));
+        } else {
+          paint(text, 72, 62, fg);
+          if (i === 5) {
+            c.fillStyle = "#c84927";
+            c.beginPath();
+            c.arc(128, 235, 85, 0, Math.PI * 2);
+            c.fill();
+            paint("八月 十五日", 373, 39, fg);
+            paint("夕凪神社 境内", 430, 29, fg);
+          } else {
+            paint(i === 6 ? "清掃のお知らせ" : "徐行", 200, 58, fg);
+            for (let j = 0; j < 10; j++) rect(c, fg, 32, 286 + j * 17, 184 - (j % 4) * 10, 4);
+          }
+        }
+        c.restore();
+      }
+    },
+    1.45,
+    1024,
+    1024,
+  );
+  function notice(id, x, y, z, w, h, reverse = false) {
+    panel(district, x, y, z, reverse ? -w : w, h);
+    const l = (id % 4) * 0.25 + 0.004,
+      b = 0.5 - Math.floor(id / 4) * 0.5 + 0.004;
+    district.uv.splice(-8, 8, l, b, l + 0.242, b, l + 0.242, b + 0.492, l, b + 0.492);
+  }
+  function blade(x, z, id, sign = 1) {
+    face({ x, z }, 0);
+    for (const y of [2.84, 4.44]) box(0.76 * sign, y, 0, 1.54, 0.08, 0.08, iron);
+    const a = sign * 1.32;
+    box(a, 3.65, 0, 0.77, 2.06, 0.21, dark);
+    notice(id, a, 3.65, 0.11, 0.697, 1.98);
+    notice(id, a, 3.65, -0.11, 0.697, 1.98, true);
+  }
+  const drinks = surface((c) => {
+    const colors = ["#ac3034", "#247180", "#1c4549", "#efaf47", "#e17d58", "#4281ce", "#9a472f"];
+    for (let row = 0; row < 3; row++) {
+      const y = row * 170;
+      const g = c.createLinearGradient(0, y, 0, y + 170);
+      g.addColorStop(0, "#e4ffff");
+      g.addColorStop(0.75, "#82a5ad");
+      g.addColorStop(1, "#f9fff7");
+      rect(c, g, 0, y, 512, 171);
+      for (let i = 0; i < 10; i++) {
+        const x = i * 51 + 8,
+          color = colors[Math.floor(rand() * colors.length)];
+        rect(c, color, x, y + 30, 34, 85);
+        rect(c, color, x + 5, y + 19, 24, 18);
+        rect(c, "#494958", x + 9, y + 11, 16, 9);
+        rect(c, "#fff9df", x, y + 51, 34, 29);
+        rect(c, color, x + 6, y + 59, 21, 13);
+        rect(c, "#ffffff61", x + 4, y + 33, 6, 77);
+        rect(c, "#16182c", x, y + 137, 34, 20);
+        rect(c, "#70f2e2", x + 8, y + 142, 18, 10);
+      }
+      rect(c, "#26323a", 0, y + 115, 512, 12);
+    }
+  }, 2.35);
+  function dispenser(x, z, yaw) {
+    face({ x, z }, yaw);
+    box(0, 0.96, 0.14, 1.2, 1.91, 0.29, 0xb32319);
+    box(0, 1.32, 0.285, 1.14, 0.99, 0.034, 0x161923);
+    panel(drinks, 0, 1.32, 0.309, 1.07, 0.94);
+    box(0, 0.29, 0.277, 0.85, 0.26, 0.06, 0x282432);
+    box(0, 0.36, 0.3, 0.8, 0.04, 0.026, 0x776a70);
+    box(0.35, 0.63, 0.27, 0.29, 0.32, 0.07, dark);
+    box(0.35, 0.7, 0.305, 0.203, 0.072, 0.01, 0x7ddca2);
+    panel(plate, -0.18, 0.63, 0.3, 0.52, 0.15);
+  }
+  function bicycle(x, z, yaw, col) {
+    face({ x, z }, yaw);
+    const bar = (x, y, X, Y, w, m, d = 0.234) => {
+      const a = Math.atan2(Y - y, X - x),
+        r = w * Math.sin(a),
+        h = w * Math.cos(a);
+      quad(solid, m, [x + r, y - h, d], [X + r, Y - h, d], [X - r, Y + h, d], [x - r, y + h, d]);
+    };
+    for (const center of [-0.54, 0.54]) {
+      for (let j = 0; j < 24; j++) {
+        const a = (j * Math.PI) / 12,
+          b = ((j + 1) * Math.PI) / 12;
+        const x = center + 0.317 * Math.cos(a),
+          y = 0.332 + 0.317 * Math.sin(a);
+        bar(x, y, center + 0.317 * Math.cos(b), 0.332 + 0.317 * Math.sin(b), 0.019, dark);
+        bar(center, 0.332, x, y, 0.003, iron, 0.23);
+      }
+      box(center, 0.332, 0.23, 0.067, 0.067, 0.1, iron);
+    }
+    bar(-0.54, 0.332, -0.1, 0.265, 0.027, col);
+    bar(-0.54, 0.332, -0.193, 0.693, 0.018, col);
+    bar(-0.24, 0.87, -0.1, 0.265, 0.024, col);
+    bar(-0.1, 0.265, 0.409, 0.66, 0.024, col);
+    bar(0.54, 0.332, 0.362, 1, 0.024, col);
+    box(-0.24, 0.88, 0.23, 0.23, 0.08, 0.13, trim);
+    box(0.35, 1.01, 0.23, 0.14, 0.04, 0.2, dark);
+    for (let y = 0.75; y < 0.99; y += 0.043) box(0.59, y, 0.23, 0.267, 0.012, 0.133, iron);
+    for (let i = 0; i < 7; i++) box(0.46 + i * 0.044, 0.865, 0.3, 0.009, 0.234, 0.013, iron);
+  }
+  blade(5, 20.3, 0, -1);
+  blade(-5, 5.85, 1);
+  blade(5, 5.84, 2, -1);
+  blade(5, -15.17, 3, -1);
+  blade(26.5, 24.83, 4, -1);
+  dispenser(-5, 22, Math.PI / 2);
+  dispenser(5.93, 27.5, 0);
+  dispenser(26.5, 19, -Math.PI / 2);
+  dispenser(-26.5, -1, Math.PI / 2);
+  bicycle(-5, 33.7, Math.PI / 2, 0xcd9f51);
+  bicycle(16, 32, Math.PI / 2, 0x6ebbb9);
+  bicycle(-17, 22, -Math.PI / 2, 0xc77a5a);
+  bicycle(-26.5, -21, Math.PI / 2, 0xe9d6af);
+  bicycle(17, 1, Math.PI / 2, 0xbc766e);
+  for (const [x, z] of [
+    [-24, 25],
+    [-24, 6],
+    [3, 0],
+    [-1, -18],
+  ]) {
+    face({ x, z }, 0);
+    box(-0.38, 1.22, 0.215, 1.48, 1.035, 0.035, trim);
+    box(-0.38, 1.22, 0.24, 1.39, 0.956, 0.026, 0x7b6249);
+    for (let i = 0; i < 3; i++) notice(5 + i, i * 0.431 - 0.81, 1.23, 0.26, 0.38, 0.746);
+    box(-0.38, 1.78, 0.242, 1.61, 0.072, 0.16, iron);
+    for (let i = 0; i < 4; i++) plant(0.62 + 0.26 * i, 0.3, 0.31 + rand() * 0.35);
+  }
+  // Beyond the playable boundary. These lower-detail blocks use the same
+  // material batches and appear in the reflection as well as the main pass.
+  for (let side = 0; side < 4; side++) {
+    const yaw = (side * Math.PI) / 2;
+    face({ x: 0, z: 0 }, yaw);
+    box(0, 0.59, -40.62, 82, 1.18, 0.48, 0xacaab0, block, 31, 1);
+    box(0, 1.19, -40.62, 82, 0.09, 0.54, trim);
+    for (let j = -5; j <= 5; j++) {
+      const x = j * 9.6;
+      const z = -44 - rand() * 3;
+      const h = 5.6 + rand() * 2.4;
+      const w = 8.6 + rand() * 0.94;
+      const tint = pick([0xafada4, 0xafa193, 0x949899, 0xbba797]);
+      box(x, h / 2, z - 3, w, h, 6, tint, plaster);
+      panel(wood, x, 1.38, z + 0.01, w, 2.76, 0xb5aa9a, 2);
+      awning(x, h, z - 0.2, w + 0.6, 1, 0x555063);
+      awning(x, 2.85, z, w, 0.53, 0x574f4a);
+      for (const y of [1.66, h - 1.61]) {
+        for (const shift of [-2.26, 0.36, 2.7]) {
+          panel(solid, x + shift, y, z + 0.03, 1.97, 1.52, trim);
+          panel(pick([panes[0], panes[0], panes[1], panes[2]]), x + shift, y, z + 0.04, 1.84, 1.39);
+          panel(solid, x + shift, y, z + 0.05, 0.066, 1.4, trim);
+        }
+      }
+      if (j % 2 === 0) plant(x - 3.8, z + 1, 2.25 + rand());
+      const tower = 9 + rand() * 11;
+      box(x, tower / 2, -60, 12, tower, 8, 0x4f5366);
+      for (let k = 0; k < 6; k++)
+        panel(
+          panes[1],
+          x + rand() * 8 - 4,
+          3 + Math.floor((rand() * (tower - 4)) / 3) * 3,
+          -55.97,
+          1.3,
+          0.81,
+        );
     }
   }
   for (const { p, c, uv, i, mat } of groups) {

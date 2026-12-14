@@ -29,16 +29,15 @@ try {
     g.t = 57;
     g.core = 1;
     g.events = [
+      [11, "Sentinel 被弾", 0],
+      [21, "Wisp 撃破", 1],
       [50, "コア到達"],
       [57, "CORE 制圧"],
     ];
-    g.path = [
-      [0, 35],
-      [2, 10],
-      [-3, -8],
-      [3, -20],
-      [0, -30],
-    ];
+    g.path = Array.from({ length: 115 }, (_, i) => [0, 35 - (65 * i) / 114]);
+    g.enemies[2].dealt = 36;
+    g.enemies[1].hp = 0;
+    g.p.kills = 1;
     settle(db, g, { name: "夕凪町", specs: presets[1] });
     function records() {
       dispose();
@@ -46,7 +45,7 @@ try {
     }
     function report() {
       dispose();
-      dispose = result(ui, db.records[0], { retry: records });
+      dispose = result(ui, db.records[0], { retry: records, scout: () => (window.scouted = true) });
     }
     let dispose = options(ui, db, report, () => (window.resized = true));
   });
@@ -67,6 +66,17 @@ try {
   assert.deepEqual(await page.evaluate(() => read().bind), {});
   await page.keyboard.press("Escape");
   await page.getByText("攻略成功", { exact: true }).waitFor();
+  assert.match(await page.locator(".kr-call").textContent(), /36ダメージ/);
+  assert.match(await page.locator(".kr-route small").textContent(), /00:21/);
+  await page.getByText("侵入口を変える").click();
+  assert(await page.evaluate(() => window.scouted));
+  await page.getByText("再生 ×4").click();
+  await page.waitForFunction(() => Number(document.querySelector(".kr-seek").value) < 10);
+  await page.getByText("一時停止").click();
+  await page.locator("[data-second='21']").click();
+  assert.equal(await page.locator(".kr-seek").inputValue(), "21");
+  await page.locator(".kr-seek").press("ArrowRight");
+  assert.equal(await page.locator(".kr-seek").inputValue(), "21.5");
   await page.getByText("再挑戦").click();
   await page.getByRole("button", { name: "防衛", exact: true }).click();
   await page.getByText(/防衛記録を取得できません/).waitFor();

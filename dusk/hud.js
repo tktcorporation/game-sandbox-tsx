@@ -1,11 +1,11 @@
 import * as T from "three";
 import { gear, lineClear } from "./combat.js";
-import { profiles } from "./ai.js";
+import { profiles, rush } from "./ai.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
 
-function touch(root, { keys, look }, pause) {
+function touch(root, { keys, look, press, release }, pause) {
   const area = document.createElement("div");
   area.className = "keep-touch";
   root.append(area);
@@ -37,6 +37,7 @@ function touch(root, { keys, look }, pause) {
     area.append(btn);
   }
   const pad = area.querySelector("i");
+  const aim = area.querySelector('[data-code="Aim"]');
   const move = (x, y) => {
     const d = Math.max(1, Math.hypot(x, y) / 32);
     pad.style.transform = "translate(" + x / d + "px," + y / d + "px)";
@@ -51,6 +52,9 @@ function touch(root, { keys, look }, pause) {
     const btn = e.target;
     let code = btn.dataset.code;
     if (code === "pause") {
+      pointers.clear();
+      move(0, 0);
+      area.querySelectorAll(".on").forEach((btn) => btn.classList.remove("on"));
       pause();
       return;
     }
@@ -62,7 +66,7 @@ function touch(root, { keys, look }, pause) {
     }
     area.setPointerCapture(e.pointerId);
     if (code) {
-      keys[code] = true;
+      press(code);
       btn.classList.add("on");
     } else if (e.clientX < innerWidth * 0.42) code = "pad";
     pointers.set(e.pointerId, { code, btn, x: e.clientX, y: e.clientY });
@@ -87,11 +91,12 @@ function touch(root, { keys, look }, pause) {
         if (!ptr) return;
         if (ptr.code === "pad") move(0, 0);
         else if (ptr.code) {
-          keys[ptr.code] = false;
+          release(ptr.code);
           ptr.btn.classList.remove("on");
         }
         pointers.delete(e.pointerId);
       };
+  return () => aim.classList.toggle("on", !!keys.Aim);
 }
 
 const cyan = "#65f7ff",
@@ -99,36 +104,92 @@ const cyan = "#65f7ff",
   danger = "#ff6146",
   navy = "#051125c9";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
-export function hud(el, game, controls, pause) {
+export function hud(el, game, controls, pause, settings = {}) {
   const canvas = document.createElement("canvas");
   canvas.className = "keep-overlay";
   const c = canvas.getContext("2d");
   el.replaceChildren(canvas);
   const mobile = matchMedia("(pointer:coarse)").matches;
-  if (mobile) touch(el, controls, pause);
+  const syncTouch = mobile && touch(el, controls, pause);
   const { p, enemies, boxes } = game;
+  function prompt(action) {
+    if (mobile) return "";
+    const binding = Object.keys(settings.bind || {}).find((key) => settings.bind[key] === action);
+    const key = (binding || action).replace(/^(Key|Digit)/, "").replace("Control", "Ctrl");
+    return "[ " + key + " ] ";
+  }
   const point = new T.Vector3(),
     pop = [];
   let impact = -1,
     direction = 0,
     marker = -1,
     color = white,
+    fracture = -1,
+    kill = -1,
+    evade = -1,
+    reward = "",
+    shielded = false,
+    notice = "",
     banner = "",
     until = -1;
   const bearing = (e) => Math.atan2(e.x - p.x, p.z - e.z) + p.yaw;
   function emit(event, data) {
     if (event === "hurt") {
       impact = game.t;
-      direction = bearing(data.enemy) - p.yaw;
+      shielded = p.shield > 0;
+      direction = data.enemy ? bearing(data.enemy) - p.yaw : null;
     }
     if (event === "hit") {
       marker = game.t;
       color = data.enemy.shield ? cyan : white;
-      pop.push({ ...data, time: game.t, index: p.hits % 3, color });
+      // Accumulate a burst on one target; avoid a stack of duplicate floating labels.
+      const prior = pop.at(-1);
+      if (prior?.enemy === data.enemy && game.t - prior.time < 0.25) {
+        prior.time = game.t;
+        prior.damage += data.damage;
+        prior.color = color;
+      } else {
+        pop.push({ enemy: data.enemy, damage: data.damage, time: game.t, color });
+        if (pop.length > 2) pop.shift();
+      }
     }
-    if (event === "break") color = cyan;
-    if (event === "kill") color = danger;
+    if (event === "break") {
+      color = cyan;
+      fracture = game.t;
+    }
+    if (event === "kill") {
+      color = danger;
+      kill = game.t;
+      if (pop.length) pop.at(-1).color = danger;
+    }
+    if (event === "evade") {
+      evade = game.t;
+      reward =
+        "回避" +
+        (data.restored ? "   SH +" + Math.round(data.restored) : "") +
+        (data.refund ? "   加速 −" + data.refund.toFixed(1) + "s" : "");
+    }
+    if (event === "pulse") {
+      if (data.damage) {
+        impact = game.t;
+        direction = null;
+        shielded = p.shield > 0;
+      }
+      notice = "pulse";
+      banner = data.damage
+        ? "コア波動   −" + data.damage
+        : data.bonus
+          ? "波動回避   +" + Math.round(tuning.pulseBonus * 100) + "%"
+          : "波動回避";
+      until = game.t + 0.8;
+    }
+    if (event === "breach") {
+      notice = event;
+      banner = data.alarm ? "コア到達" : "コア到達   /   波動停止";
+      until = game.t + 1.2;
+    }
     if (["break", "kill", "capture", "regen"].includes(event)) {
+      notice = event;
       until = game.t + (event === "capture" ? 2 : 0.96);
       banner =
         event === "capture"
@@ -169,15 +230,29 @@ export function hud(el, game, controls, pause) {
     const t = game.t,
       slot = p.slot || 1,
       g = gear[slot];
-    if (mobile) el.dataset.slot = slot;
+    if (mobile) {
+      el.dataset.slot = slot;
+      syncTouch();
+    }
     const elapsed = t - impact;
     if (elapsed < 0.55) {
       c.save();
+      // A brief peripheral wash leaves the central half of the view clear.
+      if (elapsed < 0.3) {
+        c.scale(X, Y);
+        const edge = c.createRadialGradient(1, 1, 0.64, 1, 1, 1.26);
+        edge.addColorStop(0, "transparent");
+        edge.addColorStop(1, shielded ? cyan : danger);
+        c.globalAlpha = (shielded ? 0.22 : 0.36) * (1 - elapsed / 0.3) ** 2;
+        rect(0, 0, 2, 2, edge);
+        c.restore();
+        c.save();
+      }
       c.translate(X, Y);
       c.rotate(direction + p.yaw);
-      c.globalAlpha = 1 - elapsed / 0.55;
+      c.globalAlpha = direction === null ? 0 : 1 - elapsed / 0.55;
       c.beginPath();
-      c.arc(0, 0, 92, -1.97, -1.17);
+      c.arc(0, 0, 61, -1.97, -1.17);
       c.lineWidth = 6;
       c.strokeStyle = danger;
       c.stroke();
@@ -197,7 +272,8 @@ export function hud(el, game, controls, pause) {
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     const occupied = [];
     for (const e of enemies) {
-      if (e.hp <= 0 || !(e.warn > 0 || e.flash > 0 || game.blockers?.includes(e))) continue;
+      if (e.hp <= 0 || !(e.warn > 0 || e.flash > 0 || e.state === "recover" || game.blockers?.includes(e)))
+        continue;
       point.set(e.x, e.y + e.h + 0.25, e.z).project(cam);
       if (point.z > 0 && point.z < 1) occupied.push({ x: X * (1 + point.x), y: Y * (1 - point.y) });
     }
@@ -211,8 +287,18 @@ export function hud(el, game, controls, pause) {
       if (i !== 2 && behind) continue;
       const x = clamp(behind ? (angle > 0 ? w : 0) : X * (1 + point.x), 62, w - 62);
       let y = clamp(behind ? Y : Y * (1 - point.y) - 24, 96, h - 118);
-      if (Math.abs(x - X) < 74 && Math.abs(y - Y) < 61) y = Y - (mobile ? 105 : 67);
-      for (const xy of occupied) if (Math.abs(x - xy.x) < 105 && Math.abs(y - xy.y) < 28) y = xy.y - 30;
+      // Reserve the reticle, both damage-number lanes, and the notification band.
+      if (Math.abs(x - X) < 136 && Math.abs(y - Y) < 82) y = Y - 86;
+      const blocked = (row) =>
+        (Math.abs(x - X) < 148 && Math.abs(row - Y + 128) < 29) ||
+        (Math.abs(x - X) < 136 && Math.abs(row - Y) < 82) ||
+        occupied.some((xy) => Math.abs(x - xy.x) < 105 && Math.abs(row - xy.y) < 28);
+      const start = y;
+      while (blocked(y) && y > 92) y -= 30;
+      if (y < 82 || blocked(y)) {
+        y = start;
+        while (blocked(y) && y < h - 116) y += 30;
+      }
       occupied.push({ x, y });
       const tag = s.name + "  " + dist + "m";
       rect(x - 45, y - 17, 90, 23, navy);
@@ -241,15 +327,24 @@ export function hud(el, game, controls, pause) {
         }
         continue;
       }
-      const x = X * (1 + point.x),
-        y = Y * (1 - point.y);
-      if (e.warn > 0 || block || e.flash > 0) {
+      const x = X * (1 + point.x);
+      let y = Y * (1 - point.y);
+      if (Math.abs(x - X) < 96 && Math.abs(y - Y) < 46) y = Y - 48;
+      if (e.warn > 0 || block || e.flash > 0 || e.state === "recover") {
         label(
-          (block ? "妨害  " : e.warn ? "!  " : "") + e.type,
+          (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
+            ? "突進  "
+            : block
+              ? "妨害  "
+              : e.warn
+                ? "!  "
+                : e.state === "recover"
+                  ? "隙  "
+                  : "") + e.type,
           x,
           y - 8,
           14,
-          e.warn || block ? danger : white,
+          e.warn || block ? danger : e.state === "recover" ? cyan : white,
         );
         rect(x - 31, y - 3, 62, 5, navy);
         if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / profiles[e.type][1], 2, cyan);
@@ -272,7 +367,8 @@ export function hud(el, game, controls, pause) {
             ? "制圧停止  /  " + game.blockers[0].type
             : sites[z].name + "  制圧中"
           : "リロード";
-      const y = h * 0.74;
+      const y = w < h ? Y + 128 : h * 0.74;
+      rect(X - 106, y - 20, 212, 36, navy);
       label(txt + "   " + Math.floor(progress * 100) + "%", X, y, 15, stuck ? danger : white);
       rect(X - 95, y + 8, 190, 5, navy);
       rect(X - 95, y + 8, 190 * progress, 5, stuck ? danger : cyan);
@@ -280,33 +376,88 @@ export function hud(el, game, controls, pause) {
     while (pop.length && t - pop[0].time > 0.46) pop.shift();
     for (const hit of pop) {
       const age = t - hit.time;
+      const lane = hit === pop.at(-1) ? 1 : -1;
       c.globalAlpha = clamp((0.46 - age) * 5, 0, 1);
-      label(hit.damage, X + 36 + hit.index * 13, Y - 17 - 100 * age, 17, hit.color);
+      label(hit.damage, X + 56 * lane, Y - 19 - 76 * age, 18 + 5 * Math.exp(-30 * age), hit.color);
     }
-    if (t < until) {
+    if (game.pulseAt > t && game.zone === 2) {
+      const remaining = game.pulseAt - t;
+      c.globalAlpha = 1;
+      rect(X - 147, Y - 148, 294, 29, navy);
+      rect(X - 147, Y - 148, 4, 29, danger);
+      label(
+        "コア波動  " + remaining.toFixed(1) + "秒   " + prompt("Space") + "ジャンプで回避",
+        X,
+        Y - 128,
+        15,
+        remaining < 0.5 ? danger : white,
+      );
+    } else if (t < until) {
       c.globalAlpha = clamp((until - t) * 6, 0, 1);
-      label(banner, X, Y - 108, 16, cyan);
+      const finish = notice === "kill";
+      const top = Y - 128 + (finish ? 7 * Math.exp(-18 * (t - kill)) : 0);
+      rect(X - 98, top - 20, 196, 28, navy);
+      rect(X - 98, top - 20, 3, 28, finish ? danger : cyan);
+      label(banner, X, top, 15, finish ? white : cyan);
+    }
+    if (t - evade < 0.5 && t - impact > 0.3) {
+      c.globalAlpha = 0.85 * (1 - ((t - evade) / 0.5) ** 2);
+      label(reward, X, Y + 63, 13, cyan);
     }
     c.globalAlpha = 1;
     c.save();
     c.translate(X, Y);
     if (p.charge > 0) {
       c.beginPath();
-      c.arc(0, 0, 20, -Math.PI / 2, Math.PI * (2 * p.charge - 0.5));
-      c.lineWidth = 2;
-      c.strokeStyle = cyan;
+      const radius = 28 - 10 * p.charge;
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.lineWidth = 3;
+      c.strokeStyle = navy;
       c.stroke();
+      c.beginPath();
+      c.arc(0, 0, radius, -Math.PI / 2, Math.PI * (2 * p.charge - 0.5));
+      c.lineWidth = 2;
+      const threshold = gear[p.slot].minimum;
+      c.strokeStyle = p.charge + 1e-8 >= threshold ? "#ffbb53" : cyan;
+      c.stroke();
+      c.save();
+      c.rotate(2 * Math.PI * threshold);
+      rect(-1.5, -radius - 4, 3, 8, "#ffbb53");
+      c.restore();
     }
+    const finish = t - kill < 0.31;
+    const broken = t - fracture < 0.25;
     const spread = 7 + 5 * (p.kick || 0) + Math.min(5, Math.hypot(p.vx || 0, p.vz || 0));
     for (let i = 0; i < 4; i++) {
       if (p.ads < 0.5) {
         rect(spread - 1, -1.5, 8, 3, navy);
         rect(spread, -0.8, 6, 1.6, white);
       }
-      if (t - marker < 0.17) {
+      if (p.charge > 0) {
+        rect(34 - p.charge * 12, -1, 3 + p.charge * 4, 2, cyan);
+      }
+      if (t - marker < 0.17 || finish || broken) {
         c.save();
         c.rotate(Math.PI / 4);
-        rect(7, -1.3, 9, 2.6, color);
+        const age = t - marker;
+        const start = 7 + 6 * Math.exp(-36 * age);
+        c.globalAlpha = clamp((0.17 - age) * 18, 0, 1);
+        rect(start - 1, -2.1, 11, 4.2, navy);
+        rect(start, -1.3, 9, 2.6, color);
+        if (finish) {
+          const u = (t - kill) / 0.31;
+          c.globalAlpha = 1 - u * u;
+          rect(9 + u * 13, -1.8, 14 * (1 - u), 3.6, danger);
+          rect(19 + u * 20, -1, 4, 2, white);
+        } else if (broken) {
+          const u = (t - fracture) / 0.25;
+          c.globalAlpha = 1 - u;
+          c.beginPath();
+          c.arc(0, 0, 16 + u * 23, -0.42, 0.42);
+          c.lineWidth = 2;
+          c.strokeStyle = cyan;
+          c.stroke();
+        }
         c.restore();
       }
       c.rotate(Math.PI / 2);
@@ -328,10 +479,10 @@ export function hud(el, game, controls, pause) {
     rect(34, y + 4, 188, 10, "#506479");
     rect(34, y + 4, (188 * p.hp) / 100, 10, white);
     label(
-      (mobile ? "" : "[ Q ] ") +
+      prompt("KeyQ") +
         (p.cool ? p.cool.toFixed(1) + "s" : "加速") +
         "     " +
-        (mobile ? "" : "[ E ] ") +
+        prompt("KeyE") +
         "治療 ×" +
         p.med,
       32,

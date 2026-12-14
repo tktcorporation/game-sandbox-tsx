@@ -24,3 +24,26 @@ assert(c.keys.Fire);
 listeners.mouseup(e);
 assert(!c.keys.Fire);
 console.log("Sub-frame click and remapped tap delivered once, hold preserved");
+
+let changed,
+  pauses = 0;
+document.addEventListener = (event, handler) => {
+  if (event === "pointerlockchange") changed = handler;
+};
+const run = input(
+  element,
+  () => ({}),
+  () => pauses++,
+  {},
+);
+document.pointerLockElement = element;
+changed();
+run.clear();
+document.pointerLockElement = null;
+changed();
+assert.equal(pauses, 0);
+document.pointerLockElement = element;
+changed();
+document.pointerLockElement = null;
+changed();
+assert.equal(pauses, 1);

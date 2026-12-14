@@ -1,3 +1,4 @@
+import { releaseTrigger } from "./combat.js";
 import * as T from "three";
 import { tick, init } from "./sim.js";
 import { unit, think } from "./ai.js";
@@ -54,6 +55,7 @@ function play() {
 }
 ui.querySelector("#play").onclick = play;
 function pause() {
+  if (game) releaseTrigger(game.p);
   hud.hidden = true;
   running = false;
   controls.clear();

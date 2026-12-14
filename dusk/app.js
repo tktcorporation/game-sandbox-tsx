@@ -1,3 +1,4 @@
+import { releaseTrigger } from "./combat.js";
 import * as T from "three";
 import { view } from "./view.js";
 import { load, upgrade, save, settle, problem } from "./base.js";
@@ -251,7 +252,7 @@ function start(t, i) {
   game.keys = controls.keys;
   game.p.shake = s.shake;
   world.raid(game);
-  meter = hud(overlay, game, controls, pause);
+  meter = hud(overlay, game, controls, pause, s);
   resume();
 }
 function resume() {
@@ -265,6 +266,7 @@ function resume() {
   controls.lock();
 }
 function pause() {
+  if (game) releaseTrigger(game.p);
   if (!game || game.end) return;
   show("pause", resume);
   ui.innerHTML =
@@ -282,10 +284,13 @@ function end() {
   show("result");
   sync();
   const retry = () => start(target, entry);
-  const next = target.test
-    ? edit
-    : () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
-  dispose = result(ui, { ...record, name: target.name, cause: game.end }, { retry, next, home });
+  const next = () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
+  const scout = target.test ? () => choose(target, entry, true) : () => choose(target, entry);
+  dispose = result(
+    ui,
+    { ...record, name: target.name, cause: game.end, test: target.test },
+    { retry, next, home, scout },
+  );
 }
 function emit(kind, data) {
   world.emit(kind, data);
@@ -353,17 +358,14 @@ renderer.setAnimationLoop((now) => {
     }
     const sim = performance.now() - before;
     if (game.end) return end();
-    world.render(game.t, dt, game);
-    meter.update(world.cam);
-    frames.push([
-      dt * 1000,
-      sim,
-      renderer.info.render.calls,
-      renderer.info.render.triangles,
-      renderer.info.memory.textures,
-    ]);
-    if (frames.length > 600) frames.shift();
-    if (++frameCount % 90 === 0) {
+    if (game.pulseAt > game.t) {
+      const beat = Math.ceil((game.pulseAt - game.t) / 0.4);
+      if (beat !== game.beat) {
+        audio.play("pulseTick");
+        game.beat = beat;
+      }
+    }
+    if (frameCount++ % 90 === 0 && frames.length >= 90) {
       const avg = frames.slice(-90).reduce((v, f) => v + f[0], 0) / 90;
       const mobile = matchMedia("(pointer:coarse)").matches;
       const next = Math.min(
@@ -375,6 +377,16 @@ renderer.setAnimationLoop((now) => {
         resize();
       }
     }
+    world.render(game.t, dt, game);
+    meter.update(world.cam);
+    frames.push([
+      dt * 1000,
+      sim,
+      renderer.info.render.calls,
+      renderer.info.render.triangles,
+      renderer.info.memory.textures,
+    ]);
+    if (frames.length > 600) frames.shift();
   } else if (["home", "units", "peek"].includes(mode) && now - lastFrame > 32) {
     world.render(now / 1000, dt, null, mode === "peek" ? entry : null);
     lastFrame = now;

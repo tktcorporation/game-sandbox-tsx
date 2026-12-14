@@ -14,6 +14,7 @@ const ceramic = 0xe2e3da,
   black = 0x080f17,
   light = -1;
 const sides = [-1, 1];
+const scanStates = new Set(["idle", "patrol", "lost", "investigate"]);
 function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
   g.position.set(x, y, z);
@@ -56,11 +57,66 @@ const box = (p, ...a) => part(p, "plate", ...a);
 const bar = (p, ...a) => part(p, "bar", ...a);
 const disk = (p, c, x, y, z, r, h, axis = "y", n = 12) =>
   part(p, "disc", c, x, y, z, r, h, n, axis === "z" ? Math.PI / 2 : 0, 0, axis === "x" ? Math.PI / 2 : 0);
+// A packed surface map shared by every hostile shell. The green channel varies
+// roughness, the blue exposes metal along fine scratches. No extra draw calls.
+let finish;
+function weathering() {
+  if (finish) return finish;
+  const size = 256;
+  const texels = new Uint8Array(size * size * 4);
+  let seed = 91;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < texels.length; i += 4) {
+    texels[i + 1] = 140 + 58 * rand();
+    texels[i + 2] = 88 + 26 * rand();
+    texels[i + 3] = 255;
+  }
+  for (let n = 0; n < 660; n++) {
+    const x = rand() * size,
+      y = rand() * size;
+    const scratch = n < 70,
+      length = scratch ? 6 + rand() * 21 : 1 + 2 * rand();
+    const angle = rand() * Math.PI;
+    for (let j = 0; j < length; j++) {
+      const u = Math.floor(x + Math.cos(angle) * j) & 255;
+      const v = Math.floor(y + Math.sin(angle) * j) & 255;
+      const k = 4 * (v * size + u);
+      texels[k + 1] = scratch ? 97 : 43;
+      texels[k + 2] = scratch ? 235 : 54;
+    }
+  }
+  finish = new T.DataTexture(texels, size, size);
+  finish.wrapS = finish.wrapT = T.RepeatWrapping;
+  finish.magFilter = T.LinearFilter;
+  finish.minFilter = T.LinearMipmapLinearFilter;
+  finish.generateMipmaps = true;
+  finish.needsUpdate = true;
+  return finish;
+}
+function projectSurface(geometry) {
+  const pos = geometry.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  // Rigid links are baked as independent triangles. A dominant-plane projection
+  // keeps marks the same size on curved bevels and flat armour.
+  for (let i = 0; i < pos.count; i += 3) {
+    const normal = geometry.attributes.normal;
+    const nx = Math.abs(normal.getX(i)),
+      ny = Math.abs(normal.getY(i)),
+      nz = Math.abs(normal.getZ(i));
+    for (let j = i; j < i + 3; j++) {
+      uv[j * 2] = (nx > ny && nx > nz ? pos.getZ(j) : pos.getX(j)) * 2.1;
+      uv[j * 2 + 1] = (ny > nx && ny > nz ? pos.getZ(j) : pos.getY(j)) * 2.1;
+    }
+  }
+  geometry.setAttribute("uv", new T.BufferAttribute(uv, 2));
+}
+
 function bake(parent) {
   for (const child of parent.children) bake(child);
   for (const layer of ["body", "lit"])
     if (parent[layer]) {
       const m = new T.Mesh(mergeGeometries(parent[layer]), null);
+      if (layer === "body") projectSurface(m.geometry);
       m.name = layer;
       parent.add(m);
       delete parent[layer];
@@ -122,6 +178,7 @@ function arm(torso, s, heavy) {
   for (const z of [-0.12, 0.12]) disk(a, seam, s * 0.194, -0.1, z, 0.024, 0.02, "x", 6);
   swivel(a, 0, -0.339, 0, 0.089, 0.19);
   const fore = group(a, 0, -0.339, 0);
+  fore.name = "fore" + s;
   fore.rotation.x = 0.48;
   box(fore, carbon, 0, -0.19, 0, 0.2, 0.316, 0.21, 0.05);
   box(fore, ceramic, s * 0.028, -0.184, -0.042, 0.216, 0.322, 0.189, -0.11, 0, -0.05 * s);
@@ -294,7 +351,17 @@ export function robot(type, friendly = false) {
   if (!rigs.has(type)) rigs.set(type, design(type));
   const root = rigs.get(type).clone(),
     links = {};
-  const armor = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
+  const armor = new T.MeshStandardMaterial(
+    friendly
+      ? { vertexColors: true, roughness: 0.45, metalness: 0.3 }
+      : {
+          vertexColors: true,
+          roughness: 0.69,
+          metalness: 0.78,
+          roughnessMap: weathering(),
+          metalnessMap: weathering(),
+        },
+  );
   const lamp = new T.MeshBasicMaterial({ toneMapped: false });
   root.traverse((o) => {
     if (o.isMesh) {
@@ -325,88 +392,187 @@ export function robot(type, friendly = false) {
   shadow.scale.set(type === "Anchor" ? 3.6 : 2.45, dog ? 3.2 : 2.35, 1);
   shadow.rotation.x = -Math.PI / 2;
   root.add(shadow);
+  const limbs = [];
+  for (const s of sides) {
+    if (!head) break;
+    for (const q of dog ? sides : [0]) {
+      const key = s + "_" + q;
+      limbs.push({ s, q, hip: links["hip" + key], knee: links["knee" + key], foot: links["foot" + key] });
+    }
+  }
   let last = 0,
     speed = 0,
     prev = 0,
     forward = 0,
     sideways = 0;
+  let brace = 0,
+    load = 0,
+    spring = 0,
+    rest = 0,
+    cover = 0,
+    peek = 0,
+    alert = 0,
+    shutdown = 0;
+  let hit = 0,
+    hitSide = 1,
+    priorHealth,
+    downAt;
+  const anchor = type === "Anchor";
+  const stride = dog ? 1.5 : 1;
+  const damp = T.MathUtils.damp;
   root.update = (e, t) => {
-    root.visible = (e.hp ?? 1) > 0;
+    const dt = Math.max(0.001, t - prev);
+    const walk = e.walk || 0;
+    const health = (e.hp ?? 1) + (e.shield || 0);
+    const dead = e.hp <= 0;
+    if (dead) downAt ??= t;
+    else downAt = undefined;
+    // Collapse in place at the end of a hit. Never move the visual past cover.
+    const collapse = dead ? Math.min(1, (t - downAt) / 0.19) : 0;
+    root.visible = collapse < 1;
     if (!root.visible) return;
-    const walk = e.walk || 0,
-      dt = Math.max(0.001, t - prev);
-    speed = T.MathUtils.damp(speed, Math.min(1, (walk - last) / (dt * 1.7)), 16, dt);
+    speed = damp(speed, Math.min(1, Math.max(0, (walk - last) / (dt * 1.7))), 16, dt);
     prev = t;
     last = walk;
-    const stride = dog ? 1.16 : 1;
     const phase = walk * ((Math.PI * 2) / stride);
     const yaw = e.yaw || 0,
       dx = e.x - root.position.x,
       dz = e.z - root.position.z;
     const travel = Math.hypot(dx, dz);
     if (travel > 0.0001) {
-      forward = T.MathUtils.damp(forward, (Math.cos(yaw) * dz + Math.sin(yaw) * dx) / travel, 21, dt);
-      sideways = T.MathUtils.damp(sideways, (Math.cos(yaw) * dx - Math.sin(yaw) * dz) / travel, 21, dt);
+      forward = damp(forward, (Math.cos(yaw) * dz + Math.sin(yaw) * dx) / travel, 21, dt);
+      sideways = damp(sideways, (Math.cos(yaw) * dx - Math.sin(yaw) * dz) / travel, 21, dt);
     }
     shadow.position.y = 0.014 - (drone ? e.y || 0 : 0);
-    const warning = e.warn > 0,
-      disabled = e.state === "disabled",
-      flash = e.flash || 0;
+    const warning = e.warn > 0 && !dead;
+    const disabled = e.state === "disabled";
+    const winding = warning ? 1 - Math.min(1, e.warn / (e.windup || 0.65)) : 0;
+    const lunge = dog && e.state === "lunge";
+    const guarding = tank && e.state === "guard";
+    const recovering = e.state === "recover";
+    const scan = friendly || scanStates.has(e.state);
+    const mobile = speed * sideways;
+    alert = damp(alert, warning ? 1 : 0, 17, dt);
+    brace = damp(brace, guarding ? 1 : 0, 14, dt);
+    load = damp(load, dog && warning ? 0.5 + winding * 0.5 : 0, lunge ? 44 : 13, dt);
+    spring = damp(spring, lunge ? 1 : 0, lunge ? 40 : 21, dt);
+    rest = damp(rest, recovering ? 1 : 0, 12, dt);
+    cover = damp(cover, e.state === "cover" ? 1 : 0, 13, dt);
+    peek = damp(peek, e.state === "peek" ? sideways : 0, 16, dt);
+    shutdown = damp(shutdown, disabled ? 1 : 0, 7, dt);
+    hit *= Math.exp(-dt * 16);
+    if (health < priorHealth) {
+      hit = Math.min(1.35, 0.7 + (priorHealth - health) * 0.018);
+      hitSide *= -1;
+    }
+    priorHealth = health;
     const pulse = warning ? 0.8 + 0.2 * Math.sin(t * 42) : 0.55 + 0.05 * Math.sin(t * 3);
     root.position.set(e.x, e.y || 0, e.z);
-    root.rotation.y = e.yaw || 0;
-    lamp.color.setHex(disabled ? 0x303443 : warning ? 0xffbd21 : friendly ? 0x2efaff : 0xff1637);
+    root.rotation.y = yaw;
+    lamp.color.setHex(
+      disabled || dead
+        ? 0x303443
+        : warning || lunge
+          ? 0xffbd21
+          : friendly
+            ? 0x2efaff
+            : guarding
+              ? 0xff6825
+              : recovering
+                ? 0x9c2442
+                : 0xff1637,
+    );
     flare.material.color.copy(lamp.color);
-    flare.scale.setScalar(warning ? 1.35 : 0.77);
-    flare.material.opacity = disabled ? 0 : pulse;
-    armor.emissive.setHex(0xffab79).multiplyScalar(flash * 15);
-    torso.position.y =
+    flare.scale.setScalar(warning ? 1.1 + winding * 0.65 : lunge ? 1.55 : 0.77);
+    flare.material.opacity = disabled || dead ? 0 : pulse;
+    armor.emissive.setHex(0xff9160).multiplyScalar(hit * 0.26 + (e.flash || 0) * 2.6 + winding * 0.055);
+    const stagger = hit * (tank ? 0.55 : 1);
+    const crouch = 0.116 * load + 0.08 * rest + 0.081 * brace + 0.087 * cover;
+    const lift = 0.11 * spring - crouch;
+    torso.position.set(
+      0.059 * mobile * (1 + cover) + peek * 0.057 + 0.035 * stagger * hitSide,
       height +
-      (drone ? 0.123 : 0.013) * Math.sin(t * 2.6) +
-      speed * 0.025 * Math.sin(phase * 2) -
-      (warning ? 0.04 : 0);
-    torso.rotation.x = flash * 1.9 - (warning ? 0.091 : 0) - speed * 0.064;
-    torso.rotation.z = flash * 0.61 + speed * 0.053 * Math.sin(phase);
+        (drone ? 0.123 : 0.013) * Math.sin(t * 2.6) +
+        speed * 0.025 * Math.sin(phase * 2) +
+        lift -
+        alert * 0.04 -
+        shutdown * 0.09 -
+        collapse * 0.26,
+      0.09 * load - 0.06 * spring + 0.038 * stagger,
+    );
+    torso.rotation.x =
+      stagger * 0.19 -
+      alert * 0.091 -
+      speed * 0.064 -
+      load * 0.092 +
+      spring * 0.12 -
+      rest * 0.19 -
+      brace * 0.08 -
+      cover * 0.17 -
+      shutdown * 0.57 -
+      collapse * 0.92;
+    torso.rotation.z =
+      stagger * hitSide * 0.14 +
+      speed * 0.053 * Math.sin(phase) -
+      mobile * (drone ? 0.32 : 0.085) -
+      peek * 0.155 +
+      collapse * 0.39;
+    torso.rotation.y =
+      stagger * hitSide * 0.11 + (anchor && scan && !friendly ? 0.25 * Math.sin(t * 1.3) : 0);
     if (head) {
       head.rotation.y =
-        e.state === "idle" || e.state === "patrol" || friendly ? 0.275 * Math.sin(t * 1.61) : 0;
-      head.rotation.x = 0.044 * Math.sin(t * 1.84) + (warning ? 0.073 : 0);
+        (scan ? 0.275 * Math.sin(t * 1.61) : 0) - mobile * 0.16 - stagger * hitSide * 0.23 - peek * 0.21;
+      head.rotation.x =
+        0.044 * Math.sin(t * 1.84) +
+        alert * 0.073 +
+        cover * 0.19 +
+        load * 0.16 -
+        rest * 0.32 -
+        stagger * 0.16;
     }
     for (const s of sides) {
       if (drone) {
-        links["fan" + s].rotation.y = s * t * 29;
-        continue;
+        const fan = links["fan" + s];
+        fan.rotation.y = s * t * 29;
+        fan.parent.rotation.z = s * (0.39 + 0.26 * alert) - 0.21 * mobile;
+      } else if (head && !dog) {
+        const arm = links["arm" + s];
+        arm.rotation.x =
+          -0.087 +
+          alert * 0.87 +
+          brace * 0.29 +
+          0.48 * cover +
+          0.3 * s * peek +
+          s * (0.032 * Math.cos(t * 2.6) + speed * 0.45 * Math.cos(phase)) +
+          stagger * 0.21;
+        arm.rotation.z = -s * (0.49 * brace + 0.14 * alert);
+        arm.rotation.y = s * (0.41 * brace + 0.14 * cover);
+        links["fore" + s].rotation.x = 0.48 + 0.42 * alert + 0.55 * brace + 0.61 * cover;
       }
-      if (!dog && head)
-        links["arm" + s].rotation.x =
-          -(warning ? 0.96 : 0.087) + s * (0.032 * Math.cos(t * 2.6) + speed * 0.45 * Math.cos(phase));
-      if (!head) continue;
-      for (const q of dog ? sides : [0]) {
-        const key = s + "_" + q;
-        const hip = links["hip" + key],
-          knee = links["knee" + key],
-          foot = links["foot" + key];
-        // Stance travels backwards over half a stride. Use a two-link solve to
-        // keep the sole on the ground until the return arc starts.
-        const cycle = (walk / stride + (s * (q || 1) > 0 ? 0.5 : 0)) % 1;
-        const swing = Math.max(0, 2 * cycle - 1);
-        const offset = (0.25 - cycle + swing) * speed * stride;
-        const x = sideways * offset * 0.75,
-          z = forward * offset;
-        const y = (dog ? 0.451 : 0.666) - speed * 0.125 * Math.sin(swing * Math.PI);
-        const bend =
-          (dog ? q : -1) *
-          Math.acos(
-            T.MathUtils.clamp((x * x + y * y + z * z - 0.327 ** 2 - 0.39 ** 2) / (2 * 0.327 * 0.39), -1, 1),
-          );
-        const roll = Math.atan2(x, y);
-        const tilt =
-          Math.atan2(-z, Math.hypot(x, y)) - Math.atan2(0.39 * Math.sin(bend), 0.327 + 0.39 * Math.cos(bend));
-        hip.rotation.set(tilt, 0, roll, "ZXY");
-        knee.rotation.x = bend;
-        foot.rotation.set(-tilt - bend, 0, -roll, "XYZ");
-        hip.position.y = dog ? 0.56 : 0.775;
-      }
+    }
+    for (const { s, q, hip, knee, foot } of limbs) {
+      // The local hip follows the body, while both feet stay planted under load.
+      // During a lunge, extend the front pair and trail the hind pair.
+      const cycle = (walk / stride + (s * (q || 1) > 0 ? 0.5 : 0)) % 1;
+      const swing = Math.max(0, 2 * cycle - 1);
+      const gait = speed * (1 - spring);
+      const offset = (0.25 - cycle + swing) * gait * stride;
+      const x = sideways * offset * 0.75 + s * (0.12 * brace + 0.046 * load);
+      const z = forward * offset + q * spring * 0.36 - 0.09 * load;
+      const y = (dog ? 0.451 : 0.666) - crouch - gait * 0.125 * Math.sin(swing * Math.PI) - collapse * 0.23;
+      const bend =
+        (dog ? q : -1) *
+        Math.acos(
+          T.MathUtils.clamp((x * x + y * y + z * z - 0.327 ** 2 - 0.39 ** 2) / (2 * 0.327 * 0.39), -1, 1),
+        );
+      const roll = Math.atan2(x, y);
+      const tilt =
+        Math.atan2(-z, Math.hypot(x, y)) - Math.atan2(0.39 * Math.sin(bend), 0.327 + 0.39 * Math.cos(bend));
+      hip.rotation.set(tilt, 0, roll, "ZXY");
+      knee.rotation.x = bend;
+      foot.rotation.set(-tilt - bend, 0, -roll, "XYZ");
+      hip.position.y = (dog ? 0.56 : 0.775) + lift - collapse * 0.23;
+      hip.position.z = dog ? 0.33 * q + 0.09 * load : 0.018;
     }
   };
   root.update({ x: 0, z: 0 }, 0);
