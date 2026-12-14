@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { handleApi } from "./api";
+import { handleDusk } from "./dusk";
 import { MIGRATIONS } from "./migrations";
 export { IslandDO } from "./island-do";
 
@@ -14,6 +15,7 @@ interface Env {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    if (new URL(request.url).pathname.startsWith("/api/dusk/")) return handleDusk(request, env.DB, MIGRATIONS);
     return (await handleApi(request, { ...env, MIGRATIONS })) ?? env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
