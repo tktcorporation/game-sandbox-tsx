@@ -285,11 +285,13 @@ function end() {
   sync();
   const retry = () => start(target, entry);
   const next = () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
-  const scout = target.test ? () => choose(target, entry, true) : () => choose(target, entry);
+  const scout = target.test
+    ? () => choose(target, entry, true)
+    : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
   dispose = result(
     ui,
     { ...record, name: target.name, cause: game.end, test: target.test },
-    { retry, next, home, scout },
+    { retry, next, home, scout, records: db.records },
   );
 }
 function emit(kind, data) {

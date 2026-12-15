@@ -1,0 +1,32 @@
+Sub-frame click and remapped tap delivered once, hold preserved
+motion tests passed -14.140145271504574
+Combat OK: cover, raised surfaces, cadence, shield, nearest target, reload, charge, slot memory, yaw
+Edge tracking, elevation & occlusion OK. Ideal 10m ADS TTK 0.7s Sentinel (120), 1.9s Bastion (210 front).
+Counter timing, sightlines, sensor geometry, reward cap and immune follow-up passed
+[ 'Sentinel' ] 11.458333333333323 0
+[ 'Bastion' ] 10.733333333333364 0
+[ 'Wisp' ] 49.5166666666645 0
+[ 'Anchor' ] 9.033333333333461 0
+[ 'Hound' ] 10.475000000000046 0
+[ 'Bastion', 'Wisp', 'Anchor', 'Sentinel', 'Hound' ] 4.716666666666691 0
+Committed rush, recovery, evasions, cover, peek and physical interception passed
+Interrupted treatment, single use and delayed shield OK
+Route 0 sprint (seconds) 9.06 peak 0
+Route 1 sprint (seconds) 12.31 peak 0
+Route 2 sprint (seconds) 11.57 peak 3
+Placement limits, upgrades, save, duplicate settlement and failure OK
+All nine spawns safe; contest, grace, decay and 3 capture times OK
+Core pulse countdown, jump bonus, exit, relay, lethal and dash tested 6.166666666666763
+Core link 7/6.5/5.65s, 30/60/120 Hz, occlusion, contest, expiry, release and terminal state passed
+Dusk network: two guests, version changes during raid, typed inputs, duplicate reports and offline handling OK
+Core link 7/6.5/5.65s, 30/60/120 Hz, occlusion, contest, expiry, release and terminal state passed
+Silent idle 0.096
+Link alert 0.168
+entered
+[
+  [ 0, 'コア到達' ],
+  [ 0, 'リンク点火' ],
+  [ 1, '連続リンク' ],
+  [ 2, '波動回避 加速' ],
+  [ 4, 'CORE 制圧' ]
+] 4.816666666666696 75

@@ -15,6 +15,13 @@ cd dusk
 
 射撃場は ?range、対警備機の練習は ?encounter、開発用の簡易マップは ?gray を付ける。WebGL2、マウスとキーボード推奨。操作音と音楽は最初の決定操作で開始する。
 
+## 今回の遊び方
+
+- **止まって狙うか、走り抜けるか**　スライドや加速の途中で右ボタンを押すと、地上では減速して照準を合わせられる。先に構えてからQを押すと距離を保って移動する。前進しながらQ終盤にしゃがみを押し続けるとスライドにつながる。
+- **撃って止めるか、かわすか**　Hound以外の敵が正面を向き、センサーに金の照準が出たら迎撃できる。予告の最後の0.35秒に当てると攻撃を中断し、0.7秒の隙ができる。シールドも最大6回復。次の予告には効かないので、遮蔽か回避の準備を。
+- **音を立てるか、静かに待つか**　コア内の妨害機を排除すると金の輪が出る。命中で0.5秒短縮。その瞬間から1.65秒以内に次の輪にも当てるとさらに0.85秒短縮できる。射撃音を聞いた敵が調査に来ることもある。波動は別に回避する。輪は1戦で1組だけ。
+- **次の入口を変えてみる**　AI戦は直近20件の戦績から同じ相手・同じ配置の成功タイムを入口ごとに比較する。「侵入口を変える」で別の入口を選んだ偵察に戻る。「再挑戦」で同じルートを詰めることもできる。記録は秒単位。
+
 ## 最初の攻略
 
 [突進の予告](evidence/hound-locked.jpg) ・ [回避後の反撃](evidence/hound-counter.jpg) ・ [撃破](evidence/hound-kill.jpg)
@@ -34,8 +41,8 @@ Hound が身を沈めたら床を見よう。朱色の矢印が出たら突進�
 |対象|ファイル|
 |---|---|
 |移動と視点|move.js の motion、input.js、view.js|
-|装備と射線|combat.js の gear と handling、hands.js|
-|時間・回復・制圧|sim.js の tuning、raid.js の sites と objectives|
+|装備と射線|combat.js の gear、handling、counter、hands.js|
+|時間・回復・制圧|sim.js の tuning、raid.js の sites と objectives、link.js の linkRules|
 |防衛AIと費用|ai.js の profiles と rush、raid.js の cost と presets、base.js、worker/dusk.ts の検査|
 |建物の当たり判定と外観|map.js、town.js、atmosphere.js|
 |戦闘表示と音|hud.js、robot.js、view.js、sparks.js、sound.js|

@@ -289,3 +289,55 @@
     height: 406px;
   }
 }
+.kr header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kr .kr-best {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  row-gap: 5px;
+  width: 48%;
+  padding-top: 4px;
+}
+.kr .kr-best > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-left: 1px solid #9ec6e044;
+  padding-left: 12px;
+}
+.kr .kr-best small {
+  letter-spacing: .03em;
+  font-size: 11px;
+}
+.kr .kr-best strong { font-size: 16px }
+.kr .kr-best > div:first-child strong,
+.kr .kr-best b { color: #ffd176 }
+.kr .kr-best .kr-current small,
+.kr .kr-best .kr-current strong { color: var(--cyan) }
+.kr .kr-best > span {
+  grid-column: span 4;
+  padding-left: 12px;
+  grid-row: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kr .kr-best b {
+  margin-left: auto;
+  text-align: right;
+  font-size: 12px;
+}
+@media (max-width: 860px) {
+  .kr header:has(.kr-best) { align-items: stretch; flex-direction: column; border: 0; }
+  .kr header:has(.kr-best) > div { border-left: 4px solid var(--orange); padding-left: 12px; }
+  .kr header:has(.kr-best) { padding-left: 0; }
+  .kr .kr-best { width: 100% }
+  .kr .kr-best strong { font-size: 14px }
+  .kr .kr-best > div, .kr .kr-best > span { padding-left: 6px; }
+  .kr .kr-best > span small, .kr .kr-best b { font-size: 10px; }
+}

@@ -27,7 +27,15 @@ export function town(scene, boxes) {
       options.emissive = 0xffffff;
       options.emissiveIntensity = lit;
     }
-    const g = { mat: new T.MeshStandardMaterial(options), p: [], c: [], uv: [], i: [] };
+    const g = {
+      mat: new T.MeshStandardMaterial(options),
+      p: [],
+      c: [],
+      uv: [],
+      i: [],
+      boundaries: [0],
+      closed: [],
+    };
     groups.push(g);
     return g;
   }
@@ -269,6 +277,10 @@ export function town(scene, boxes) {
     iron = 0x777675;
   let ox, oz, cs, sn;
   function face(b, yaw) {
+    for (const group of groups) {
+      const q = group.p.length / 12;
+      if (group.boundaries.at(-1) !== q) group.boundaries.push(q);
+    }
     ox = b.x;
     oz = b.z;
     cs = Math.cos(yaw);
@@ -298,6 +310,7 @@ export function town(scene, boxes) {
       l = y - h / 2,
       n = z - d / 2,
       f = z + d / 2;
+    m.closed.push(m.p.length / 12);
     panel(m, x, y, f, w, h, col, u, v);
     panel(m, x, y, n, -w, h, col, u, v);
     quad(m, col, [b, l, f], [b, l, n], [b, t, n], [b, t, f], u, v);
@@ -838,7 +851,74 @@ export function town(scene, boxes) {
         );
     }
   }
-  for (const { p, c, uv, i, mat } of groups) {
+  // Keep the existing material batches. Each run of at most 32 adjacent
+  // quads belongs to a single facade or prop and has its own world bounds.
+  const frustum = new T.Frustum();
+  const projection = new T.Matrix4();
+  function installCulling(mesh, boundaries, closed) {
+    const geometry = mesh.geometry;
+    const positions = geometry.attributes.position;
+    const index = geometry.index;
+    const source = index.array.slice();
+    const chunks = [];
+    const point = new T.Vector3();
+    // Signed 1..3 identify axis-aligned faces of opaque, closed boxes.
+    // Everything else (including foliage and railings) stays double-sided.
+    const axis = new Int8Array(positions.count / 4);
+    const coordinate = new Float32Array(axis.length);
+    const n = geometry.attributes.normal;
+    for (const first of closed) {
+      for (let q = first; q < first + 6; q++) {
+        const i = q * 4;
+        const a = Math.abs(n.getX(i)) > 0.9 ? 0 : Math.abs(n.getY(i)) > 0.9 ? 1 : 2;
+        axis[q] = (a + 1) * Math.sign(n.array[3 * i + a]);
+        coordinate[q] = positions.array[3 * i + a];
+      }
+    }
+    boundaries.push(axis.length);
+    for (let i = 1; i < boundaries.length; i++) {
+      for (let from = boundaries[i - 1]; from < boundaries[i]; from += 32) {
+        const end = Math.min(from + 32, boundaries[i]);
+        const bounds = new T.Box3();
+        for (let j = from * 4; j < end * 4; j++)
+          bounds.expandByPoint(point.fromBufferAttribute(positions, j));
+        chunks.push({ from, end, bounds });
+      }
+    }
+    const eyes = new Float64Array(4);
+    index.setUsage(T.DynamicDrawUsage);
+    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      // The wet street renders the meshes a second time through a clipped
+      // mirror camera. Rebuild from immutable indices just before each draw.
+      frustum.setFromProjectionMatrix(
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      camera.position.toArray(eyes, 1);
+      const dst = index.array;
+      let count = 0;
+      for (const chunk of chunks) {
+        if (!frustum.intersectsBox(chunk.bounds)) continue;
+        for (let q = chunk.from; q < chunk.end; q++) {
+          const a = axis[q];
+          if (a && (eyes[Math.abs(a)] - coordinate[q]) * Math.sign(a) < -0.05) continue;
+          const j = q * 6;
+          dst[count++] = source[j];
+          dst[count++] = source[j + 1];
+          dst[count++] = source[j + 2];
+          dst[count++] = source[j + 3];
+          dst[count++] = source[j + 4];
+          dst[count++] = source[j + 5];
+        }
+      }
+      geometry.setDrawRange(0, count);
+      index.clearUpdateRanges();
+      if (count) {
+        index.addUpdateRange(0, count);
+        index.needsUpdate = true;
+      }
+    };
+  }
+  for (const { p, c, uv, i, mat, boundaries, closed } of groups) {
     if (!p.length) continue;
     const geo = new T.BufferGeometry();
     for (const [key, values, size] of [
@@ -850,6 +930,7 @@ export function town(scene, boxes) {
     geo.setIndex(i);
     geo.computeVertexNormals();
     const mesh = new T.Mesh(geo, mat);
+    installCulling(mesh, boundaries, closed);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
   }

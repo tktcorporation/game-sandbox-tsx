@@ -1,3 +1,4 @@
+import { openLink, commitLink } from "./link.js";
 import { unit, think } from "./ai.js";
 import { boxes, entries, valid } from "./map.js";
 import { init, tuning } from "./sim.js";
@@ -89,6 +90,8 @@ export function objectives(g, dt, emit) {
       return;
     }
   }
+  const hit = g.pendingLink;
+  g.pendingLink = null;
   g.zone = -1;
   g.blockers = [];
   for (let i = 0; i < 3; i++) {
@@ -111,8 +114,14 @@ export function objectives(g, dt, emit) {
         (e) => e.hp > 0 && e.type !== "Wisp" && e.type !== "Anchor" && dist(e, site) <= 4,
       );
       if (g.blockers.length) continue;
+      openLink(g, site);
     }
-    progress[i] = Math.min(1, progress[i] + dt / (i === 2 ? tuning.capture[+g.a + +g.b] : tuning.relay));
+    progress[i] = Math.min(
+      1,
+      progress[i] +
+        (dt + (i === 2 && hit ? commitLink(g, hit, emit) : 0)) /
+          (i === 2 ? tuning.capture[+g.a + +g.b] : tuning.relay),
+    );
     if (i === 2 && !g.b && !g.pulseUsed && progress[2] >= tuning.pulseThreshold) {
       g.pulseUsed = true;
       g.pulseAt = t + tuning.pulseDelay;

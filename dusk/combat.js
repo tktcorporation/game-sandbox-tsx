@@ -51,6 +51,32 @@ function contact(a, dx, dy, dz, e) {
 }
 
 export const handling = { buffer: 0.085, settle: 14, swap: 0.18 };
+export const counter = { window: 0.35, recovery: 0.7, shield: 6 };
+
+// Local centre of each exposed optic in the locked pose (right, up, forward, radius).
+// The HUD and the simulation use the same point, independent of render cadence.
+const optics = {
+  Sentinel: [0.04, 1.62, 0.42, 0.14],
+  Bastion: [0.06, 2, 0.53, 0.19],
+  Wisp: [0, 0.3, 0.29, 0.16],
+  Anchor: [0, 1.25, 0.4, 0.22],
+};
+export function counterTarget(e, from, boxes) {
+  if (!(e.hp > 0 && e.warn > 0 && e.warn <= counter.window) || e.counterLocked || !optics[e.type])
+    return null;
+  const [right, up, forward, r] = optics[e.type];
+  const s = Math.sin(e.yaw),
+    c = Math.cos(e.yaw);
+  const facing = -(from.x - e.x) * s - (from.z - e.z) * c;
+  if (facing <= forward) return null;
+  const sensor = {
+    x: e.x + right * c - forward * s,
+    y: e.y + up + (e.type === "Wisp" ? 0.123 * Math.sin((e.clock || 0) * 2.6) : 0),
+    z: e.z - right * s - forward * c,
+    r,
+  };
+  return lineClear(from, sensor, boxes) ? sensor : null;
+}
 
 export function releaseTrigger(p) {
   p.fireHeld = false;
@@ -64,6 +90,7 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   const dy = Math.sin(p.pitch);
   let dist = wall(a, dx, dy, dz, boxes, g.range);
   if (dy < 0) dist = Math.min(dist, -a.y / dy);
+  const limit = dist;
   let enemy = null;
   for (const e of enemies) {
     if (e.hp <= 0) continue;
@@ -99,7 +126,10 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   // A short impulse settles, while sustained bursts still require manual correction.
   p.settlePitch += (nextPitch - p.pitch) * (p.slot === 1 ? 0.62 : 0.81);
   p.pitch = nextPitch;
-  if (!enemy) return;
+  if (!enemy) {
+    if (data.linkHit) p.hits++;
+    return;
+  }
   p.hits++;
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
@@ -116,7 +146,27 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   if (!enemy.hp) {
     p.kills++;
     emit("kill", data);
+    return;
   }
+  // Test only the first hull hit. The optic can sit behind its cylinder surface.
+  const sensor = counterTarget(enemy, a, boxes);
+  if (!sensor) return;
+  const x = sensor.x - a.x,
+    y = sensor.y - a.y,
+    z = sensor.z - a.z;
+  const t = x * dx + y * dy + z * dz;
+  if (t <= 0 || t >= limit || Math.hypot(x - dx * t, y - dy * t, z - dz * t) > sensor.r) return;
+  enemy.warn = 0;
+  enemy.aim = null;
+  enemy.state = "interrupted";
+  enemy.ready = (enemy.clock || 0) + counter.recovery;
+  enemy.counterLocked = true;
+  enemy.sense = 0;
+  p.counters = (p.counters || 0) + 1;
+  p.shield ??= 0;
+  const restored = Math.min(counter.shield, 75 - p.shield);
+  p.shield += restored;
+  emit("counter", { ...data, restored });
 }
 
 export function combat(p, keys, dt, boxes, enemies, emit = () => {}) {

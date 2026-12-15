@@ -12,6 +12,68 @@ const clock = (seconds) =>
 const route = (r) => ["中央街路", "西路地", "東駐車場"][r.entry];
 const outcome = (r, def) => (def ? (r.win ? "防衛失敗" : "防衛成功") : r.win ? "攻略成功" : "攻略失敗");
 
+// The archive retains the latest 20 raids overall. Compare only victories
+// against this exact deployment so layout changes cannot manufacture a record.
+function comparison(r, records, live = false) {
+  if (!records || r.test || !/^(初級|標準|上級)　/.test(r.name)) return null;
+  const snapshot = JSON.stringify(r.specs);
+  const matches = records.filter((item) => item.name === r.name && JSON.stringify(item.specs) === snapshot);
+  if (!matches.length) return null;
+  const fastest = (list) => Math.min(...list.filter((item) => item.win).map((item) => item.time));
+  const best = fastest(matches);
+  const before = fastest(matches.filter((item) => item.id !== r.id));
+  let split = "";
+  if (live && r.win) {
+    if (!Number.isFinite(before)) split = "初突破";
+    else if (r.time < before) split = `自己新　${before - r.time}秒短縮`;
+    else split = r.time === before ? "ベストタイ" : `ベストまで ${r.time - before}秒`;
+  }
+  const lanes = [0, 1, 2].map((entry) => {
+    const attempts = matches.filter((item) => item.entry === entry);
+    const time = fastest(attempts);
+    return {
+      entry,
+      clear: Number.isFinite(time),
+      fresh: !attempts.length,
+      label: Number.isFinite(time) ? clock(time) : attempts.length ? "未突破" : "未挑戦",
+    };
+  });
+  const cleared = lanes.filter((lane) => lane.clear).length;
+  const other = lanes.filter((lane) => lane.entry !== r.entry);
+  // Choose a fresh route first, favouring the relay that addresses the last obstacle.
+  const anchor = r.units.some((u) => u.type === "Anchor" && u.dealt > 0);
+  const preferred = !r.b && (anchor || r.cause === "コア波動") ? 2 : !r.a && !r.win ? 1 : 0;
+  const candidate =
+    other.find((lane) => lane.fresh && lane.entry === preferred) ||
+    other.find((lane) => lane.fresh) ||
+    other.find((lane) => !lane.clear);
+  const row = lanes
+    .map(
+      (lane) =>
+        `<div class="${lane.entry === r.entry ? "kr-current" : ""}"><small>${route(lane)}</small><strong>${lane.label}</strong></div>`,
+    )
+    .join("");
+  return {
+    candidate,
+    html: `<section class="kr-best" aria-label="同じAI拠点の記録">
+      <div><small>自己ベスト</small><strong>${Number.isFinite(best) ? clock(best) : "—"}</strong></div>${row}
+      <span><small>直近20戦中、この配置で${matches.length}戦　／　${cleared}経路突破</small><b>${split}</b></span>
+    </section>`,
+  };
+}
+
+function hint(r, def, first, pace) {
+  if (!r.win || !pace?.candidate?.fresh) return advice(r, def, first);
+  const goal = [
+    "中央街路からコアに直行して、最短記録を狙おう。",
+    "西路地のAで補給してから、広場へ回り込もう。",
+    "東駐車場からBに降りて、コア波動を止めよう。",
+  ];
+  const lead = r.units.reduce((best, u) => (u.dealt > (best?.dealt || 0) ? u : best), null);
+  const recap = lead ? `${lead.type}から${Math.round(lead.dealt)}ダメージ。` : "";
+  return recap + "次は未挑戦の" + goal[pace.candidate.entry];
+}
+
 // Suggestions depend on this raid's evidence and deployment. Initial positions
 // indicate coverage before movement rather than a reconstruction of line of sight.
 function advice(r, def, first) {
@@ -110,7 +172,9 @@ function playback(panel, r) {
   };
 }
 
-function details(panel, r, def = false) {
+function details(panel, r, def = false, pace = null) {
+  const header = panel.parentElement.querySelector("header");
+  if (pace) header.insertAdjacentHTML("beforeend", pace.html);
   const won = def ? !r.win : r.win;
   const grade = r.win ? (r.time <= 70 || (r.a && r.b) ? "S" : "A") : r.core > 0 || r.a || r.b ? "B" : "C";
   const cause = r.cause && !r.win ? " ／ " + escapeText(r.cause) : "";
@@ -125,7 +189,7 @@ function details(panel, r, def = false) {
   <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric("撃破", r.kills)}${metric("命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
   <div class="kr-row"><b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
   <div class="kr-bar"><i style="width:${progress}%"></i></div>
-  <aside class="kr-call"><small>${def ? "次の配置" : "次の一手"}</small>${escapeText(advice(r, def, first))}</aside>
+  <aside class="kr-call"><small>${def ? "次の配置" : "次の一手"}</small>${escapeText(hint(r, def, first, pace))}</aside>
   <div class="kr-log"><section><small>戦闘経過</small>
    ${r.events.map(([s, label]) => `<button data-second="${s}"><time>${clock(s)}</time>${escapeText(label)}</button>`).join("")}
    <button data-second="${r.time}"><time>${clock(r.time)}</time>作戦終了</button></section>
@@ -140,7 +204,7 @@ function details(panel, r, def = false) {
   return playback(panel, r);
 }
 function shell(ui, title, label, buttons) {
-  ui.innerHTML = `<div class="kr"><header><small>${label}</small><h1>${title}</h1></header><nav></nav><article></article><footer></footer></div>`;
+  ui.innerHTML = `<div class="kr"><header><div><small>${label}</small><h1>${title}</h1></div></header><nav></nav><article></article><footer></footer></div>`;
   const root = ui.firstChild;
   for (const [name, cb, cls] of buttons) {
     const button = document.createElement("button");
@@ -151,14 +215,16 @@ function shell(ui, title, label, buttons) {
   }
   return root;
 }
-export function result(ui, record, { retry, next, home, scout }) {
+export function result(ui, record, { retry, next, home, scout, records }) {
+  const pace = comparison(record, records, true);
+  const changeEntry = () => (pace?.candidate ? scout(pace.candidate.entry) : scout());
   const root = shell(ui, "作戦結果", "RAID REPORT", [
     ["ホーム", home],
     ["次の相手", next],
-    ...(scout ? [[record.test ? "配置を見直す" : "侵入口を変える", scout, "kr-scout"]] : []),
+    ...(scout ? [[record.test ? "配置を見直す" : "侵入口を変える", changeEntry, "kr-scout"]] : []),
     ["再挑戦", retry, "primary"],
   ]);
-  const map = details(root.querySelector("article"), record);
+  const map = details(root.querySelector("article"), record, false, pace);
   return () => map.destroy();
 }
 export function history(ui, db, { home, edit }) {
@@ -181,7 +247,8 @@ export function history(ui, db, { home, edit }) {
     panel.innerHTML = "";
     const records = def ? received : db.records;
     const r = records[select.selectedIndex];
-    if (r) map = details(panel, r, def);
+    root.querySelector(".kr-best")?.remove();
+    if (r) map = details(panel, r, def, def ? null : comparison(r, db.records));
     else panel.textContent = def ? notice : "攻略すると、ここで侵入経路や戦闘の経過を確認できます。";
   }
   function tab(value) {

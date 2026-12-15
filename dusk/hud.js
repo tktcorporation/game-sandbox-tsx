@@ -1,5 +1,6 @@
+import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
-import { gear, lineClear } from "./combat.js";
+import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush } from "./ai.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
@@ -162,6 +163,16 @@ export function hud(el, game, controls, pause, settings = {}) {
       kill = game.t;
       if (pop.length) pop.at(-1).color = danger;
     }
+    if (event === "link") {
+      color = "#ffdb79";
+      marker = evade = game.t;
+      reward = (data.index ? "連続リンク" : "リンク点火") + "  −" + data.seconds + "秒";
+    }
+    if (event === "counter") {
+      color = "#ffdb79";
+      evade = game.t;
+      reward = "迎撃成功" + (data.restored ? "   SH +" + Math.round(data.restored) : "");
+    }
     if (event === "evade") {
       evade = game.t;
       reward =
@@ -272,7 +283,16 @@ export function hud(el, game, controls, pause, settings = {}) {
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     const occupied = [];
     for (const e of enemies) {
-      if (e.hp <= 0 || !(e.warn > 0 || e.flash > 0 || e.state === "recover" || game.blockers?.includes(e)))
+      if (
+        e.hp <= 0 ||
+        !(
+          e.warn > 0 ||
+          e.flash > 0 ||
+          e.state === "recover" ||
+          e.state === "interrupted" ||
+          game.blockers?.includes(e)
+        )
+      )
         continue;
       point.set(e.x, e.y + e.h + 0.25, e.z).project(cam);
       if (point.z > 0 && point.z < 1) occupied.push({ x: X * (1 + point.x), y: Y * (1 - point.y) });
@@ -309,7 +329,31 @@ export function hud(el, game, controls, pause, settings = {}) {
       const block = game.blockers?.includes(e);
       const target = point.set(e.x, e.y + e.h * 0.78, e.z);
       if (!lineClear(cam.position, target, boxes)) continue;
-      point.y = e.y + e.h + 0.25;
+      const sensor = counterTarget(e, cam.position, boxes);
+      if (sensor) {
+        point.copy(sensor).project(cam);
+        if (point.z > 0 && point.z < 1) {
+          const r = Math.max(
+            6,
+            (sensor.r * Y * cam.projectionMatrix.elements[5]) / cam.position.distanceTo(sensor),
+          );
+          c.save();
+          c.translate(X * (1 + point.x), Y * (1 - point.y));
+          for (let j = 0; j < 4; j++) {
+            c.rotate(Math.PI / 2);
+            c.beginPath();
+            c.arc(0, 0, r, 0.27, 1.3);
+            c.strokeStyle = navy;
+            c.lineWidth = 4;
+            c.stroke();
+            c.strokeStyle = "#ffdf78";
+            c.lineWidth = 2;
+            c.stroke();
+          }
+          c.restore();
+        }
+      }
+      point.set(e.x, e.y + e.h + 0.25, e.z);
       point.project(cam);
       if (point.z > 1 || point.z < 0 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) {
         if (block || e.warn > 0) {
@@ -330,21 +374,23 @@ export function hud(el, game, controls, pause, settings = {}) {
       const x = X * (1 + point.x);
       let y = Y * (1 - point.y);
       if (Math.abs(x - X) < 96 && Math.abs(y - Y) < 46) y = Y - 48;
-      if (e.warn > 0 || block || e.flash > 0 || e.state === "recover") {
+      if (e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
         label(
           (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
             ? "突進  "
             : block
               ? "妨害  "
               : e.warn
-                ? "!  "
-                : e.state === "recover"
+                ? sensor
+                  ? "迎撃  "
+                  : "!  "
+                : e.state === "recover" || e.state === "interrupted"
                   ? "隙  "
                   : "") + e.type,
           x,
           y - 8,
           14,
-          e.warn || block ? danger : e.state === "recover" ? cyan : white,
+          e.warn || block ? danger : e.state === "recover" || e.state === "interrupted" ? cyan : white,
         );
         rect(x - 31, y - 3, 62, 5, navy);
         if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / profiles[e.type][1], 2, cyan);
@@ -360,6 +406,7 @@ export function hud(el, game, controls, pause, settings = {}) {
         : z >= 0
           ? game.progress[z]
           : 1 - p.reload / g.refill;
+      const node = currentLink(game);
       const txt = healing
         ? "治療中"
         : z >= 0
@@ -368,6 +415,26 @@ export function hud(el, game, controls, pause, settings = {}) {
             : sites[z].name + "  制圧中"
           : "リロード";
       const y = w < h ? Y + 128 : h * 0.74;
+      if (node && !healing) {
+        const link = game.link;
+        point.copy(node).project(cam);
+        const arrow =
+          Math.abs(point.x) > 0.89 || point.z > 1 || point.z < 0
+            ? Math.sin(bearing(node)) < 0
+              ? "◀ "
+              : "▶ "
+            : "";
+        rect(X - 106, y - 49, 212, 28, navy);
+        label(
+          arrow +
+            ((link.index ? "連続リンク" : "金の輪を撃つ") + "  −" + linkRules.seconds[link.index] + "秒"),
+          X,
+          y - 30,
+          14,
+          "#ffdf78",
+        );
+        if (link.index) rect(X - 106, y - 24, (212 * (link.expires - t)) / linkRules.window, 3, "#ffdf78");
+      }
       rect(X - 106, y - 20, 212, 36, navy);
       label(txt + "   " + Math.floor(progress * 100) + "%", X, y, 15, stuck ? danger : white);
       rect(X - 95, y + 8, 190, 5, navy);
@@ -402,7 +469,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     }
     if (t - evade < 0.5 && t - impact > 0.3) {
       c.globalAlpha = 0.85 * (1 - ((t - evade) / 0.5) ** 2);
-      label(reward, X, Y + 63, 13, cyan);
+      label(reward, X, Y + 48, 13, cyan);
     }
     c.globalAlpha = 1;
     c.save();

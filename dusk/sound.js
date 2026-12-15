@@ -182,6 +182,18 @@ export function sound(settings) {
         }
         break;
       }
+      case "link": {
+        const base = data.index ? 988 : 659;
+        note(base, base, 0.28, 0.22);
+        note(base * 1.5, base * 1.5, 0.37, 0.14, "sine", 0.065);
+        if (data.index) note(base * 2, base * 2, 0.48, 0.09, "sine", 0.12);
+        break;
+      }
+      case "counter":
+        dust(5600, 710, 0.19, 0.28);
+        note(1790, 370, 0.22, 0.23, "triangle");
+        note(880, 1320, 0.18, 0.17, "sine", 0.07);
+        break;
       case "hit":
         dust(7500, 3200, 0.062, 0.28);
         note(1490, 910, 0.07, 0.15);

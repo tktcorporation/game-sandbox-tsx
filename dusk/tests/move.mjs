@@ -102,4 +102,46 @@ const wallJump = run(run(sprint(), slide, 0.1), { ...slide, Space: true }, 0.4, 
 assert(wallJump.z >= -9.661 && Math.abs(wallJump.vz) < 1e-6);
 run(wallJump, { KeyD: true }, 0.2, [stop]);
 assert(wallJump.x > 0.1 && wallJump.z >= -9.661);
+
+// Match the simulation's 120 Hz ADS envelope. Follow the same input
+// sequence in every case so changes in trajectory are easy to compare.
+function drive(p, keys, ticks, boxes = []) {
+  for (let i = 0; i < ticks; i++) {
+    p.ads += ((keys.Aim ? 1 : 0) - p.ads) * (1 - Math.exp(-17 / 120));
+    move(p, keys, 1 / 120, boxes);
+  }
+  return p;
+}
+const obstacle = { ...wall, z: -1.2, w: 4, d: 0.25 };
+function corner(action, Aim) {
+  const walls = action === "wall" ? [obstacle] : [];
+  const p = action === "slide" ? drive(sprint(), slide, 12) : drive(start(), { KeyQ: true }, 8, walls);
+  const z = p.z;
+  drive(p, { KeyD: true, Aim, KeyC: action === "slide" || action === "chain" }, 24, walls);
+  return { advance: z - p.z, lateral: p.x, p };
+}
+const coast = corner("slide", false);
+const brake = corner("slide", true);
+assert(coast.p.slide && !brake.p.slide && brake.p.crouch);
+assert(brake.advance < coast.advance / 2 && brake.lateral > 3 * coast.lateral);
+const dodge = corner("dash", false);
+const stopShort = corner("dash", true);
+assert(stopShort.advance < dodge.advance * 0.55 && stopShort.lateral > 2 * dodge.lateral);
+assert(stopShort.p.cool === dodge.p.cool && stopShort.p.cool > 4);
+const carry = corner("chain", false).p;
+assert(carry.slide && horizontal(carry) <= 10.4 && horizontal(carry) > 9);
+assert(!corner("chain", true).p.slide);
+assert(corner("wall", false).lateral > 0.65);
+
+// Pre-aimed dodges and launch + aim on the same tick always travel the
+// original distance. Briefly tapping crouch does not queue a later slide.
+for (const aimTicks of [0, 60]) {
+  const p = drive(start(), { Aim: true }, aimTicks);
+  drive(p, { Aim: true, KeyQ: true }, 23);
+  assert(Math.abs(p.z + 3.45) < 1e-6);
+}
+const tap = drive(start(), { KeyQ: true }, 12);
+drive(tap, { KeyC: true }, 3);
+drive(tap, {}, 12);
+assert(!tap.slide && !tap.crouch && !tap.pendingSlide);
 console.log("motion tests passed", trace(120).z);

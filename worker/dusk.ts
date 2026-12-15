@@ -76,6 +76,9 @@ function validateReport(r: Row, base: Spec[]) {
         between(e[0], 0, 151) &&
         ((e.length === 2 &&
           [
+            "初回迎撃",
+            "リンク点火",
+            "連続リンク",
             "コア到達",
             "コア波動 被弾",
             "波動回避",
