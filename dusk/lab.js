@@ -30,9 +30,23 @@ let running = false,
   mark = 0;
 const controls = input(renderer.domElement, () => running && game.p, pause, settings);
 import { raid, presets, sites } from "./raid.js";
-const gray = location.search.includes("gray");
-const data = gray ? raid(presets[1]) : range();
+import { alley, alleyRaid } from "./alley.js";
+const query = new URLSearchParams(location.search);
+const gray = query.has("gray");
+const alternate = gray && query.has("alley");
+const entry = Number(query.get("entry") ?? (alternate ? 2 : 0));
+const start = [0, 1, 2].includes(entry) ? entry : 0;
+const data = alternate ? alleyRaid(start) : gray ? raid(presets[1], start) : range();
 if (gray) {
+  const title = alternate ? "商店裏の抜け道（橙の建物の間）" : "通常地形";
+  const other = alternate ? "通常地形で比較" : "抜け道で比較";
+  const names = ["中央", "西", "東"];
+  const link = (url, text) => `<a style="color:white" href="${url}">${text}</a>`;
+  const links = names.map((name, i) => link(`?gray${alternate ? "&alley" : ""}&entry=${i}`, name));
+  ui.innerHTML = `<h2>${title}</h2><button id="play">${names[start]}から出撃</button>
+    <p>入口変更　${links.join("　")}</p>
+    ${link(`?gray${alternate ? "" : "&alley"}&entry=${start}`, other)}　${link("./", "ホーム")}`;
+  if (alternate) cube(alley.x, 0.012, -19, alley.width, 0.014, 11, 0x39cdda);
   for (const site of sites) cube(site.x, 1, site.z, 1, 2, 1, 0x11ffff);
 } else if (location.search.includes("encounter")) {
   data.enemies = [unit({ x: 0, z: 22, yaw: Math.PI, type: "Sentinel", level: 1, patrol: 0 })];
@@ -42,7 +56,7 @@ const game = (window.game = init({ ...data, keys: controls.keys }));
 let { boxes, enemies, p, keys } = game;
 cube(0, -0.1, 0, 80, 0.2, 80, 0x465061);
 scene.add(new T.GridHelper(80, 80));
-boxes.forEach((b) => cube(b.x, b.h / 2, b.z, b.w, b.h, b.d, 0x8593aa));
+boxes.forEach((b) => cube(b.x, b.h / 2, b.z, b.w, b.h, b.d, b.wing ? 0xe78254 : 0x8593aa));
 const targets = enemies.map((e) => cube(e.x, e.h / 2, e.z, e.r * 2, e.h, e.r * 2, 0xff4522));
 function play() {
   audio ??= new AudioContext();
@@ -81,10 +95,19 @@ function emit(kind) {
 function step(dt) {
   t += dt;
   mark -= dt;
-  Object.assign(game.p, {assist:settings.assist, aspect:cam.aspect, fov:settings.fov});
+  Object.assign(game.p, { assist: settings.assist, aspect: cam.aspect, fov: settings.fov });
   tick(game, keys, emit);
   controls.consumed();
-  if (game.end && !gray) {
+  if (game.end && gray) {
+    pause();
+    ui.innerHTML =
+      "<h2>" +
+      (game.end === "win" ? "コア制圧" : game.end) +
+      "　" +
+      game.t.toFixed(1) +
+      '秒</h2><button id="retry">入口選択に戻る</button>';
+    ui.querySelector("#retry").onclick = () => location.reload();
+  } else if (game.end) {
     pause();
     ui.innerHTML = '<button id="retry">再挑戦</button>';
     ui.firstChild.onclick = () => {
@@ -143,7 +166,7 @@ renderer.setAnimationLoop((now) => {
     acc = 0;
     return;
   }
-  while (acc >= 1 / 120) {
+  while (running && acc >= 1 / 120) {
     step(1 / 120);
     acc -= 1 / 120;
   }

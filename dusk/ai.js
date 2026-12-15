@@ -8,6 +8,7 @@ export const profiles = {
   Hound: [85, 5, 1.1, 0.47, 6.3, 27, 165, 4.5, 0.65, 0.78, 25],
   Anchor: [120, 20, 1.75, 0.64, 0, 31, 92, 31, 1.04, 0.95, 36],
 };
+const memorySeconds = 4.6;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const at = (a, h) => ({ x: a.x, y: a.y + h, z: a.z });
 const eye = (e) => at(e, 0.78 * e.h);
@@ -42,6 +43,10 @@ export function unit(spec) {
     state: "idle",
     warn: 0,
     dealt: 0,
+    spotted: false,
+    shared: 0,
+    chased: 0,
+    blocked: 0,
     ready: 0,
     sense: 0,
     side: 1,
@@ -161,7 +166,13 @@ function sense(g, e, d) {
     remember(e, p, t);
     e.last.y = p.y + p.eye;
     if (e.type === "Wisp") {
-      for (const u of enemies) if (u !== e && distance(e, u) < 14 && !u.visible) remember(u, p, t);
+      for (const u of enemies) {
+        if (u === e || distance(e, u) >= 14 || u.visible) continue;
+        // Count newly alerted recipients, not each 80 ms position refresh.
+        // An ally can be alerted again after losing its target memory.
+        if (u.hp > 0 && !(g.b && u.type === "Anchor") && t - u.seen >= memorySeconds) e.shared++;
+        remember(u, p, t);
+      }
     }
   } else if (!anchor && (e.flash > 0 || d < (p.noise ? 19 : p.sprint ? 10 : 0))) {
     remember(e, { x: Math.round(p.x / 2) * 2, z: Math.round(p.z / 2) * 2 }, t);
@@ -388,7 +399,7 @@ function guard(g, e, dt, emit) {
   let goal = base,
     face = base.yaw,
     pace = 0.65;
-  if (age < 4.6) {
+  if (age < memorySeconds) {
     face = angle(e, e.last);
     if (visible && d <= e.reach && (!dog || canRush(e, boxes))) {
       e.state = "engage";
@@ -454,6 +465,8 @@ export function think(game, dt, emit = () => {}) {
     const x = e.x,
       z = e.z;
     guard(game, e, dt, emit);
+    // Time in visual pursuit only. Searching, aiming and lunging are separate.
+    if (e.state === "pursue") e.chased += dt;
     e.walk += Math.hypot(e.x - x, e.z - z);
   }
 }

@@ -1,3 +1,8 @@
+import { rivals } from "./rivals.js";
+import { capture, checkpoint, restore } from "./replay.js";
+import { award, remember } from "./league.js";
+import { unread } from "./history.js";
+import { begin, verify, inbox, account, trainOnline, cancel, hide, active } from "./net.js";
 import { districts as bots } from "./districts.js";
 import { campaign } from "./campaign.js";
 import { rank, recommend, available, trophy } from "./league.js";
@@ -47,17 +52,204 @@ let mode = "boot",
   lastFrame = 0;
 const controls = input(renderer.domElement, () => mode === "raid" && game.p, pause, s);
 let targets = bots;
+let profile;
 function refresh() {
-  opponents()
-    .then(
-      (rows) =>
-        (targets = bots.concat(
-          rows
-            .filter((r) => /^[a-f0-9]+$/.test(r.id) && r.specs.length && !problem(r.specs))
-            .map((r) => ({ ...r, name: "区画 " + r.id.slice(0, 6) })),
-        )),
-    )
+  return opponents()
+    .then((rows) => {
+      targets = bots.concat(
+        rows
+          .filter((r) => /^[a-f0-9]{64}$/.test(r.id) && r.specs.length && !problem(r.specs))
+          .map((r) => ({ ...r, name: "区画 " + r.id.slice(0, 6) })),
+      );
+    })
+    .catch(() => {
+      targets = bots;
+    });
+}
+function logs(defense = false) {
+  show("history");
+  dispose = history(ui, db, {
+    home,
+    edit,
+    defense,
+    practice: (r) => start({ test: true, archive: true, name: "防衛記録の模擬戦", specs: r.specs }, r.entry),
+  });
+}
+async function browse(seen = []) {
+  show("candidates");
+  const root = document.createElement("div");
+  ui.append(root);
+  root.innerHTML = '<section class="suspend"><div>公開拠点を確認中… <button>AI戦へ</button></div></section>';
+  root.querySelector("button").onclick = () => choose();
+  await Promise.all([
+    refresh(),
+    account()
+      .then((x) => (profile = x))
+      .catch(() => (profile = null)),
+  ]);
+  if (!root.isConnected) return;
+  rivals(ui, db, targets, profile, { home, choose, train: onlineSchool, refresh: browse }, seen);
+}
+function onlineSchool() {
+  if (!profile) return browse();
+  show("onlineSchool");
+  workshop(ui, profile, {
+    home,
+    go: () => browse(),
+    units: () => units("Sentinel", true),
+    level: () => audio.play("level"),
+    purchase: (skill, level) => trainOnline(skill, level, crypto.randomUUID()),
+  });
+}
+function notice(message, choices) {
+  show("notice", null);
+  ui.innerHTML = '<section class="suspend"><div><p></p></div></section>';
+  ui.querySelector("p").textContent = message;
+  for (const [text, fn, id] of choices) {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = fn;
+    if (id) {
+      b.id = id;
+      b.className = "primary";
+    }
+    ui.querySelector("div").append(b);
+  }
+}
+function pending() {
+  if (db.pending) return submit(db.pending);
+  const session = db.active;
+  if (!session) return home();
+  notice("未完了の出撃があります。撤退すると防衛側に結果が届きます。", [
+    ...(Date.now() - session.localStart < 900000
+      ? [
+          [
+            "出撃を再開",
+            () => launch(session.target, session.entry, session.training, session.progress),
+            "continue",
+          ],
+        ]
+      : []),
+    [
+      "撤退して記録",
+      () =>
+        submit(
+          (db.pending = {
+            raid: session.raid,
+            tape: session.progress ?? { v: 1, ticks: 0, frames: [] },
+            retreat: true,
+          }),
+        ),
+      "withdraw",
+    ],
+    ["ホーム", home],
+  ]);
+}
+async function submit(payload) {
+  save(db);
+  const session = db.active;
+  if (!session) return home();
+  notice("対戦を検証中　報酬は確定待ちです", []);
+  let receipt;
+  try {
+    receipt = await verify(payload);
+  } catch (err) {
+    const stale = /\((404|409|422)\)/.test(err.message);
+    const choices = [
+      ["再送", () => submit(payload), "resend"],
+      ["ホーム", home],
+    ];
+    if (stale)
+      choices.push([
+        "無効試合を閉じる",
+        async () => {
+          try {
+            await cancel(session.raid);
+          } catch {}
+          delete db.pending;
+          delete db.active;
+          save(db);
+          home();
+        },
+      ]);
+    return notice(
+      stale
+        ? "試合を確定できません。版・期限または入力記録をご確認ください。"
+        : "確定待ち　通信復帰後に再送できます。",
+      choices,
+    );
+  }
+  const t = session.target,
+    r = receipt.record;
+  if (db.active?.raid !== session.raid) return;
+  const journey = award(db, t, r.win);
+  remember(db, t);
+  db.recent = [t.id, ...(db.recent || []).filter((id) => id !== t.id)].slice(0, 3);
+  const record = { ...r, journey, name: t.name, version: t.version, verified: true };
+  db.records.unshift(record);
+  db.records.length = Math.min(20, db.records.length);
+  delete db.pending;
+  delete db.active;
+  save(db);
+  if (profile) profile.credits += receipt.reward;
+  account()
+    .then((x) => (profile = x))
     .catch(() => {});
+  targets = targets.map((row) => (row.id === t.id ? { ...row, practice: true } : row));
+  const again = { ...t, practice: true };
+  show("result");
+  dispose = result(ui, record, {
+    retry: () => start(again, r.entry),
+    next: () => browse(),
+    home,
+    scout: (i) => choose(again, i ?? r.entry),
+    records: db.records,
+    workshop: onlineSchool,
+    nextName: "別の拠点を探す",
+  });
+  ui.querySelector(".kr header small").textContent =
+    "対人戦　確定　攻略 " +
+    (receipt.delta >= 0 ? "+" : "") +
+    receipt.delta +
+    "　／　対人 CR +" +
+    receipt.reward;
+}
+async function prepare(t, i) {
+  if (db.active) return pending();
+  const key = crypto.randomUUID();
+  notice("出撃する配置を固定しています…", []);
+  let session;
+  try {
+    session = await begin(t, i, key);
+  } catch {
+    try {
+      if ((await active())?.raid === key) await cancel(key);
+    } catch {}
+    return notice("拠点の更新、再戦制限、または通信状態により出撃できません。", [
+      ["候補を更新", () => browse(), "renew"],
+      ["AI戦へ", () => choose()],
+    ]);
+  }
+  db.active = { ...session, target: t, entry: i, localStart: Date.now() };
+  if (!save(db)) {
+    delete db.active;
+    await cancel(key).catch(() => {});
+    return notice("端末に記録できません。空き容量をご確認ください。", [["ホーム", home]]);
+  }
+  notice(t.name + "　配置を固定しました。対人用の強化で出撃します。", [
+    ["侵入開始", () => launch(t, i, session.training), "deploy"],
+    [
+      "戻る",
+      async () => {
+        try {
+          await cancel(key);
+          delete db.active;
+          save(db);
+        } catch {}
+        home();
+      },
+    ],
+  ]);
 }
 async function sync() {
   if (db.version && db.specs.length && db.synced !== db.version) {
@@ -82,10 +274,12 @@ async function store(specs) {
   if (!specs.length) return "1機以上配置してください";
   if (problem(specs)) return problem(specs);
   db.specs = structuredClone(specs);
+  delete db.hidden;
+  delete db.draft;
   db.version = Math.max(db.version + 1, Date.now());
   if (!save(db)) return "端末への保存に失敗しました";
   await sync();
-  return db.synced === db.version ? "保存・公開しました" : "端末に保存済み　通信復帰時に再送";
+  return db.synced === db.version ? "対人用の機体レベルで公開しました" : "端末に保存済み　通信復帰時に再送";
 }
 addEventListener("online", () => {
   sync();
@@ -160,25 +354,54 @@ function home() {
     "<span><b>夕凪町</b><small>18:42　/　雨上がり</small></span></span></div></section>";
   $("#grow").onclick = grow;
   $("#leagues").onclick = () => ladder();
-  $("#attack").onclick = () => choose();
-  $("#defense").onclick = edit;
+  $("#attack").onclick = () => {
+    if (db.active) return pending();
+    if (targets.some((t) => t.id)) return browse();
+    choose();
+  };
+  if (db.active) $("#attack").textContent = db.pending ? "戦績を再送" : "未完了の出撃";
+  const historyButton = $("#history");
+  inbox()
+    .then((rows) => {
+      const n = unread(rows);
+      if (n && historyButton.isConnected) {
+        historyButton.append("　新着 " + n);
+        historyButton.onclick = () => logs(true);
+      }
+    })
+    .catch(() => {});
+  $("#defense").onclick = () => edit();
   $("#units").onclick = () => units();
   $("#options").onclick = () => options(home);
-  $("#history").onclick = () => {
-    show("history");
-    dispose = history(ui, db, { home, edit });
-  };
-  refresh();
+  $("#history").onclick = () => logs();
+  const status = ui.querySelector(".baseLine .status");
+  if (!db.unsaved && !db.queue.length) status.textContent = "AI戦　／　攻略リーグ";
+  account()
+    .then((a) => (profile = a))
+    .catch(() => {});
+  refresh().then(() => {
+    if (!status.isConnected || db.unsaved || db.queue.length) return;
+    const count = targets.filter((t) => t.id).length;
+    if (count || db.version || db.recent || profile) {
+      const open = document.createElement("button");
+      open.className = "status";
+      open.textContent = count ? "対人戦　" + count + " 拠点　›" : "対人戦・強化　›";
+      open.onclick = () => browse();
+      status.replaceWith(open);
+    }
+  });
 }
 async function options(returnTo) {
   const module = await import("./options.js");
   show("options", returnTo);
   dispose = module.options(ui, db, returnTo, resize);
 }
-function units(type = "Sentinel") {
+function units(type = "Sentinel", online = false) {
+  const levels = online ? onlineLevels() : db.levels;
+  const balance = online ? profile.credits : db.credits;
   show("units");
   world.portrait(type);
-  const lv = db.levels[type],
+  const lv = levels[type],
     price = 100 * lv;
   const roles = [
     "左右へ移動しながら街路を巡回する警備機。",
@@ -189,8 +412,10 @@ function units(type = "Sentinel") {
   ];
   ui.innerHTML =
     '<section class="hangar"><div class="head"><button id="home">‹　ホーム</button>' +
-    funds() +
-    "</div><h1>ユニット管理</h1><nav>" +
+    (online ? '<span class="funds">対人　' + balance + " CR</span>" : funds()) +
+    "</div><h1>" +
+    (online ? "対人防衛の強化" : "ユニット管理") +
+    " </h1><nav>" +
     Object.keys(cost)
       .map(
         (k) =>
@@ -201,26 +426,37 @@ function units(type = "Sentinel") {
           '">' +
           k +
           "<strong>Lv. " +
-          db.levels[k] +
+          levels[k] +
           "</strong></button>",
       )
       .join("") +
     "</nav><article><p>" +
+    (online ? "再公開した配置から反映されます。<br>" : "端末の模擬戦用。公開用は対人強化から。<br>") +
     roles[Object.keys(cost).indexOf(type)] +
     "</p><p>配置コスト　" +
     cost[type] +
     '<br>強化ごとに耐久 +4 ／ 索敵 +1m ／ 出力 +1</p><button class="primary" id="level" ' +
-    (lv === 3 || db.credits < price ? "disabled" : "") +
+    (lv === 3 || balance < price ? "disabled" : "") +
     ">" +
-    (lv === 3
-      ? "最大レベル"
-      : db.credits < price
-        ? "CR 不足　" + price + " CR"
-        : "強化する　" + price + " CR") +
+    (lv === 3 ? "最大レベル" : balance < price ? "CR 不足　" + price + " CR" : "強化する　" + price + " CR") +
     "</button></article></section>";
   $("#home").onclick = home;
-  ui.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => units(b.dataset.k)));
-  $("#level").onclick = () => {
+  ui.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => units(b.dataset.k, online)));
+  $("#level").onclick = async () => {
+    if (online) {
+      const button = $("#level");
+      button.disabled = true;
+      try {
+        profile = await trainOnline(type, lv, crypto.randomUUID());
+        if (button.isConnected) {
+          audio.play("level");
+          units(type, true);
+        }
+      } catch {
+        button.textContent = "購入未確認　残高を再確認してください";
+      }
+      return;
+    }
     if (upgrade(db, type)) {
       audio.play("level");
       units(type);
@@ -236,14 +472,19 @@ function ladder() {
   show("league");
   campaign(ui, db, { home, choose, workshop: grow, targets });
 }
-function edit() {
-  choose(bots[0], 0, true);
+function onlineLevels() {
+  return Object.fromEntries(Object.keys(cost).map((type) => [type, 1 + (profile?.training[type] || 0)]));
 }
-function choose(t = recommend(db, targets), i = 0, editing = false) {
+function edit(i = 0, report) {
+  choose(bots[0], i, true, report);
+}
+function choose(t = recommend(db, targets), i = 0, editing = false, report) {
   if (!editing && !available(db, t)) return ladder();
   show("board");
   dispose = tactical(ui, {
     edit: editing,
+    publicLevels: onlineLevels(),
+    report,
     db,
     target: t,
     targets: targets.filter((d) => available(db, d)),
@@ -254,6 +495,18 @@ function choose(t = recommend(db, targets), i = 0, editing = false) {
     start,
     preview,
     store,
+    async unpublish() {
+      const v = db.version;
+      await hide(v);
+      if (db.version === v) {
+        db.hidden = true;
+        save(db);
+      }
+    },
+    draft(specs) {
+      db.draft = structuredClone(specs);
+      return save(db) ? "下書きを端末に保存しました" : "保存に失敗しました";
+    },
   });
 }
 function preview(t, i) {
@@ -265,13 +518,24 @@ function preview(t, i) {
   $("#peek .primary").onclick = () => start(t, i);
 }
 function start(t, i) {
+  if (t.id && !t.practice) return prepare(t, i);
+  launch(
+    t.practice ? { ...t, test: true, name: t.name + "　練習" } : t,
+    i,
+    t.practice ? profile?.training : db.training,
+  );
+}
+function launch(t, i, training, progress) {
   show("start");
   entry = i;
   target = structuredClone(t);
-  game = window.game = raid(target.specs, entry);
-  equip(game.p, db.training);
+  game = window.game = progress
+    ? restore(target.specs, entry, progress, training)
+    : raid(target.specs, entry);
+  equip(game.p, training);
   game.keys = controls.keys;
   game.p.shake = s.shake;
+  game.firstAssist = !db.records.length && !target.test && !!s.assist;
   world.raid(game);
   meter = hud(overlay, game, controls, pause, s);
   resume();
@@ -286,7 +550,14 @@ function resume() {
   overlay.hidden = false;
   controls.lock();
 }
+function saveProgress() {
+  if (mode !== "raid" || !db.active || !target.id || target.test || !game.tape || game.end) return;
+  db.active.progress = game.tape;
+  save(db);
+}
+addEventListener("pagehide", saveProgress);
 function pause() {
+  saveProgress();
   if (game) releaseTrigger(game.p);
   if (!game || game.end) return;
   show("pause", resume);
@@ -300,20 +571,43 @@ function pause() {
   };
 }
 function end() {
+  if (target.id && !target.test) {
+    audio.play(game.end === "win" ? "win" : "loss");
+    delete db.active.progress;
+    return submit(
+      (db.pending = {
+        raid: db.active.raid,
+        tape: game.tape ?? { v: 1, ticks: 0, frames: [] },
+        retreat: game.end === "撤退",
+      }),
+    );
+  }
   const record = settle(db, game, target);
   audio.play(record.win ? "win" : "loss");
   show("result");
   sync();
   const retry = () => start(target, entry);
   const rival = recommend(db, targets, target);
-  const next = () => choose(rival);
-  const scout = target.test
-    ? () => choose(target, entry, true)
-    : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
+  const next = () => (targets.some((t) => t.id) ? browse() : choose(rival));
+  const scout = target.archive
+    ? () => edit(entry)
+    : target.practice
+      ? () => choose(target, entry)
+      : target.test
+        ? () => choose(target, entry, true)
+        : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
   dispose = result(
     ui,
-    { ...record, name: target.name, cause: game.end, test: target.test },
-    { retry, next, home, scout, records: db.records, workshop: grow, nextName: rival.name },
+    { ...record, name: target.name, cause: game.end, test: target.test, practice: target.practice },
+    {
+      retry,
+      next,
+      home,
+      scout,
+      records: db.records,
+      workshop: grow,
+      nextName: targets.some((t) => t.id) ? "候補を比較" : rival.name,
+    },
   );
 }
 function emit(kind, data) {
@@ -373,11 +667,18 @@ renderer.setAnimationLoop((now) => {
   prev = now;
   audio.update(game?.p, now / 1000, mode);
   if (mode === "raid") {
+    if (target.id && !target.test && Date.now() - db.active.localStart >= 900000) {
+      game.end = "撤退";
+      return end();
+    }
     acc += dt;
-    Object.assign(game.p, {assist:s.assist, aspect:innerWidth/innerHeight, fov:s.fov});
+    Object.assign(game.p, { assist: s.assist, aspect: innerWidth / innerHeight, fov: s.fov });
     const before = performance.now();
     while (acc >= tuning.step && !game.end) {
+      const recording = target.id && !target.test;
+      if (recording) capture(game, controls.keys);
       tick(game, controls.keys, emit);
+      if (recording) checkpoint(game);
       controls.consumed();
       acc -= tuning.step;
     }

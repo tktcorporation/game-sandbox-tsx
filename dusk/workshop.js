@@ -58,7 +58,7 @@ function panel(course, db, upgraded) {
   </article>`;
 }
 
-export function workshop(ui, db, { home, go, units, level }) {
+export function workshop(ui, db, { home, go, units, level, purchase }) {
   ui.innerHTML = `<section class="kw" aria-labelledby="kw-title">
     <header>
       <button data-action="home">‹　ホーム</button>
@@ -68,7 +68,7 @@ export function workshop(ui, db, { home, go, units, level }) {
     </header>
     <div class="kw-title">
       <small>KEEP　 /　 TRAINING</small><h1 id="kw-title">個人強化</h1>
-      <p>攻撃時の動作時間を短縮します。CR は防衛ユニットの強化と共通です。</p>
+      <p>${purchase ? "対人戦専用です。AI戦のCRと強化には影響しません。" : "攻撃時の動作時間を短縮します。CR は防衛ユニットの強化と共通です。"}</p>
     </div>
     <div class="kw-tracks"></div>
     <div class="kw-status" role="status"></div>
@@ -86,13 +86,24 @@ export function workshop(ui, db, { home, go, units, level }) {
   for (const [action, callback] of Object.entries({ home, units, go })) {
     root.querySelector('[data-action="' + action + '"]').onclick = () => callback();
   }
-  tracks.onclick = (event) => {
+  if (purchase) root.querySelector('[data-action="units"]').textContent = "対人防衛を強化";
+  tracks.onclick = async (event) => {
     const button = event.target.closest("button[data-train]");
     if (!button || button.disabled) return;
     const key = button.dataset.train;
     const index = courses.findIndex((c) => c.key === key);
-    if (!train(db, key)) return;
-    const saved = save(db);
+    if (purchase) {
+      tracks.inert = true;
+      try {
+        Object.assign(db, await purchase(key, (db.training[key] || 0) + 1));
+      } catch {
+        status.textContent = "購入を確認できません。対人強化を開き直して残高をご確認ください。";
+        return;
+      } finally {
+        tracks.inert = false;
+      }
+    } else if (!train(db, key)) return;
+    const saved = purchase || save(db);
     level();
     refresh(key);
     const rank = [1, 2].includes(db.training?.[key]) ? db.training[key] : 0;

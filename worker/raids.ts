@@ -1,0 +1,237 @@
+import type { Db } from "./api";
+import { replay } from "../dusk/replay.js";
+type Row = Record<string, unknown>;
+type Session = {
+  raid: string;
+  defender: string;
+  version: number;
+  entry: number;
+  training: string;
+  started: number;
+  record: string | null;
+  rules: number;
+  state: string;
+  gap: number;
+  delta: number;
+  trophy: number;
+  reward: number;
+};
+const day = 86400000;
+const response = (value: unknown, status = 200) =>
+  Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+const invalid = (reason: string, code = 409) => response({ error: reason }, code);
+const funds = `300+COALESCE((SELECT SUM(reward) FROM dusk_raids WHERE attacker=?),0)
+ +COALESCE((SELECT SUM(defense) FROM dusk_raids WHERE defender=?),0)
+ -COALESCE((SELECT SUM(price) FROM dusk_training WHERE owner=?),0)`;
+export const training = async (db: Db, id: string) =>
+  Object.fromEntries(
+    (
+      await db
+        .prepare("SELECT skill,MAX(level) AS level FROM dusk_training WHERE owner=? GROUP BY skill")
+        .bind(id)
+        .all<{ skill: string; level: number }>()
+    ).results.map((r) => [r.skill, r.level]),
+  );
+async function account(db: Db, id: string) {
+  const summary = (
+    await db
+      .prepare(
+        `SELECT ${funds} AS credits,
+ 1000+COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE attacker=?),0) AS attack,
+ 1000-COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE defender=?),0) AS defense,
+ COALESCE((SELECT SUM(trophy) FROM dusk_raids WHERE attacker=?),0) AS trophies,
+ (SELECT COUNT(*) FROM dusk_raids WHERE attacker=? AND state='done') AS battles,
+ (SELECT COUNT(*) FROM dusk_raids WHERE defender=? AND state='done') AS defenses`,
+      )
+      .bind(id, id, id, id, id, id, id, id)
+      .all()
+  ).results[0];
+  return response({ ...summary, training: await training(db, id) });
+}
+export async function raids(action: string, db: Db, id: string, b: Row) {
+  const now = Date.now();
+  if (action === "active") {
+    const current = (
+      await db
+        .prepare("SELECT raid FROM dusk_raids WHERE attacker=? AND state='active' AND started>=?")
+        .bind(id, now - day)
+        .all()
+    ).results[0];
+    return response(current || null);
+  }
+  if (action === "account") return account(db, id);
+  const key = b.raid;
+  if (typeof key !== "string" || !/^([a-f0-9-]{36})$/.test(key)) return invalid("id", 400);
+  if (action === "train") {
+    const { skill, level } = b;
+    const machine =
+      typeof skill === "string" && ["Wisp", "Anchor", "Sentinel", "Bastion", "Hound"].includes(skill);
+    if (
+      typeof skill !== "string" ||
+      (!machine && !["med", "dash", "shield"].includes(skill)) ||
+      (level !== 1 && level !== 2)
+    )
+      return invalid("course", 400);
+    const price = machine ? level * 100 : level === 1 ? 150 : 350;
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO dusk_training(purchase,owner,skill,level,price)
+ SELECT ?,?,?,?,? WHERE (${funds})>=? AND (SELECT COUNT(*) FROM dusk_training WHERE owner=? AND skill=?)=?`,
+      )
+      .bind(key, id, skill, level, price, id, id, id, price, id, skill, level - 1)
+      .run();
+    const bought = await db
+      .prepare("SELECT purchase FROM dusk_training WHERE purchase=? AND owner=? AND skill=? AND level=?")
+      .bind(key, id, skill, level)
+      .all();
+    return bought.results.length ? account(db, id) : invalid("balance-or-level");
+  }
+  const load = async () =>
+    (await db.prepare("SELECT * FROM dusk_raids WHERE attacker=? AND raid=?").bind(id, key).all<Session>())
+      .results[0];
+  if (action === "begin") {
+    const { id: other, version, entry } = b;
+    if (
+      typeof other !== "string" ||
+      other === id ||
+      typeof version !== "number" ||
+      ![0, 1, 2].includes(Number(entry)) ||
+      typeof entry !== "number"
+    )
+      return invalid("pair", 400);
+    const levels = JSON.stringify(
+      Object.fromEntries(
+        Object.entries(await training(db, id)).filter(([k]) => ["med", "dash", "shield"].includes(k)),
+      ),
+    );
+    await db
+      .prepare("UPDATE dusk_raids SET state='expired' WHERE attacker=? AND state='active' AND started<?")
+      .bind(id, now - day)
+      .run();
+    // A superseded base remains available for the five-minute scouting window.
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO dusk_raids(raid,attacker,defender,version,entry,training,started,rules,state,gap)
+ SELECT ?,?,?,?,?,?,?,1,'active',
+ -COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE defender=?),0)-COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE attacker=?),0) FROM dusk_bases b WHERE guest=? AND version=?
+ AND NOT EXISTS(SELECT 1 FROM dusk_hidden WHERE guest=b.guest AND through_version>=b.version)
+ AND NOT EXISTS(SELECT 1 FROM dusk_bases WHERE guest=b.guest AND version>b.version AND published<?)
+ AND NOT EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=? AND received>?)`,
+      )
+      .bind(
+        key,
+        id,
+        other,
+        version,
+        entry,
+        levels,
+        now,
+        other,
+        id,
+        other,
+        version,
+        now - 300000,
+        id,
+        other,
+        now - day,
+      )
+      .run();
+    const row = await load();
+    if (
+      !row ||
+      row.state !== "active" ||
+      row.defender !== other ||
+      row.version !== version ||
+      row.entry !== entry
+    )
+      return invalid("refresh");
+    return response({ raid: key, training: JSON.parse(row.training), started: row.started });
+  }
+  const row = await load();
+  if (!row) return invalid("missing", 404);
+  const receipt = (r: Session) =>
+    response({ record: JSON.parse(r.record!), delta: r.delta, trophy: r.trophy, reward: r.reward });
+  if (row.record) return receipt(row);
+  if (row.state !== "active" || row.started < now - day || row.rules !== 1) return invalid("expired");
+  if (action === "cancel") {
+    await db
+      .prepare("UPDATE dusk_raids SET state='cancelled' WHERE attacker=? AND raid=? AND state='active'")
+      .bind(id, key)
+      .run();
+    return response({ cancelled: true });
+  }
+  const specs = JSON.parse(
+    (
+      await db
+        .prepare("SELECT specs FROM dusk_bases WHERE guest=? AND version=?")
+        .bind(row.defender, row.version)
+        .all<{ specs: string }>()
+    ).results[0].specs,
+  );
+  let g;
+  try {
+    g = replay(specs, row.entry, b.tape, JSON.parse(row.training), b.retreat === true);
+  } catch {
+    return invalid("replay", 422);
+  }
+  if (!g.end) return invalid("incomplete", 422);
+  const p = g.p,
+    win = g.end === "win";
+  const diff = row.gap;
+  const delta = Math.round(24 * (Number(win) - 1 / (1 + 10 ** (diff / 400))));
+  const reward = Math.round(
+    (win ? 100 + Math.max(0, 150 - g.t) * 0.5 + (diff >= 101 ? 25 : 0) : 0) +
+      20 * (Number(g.a) + Number(g.b)) +
+      10 * Math.min(4, p.kills || 0) +
+      25 * Number(!!g.reached),
+  );
+  const record = {
+    id: key,
+    entry: row.entry,
+    win,
+    time: Math.round(g.t),
+    kills: p.kills || 0,
+    accuracy: Math.round((100 * (p.hits || 0)) / (p.shots || 1)),
+    reward,
+    path: g.path,
+    events: g.events,
+    units: g.enemies.map((e) => ({
+      type: e.type,
+      dead: e.hp <= 0,
+      dealt: e.dealt,
+      spotted: !!e.spotted,
+      shared: e.shared || 0,
+      chased: Math.round(e.chased || 0),
+      blocked: Math.round(e.blocked || 0),
+    })),
+    specs,
+    a: g.a,
+    b: g.b,
+    core: g.core,
+    cause: g.end,
+  };
+  await db
+    .prepare(
+      `UPDATE dusk_raids SET state='done',record=?,received=?,reward=?,delta=?,
+ trophy=CASE WHEN NOT EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=? AND trophy>0) THEN ? ELSE 0 END,
+ defense=CASE WHEN (SELECT COALESCE(SUM(defense),0) FROM dusk_raids WHERE defender=? AND received>=?)<90 THEN ? ELSE 0 END
+ WHERE raid=? AND attacker=? AND state='active'`,
+    )
+    .bind(
+      JSON.stringify(record),
+      now,
+      reward,
+      delta,
+      id,
+      row.defender,
+      win ? 10 : 0,
+      row.defender,
+      now - (now % day),
+      win ? 0 : 30,
+      key,
+      id,
+    )
+    .run();
+  const settled = await load();
+  return settled.record ? receipt(settled) : invalid("inactive");
+}

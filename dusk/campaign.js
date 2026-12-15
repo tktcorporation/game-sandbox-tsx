@@ -12,7 +12,7 @@ function crest(i) {
  ${Array.from({ length: i + 1 }, (_, j) => `<path d="M${26 - 4 * j} ${38 - 4 * j}l-6 6m${14 + 8 * j} -6 6 6" stroke-width="3"/>`).join("")}
  </svg>`;
 }
-function blueprint(t) {
+export function blueprint(t) {
   const buildings = boxes
     .map((b) => `<rect x="${b.x - b.w / 2}" y="${b.z - b.d / 2}" width="${b.w}" height="${b.d}"/>`)
     .join("");
@@ -21,8 +21,8 @@ function blueprint(t) {
     .join("");
   return `<svg viewBox="-43 -43 86 86" aria-hidden="true" class="blueprint">
  <g fill="#355167" stroke="#7396a8" stroke-width=".25">${buildings}</g>
- <defs><radialGradient id="heat-${t.key}"><stop stop-color="#ff6037" stop-opacity=".7"/><stop offset="1" stop-color="#ff6037" stop-opacity="0"/></radialGradient></defs>
- ${t.specs.map((e) => `<circle cx="${e.x}" cy="${e.z}" r="10" fill="url(#heat-${t.key})"/>`).join("")}
+ <defs><radialGradient id="heat-${t.key||t.id}"><stop stop-color="#ff6037" stop-opacity=".7"/><stop offset="1" stop-color="#ff6037" stop-opacity="0"/></radialGradient></defs>
+ ${t.specs.map((e) => `<circle cx="${e.x}" cy="${e.z}" r="10" fill="url(#heat-${t.key||t.id})"/>`).join("")}
  <g fill="none" stroke="#6ceafd" stroke-width=".9"><path d="M0-36l6 6-6 6-6-6Z"/><circle cx="-22" r="3"/><circle cx="22" r="3"/></g>
  <path d="M-22 35h0M0 35h0M22 35h0" stroke="#ffec9d" stroke-linecap="round" stroke-width="3"/>${markers}</svg>`;
 }
