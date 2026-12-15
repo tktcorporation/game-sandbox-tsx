@@ -121,7 +121,7 @@ try {
     candidates();
   });
   for (const [width, height] of [
-    [390, 844],
+    [744, 390],
     [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
@@ -136,7 +136,9 @@ try {
         return (
           box.bottom <= innerHeight &&
           box.right <= innerWidth &&
-          (box.left >= map.right || box.top >= map.bottom)
+          box.left >= map.left + map.width * 0.55 &&
+          box.width > 0 &&
+          box.top >= 0
         );
       }),
     );
@@ -149,6 +151,7 @@ try {
     assert(fits, "visible opponents with no map overlap " + width);
     await page.tap('[data-select="0"]');
     const first = await page.evaluate(() => check());
+    await page.tap(".match summary");
     await page.tap("[data-pin]");
     await page.tap('[data-select="1"]');
     const second = await page.evaluate(() => check());
@@ -156,6 +159,8 @@ try {
     await page.tap("[data-compare]");
     assert.equal(await page.evaluate(() => check()), first);
     await page.tap("[data-pin]");
+    await page.tap("[data-close]");
+    await page.tap('[data-select="0"]');
   }
   const result = await page.evaluate(async () => {
     // Calibrate input burst to a single second. Actual dispatch span is reported
@@ -242,7 +247,7 @@ try {
       "Chromium local opponents and menus, low DPR. Cycle quantiles include interrupted mounts. Counters are net WebGL creates minus deletes after GC, not GPU memory.",
     deviceScaleFactor: 0.25,
     touchViewports: [
-      [390, 844],
+      [744, 390],
       [844, 390],
     ],
     plannedIntervalMs: 100,

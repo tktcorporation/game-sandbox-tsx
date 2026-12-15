@@ -1,3 +1,4 @@
+import { westCrossing } from "./street-point.mjs";
 // Start the built application with BASE set to /dusk/. Only the two accounts,
 // the inbox and the failed response are fixtures. The final archive practice uses a historical non-default spawn.
 import { chromium } from "playwright-core";
@@ -101,12 +102,7 @@ try {
   assert.equal(await p.locator("[data-entry]").count(), 0);
   await step();
   assert.equal(await p.locator("[data-unit='0']").getAttribute("aria-pressed"), "true");
-  const box = await p.locator(".tac-map canvas").boundingBox();
-  const scale = Math.min(box.width, box.height) / 90;
-  await p.mouse.click(
-    box.x + box.width / 2 - 22 * scale,
-    box.y + box.height / 2 + (12 * scale * 126) / Math.hypot(126, 51),
-  );
+  await westCrossing(p);
   assert.match(await p.locator(".tac-compare").innerText(), /なし → [0-9.]+秒/);
   assert.ok(await p.locator(".tac-map [stroke-dasharray]").getAttribute("d"));
   for (const [width, height] of [

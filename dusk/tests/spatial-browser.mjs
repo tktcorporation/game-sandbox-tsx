@@ -1,3 +1,4 @@
+import { westCrossing } from "./street-point.mjs";
 // Record interactions against an unchanged built bundle. All API responses here
 // are deterministic UI fixtures, not a network or server settlement test.
 import { chromium } from "playwright-core";
@@ -249,16 +250,19 @@ async function run(name) {
     if (!(await page.locator('.tac-unit [data-cmd=rotate],.tac [data-unit="0"][aria-pressed=true]').count()))
       await page
         .locator(".tac-map span")
-        .filter({ hasText: /Sentinel/ })
+        .filter({ hasText: /Sentinel|01 歩哨/ })
         .first()
         .click({ force: true });
     await wait();
-    const box = await page.locator(".tac-map canvas").boundingBox();
-    const scale = Math.min(box.width, box.height) / 90;
-    await page.mouse.click(
-      box.x + box.width / 2 - 22 * scale,
-      box.y + box.height / 2 + (12 * scale * 126) / Math.hypot(126, 51),
-    );
+    if (!old) await westCrossing(page);
+    else {
+      const box = await page.locator(".tac-map canvas").boundingBox();
+      const scale = Math.min(box.width, box.height) / 90;
+      await page.mouse.click(
+        box.x + box.width / 2 - 22 * scale,
+        box.y + box.height / 2 + (12 * scale * 126) / Math.hypot(126, 51),
+      );
+    }
     await wait();
   };
   try {
@@ -288,7 +292,7 @@ async function run(name) {
       for (const i of [1, 2, 1, 0]) {
         await click('[data-select="' + i + '"]');
         if (!old) {
-          const selected = await page.locator('[data-select][aria-pressed=true]').getAttribute("data-select");
+          const selected = await page.locator("[data-select][aria-pressed=true]").getAttribute("data-select");
           assert.equal(selected, String(i));
           const ids = await page
             .locator(".match,.match-map,[data-scout]")
@@ -377,7 +381,10 @@ async function run(name) {
       .sort((a, b) => a.ms - b.ms)
       .map((e) => ({ ...e, ms: e.ms - start, frame: frames.findIndex((f) => f.ms >= e.ms) }));
     const timeline = frames.map((f) => f.ms - start);
-    await writeFile(folder + "/log.json", JSON.stringify({ layout, name, errors, events, timeline }, null, 2));
+    await writeFile(
+      folder + "/log.json",
+      JSON.stringify({ layout, name, errors, events, timeline }, null, 2),
+    );
     await Promise.all(frames.map(({ data }, i) => writeFile(folder + "/" + i + ".jpg", data)));
     const playlist = frames
       .map(
