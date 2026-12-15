@@ -50,7 +50,7 @@ function batch(parent, materials) {
   return { add, box, ring, rod, hose, flush };
 }
 
-function glove(parent, mats, left) {
+export function glove(parent, mats, left) {
   const { add, box, rod, hose, flush } = batch(parent, mats);
   const z = left ? -18 : 4;
   const A = left ? [-29, -26, 10] : [18, -27, 23],

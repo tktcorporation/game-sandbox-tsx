@@ -1,0 +1,19 @@
+opponents 200
+publish 200
+published
+opponents 200
+candidates
+scout
+begin 200
+raid
+verify 200
+retreat
+opponents 200
+inbox 200
+defense
+compare
+publish 200
+republished
+hide 200
+opponents 200
+Two guests, offline defender, movement, settlement, defense report and revised base passed

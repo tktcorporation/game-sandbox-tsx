@@ -1,0 +1,9 @@
+lobby
+league
+first
+upgrade
+promotion
+mobile-promotion
+mobile-league
+mobile-upgrade
+Success: unlock, training, next target, persistence

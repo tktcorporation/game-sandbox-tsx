@@ -1,0 +1,43 @@
+opponents 200
+publish 200
+published
+opponents 200
+candidates
+scout
+begin 200
+Route 0 sprint (seconds) 9.06 peak 0
+Route 1 sprint (seconds) 12.31 peak 0
+Route 2 sprint (seconds) 11.57 peak 3
+Waypoint -19 28
+Waypoint -19 23
+Waypoint -23 20
+Waypoint -23 13
+Waypoint -19 10
+Waypoint -19 4
+Waypoint -22 0
+Waypoint -22 -11
+Waypoint -19 -15
+Waypoint -19 -23
+Waypoint -21 -29
+Waypoint -13 -27
+Waypoint -6 -26
+Waypoint 0 -30
+raid
+verify 200
+Verified win 210 21 12
+win
+train 200
+training
+train 200
+unit
+opponents 200
+inbox 200
+defense
+compare
+金線　当時の侵入経路　／　当時 → 編集中　初視認 なし → 0.5秒　見通し 0% → 17%（地上・初期位置の推定）
+restored
+publish 200
+republished
+hide 200
+opponents 200
+Two guests, offline defender, movement, settlement, defense report and revised base passed

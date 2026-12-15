@@ -1,4 +1,5 @@
 import { board } from "./board.js";
+import { tuning } from "./sim.js";
 import { inbox } from "./net.js";
 import "./history.css";
 
@@ -112,13 +113,40 @@ function advice(r, def, first) {
   );
 }
 
-function playback(panel, r) {
+function playback(panel, r, session = {}) {
+  const roster = [...panel.querySelectorAll(".kr-unit")];
+  const unused = panel.querySelector(".kr-unused");
+  const idle = roster.filter((btn) => btn.classList.contains("idle"));
+  function highlight(index) {
+    session.selected = index;
+    for (const btn of roster) btn.setAttribute("aria-pressed", String(Number(btn.dataset.unit) === index));
+    const title = panel.querySelector(".kr-selected");
+    if (title)
+      title.textContent = r.units[index] ? "#" + (index + 1) + "　" + r.units[index].type : "機体を選択";
+  }
   const boardView = board(panel.querySelector(".kr-map"), r.specs, {
     path: r.path,
     entry: r.entry,
     events: r.events,
     time: r.time,
+    cameraState: session.cameraState,
+    onSelect: roster.length ? highlight : undefined,
   });
+  function pick(i) {
+    stop();
+    const loss = r.events.find(([, label, n]) => n === i && label.endsWith(" 撃破"));
+    if (loss && position >= loss[0]) seek(Math.max(0, loss[0] - 0.5));
+    boardView.select(i, { focus: true });
+    highlight(i);
+    if (matchMedia("(max-width:740px)").matches)
+      panel.querySelector(".kr-map").scrollIntoView({ block: "nearest" });
+  }
+  for (const btn of roster) btn.onclick = () => pick(Number(btn.dataset.unit));
+  if (unused)
+    unused.onclick = () => {
+      const index = idle.indexOf(roster[session.selected]);
+      pick(Number(idle[(index + 1) % idle.length].dataset.unit));
+    };
   const play = panel.querySelector(".kr-play");
   const cursor = panel.querySelector(".kr-seek");
   const time = panel.querySelector("output");
@@ -132,11 +160,20 @@ function playback(panel, r) {
     play.textContent = "再生 ×4";
   }
   function seek(value) {
-    position = Math.min(value, r.time);
+    session.time = position = Math.min(value, r.time);
     cursor.value = position;
     time.textContent = clock(Math.floor(position));
+    cursor.setAttribute("aria-valuetext", time.textContent + (Number(cursor.value) % 1 ? ".5" : ""));
     boardView.seek(position);
     marks.forEach((node) => node.classList.toggle("kr-future", Number(node.dataset.second) > position));
+    for (const node of panel.querySelectorAll(".kr-context button"))
+      node.setAttribute("aria-current", String(Number(node.dataset.second) === position));
+    if (
+      roster.length &&
+      session.selected >= 0 &&
+      r.events.some(([t, label, id]) => t <= position && id === session.selected && label.endsWith(" 撃破"))
+    )
+      highlight(-1);
     if (position >= r.time) stop();
   }
   function advance(now) {
@@ -164,13 +201,23 @@ function playback(panel, r) {
       if (matchMedia("(max-width: 860px)").matches)
         panel.querySelector(".kr-map").scrollIntoView({ block: "center" });
     };
+  if (Number.isFinite(session.time) || roster.length) seek(session.time ?? r.time);
+  if (roster.length && r.units[session.selected]) {
+    boardView.select(session.selected);
+    highlight(session.selected);
+  }
   if (!r.time || !r.path.length) {
     play.disabled = cursor.disabled = true;
     for (const mark of marks) mark.disabled = true;
   }
   return {
+    capture() {
+      session.cameraState = boardView.getCameraState?.();
+      session.time = position;
+    },
     destroy() {
       stop();
+      this.capture();
       boardView.destroy();
     },
   };
@@ -231,7 +278,7 @@ function reportBadge(record, defense) {
   if (record.verified) return '<span class="kr-source verified">検証済み</span>';
   return defense ? '<span class="kr-source legacy">旧記録・未検証</span>' : "";
 }
-function details(panel, r, def = false, pace = null, suggestion = null, review = null) {
+function details(panel, r, def = false, pace = null, suggestion = null, review = null, session = {}) {
   const header = panel.parentElement.querySelector("header");
   if (pace) header.insertAdjacentHTML("beforeend", pace.html);
   const won = def ? !r.win : r.win;
@@ -242,13 +289,13 @@ function details(panel, r, def = false, pace = null, suggestion = null, review =
   const progress = Math.round(100 * r.core);
   const metric = (label, value) => `<div><small>${label}</small><strong>${escapeText(value)}</strong></div>`;
   panel.innerHTML = `<section class="kr-data">
-  <div class="kr-row"><div><small>${reportBadge(r, def)}${def ? "自拠点　" + escapeText(review.stamp) : escapeText(r.name)}　<span class="kr-route-label">／　${route(r)}</span>${cause}</small>
+  <div class="kr-row"><div><small>${reportBadge(r, def)}${def ? "自拠点　" + escapeText(review.stamp) : escapeText(r.name) + '　<span class="kr-route-label">／　' + route(r) + "</span>"}${cause}</small>
    <h2 style="color:${won ? "var(--cyan)" : "var(--orange)"}">${outcome(r, def)}</h2></div>
    ${def ? "" : '<div class="kr-rank"><small>評価</small>' + grade + "</div>"}</div>
   <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric(def ? "機体損失" : "撃破", r.kills)}${metric(def ? "相手命中率" : "命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
   <div class="kr-row"><b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
   <div class="kr-bar"><i style="width:${progress}%"></i></div>
-  ${review?.context || ""}
+  ${review?.summary || ""}
   <aside class="kr-call"><small>${def ? "侵入の傾向" : "次の一手"}</small>${escapeText(suggestion ?? hint(r, def, first, pace))}</aside>
   <div class="kr-log"><section><small>戦闘経過</small>
    ${r.events.map(([s, label, id]) => `<button data-second="${Number(s)}"><time>${clock(s)}</time>${escapeText(eventTitle(r, label, id, def))}</button>`).join("")}
@@ -257,11 +304,29 @@ function details(panel, r, def = false, pace = null, suggestion = null, review =
    ${r.units.map((u, i) => (review ? review.unit(u, i) : `<div class="kr-row"><span>${i + 1}　${escapeText(u.type)}</span><span class="${u.dead ? "lost" : ""}">${u.dead ? "撃破　" : ""}${Math.round(u.dealt)}</span></div>`)).join("")}</section>
   </div>
  </section>
- <section class="kr-route"><div class="kr-map"></div><small>━　${def ? "経路記録　／　防衛機は当時の初期配置" : "侵入経路　　 " + status}</small>
+ <section class="kr-route"><div class="kr-map"></div><small>━　${def ? "推定経路（0.5秒間隔）　● 記録地点　／　当時の初期配置" : "侵入経路　　 " + status}</small>
+ ${review?.context || ""}
  <div class="kr-transport"><button class="kr-play">再生 ×4</button>
  <input aria-label="侵入経路の再生位置" class="kr-seek" type="range" min="0" max="${Number(r.time)}" value="${Number(r.time)}" step="0.5">
  <output>${clock(r.time)}</output></div></section>`;
-  return playback(panel, r);
+  if (def) {
+    const data = panel.querySelector(".kr-data");
+    const log = data.querySelector(".kr-log");
+    const units = log.lastElementChild;
+    units.className = "kr-roster";
+    data.insertBefore(data.querySelector(".kr-call"), data.querySelector(".kr-stats"));
+    data.insertBefore(units, data.querySelector(".kr-stats"));
+    data.insertBefore(data.querySelector(".kr-focus"), data.querySelector(".kr-call"));
+    data.insertBefore(data.querySelector(".kr-selected"), units);
+    const extra = document.createElement("details");
+    extra.innerHTML = "<summary>戦闘経過と詳細</summary>";
+    data.append(extra);
+    const stats = data.querySelector(".kr-stats");
+    extra.append(stats, stats.nextElementSibling, data.querySelector(".kr-bar"), log);
+    extra.open = !!session.expanded;
+    extra.ontoggle = () => (session.expanded = extra.open);
+  }
+  return playback(panel, r, session);
 }
 function shell(ui, title, label, buttons) {
   ui.innerHTML = `<div class="kr"><header><div><small>${label}</small><h1>${title}</h1></div></header><nav></nav><article></article><footer></footer></div>`;
@@ -279,27 +344,38 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
   const journey = !record.test && !record.practice && record.journey;
   const pace = comparison(record, records, !journey);
   const changeEntry = () => (pace?.candidate ? scout(pace.candidate.entry) : scout());
-  const advance = journey && record.win;
+  const { test, practice, verified, win, cause } = record;
+  const reached = record.core > 0 || record.events.some(([, label]) => label === "コア到達");
+  const primary =
+    win && next && !test
+      ? "next"
+      : scout && !win && !reached && !test && cause !== "撤退"
+        ? "scout"
+        : "retry";
   const actions = [["ホーム", home]];
   if (workshop && journey) actions.push(["個人強化", workshop, "kr-workshop"]);
-  if (!advance) actions.push(["次の相手", next, "kr-next"]);
+  const action = (key, name, cb) =>
+    cb && actions.push([name, cb, "kr-" + key + (key === primary ? " primary" : "")]);
+  if (primary !== "next") action("next", "次の相手", next);
   if (scout)
-    actions.push([
-      record.practice ? "偵察へ戻る" : record.test ? "配置を見直す" : "侵入口を変える",
+    action(
+      "scout",
+      practice ? "偵察へ戻る" : record.archive ? "記録に戻る" : test ? "配置を見直す" : "侵入口を変える",
       changeEntry,
-      "kr-scout",
-    ]);
-  actions.push(["再挑戦", retry, advance ? "kr-retry" : "kr-retry primary"]);
-  if (advance) actions.push(["次の相手", next, "kr-next primary"]);
+    );
+  action("retry", verified || practice ? "再挑戦・練習（報酬なし）" : "同じ入口で再挑戦", retry);
+  if (primary === "next") action("next", "次の相手", next);
+  const title = win ? "コア奪取" : cause === "撤退" ? "撤退" : cause === "時間切れ" ? "時間切れ" : "攻略失敗";
   const root = shell(
     ui,
-    record.practice ? "練習結果" : "作戦結果",
-    record.practice ? "TRAINING" : "RAID REPORT",
+    title,
+    practice ? "練習結果" : test ? "模擬戦" : verified ? "対人戦　結果確定" : "AI 戦　／　作戦結果",
     actions,
   );
+  root.classList.add("kr-result", win ? "kr-win" : "kr-loss");
   if (journey) {
     showJourney(root, journey);
-    if (nextName) {
+    if (nextName && next) {
       const button = root.querySelector(".kr-next");
       button.setAttribute("aria-label", "次の相手");
       button.setAttribute("aria-description", nextName);
@@ -310,14 +386,66 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
       button.replaceChildren(label, rival);
     }
   }
-  const map = details(
-    root.querySelector("article"),
-    record,
-    false,
-    journey ? null : pace,
-    advance ? nextStep(record, nextName) : null,
-  );
-  return () => map.destroy();
+  const panel = root.querySelector("article");
+  const nav = root.querySelector("nav");
+  const review = document.createElement("button");
+  review.className = "kr-review";
+  nav.append(review);
+  const firstHit = record.events.find(([, label]) => label.endsWith(" 被弾"));
+  const reason = cause && !["時間切れ", "撤退", "機能停止"].includes(cause) ? cause + "　／　" : "";
+  const insight = win
+    ? "残り " + clock(Math.max(0, tuning.time - record.time)) + (journey?.first ? "　初突破" : "")
+    : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
+  const funds = test || practice ? "報酬なし" : (verified ? "対人" : "端末") + " CR　+" + record.reward;
+  const reportState = {};
+  let map;
+  function expand(open) {
+    root.classList.toggle("kr-expanded", open);
+    review.setAttribute("aria-expanded", String(open));
+    review.textContent = open ? "戦果に戻る" : "戦闘を振り返る";
+    root.scrollTop = 0;
+    if (!open) {
+      map?.destroy();
+      map = null;
+      root.querySelector(".kr-best")?.remove();
+      panel.innerHTML = `<div class="kr-data kr-brief">
+      <small>${reportBadge(record, false)}${escapeText(record.name)}　／　${route(record)}</small>
+      <strong>${escapeText(insight)}</strong>
+      ${verified && !test && !practice ? "" : `<b>${escapeText(funds)}</b>`}
+      </div>`;
+      return;
+    }
+    map = details(
+      panel,
+      record,
+      false,
+      journey ? null : pace,
+      journey && win ? nextStep(record, nextName) : null,
+      null,
+      reportState,
+    );
+    if (!win && firstHit) {
+      const mark = panel.querySelector(`[data-second="${Number(firstHit[0])}"]`);
+      const jump = document.createElement("button");
+      jump.textContent = "初被弾　" + clock(firstHit[0]) + "　" + place(record, firstHit);
+      jump.onclick = () => mark?.click();
+      panel.querySelector(".kr-route").prepend(jump);
+    }
+  }
+  review.onclick = () => expand(!map);
+  function escape(event) {
+    if (!map || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    expand(false);
+    review.focus();
+  }
+  expand(false);
+  window.addEventListener("keydown", escape, true);
+  return () => {
+    window.removeEventListener("keydown", escape, true);
+    map?.destroy();
+  };
 }
 // D1 returns the latest 20 reports, newest first. IDs also disambiguate
 // separate results with the same server timestamp. Legacy rows may lack one.
@@ -414,19 +542,17 @@ function defenseReview(r, rows, currentVersion) {
     if (!event) return "";
     const where = place(r, event);
     const number = Number.isInteger(event[2]) ? " #" + (event[2] + 1) : "";
-    return `<button data-second="${Number(event[0])}"><time>${clock(event[0])}</time>${title}　${where}${number}</button>`;
+    return `<button data-second="${Number(event[0])}" title="${where}${number}"><time>${clock(event[0])}</time>${title}</button>`;
   };
-  const contact = first ? marker(first, "初接触") : marker([0], "侵入");
-  const reach = r.events.find(([, label]) => label === "コア到達");
-  const breach = loss
-    ? marker(loss, "初の機体損失")
-    : reach
-      ? marker(reach, "コア到達")
-      : marker([r.time], "作戦終了");
+  const keyframes = r.events.filter((e) => e === first || e === loss || /^(A|B) 制圧$|^コア到達$/.test(e[1]));
+  const jumps = keyframes.map((e) => marker(e, e === first ? "初視認" : e === loss ? "初損失" : e[1]));
+  const arrival = ["南口", "西口", "東口"][r.entry] + "から侵入";
   return {
     stamp: [version, timestamp && timestamp + " 受信"].filter(Boolean).join("　"),
     text: summary.join(""),
-    context: `<div class="kr-context">${contact}${breach}</div>`,
+    summary: `<div class="kr-focus"><b>${arrival}</b>${inactive.length ? '<button class="kr-unused">未交戦 ' + inactive.length + "機</button>" : ""}</div>
+      <div class="kr-selected" aria-live="polite">機体を選択</div>`,
+    context: `<div class="kr-context" aria-label="記録地点">${marker([0], "侵入")}${jumps.join("")}${marker([r.time], "終了")}</div>`,
     unit(u, i) {
       const event = contacts.get(i);
       const state = event
@@ -438,18 +564,26 @@ function defenseReview(r, rows, currentVersion) {
             : u.spotted === false
               ? "視認なし"
               : "接触記録なし";
-      return `<div class="kr-unit" data-unit="${i}"><div class="kr-row"><span>#${i + 1}　${escapeText(u.type)}</span>
-        <b class="${u.dead ? "lost" : ""}">${Math.round(u.dealt)}</b></div>
-        <small>${state}　${u.dead ? "撃破された" : "生存"}</small>${r.verified ? unitActivity(u) : ""}</div>`;
+      return `<button aria-pressed="false" class="kr-unit${inactive.includes(i) ? " idle" : ""}" data-unit="${i}"><span class="kr-row"><span>#${i + 1}　${escapeText(u.type)}</span>
+        <b class="${u.dead ? "lost" : ""}">${Math.round(u.dealt)}</b></span>
+        <small>${state}　${u.dead ? "撃破された" : "生存"}</small>${r.verified ? unitActivity(u) : ""}</button>`;
     },
   };
 }
-export function history(ui, db, { home, edit, practice, defense = false }) {
+export function history(ui, db, { home, edit, practice, defense = false, session, rows, arrival = false }) {
   let selected;
   const root = shell(ui, "攻防の記録", "ARCHIVE", [
     ["ホーム", home],
-    ...(practice ? [["この入口で試す", () => practice(selected), "kr-practice"]] : []),
-    ["防衛を編集", () => (selected ? edit(selected.entry, selected) : edit()), "kr-edit primary"],
+    ...(practice ? [["当時の配置で試す", () => practice(selected), "kr-practice"]] : []),
+    [
+      "防衛を編集",
+      () => {
+        if (!selected) return edit();
+        map?.capture();
+        edit(selected.entry, selected, state[1].selected ?? -1);
+      },
+      "kr-edit primary",
+    ],
   ]);
   const bar = root.querySelector("nav"),
     panel = root.querySelector("article");
@@ -458,6 +592,7 @@ export function history(ui, db, { home, edit, practice, defense = false }) {
   const tryButton = root.querySelector(".kr-practice"),
     editButton = root.querySelector(".kr-edit");
   const state = archiveSelection.get(db) || [{}, {}];
+  if (session) state[1] = session;
   archiveSelection.set(db, state);
   const seenIds = seen();
   let map,
@@ -472,6 +607,7 @@ export function history(ui, db, { home, edit, practice, defense = false }) {
     const records = def ? received : db.records;
     const r = records[select.selectedIndex];
     selected = def && r;
+    root.classList.toggle("kr-defense", !!selected);
     if (tryButton) tryButton.hidden = !selected;
     editButton.textContent = selected ? "現行版を編集" : "防衛を編集";
     root.querySelector(".kr-best")?.remove();
@@ -480,12 +616,16 @@ export function history(ui, db, { home, edit, practice, defense = false }) {
       return;
     }
     const last = state[+def];
-    if (last.id !== r.id) {
-      last.id = r.id;
+    const id = r.id ?? "legacy-" + select.selectedIndex;
+    if (last.id !== id) {
+      last.id = id;
       last.offset = last.scroll = 0;
+      last.selected = -1;
+      last.time = last.cameraState = undefined;
+      last.expanded = false;
     }
     const review = def ? defenseReview(r, received, db.version) : null;
-    map = details(panel, r, def, def ? null : comparison(r, db.records), review?.text, review);
+    map = details(panel, r, def, def ? null : comparison(r, db.records), review?.text, review, last);
     const list = panel.querySelector(".kr-data");
     list.scrollTop = last.offset || 0;
     root.scrollTop = last.scroll || 0;
@@ -502,6 +642,7 @@ export function history(ui, db, { home, edit, practice, defense = false }) {
     defend.setAttribute("aria-pressed", String(def));
     root.querySelector(".kr-inbox")?.remove();
     if (def && received.length) {
+      if (session) session.rows = received;
       root.querySelector("header").insertAdjacentHTML("beforeend", receipt(received, seenIds));
       try {
         localStorage.setItem(readKey, JSON.stringify(received.map((row) => row.id)));
@@ -518,26 +659,37 @@ export function history(ui, db, { home, edit, practice, defense = false }) {
           ),
       ),
     );
-    const previous = records.findIndex((r) => r.id === state[+def].id);
+    const fresh = def && arrival ? records.findIndex((r) => r.id && !seenIds.has(r.id)) : -1;
+    if (def && records.length) arrival = false;
+    const previous =
+      fresh >= 0 ? fresh : records.findIndex((r, i) => (r.id ?? "legacy-" + i) === state[+def].id);
     if (previous >= 0) select.selectedIndex = previous;
     draw();
   }
   select.onchange = draw;
   attack.onclick = () => tab(false);
   defend.onclick = () => tab(true);
+  // Keep the original inbox snapshot across editor and training returns.
+  // A fresh visit from home creates a fresh session.
+  rows ??= session?.rows;
+  if (Array.isArray(rows)) {
+    received = rows;
+    notice = "防衛記録はまだありません。";
+  }
   tab(defense);
-  inbox()
-    .then((rows) => {
-      if (!Array.isArray(rows)) throw Error("Invalid inbox");
-      received = rows;
-      notice = "防衛記録はまだありません。";
-    })
-    .catch(() => {
-      notice = "防衛記録を取得できません。接続後にもう一度開いてください。";
-    })
-    .finally(() => {
-      if (!closed && def) tab(true);
-    });
+  if (!Array.isArray(rows))
+    inbox()
+      .then((rows) => {
+        if (!Array.isArray(rows)) throw Error("Invalid inbox");
+        received = rows;
+        notice = "防衛記録はまだありません。";
+      })
+      .catch(() => {
+        notice = "防衛記録を取得できません。接続後にもう一度開いてください。";
+      })
+      .finally(() => {
+        if (!closed && def) tab(true);
+      });
   return () => {
     closed = true;
     map?.destroy();

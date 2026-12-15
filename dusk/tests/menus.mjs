@@ -45,6 +45,28 @@ try {
       { ...recent, id: "west", entry: 1, win: false, time: 30 },
       { ...recent, id: "east", entry: 2, time: 28, specs: presets[0] },
     );
+    const session = {};
+    const west = {
+      ...recent,
+      entry: 1,
+      verified: true,
+      version: db.version,
+      id: "defense",
+      events: [[9, "接触", 0], ...recent.events],
+      units: recent.units.map((unit, i) => ({ ...unit, spotted: i !== 3 })),
+    };
+    window.openDefense = (initial) => {
+      dispose();
+      dispose = history(ui, db, {
+        defense: true,
+        session,
+        rows: initial ? [west] : undefined,
+        home: () => dispose(),
+        edit(entry, record, index) {
+          window.editSelection = [entry, record.id, index, session.time, session.cameraState?.zoom];
+        },
+      });
+    };
     function records() {
       dispose();
       dispose = history(ui, db, { home: () => dispose() });
@@ -75,6 +97,9 @@ try {
   await page.locator(".ko-reset").click();
   assert.deepEqual(await page.evaluate(() => read().bind), {});
   await page.keyboard.press("Escape");
+  await page.getByText("コア奪取", { exact: true }).waitFor();
+  assert.equal(await page.locator(".kr-map").count(), 0);
+  await page.locator(".kr-review").click();
   await page.getByText("攻略成功", { exact: true }).waitFor();
   assert.match(await page.locator(".kr-call").textContent(), /36ダメージ/);
   assert.match(await page.locator(".kr-route small").textContent(), /00:21/);
@@ -94,6 +119,10 @@ try {
   assert.equal(await page.locator(".kr-seek").inputValue(), "21");
   await page.locator(".kr-seek").press("ArrowRight");
   assert.equal(await page.locator(".kr-seek").inputValue(), "21.5");
+  await page.keyboard.press("Escape");
+  await page.locator(".kr-brief").waitFor();
+  await page.locator(".kr-review").click();
+  assert.equal(await page.locator(".kr-seek").inputValue(), "21.5");
   await page.getByText("再挑戦").click();
   await page.getByRole("button", { name: "防衛", exact: true }).click();
   await page.getByText(/防衛記録を取得できません/).waitFor();
@@ -101,6 +130,18 @@ try {
   await page.getByRole("button", { name: "攻略", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 770 });
   await page.locator(".kr-map canvas").waitFor();
+  assert(await page.locator(".kr").evaluate((e) => e.scrollWidth === e.clientWidth));
+  await page.evaluate(() => openDefense(true));
+  await page.locator(".kr-context [data-second='9']").click();
+  await page.locator(".kr-unused").press("Enter");
+  await page.locator(".kr-edit").press("Enter");
+  const [entry, id, index, time, zoom] = await page.evaluate(() => window.editSelection);
+  assert.deepEqual([entry, id, index, time], [1, "defense", 3, 9]);
+  assert(zoom > 0);
+  // Still offline. Returning from the editor must keep the same report, unit and cursor.
+  await page.evaluate(() => openDefense(false));
+  assert.equal(await page.locator(".kr-unit[aria-pressed=true]").getAttribute("data-unit"), "3");
+  assert.equal(await page.locator(".kr-seek").inputValue(), "9");
   assert(await page.locator(".kr").evaluate((e) => e.scrollWidth === e.clientWidth));
   assert.deepEqual(errors, []);
   console.log("Settings, rebinding, result callback, offline history and narrow layout OK");

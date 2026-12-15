@@ -30,12 +30,15 @@ const db = load(),
   audio = sound(s);
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 document.body.prepend(renderer.domElement);
+let stillFrame,
+  repaint = false;
 let scale = 1,
   frameCount = 0;
 function resize() {
   const dpr = Math.min(devicePixelRatio, 1.5, Math.sqrt(2400000 / (innerWidth * innerHeight)));
   renderer.setPixelRatio(Math.min(dpr, [0.56, 0.8, 1.3][s.quality]) * scale);
   renderer.setSize(innerWidth, innerHeight);
+  repaint = true;
 }
 addEventListener("resize", resize);
 resize();
@@ -52,10 +55,49 @@ let mode = "boot",
   lastFrame = 0;
 const controls = input(renderer.domElement, () => mode === "raid" && game.p, pause, s);
 let targets = bots;
-let profile;
+let profile,
+  offline = false,
+  rosterRequest = 0,
+  accountRequest = 0,
+  buying = false;
+async function loadAccount() {
+  const id = ++accountRequest;
+  try {
+    const value = await account();
+    if (id === accountRequest) {
+      profile = value;
+      return value;
+    }
+  } catch {
+    if (id === accountRequest && !buying) profile = null;
+  }
+}
+async function purchase(key, level) {
+  if (buying) throw Error("購入処理中");
+  buying = true;
+  ++accountRequest;
+  try {
+    const value = await trainOnline(key, level, crypto.randomUUID());
+    ++accountRequest;
+    profile = value;
+    return value;
+  } catch (error) {
+    const refreshed = await loadAccount();
+    if (refreshed?.training[key] === level) return refreshed;
+    throw error;
+  } finally {
+    buying = false;
+    // A different machine may be on the stand now. Release its pending state
+    // without dragging the player back to the one they bought.
+    if (mode === "units" && ui.querySelector("[data-await-wallet]")) refreshStand?.();
+  }
+}
 function refresh() {
+  const id = ++rosterRequest;
   return opponents()
     .then((rows) => {
+      if (id !== rosterRequest) return;
+      offline = false;
       targets = bots.concat(
         rows
           .filter((r) => /^[a-f0-9]{64}$/.test(r.id) && r.specs.length && !problem(r.specs))
@@ -63,42 +105,79 @@ function refresh() {
       );
     })
     .catch(() => {
+      if (id !== rosterRequest) return;
+      offline = true;
       targets = bots;
     });
 }
-function logs(defense = false) {
+let returnToEditor;
+function logs(defense = false, session = {}, rows) {
   show("history");
+  const restoreLog = () => logs(true, session);
   dispose = history(ui, db, {
     home,
-    edit,
     defense,
-    practice: (r) => start({ test: true, archive: true, name: "防衛記録の模擬戦", specs: r.specs }, r.entry),
+    session,
+    rows,
+    arrival: !!rows,
+    edit(i, record, index) {
+      const unit = record?.specs?.[index];
+      const selected =
+        unit && record.version && record.version === db.version
+          ? (db.draft || db.specs).findIndex((u) => u.x === unit.x && u.z === unit.z && u.type === unit.type)
+          : -1;
+      edit(i, record, { selected, camera: session.cameraState, back: restoreLog });
+    },
+    practice(r) {
+      returnToEditor = restoreLog;
+      start({ test: true, archive: true, name: "防衛記録の模擬戦", specs: r.specs }, r.entry);
+    },
   });
 }
-async function browse(seen = []) {
+async function browse(seen = [], session = {}, cached = false) {
   show("candidates");
-  const root = document.createElement("div");
-  ui.append(root);
-  root.innerHTML = '<section class="suspend"><div>公開拠点を確認中… <button>AI戦へ</button></div></section>';
-  root.querySelector("button").onclick = () => choose();
-  await Promise.all([
-    refresh(),
-    account()
-      .then((x) => (profile = x))
-      .catch(() => (profile = null)),
-  ]);
-  if (!root.isConnected) return;
-  rivals(ui, db, targets, profile, { home, choose, train: onlineSchool, refresh: browse }, seen);
+  if (!cached) {
+    const root = document.createElement("div");
+    ui.append(root);
+    root.innerHTML =
+      '<section class="suspend"><div>公開拠点を確認中… <button>AI戦へ</button><button>ホーム</button></div></section>';
+    root.querySelector("button").onclick = () => choose(recommend(db, bots));
+    root.querySelector("button:last-child").onclick = home;
+    await Promise.all([refresh(), loadAccount()]);
+    if (!root.isConnected) return;
+    session.targets = targets;
+    session.offline = offline;
+  }
+  const restoreList = () => browse(seen, session, true);
+  dispose = rivals(
+    ui,
+    db,
+    session.targets,
+    profile,
+    {
+      home,
+      session,
+      offline: session.offline,
+      choose: (t) => choose(t, session.entry || 0, false, null, session, restoreList),
+      train: () => onlineSchool(undefined, restoreList),
+      refresh: (next) => browse(next, session),
+    },
+    seen,
+  );
 }
-function onlineSchool() {
+function onlineSchool(courseKey, leave = home) {
   if (!profile) return browse();
-  show("onlineSchool");
+  show("onlineSchool", leave);
+  world.portrait(featured);
   workshop(ui, profile, {
+    demonstrate: world.training,
+    courseKey,
     home,
     go: () => browse(),
-    units: () => units("Sentinel", true),
-    level: () => audio.play("level"),
-    purchase: (skill, level) => trainOnline(skill, level, crypto.randomUUID()),
+    units: (key) => units("Sentinel", true, () => onlineSchool(key, leave)),
+    level: () => feedback("level"),
+    switchWallet: (key) => grow(key),
+    purchase,
   });
 }
 function notice(message, choices) {
@@ -145,15 +224,27 @@ function pending() {
     ["ホーム", home],
   ]);
 }
+let verifying;
 async function submit(payload) {
-  save(db);
+  if (verifying) return;
+  const saved = save(db);
   const session = db.active;
   if (!session) return home();
-  notice("対戦を検証中　報酬は確定待ちです", []);
+  verifying = session.raid;
+  notice(
+    saved ? "戦績を確認中。獲得額は未確定です。" : "端末に保存できません。送信中は画面を閉じないでください。",
+    saved ? [["ホームへ", home]] : [],
+  );
+  const waiting = ui.firstElementChild;
   let receipt;
   try {
     receipt = await verify(payload);
   } catch (err) {
+    verifying = null;
+    if (!waiting.isConnected) {
+      if (mode === "home") home();
+      return;
+    }
     const stale = /\((404|409|422)\)/.test(err.message);
     const choices = [
       ["再送", () => submit(payload), "resend"],
@@ -175,10 +266,13 @@ async function submit(payload) {
     return notice(
       stale
         ? "試合を確定できません。版・期限または入力記録をご確認ください。"
-        : "確定待ち　通信復帰後に再送できます。",
+        : saved
+          ? "結果を端末に保存しました。通信復帰後に再送できます。"
+          : "端末に保存できません。画面を閉じる前に再送してください。",
       choices,
     );
   }
+  verifying = null;
   const t = session.target,
     r = receipt.record;
   if (db.active?.raid !== session.raid) return;
@@ -191,11 +285,14 @@ async function submit(payload) {
   delete db.pending;
   delete db.active;
   save(db);
-  if (profile) profile.credits += receipt.reward;
-  account()
-    .then((x) => (profile = x))
-    .catch(() => {});
+  // A retry may have been credited before this page loaded. Never add it twice.
+  const wallet = loadAccount();
   targets = targets.map((row) => (row.id === t.id ? { ...row, practice: true } : row));
+  if (!waiting.isConnected) {
+    if (mode === "home") home();
+    return;
+  }
+  audio.play(r.win ? "win" : "loss");
   const again = { ...t, practice: true };
   show("result");
   dispose = result(ui, record, {
@@ -204,7 +301,11 @@ async function submit(payload) {
     home,
     scout: (i) => choose(again, i ?? r.entry),
     records: db.records,
-    workshop: onlineSchool,
+    workshop: async () => {
+      const source = ui.firstElementChild;
+      await wallet;
+      if (source.isConnected) onlineSchool();
+    },
     nextName: "別の拠点を探す",
   });
   ui.querySelector(".kr header small").textContent =
@@ -215,9 +316,15 @@ async function submit(payload) {
     receipt.reward;
 }
 async function prepare(t, i) {
-  if (db.active) return pending();
+  if (db.active) return verifying ? home() : pending();
   const key = crypto.randomUUID();
-  notice("出撃する配置を固定しています…", []);
+  let abandoned = false;
+  const leave = () => {
+    abandoned = true;
+    home();
+  };
+  notice(t.name + "　" + ["南口", "西口", "東口"][i] + "の配置を確認中…", [["取り消す", leave]]);
+  back = leave;
   let session;
   try {
     session = await begin(t, i, key);
@@ -225,10 +332,15 @@ async function prepare(t, i) {
     try {
       if ((await active())?.raid === key) await cancel(key);
     } catch {}
+    if (abandoned) return;
     return notice("拠点の更新、再戦制限、または通信状態により出撃できません。", [
       ["候補を更新", () => browse(), "renew"],
       ["AI戦へ", () => choose()],
     ]);
+  }
+  if (abandoned) {
+    await cancel(key).catch(() => {});
+    return;
   }
   db.active = { ...session, target: t, entry: i, localStart: Date.now() };
   if (!save(db)) {
@@ -241,6 +353,7 @@ async function prepare(t, i) {
     [
       "戻る",
       async () => {
+        notice("出撃を取り消しています…", []);
         try {
           await cancel(key);
           delete db.active;
@@ -273,11 +386,15 @@ async function sync() {
 async function store(specs) {
   if (!specs.length) return "1機以上配置してください";
   if (problem(specs)) return problem(specs);
+  const previous = { specs: db.specs, hidden: db.hidden, draft: db.draft, version: db.version };
   db.specs = structuredClone(specs);
   delete db.hidden;
   delete db.draft;
   db.version = Math.max(db.version + 1, Date.now());
-  if (!save(db)) return "端末への保存に失敗しました";
+  if (!save(db)) {
+    Object.assign(db, previous);
+    return "端末への保存に失敗しました。公開内容は変わっていません";
+  }
   await sync();
   return db.synced === db.version ? "対人用の機体レベルで公開しました" : "端末に保存済み　通信復帰時に再送";
 }
@@ -286,8 +403,12 @@ addEventListener("online", () => {
   refresh();
 });
 function show(next, goBack = home) {
+  if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
+  if (["home", "peek", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
   mode = next;
+  ui.dataset.mode = next;
   back = goBack;
+  refreshStand = undefined;
   if (dispose) dispose();
   dispose = null;
   controls.clear();
@@ -295,6 +416,7 @@ function show(next, goBack = home) {
   ui.hidden = false;
   ui.replaceChildren();
   overlay.hidden = true;
+  repaint = true;
   if (next !== "pause" && next !== "options" && next !== "raid" && meter) {
     meter.destroy();
     meter = null;
@@ -323,150 +445,236 @@ function icon(name) {
 const word =
   '<svg class="word" viewBox="0 0 372 88" role="img" aria-label="KEEP"><g fill="currentColor" transform="translate(14 2) skewX(-9)"><path d="M0 0H24V31L54 0H84L44 40L82 84H50L24 52V84H0Z"/><path id="e" d="M88 0H166V19H113V32H159V51H113V65H166V84H88Z"/><use href="#e" x="88"/><path fill-rule="evenodd" d="M264 0H334L349 15V46L334 61H289V84H264ZM289 19V42H320L325 37V24L320 19Z"/></g></svg>';
 const funds = () => '<span class="funds">' + icon("credit") + db.credits.toLocaleString() + " CR</span>";
+let refreshStand;
+let featured = "Sentinel",
+  returning = false,
+  originButton = "attack";
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+function motionSetting() {
+  ui.classList.toggle("still", !!s.reduced || motion.matches);
+  repaint = true;
+}
+motion.addEventListener("change", motionSetting);
+motionSetting();
+const modelNames = Object.keys(cost);
+const serial = (type) => "0" + (modelNames.indexOf(type) + 1);
 function home() {
   show("home", null);
-  world.portrait();
+  world.portrait(featured);
   const progress = rank(db);
   const btn = (id, title) => '<button id="' + id + '">' + icon(id) + title + "</button>";
-  ui.innerHTML =
-    '<section class="lobby"><div class="top"><span class="system">' +
-    icon("agency") +
-    " YUNAGI  /  01</span>" +
-    `<button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">${trophy}${progress.total}<span>${progress.league}　攻略リーグ　›</span></button>` +
-    funds() +
-    '<button id="options" aria-label="設定">' +
-    icon("options") +
-    '</button></div><div class="rail">' +
-    word +
-    '<div class="tag">非同期拠点攻略 FPS</div><button id="attack" class="primary">' +
-    icon("attack") +
-    "攻略を開始" +
-    icon("arrow") +
-    "</button>" +
-    btn("grow", "個人強化") +
-    btn("defense", "防衛拠点を編集") +
-    btn("units", "ユニット管理") +
-    btn("history", "攻防の記録") +
-    '</div><div class="baseLine"><span class="status">' +
-    (db.unsaved ? "保存失敗" : db.queue.length ? "戦績の送信待ち" : "対人 RATING　" + db.rating) +
-    '</span><span class="location">' +
-    icon("pin") +
-    "<span><b>夕凪町</b><small>18:42　/　雨上がり</small></span></span></div></section>";
-  $("#grow").onclick = grow;
+  ui.innerHTML = `<section class="lobby ${returning ? "returning" : ""}">
+    <header class="top"><span class="system">${icon("agency")}夕凪町 <i></i> 第 01 整備所</span>
+    <button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">${trophy}${progress.total}<span>${progress.league}　${progress.nextAt ? "次まで " + (progress.nextAt - progress.total) : "最高リーグ"}　›</span></button>
+    ${funds()}<button id="options" aria-label="設定">${icon("options")}</button></header>
+    <div class="rail">${word}
+    <div class="tag">非同期拠点攻略 FPS</div>
+    <button id="attack" class="primary">${icon("attack")}攻略へ <small>AI 戦</small>${icon("arrow")}</button>
+    <button id="versus">${icon("pin")}対人拠点を探す<small></small></button>
+    <nav>${btn("defense", "防衛配置")}${btn("units", "機体整備")}${btn("grow", "個人訓練")}${btn("history", "攻防記録")}</nav></div>
+    <button id="service" aria-label="${featured} を整備"><span><i></i>${featured} <b>整備　›</b></span></button>
+    <button id="arrival" hidden></button>
+    <footer class="baseLine"><span class="status" role="status"></span><span class="location">18:42　 /　 雨上がり</span></footer>
+    </section>`;
+  if (returning) {
+    const source = document.getElementById(originButton);
+    (source && !source.hidden ? source : $("#attack")).focus({ preventScroll: true });
+  }
+  returning = true;
+  $("#grow").onclick = () => grow();
   $("#leagues").onclick = () => ladder();
-  $("#attack").onclick = () => {
-    if (db.active) return pending();
-    if (targets.some((t) => t.id)) return browse();
-    choose();
-  };
-  if (db.active) $("#attack").textContent = db.pending ? "戦績を再送" : "未完了の出撃";
-  const historyButton = $("#history");
+  $("#attack").onclick = () => (db.active ? pending() : choose(recommend(db, bots)));
+  if (db.active)
+    $("#attack").textContent = verifying ? "戦績を確認中…" : db.pending ? "戦績を再送" : "未完了の出撃";
+  if (verifying) $("#attack").disabled = true;
+  if (db.active) {
+    const bypass = document.createElement("button");
+    bypass.textContent = "AI 戦へ";
+    bypass.className = "quick";
+    bypass.onclick = () => choose(recommend(db, bots));
+    $(".baseLine").append(bypass);
+  }
+  $("#versus").onclick = () => browse();
+  const historyButton = $("#history"),
+    signal = $("#arrival");
   inbox()
     .then((rows) => {
       const n = unread(rows);
-      if (n && historyButton.isConnected) {
-        historyButton.append("　新着 " + n);
-        historyButton.onclick = () => logs(true);
-      }
+      if (!n || !historyButton.isConnected) return;
+      historyButton.dataset.count = n;
+      signal.hidden = false;
+      signal.textContent =
+        ["南口", "西口", "東口"][rows[0].entry] +
+        "から侵入　" +
+        (rows[0].win ? "防衛失敗" : "防衛成功") +
+        "　新着 " +
+        n +
+        " ›";
+      signal.onclick = () => logs(true, {}, rows);
+      world.react("notice");
     })
     .catch(() => {});
   $("#defense").onclick = () => edit();
-  $("#units").onclick = () => units();
+  const service = $("#service");
+  for (const button of [service, $("#units")]) {
+    button.onpointerenter = button.onfocus = () => world.react("focus");
+    button.onpointerdown = () => world.react("press");
+    button.onblur = button.onpointerleave = button.onpointercancel = () => world.react("cancel");
+    button.onclick = () => units(featured);
+  }
   $("#options").onclick = () => options(home);
-  $("#history").onclick = () => logs();
+  $("#history").onclick = () => logs(!!historyButton.dataset.count);
   const status = ui.querySelector(".baseLine .status");
-  if (!db.unsaved && !db.queue.length) status.textContent = "AI戦　／　攻略リーグ";
-  account()
-    .then((a) => (profile = a))
-    .catch(() => {});
+  status.textContent = db.unsaved
+    ? "保存失敗"
+    : db.queue.length
+      ? "戦績の送信待ち"
+      : db.draft
+        ? "防衛配置　下書きあり"
+        : db.hidden
+          ? "防衛配置　公開停止中"
+          : db.version
+            ? db.synced === db.version
+              ? "防衛配置　公開中"
+              : "防衛配置　公開待ち"
+            : "自分のコアを守り、相手のコアを奪え";
+  loadAccount();
   refresh().then(() => {
-    if (!status.isConnected || db.unsaved || db.queue.length) return;
+    if (!status.isConnected) return;
     const count = targets.filter((t) => t.id).length;
-    if (count || db.version || db.recent || profile) {
-      const open = document.createElement("button");
-      open.className = "status";
-      open.textContent = count ? "対人戦　" + count + " 拠点　›" : "対人戦・強化　›";
-      open.onclick = () => browse();
-      status.replaceWith(open);
-    }
+    $("#versus small").textContent = offline ? "通信失敗" : count ? count + " 拠点" : "候補・強化";
   });
 }
 async function options(returnTo) {
+  const from = ui.firstElementChild;
   const module = await import("./options.js");
+  if (!from?.isConnected || ui.hidden) return;
   show("options", returnTo);
-  dispose = module.options(ui, db, returnTo, resize);
+  dispose = module.options(ui, db, returnTo, resize, motionSetting);
 }
-function units(type = "Sentinel", online = false) {
+const roles = {
+  Sentinel: ["巡回警備", "街路を左右に巡回し、侵入者の進路を押さえる。"],
+  Bastion: ["重装防衛", "正面装甲で進路を守る。側面は味方で補おう。"],
+  Wisp: ["空中索敵", "侵入者の位置を周囲14mの味方に共有する。"],
+  Hound: ["高速追跡", "走行音を追い、近距離で飛びかかる。"],
+  Anchor: ["固定監視", "向けた方向を監視する。中継Bを守ろう。"],
+};
+function units(type = "Sentinel", online = false, leave = home, message = "") {
   const levels = online ? onlineLevels() : db.levels;
   const balance = online ? profile.credits : db.credits;
-  show("units");
+  const switchType = mode === "units";
+  show("units", leave);
+  featured = type;
   world.portrait(type);
+  world.react("confirm");
   const lv = levels[type],
-    price = 100 * lv;
-  const roles = [
-    "左右へ移動しながら街路を巡回する警備機。",
-    "正面装甲で進路を守る重装機。側面には味方を配置しよう。",
-    "視認した侵入者の位置を周囲14mの味方に共有する。",
-    "走行音を追い、近距離で飛びかかる追跡機。",
-    "向けた方向を監視する固定設備。中継Bを守ろう。",
-  ];
-  ui.innerHTML =
-    '<section class="hangar"><div class="head"><button id="home">‹　ホーム</button>' +
-    (online ? '<span class="funds">対人　' + balance + " CR</span>" : funds()) +
-    "</div><h1>" +
-    (online ? "対人防衛の強化" : "ユニット管理") +
-    " </h1><nav>" +
-    Object.keys(cost)
-      .map(
-        (k) =>
-          '<button class="' +
-          (type === k ? "active" : "") +
-          '" data-k="' +
-          k +
-          '">' +
-          k +
-          "<strong>Lv. " +
-          levels[k] +
-          "</strong></button>",
-      )
-      .join("") +
-    "</nav><article><p>" +
-    (online ? "再公開した配置から反映されます。<br>" : "端末の模擬戦用。公開用は対人強化から。<br>") +
-    roles[Object.keys(cost).indexOf(type)] +
-    "</p><p>配置コスト　" +
-    cost[type] +
-    '<br>強化ごとに耐久 +4 ／ 索敵 +1m ／ 出力 +1</p><button class="primary" id="level" ' +
-    (lv === 3 || balance < price ? "disabled" : "") +
-    ">" +
-    (lv === 3 ? "最大レベル" : balance < price ? "CR 不足　" + price + " CR" : "強化する　" + price + " CR") +
-    "</button></article></section>";
-  $("#home").onclick = home;
-  ui.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => units(b.dataset.k, online)));
-  $("#level").onclick = async () => {
-    if (online) {
-      const button = $("#level");
-      button.disabled = true;
-      try {
-        profile = await trainOnline(type, lv, crypto.randomUUID());
-        if (button.isConnected) {
-          audio.play("level");
-          units(type, true);
-        }
-      } catch {
-        button.textContent = "購入未確認　残高を再確認してください";
-      }
-      return;
-    }
-    if (upgrade(db, type)) {
-      audio.play("level");
-      units(type);
-      sync();
+    price = 100 * lv,
+    max = lv >= 3;
+  ui.innerHTML = `<section class="hangar">
+    <header class="head"><button id="home">‹　${leave === home ? "ホーム" : "訓練へ"}</button>
+    <span class="funds">${icon("credit")}${online ? "対人" : "端末"}　${balance} CR</span></header>
+    <div class="bench">
+    <div class="tag">機体整備　/　${online ? "対人防衛" : "模擬戦"}</div>
+    <h1>${type}<sup> // ${serial(type)}</sup></h1>
+    <b>${roles[type][0]}　・　配置コスト ${cost[type]}</b><p>${roles[type][1]}</p>
+    <nav>${modelNames.map((k) => `<button aria-pressed="${type === k}" data-k="${k}"><i>${serial(k)}</i>${k}<strong>Lv. ${levels[k]}</strong></button>`).join("")}</nav>
+    <article>
+    <div class="specs">${max ? "最大レベル" : `Lv. ${lv} → ${lv + 1}　 耐久 +4　索敵 +1m　出力 +1`}</div>
+    <p>${online ? "次の公開で反映" : "端末の模擬戦用"}${max ? "" : `　／　${online ? "対人" : "端末"} CR ${balance} ${balance >= price ? "→ " + (balance - price) : "・不足 " + (price - balance)}`}</p>
+    <button class="primary" id="level" ${max || balance < price || (online && buying) ? "disabled" : ""}>${max ? "最大レベル" : online && buying ? "確認中…" : price + " CR で強化"} ${icon("grow")}</button>
+    <output role="status">${message}</output></article></div>
+    <div class="turn"><div class="grab"></div><div><button aria-label="左に回す">↶</button><button aria-label="拡大切替">拡大</button><button aria-label="右に回す">↷</button></div></div></section>`;
+  $("#home").onclick = leave;
+  const grab = $(".grab");
+  grab.onpointerdown = (e) => {
+    if (e.isPrimary) grab.setPointerCapture(e.pointerId);
+  };
+  grab.onpointermove = (e) => {
+    if (grab.hasPointerCapture(e.pointerId)) {
+      world.turn(e.movementX * 0.014);
+      repaint = true;
     }
   };
+  const [left, zoom, right] = ui.querySelectorAll(".turn button");
+  left.onclick = () => {
+    world.turn(-Math.PI / 5);
+    repaint = true;
+  };
+  right.onclick = () => {
+    world.turn(Math.PI / 5);
+    repaint = true;
+  };
+  let enlarged = false;
+  world.zoom(0);
+  zoom.onclick = () => {
+    enlarged = !enlarged;
+    repaint = true;
+    world.zoom(+enlarged);
+    zoom.textContent = enlarged ? "全身" : "拡大";
+  };
+  ui.querySelectorAll("[data-k]").forEach((b) => {
+    b.onclick = () => units(b.dataset.k, online, leave);
+    b.onkeydown = (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      units(
+        modelNames[(modelNames.indexOf(b.dataset.k) + step + modelNames.length) % modelNames.length],
+        online,
+        leave,
+      );
+    };
+  });
+  if (switchType || document.activeElement === document.body)
+    $("[data-k][aria-pressed=true]").focus({ preventScroll: true });
+  const button = $("#level");
+  if (online && buying) {
+    button.dataset.awaitWallet = "";
+    refreshStand = () => units(type, true, leave);
+  }
+  button.onclick = async () => {
+    if (online) {
+      button.disabled = true;
+      button.textContent = "購入を確認中…";
+      try {
+        await purchase(type, lv);
+      } catch {
+        if (button.isConnected) {
+          button.textContent = "購入未確認　残高を再照会";
+          button.disabled = false;
+          button.onclick = async () => {
+            button.disabled = true;
+            await loadAccount();
+            if (!button.isConnected) return;
+            if (profile) units(type, true, leave);
+            else browse();
+          };
+        }
+        return;
+      }
+      if (!button.isConnected) return;
+    } else if (!upgrade(db, type)) return;
+    feedback("level");
+    units(
+      type,
+      online,
+      leave,
+      db.unsaved && !online ? "端末への保存失敗" : type + "　Lv. " + (lv + 1) + " に強化しました",
+    );
+  };
 }
-function grow() {
+function grow(courseKey) {
   show("workshop");
-  workshop(ui, db, { home, go: () => choose(), units: () => units(), level: () => audio.play("level") });
+  world.portrait(featured);
+  workshop(ui, db, {
+    demonstrate: world.training,
+    courseKey,
+    home,
+    go: () => choose(recommend(db, bots)),
+    units: (key) => units(featured, false, () => grow(key)),
+    level: () => feedback("level"),
+    switchWallet: profile ? (key) => onlineSchool(key) : null,
+  });
 }
 function ladder() {
   show("league");
@@ -475,25 +683,44 @@ function ladder() {
 function onlineLevels() {
   return Object.fromEntries(Object.keys(cost).map((type) => [type, 1 + (profile?.training[type] || 0)]));
 }
-function edit(i = 0, report) {
-  choose(bots[0], i, true, report);
+function edit(i = 0, report, session = {}) {
+  choose(bots[0], i, true, report, session, session.back);
 }
-function choose(t = recommend(db, targets), i = 0, editing = false, report) {
+function scoutRoster(selected, list) {
+  const rows = list.filter((t) => available(db, t));
+  const i = rows.findIndex((t) => (selected.id ? t.id === selected.id : t.key === selected.key));
+  if (i < 0) rows.unshift(selected);
+  else rows[i] = selected;
+  return rows;
+}
+function choose(t = recommend(db, targets), i = 0, editing = false, report, session = {}, leave) {
   if (!editing && !available(db, t)) return ladder();
-  show("board");
+  show("board", leave);
+  const restoreBoard = () => choose(t, session.entry ?? i, editing, report, session, leave);
+  if (editing) returnToEditor = restoreBoard;
+  session.entry = i;
+
   dispose = tactical(ui, {
     edit: editing,
     publicLevels: onlineLevels(),
     report,
     db,
     target: t,
-    targets: targets.filter((d) => available(db, d)),
+    // Use the roster the player actually compared, even after a background refresh.
+    targets: scoutRoster(t, session.targets ?? targets),
     ladder,
     entry: i,
     home,
-    choose,
+    session,
+    sound: feedback,
+    onEntered: (index) => (session.entry = index),
+    back: leave,
+    choose(next, index) {
+      session.selected = -1;
+      choose(next, index, false, null, session, leave);
+    },
     start,
-    preview,
+    preview: (target, index) => preview(target, index, restoreBoard),
     store,
     async unpublish() {
       const v = db.version;
@@ -509,21 +736,18 @@ function choose(t = recommend(db, targets), i = 0, editing = false, report) {
     },
   });
 }
-function preview(t, i) {
-  show("peek", () => choose(t, i));
+function preview(t, i, restoreBoard) {
+  show("peek", restoreBoard);
   world.clear();
   entry = i;
   ui.innerHTML = '<div id="peek"><button>‹　偵察へ戻る</button><button class="primary">出撃</button></div>';
   $("#peek button").onclick = back;
+  if (t.practice) $("#peek .primary").textContent = "練習・報酬なし";
   $("#peek .primary").onclick = () => start(t, i);
 }
 function start(t, i) {
   if (t.id && !t.practice) return prepare(t, i);
-  launch(
-    t.practice ? { ...t, test: true, name: t.name + "　練習" } : t,
-    i,
-    t.practice ? profile?.training : db.training,
-  );
+  launch(t.practice ? { ...t, test: true } : t, i, t.practice ? profile?.training : db.training);
 }
 function launch(t, i, training, progress) {
   show("start");
@@ -536,6 +760,7 @@ function launch(t, i, training, progress) {
   game.keys = controls.keys;
   game.p.shake = s.shake;
   game.firstAssist = !db.records.length && !target.test && !!s.assist;
+  stillFrame = undefined;
   world.raid(game);
   meter = hud(overlay, game, controls, pause, s);
   resume();
@@ -544,6 +769,7 @@ function resume() {
   game.p.shake = s.shake;
   controls.clear();
   mode = "raid";
+  ui.dataset.mode = "raid";
   acc = 0;
   prev = performance.now();
   ui.hidden = true;
@@ -560,9 +786,11 @@ function pause() {
   saveProgress();
   if (game) releaseTrigger(game.p);
   if (!game || game.end) return;
+  stillFrame = game;
   show("pause", resume);
   ui.innerHTML =
     '<section class="suspend"><div><h2>一時停止</h2><p>WASD 移動　Shift ダッシュ　C スライド<br>Space ジャンプ　Q 加速　E 長押しで治療<br>左 射撃　右 ADS　1 / 2 装備　R 充填</p><button class="primary" id="resume">再開</button><button id="opts">設定</button><button id="exit">撤退する</button></div></section>';
+  $("#resume").focus();
   $("#resume").onclick = resume;
   $("#opts").onclick = () => options(pause);
   $("#exit").onclick = () => {
@@ -571,8 +799,10 @@ function pause() {
   };
 }
 function end() {
+  // Preserve the actual final camera even when the raid ends on its first tick.
+  stillFrame = game;
+  repaint = true;
   if (target.id && !target.test) {
-    audio.play(game.end === "win" ? "win" : "loss");
     delete db.active.progress;
     return submit(
       (db.pending = {
@@ -584,21 +814,28 @@ function end() {
   }
   const record = settle(db, game, target);
   audio.play(record.win ? "win" : "loss");
-  show("result");
+  show("result", target.test && !target.practice ? returnToEditor : home);
   sync();
   const retry = () => start(target, entry);
   const rival = recommend(db, targets, target);
   const next = () => (targets.some((t) => t.id) ? browse() : choose(rival));
   const scout = target.archive
-    ? () => edit(entry)
+    ? returnToEditor
     : target.practice
       ? () => choose(target, entry)
       : target.test
-        ? () => choose(target, entry, true)
+        ? returnToEditor
         : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
   dispose = result(
     ui,
-    { ...record, name: target.name, cause: game.end, test: target.test, practice: target.practice },
+    {
+      ...record,
+      name: target.name,
+      cause: game.end,
+      test: target.test,
+      archive: target.archive,
+      practice: target.practice,
+    },
     {
       retry,
       next,
@@ -610,34 +847,104 @@ function end() {
     },
   );
 }
+function feedback(kind) {
+  if (document.hidden) return;
+  audio.play(kind);
+  if (s.haptic && navigator.vibrate && ["publish", "level", "land"].includes(kind))
+    navigator.vibrate(kind === "land" ? 12 : 22);
+}
 function emit(kind, data) {
   world.emit(kind, data);
   meter.emit(kind, data);
   audio.play(kind, data, game.p, game.boxes);
 }
-document.addEventListener(
-  "click",
+// Touch generates a click for the original button after implicit pointer capture.
+// Require release over that same command, even when a new panel has replaced it.
+let pressed;
+for (const name of ["blur", "resize"])
+  addEventListener(name, () => {
+    if (pressed) pressed.cancelled = true;
+  });
+ui.addEventListener("pointercancel", () => {
+  if (pressed) pressed.cancelled = true;
+});
+ui.addEventListener(
+  "pointerup",
   (e) => {
-    audio.start();
-    if (e.target.closest("button")) audio.play("click");
+    if (
+      pressed &&
+      e.pointerId === pressed.id &&
+      document.elementFromPoint(e.clientX, e.clientY)?.closest("button") !== pressed.button
+    )
+      pressed.cancelled = true;
   },
   true,
 );
-document.addEventListener("mouseover", (e) => {
-  if (e.target.closest("button")) audio.play("hover");
-});
+document.addEventListener(
+  "click",
+  (e) => {
+    const button = e.target.closest("button");
+    const down = pressed;
+    pressed = null;
+    if (e.detail && down && button && ui.contains(button) && (down.button !== button || down.cancelled)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    audio.start();
+    if (button && ui.contains(button))
+      audio.play(
+        button.matches("#home,[data-cmd=back],[data-cmd=home],[data-action=home]") ? "back" : "click",
+      );
+  },
+  true,
+);
+let lastHover = -Infinity;
+for (const event of ["pointerover", "focusin"])
+  ui.addEventListener(event, (e) => {
+    const b = e.target.closest("button:enabled");
+    if (!b || b.contains(e.relatedTarget) || performance.now() - lastHover < 80 || document.hidden) return;
+    lastHover = performance.now();
+    audio.play("hover");
+  });
+ui.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!e.isPrimary) {
+      if (pressed) pressed.cancelled = true;
+      return;
+    }
+    const button = e.target.closest("button:enabled");
+    pressed = button ? { button, id: e.pointerId } : null;
+    if (!pressed) return;
+    audio.start();
+    audio.play("press");
+  },
+  true,
+);
+addEventListener(
+  "keydown",
+  (e) => {
+    if (mode !== "raid" && e.repeat && ["Escape", "Enter", "Space"].includes(e.code)) e.preventDefault();
+  },
+  true,
+);
 addEventListener("keydown", (e) => {
   if (e.defaultPrevented || mode === "raid" || (e.target.matches("input,select") && e.key !== "Escape"))
     return;
   if (e.key === "Escape" && back) {
     e.preventDefault();
+    audio.play("back");
     back();
     return;
   }
   const axis = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (!axis) return;
   e.preventDefault();
-  const items = [...ui.querySelectorAll("button:not(:disabled),input,select")].filter((b) => b.offsetWidth);
+  const scope = ui.querySelector("dialog[open]") || ui;
+  const items = [...scope.querySelectorAll("button:not(:disabled),input,select,a,summary")].filter(
+    (b) => b.offsetWidth,
+  );
   const cur = document.activeElement;
   if (!items.includes(cur)) return items[0]?.focus();
   const pos = (b) => {
@@ -683,7 +990,12 @@ renderer.setAnimationLoop((now) => {
       acc -= tuning.step;
     }
     const sim = performance.now() - before;
-    if (game.end) return end();
+    if (game.end) {
+      end();
+      world.render(game.t, 0, game);
+      repaint = false;
+      return;
+    }
     if (game.pulseAt > game.t) {
       const beat = Math.ceil((game.pulseAt - game.t) / 0.4);
       if (beat !== game.beat) {
@@ -713,8 +1025,19 @@ renderer.setAnimationLoop((now) => {
       renderer.info.memory.textures,
     ]);
     if (frames.length > 600) frames.shift();
-  } else if (["home", "units", "peek"].includes(mode) && now - lastFrame > 32) {
-    world.render(now / 1000, dt, null, mode === "peek" ? entry : null);
+  } else if (repaint && stillFrame && ["pause", "notice", "result"].includes(mode)) {
+    world.render(stillFrame.t, 0, stillFrame);
+    repaint = false;
+  } else if (
+    ["home", "units", "peek", "workshop", "onlineSchool"].includes(mode) &&
+    (repaint || now - lastFrame > (ui.classList.contains("still") ? 250 : 32))
+  ) {
+    repaint = false;
+    world.stage(
+      mode === "workshop" || mode === "onlineSchool" ? "units" : mode,
+      ui.classList.contains("still"),
+    );
+    world.render(now / 1000, Math.min(0.1, (now - lastFrame) / 1000), null, mode === "peek" ? entry : null);
     lastFrame = now;
   }
 });

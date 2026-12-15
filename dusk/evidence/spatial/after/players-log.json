@@ -1,0 +1,402 @@
+{
+  "name": "players",
+  "errors": [],
+  "events": [
+    {
+      "ms": 7043,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 7044,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 7044,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 7044,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 37193,
+      "intent": "#versus",
+      "frame": 11
+    },
+    {
+      "ms": 50252,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "versus",
+      "raf": 158,
+      "frame": 15
+    },
+    {
+      "ms": 50255,
+      "kind": "click",
+      "control": "versus",
+      "x": 0,
+      "y": 0,
+      "raf": 155,
+      "frame": 15
+    },
+    {
+      "ms": 50406,
+      "action": "opponents",
+      "frame": 16
+    },
+    {
+      "ms": 50406,
+      "action": "account",
+      "frame": 16
+    },
+    {
+      "ms": 50416,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    公開拠点を確認中… AI戦へ",
+      "raf": 0,
+      "frame": 16
+    },
+    {
+      "ms": 54292,
+      "intent": "[data-select=\"1\"]",
+      "frame": 18
+    },
+    {
+      "ms": 54351,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n            02\n        ",
+      "raf": 55,
+      "frame": 18
+    },
+    {
+      "ms": 56380,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n            02\n        ",
+      "raf": 18,
+      "frame": 19
+    },
+    {
+      "ms": 57965,
+      "intent": "[data-select=\"2\"]",
+      "frame": 21
+    },
+    {
+      "ms": 58016,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n            03\n        ",
+      "raf": 66,
+      "frame": 21
+    },
+    {
+      "ms": 58048,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n            03\n        ",
+      "raf": 38,
+      "frame": 21
+    },
+    {
+      "ms": 58439,
+      "intent": "[data-select=\"1\"]",
+      "frame": 21
+    },
+    {
+      "ms": 60618,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n            02\n        ",
+      "raf": 41,
+      "frame": 22
+    },
+    {
+      "ms": 61196,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n            02\n        ",
+      "raf": 3,
+      "frame": 23
+    },
+    {
+      "ms": 61943,
+      "intent": "[data-select=\"0\"]",
+      "frame": 25
+    },
+    {
+      "ms": 61983,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n            01\n        ",
+      "raf": 36,
+      "frame": 25
+    },
+    {
+      "ms": 62752,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n            01\n        ",
+      "raf": 3,
+      "frame": 25
+    },
+    {
+      "ms": 63417,
+      "intent": "[data-scout]",
+      "frame": 27
+    },
+    {
+      "ms": 63446,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "入口を偵察→",
+      "raf": 10,
+      "frame": 27
+    },
+    {
+      "ms": 63446,
+      "kind": "click",
+      "control": "入口を偵察→",
+      "x": 0,
+      "y": 0,
+      "raf": 10,
+      "frame": 27
+    },
+    {
+      "ms": 64397,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      ‹　",
+      "raf": 1,
+      "frame": 27
+    },
+    {
+      "ms": 64785,
+      "intent": "[data-cmd=look]",
+      "frame": 28
+    },
+    {
+      "ms": 64899,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "現地を見る",
+      "raf": 71,
+      "frame": 28
+    },
+    {
+      "ms": 64900,
+      "kind": "click",
+      "control": "現地を見る",
+      "x": 0,
+      "y": 0,
+      "raf": 70,
+      "frame": 28
+    },
+    {
+      "ms": 67276,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　偵察へ戻る出撃\n  \n\n",
+      "raf": 11,
+      "frame": 28
+    },
+    {
+      "ms": 72087,
+      "intent": "#peek button",
+      "frame": 30
+    },
+    {
+      "ms": 85375,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "‹　偵察へ戻る",
+      "raf": 96,
+      "frame": 35
+    },
+    {
+      "ms": 85375,
+      "kind": "click",
+      "control": "‹　偵察へ戻る",
+      "x": 0,
+      "y": 0,
+      "raf": 96,
+      "frame": 35
+    },
+    {
+      "ms": 86788,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "現地を見る",
+      "raf": 3,
+      "frame": 36
+    },
+    {
+      "ms": 87169,
+      "intent": "[data-entry=\"2\"]",
+      "frame": 37
+    },
+    {
+      "ms": 87191,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "東口駐車場",
+      "raf": 14,
+      "frame": 37
+    },
+    {
+      "ms": 87191,
+      "kind": "click",
+      "control": "東口駐車場",
+      "x": 0,
+      "y": 0,
+      "raf": 14,
+      "frame": 37
+    },
+    {
+      "ms": 88255,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "東口駐車場",
+      "raf": 4,
+      "frame": 37
+    },
+    {
+      "ms": 88849,
+      "intent": "[data-cmd=play]",
+      "frame": 39
+    },
+    {
+      "ms": 88879,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 70,
+      "frame": 39
+    },
+    {
+      "ms": 88879,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 70,
+      "frame": 39
+    },
+    {
+      "ms": 88882,
+      "action": "begin",
+      "frame": 39
+    },
+    {
+      "ms": 88946,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    区画 111111　東口の配",
+      "raf": 3,
+      "frame": 40
+    },
+    {
+      "ms": 89339,
+      "intent": "#deploy",
+      "frame": 40
+    },
+    {
+      "ms": 89380,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "deploy",
+      "raf": 1763,
+      "frame": 40
+    },
+    {
+      "ms": 89380,
+      "kind": "click",
+      "control": "deploy",
+      "x": 0,
+      "y": 0,
+      "raf": 1763,
+      "frame": 40
+    },
+    {
+      "ms": 94593,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 48,
+      "frame": 40
+    },
+    {
+      "ms": 104110,
+      "kind": "keydown",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 44,
+      "frame": 43
+    },
+    {
+      "ms": 111302,
+      "kind": "keyup",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 48,
+      "frame": 46
+    }
+  ],
+  "timeline": [
+    102,
+    513,
+    1053,
+    19082,
+    21203,
+    23443,
+    25652,
+    28364,
+    31243,
+    34380,
+    37146,
+    40344,
+    43061,
+    45348,
+    47868,
+    50282,
+    50464,
+    53911,
+    54381,
+    56469,
+    57591,
+    59961,
+    60619,
+    61242,
+    61578,
+    62784,
+    63061,
+    64442,
+    67306,
+    69748,
+    72171,
+    74980,
+    77597,
+    79741,
+    82564,
+    85450,
+    86867,
+    88482,
+    88564,
+    88943,
+    94615,
+    98147,
+    101622,
+    104245,
+    106564,
+    109043,
+    111355,
+    114160,
+    116956
+  ]
+}

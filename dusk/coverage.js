@@ -4,7 +4,7 @@ import { boxes } from "./map.js";
 
 // The archive only knows XZ samples. Hold pose, elevation and heading fixed
 // to make placement edits comparable without claiming to predict the fight.
-export function coverage(specs, path) {
+export function coverage(specs, path, visible) {
   const machines = specs.map(unit);
   let first = null,
     covered = 0;
@@ -21,6 +21,7 @@ export function coverage(specs, path) {
         return false;
       return lineClear({ x: e.x, y: e.y + e.h * 0.78, z: e.z }, { x, y: 1.62, z }, boxes);
     });
+    if (visible) visible[i] = seen;
     if (seen) {
       first ??= i / 2;
       covered++;

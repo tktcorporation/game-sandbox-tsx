@@ -148,7 +148,13 @@ export function sound(settings) {
       target.connect(bus.sfx);
       equipment = { gate: target, kind };
     }
-    const note = voice(["hover", "click", "level"].includes(kind) ? "ui" : "sfx", pan, gain, blocked, target);
+    const note = voice(
+      ["hover", "click", "level", "publish", "back", "press", "land"].includes(kind) ? "ui" : "sfx",
+      pan,
+      gain,
+      blocked,
+      target,
+    );
     const dust = (hz, end, len, vol, delay) => note(hz, end, len, vol, "noise", delay);
     switch (kind) {
       case "shot": {
@@ -280,6 +286,20 @@ export function sound(settings) {
       case "dash":
         dust(4700, 170, 0.45, 0.42);
         note(79, 320, 0.24, 0.15);
+        break;
+      case "press":
+        dust(940, 320, 0.046, 0.1);
+        break;
+      case "back":
+        note(492, 215, 0.095, 0.1, "triangle");
+        break;
+      case "land":
+        note(164, 51, 0.17, 0.26);
+        dust(3900, 570, 0.12, 0.12);
+        break;
+      case "publish":
+        note(385, 523, 0.15, 0.1);
+        note(784, 784, 0.22, 0.11, "sine", 0.08);
         break;
       case "hover":
         note(872, 1050, 0.068, 0.048);
