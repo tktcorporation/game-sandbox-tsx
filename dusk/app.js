@@ -1015,12 +1015,18 @@ addEventListener("keydown", (e) => {
   }
   pick?.focus();
 });
+addEventListener("duskportrait", () => {
+  if (mode === "raid") pause();
+  else controls.clear();
+});
 home();
 sync();
+const rotationGuide = $("#rotate");
 const frames = (window.framesDusk = []);
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, Math.max(0, (now - prev) / 1000));
   prev = now;
+  if (rotationGuide.open) return;
   audio.update(game?.p, now / 1000, mode);
   if (mode === "raid") {
     if (target.id && !target.test && Date.now() - db.active.localStart >= 900000) {

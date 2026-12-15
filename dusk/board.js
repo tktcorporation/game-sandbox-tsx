@@ -1016,6 +1016,7 @@ export function board(
     controls.enabled = true;
     cancelMove();
   };
+  addEventListener("duskportrait", root.onpointercancel, { signal: listeners.signal });
   root.onpointerup = (e) => {
     if (!down || down.id !== e.pointerId) return;
     const { i, moved } = down,

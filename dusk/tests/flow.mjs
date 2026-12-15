@@ -26,6 +26,11 @@ async function test(mobile) {
     console.log(name);
   };
   await page.goto(process.env.BASE || "http://localhost:3000/");
+  if (mobile) {
+    await page.waitForSelector("#rotate[open]");
+    await shot("rotate");
+    await page.setViewportSize({width:844, height:390});
+  }
   await page.waitForSelector("#attack");
   await shot("home");
   if (!mobile) {
