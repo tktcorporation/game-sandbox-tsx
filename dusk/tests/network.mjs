@@ -71,7 +71,8 @@ match.events.push(
   [5, "連続リンク"],
   [6, "初回迎撃"],
 );
-const result = settle(load(), match, target);
+const {journey,...result} = settle(load(), match, target);
+assert.equal(journey.gain,0);
 await assert.rejects(report(target, { ...result, events: [[0, "<script>"]] }), /400/);
 await assert.rejects(report(target, { ...result, path: [[0, 41]] }), /400/);
 await assert.rejects(report({ ...target, version: 999 }, result), /404/);

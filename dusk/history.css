@@ -341,3 +341,120 @@
   .kr .kr-best > div, .kr .kr-best > span { padding-left: 6px; }
   .kr .kr-best > span small, .kr .kr-best b { font-size: 10px; }
 }
+
+/* Keep the progression snapshot within the existing result header. */
+.kr .kr-journey {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 48%;
+  color: #ffd176;
+  background: linear-gradient(90deg, #fbb93810, transparent 70%);
+  padding: 6px 0 6px 12px;
+}
+.kr .kr-journey svg {
+  width: 36px;
+  flex: none;
+}
+.kr .kr-journey strong {
+  display: block;
+  font: 900 30px/1.1 Arial, sans-serif;
+  animation: kr-in .2s ease-out;
+}
+.kr .kr-journey small {
+  font-size: 12px;
+  letter-spacing: .05em;
+  line-height: 1.4;
+}
+.kr .kr-league {
+  flex: 1;
+  border-left: 1px solid #f6cc7c5c;
+  padding-left: 18px;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kr .kr-league > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px;
+}
+.kr .kr-league span { font-size: 13px; color: #ffd176 }
+.kr .kr-track {
+  height: 4px;
+  margin: 6px 0;
+  background: #314452;
+}
+.kr .kr-track i {
+  display: block;
+  height: 100%;
+  background: #ffd176;
+  transform-origin: left;
+  animation: kr-progress .45s ease-out;
+}
+.kr .kr-unlocked .kr-league small { color: #ffd176 }
+.kr .kr-unlocked svg { filter: drop-shadow(0 0 8px #ffa62194) }
+.kr footer .kr-next:has(small) {
+  display: grid;
+  gap: 0;
+  text-align: left;
+  padding-block: 7px;
+  min-width: 150px;
+  line-height: 1.4;
+}
+.kr footer .kr-next small {
+  color: inherit;
+  font-size: 11px;
+  max-width: 15em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kr .kr-workshop { color: var(--cyan) }
+@media (max-width: 860px) {
+  .kr header:has(.kr-journey) {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .kr header:has(.kr-journey) > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 12px;
+    margin-bottom: 10px;
+    border-left: 4px solid var(--orange);
+  }
+  .kr .kr-journey { width: 100%; gap: 8px; padding-left: 6px }
+  .kr .kr-journey svg { width: 28px }
+  .kr .kr-journey strong { font-size: 24px }
+  .kr .kr-journey small { font-size: 11px }
+  .kr .kr-league { padding-left: 10px }
+  .kr footer:has(.kr-workshop) { gap: 6px }
+}
+@media (max-width: 620px) {
+  .kr footer:has(.kr-workshop) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0,1fr));
+    grid-auto-flow: dense;
+  }
+  .kr footer:has(.kr-workshop) button {
+    grid-column: span 2;
+    padding: 8px 2px;
+    width: 100%;
+    justify-content: center;
+    min-height: 40px;
+    font-size: clamp(11px,3.2vw,13px);
+  }
+  .kr footer:has(.kr-workshop) .kr-next,
+  .kr footer:has(.kr-workshop) .kr-retry {
+    grid-row: 2;
+    grid-column: span 3;
+    text-align: center;
+    min-width: 0;
+    height: 48px;
+    padding: 4px;
+  }
+  .kr footer .kr-next small { max-width: 40vw }
+}

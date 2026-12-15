@@ -1,10 +1,15 @@
+import { districts as bots } from "./districts.js";
+import { campaign } from "./campaign.js";
+import { rank, recommend, available, trophy } from "./league.js";
+import { equip } from "./training.js";
+import { workshop } from "./workshop.js";
 import { releaseTrigger } from "./combat.js";
 import * as T from "three";
 import { view } from "./view.js";
 import { load, upgrade, save, settle, problem } from "./base.js";
 import { publish, opponents, report } from "./net.js";
 import { input } from "./input.js";
-import { raid, presets, cost } from "./raid.js";
+import { raid, cost } from "./raid.js";
 import { tick, tuning } from "./sim.js";
 import { tactical } from "./tactical.js";
 import { history, result } from "./history.js";
@@ -41,7 +46,6 @@ let mode = "boot",
   prev = performance.now(),
   lastFrame = 0;
 const controls = input(renderer.domElement, () => mode === "raid" && game.p, pause, s);
-const bots = presets.map((specs, i) => ({ name: ["初級　灯通り", "標準　東雲坂", "上級　北庭"][i], specs }));
 let targets = bots;
 function refresh() {
   opponents()
@@ -49,7 +53,7 @@ function refresh() {
       (rows) =>
         (targets = bots.concat(
           rows
-            .filter((r) => r.specs.length && !problem(r.specs))
+            .filter((r) => /^[a-f0-9]+$/.test(r.id) && r.specs.length && !problem(r.specs))
             .map((r) => ({ ...r, name: "区画 " + r.id.slice(0, 6) })),
         )),
     )
@@ -107,6 +111,7 @@ const paths = {
   attack: "M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M11 12h2",
   defense: "M12 2 3 6v5q1 7 9 11 8-4 9-11V6L12 2zM12 6v11",
   units: "M4 7h16v12H4zM9 3h6m-3 0v4M1 11v5m22-5v5M8 12h2m4 0h2m-7 4h6",
+  grow: "M12 21V4m-7 7 7-7 7 7M4 17v4h16v-4",
   history: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2",
   arrow: "m5 5 7 7-7 7m8-14 7 7-7 7",
   pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
@@ -127,11 +132,13 @@ const funds = () => '<span class="funds">' + icon("credit") + db.credits.toLocal
 function home() {
   show("home", null);
   world.portrait();
+  const progress = rank(db);
   const btn = (id, title) => '<button id="' + id + '">' + icon(id) + title + "</button>";
   ui.innerHTML =
     '<section class="lobby"><div class="top"><span class="system">' +
     icon("agency") +
     " YUNAGI  /  01</span>" +
+    `<button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">${trophy}${progress.total}<span>${progress.league}　攻略リーグ　›</span></button>` +
     funds() +
     '<button id="options" aria-label="設定">' +
     icon("options") +
@@ -142,14 +149,17 @@ function home() {
     "攻略を開始" +
     icon("arrow") +
     "</button>" +
+    btn("grow", "個人強化") +
     btn("defense", "防衛拠点を編集") +
     btn("units", "ユニット管理") +
     btn("history", "攻防の記録") +
     '</div><div class="baseLine"><span class="status">' +
-    (db.unsaved ? "保存失敗" : db.queue.length ? "戦績の送信待ち" : "RATING　" + db.rating) +
+    (db.unsaved ? "保存失敗" : db.queue.length ? "戦績の送信待ち" : "対人 RATING　" + db.rating) +
     '</span><span class="location">' +
     icon("pin") +
     "<span><b>夕凪町</b><small>18:42　/　雨上がり</small></span></span></div></section>";
+  $("#grow").onclick = grow;
+  $("#leagues").onclick = () => ladder();
   $("#attack").onclick = () => choose();
   $("#defense").onclick = edit;
   $("#units").onclick = () => units();
@@ -218,16 +228,26 @@ function units(type = "Sentinel") {
     }
   };
 }
+function grow() {
+  show("workshop");
+  workshop(ui, db, { home, go: () => choose(), units: () => units(), level: () => audio.play("level") });
+}
+function ladder() {
+  show("league");
+  campaign(ui, db, { home, choose, workshop: grow, targets });
+}
 function edit() {
   choose(bots[0], 0, true);
 }
-function choose(t = bots[0], i = 0, editing = false) {
+function choose(t = recommend(db, targets), i = 0, editing = false) {
+  if (!editing && !available(db, t)) return ladder();
   show("board");
   dispose = tactical(ui, {
     edit: editing,
     db,
     target: t,
-    targets,
+    targets: targets.filter((d) => available(db, d)),
+    ladder,
     entry: i,
     home,
     choose,
@@ -249,6 +269,7 @@ function start(t, i) {
   entry = i;
   target = structuredClone(t);
   game = window.game = raid(target.specs, entry);
+  equip(game.p, db.training);
   game.keys = controls.keys;
   game.p.shake = s.shake;
   world.raid(game);
@@ -284,14 +305,15 @@ function end() {
   show("result");
   sync();
   const retry = () => start(target, entry);
-  const next = () => choose(targets[(targets.findIndex((t) => t.name === target.name) + 1) % targets.length]);
+  const rival = recommend(db, targets, target);
+  const next = () => choose(rival);
   const scout = target.test
     ? () => choose(target, entry, true)
     : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
   dispose = result(
     ui,
     { ...record, name: target.name, cause: game.end, test: target.test },
-    { retry, next, home, scout, records: db.records },
+    { retry, next, home, scout, records: db.records, workshop: grow, nextName: rival.name },
   );
 }
 function emit(kind, data) {

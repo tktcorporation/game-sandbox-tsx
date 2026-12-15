@@ -50,12 +50,13 @@ export function tick(g, keys, emit = () => {}) {
   move(p, keys, dt, boxes);
   if (!dash && p.cool) emit("dash", p);
   p.hurt = Math.max(0, p.hurt - dt);
-  if (!p.hurt && p.shield < 75) {
+  if (p.hurt <= (p.shieldLead ?? 0) && p.shield < 75) {
     p.shield = Math.min(75, p.shield + dt * tuning.regen);
     if (p.shield === 75) emit("regen", p);
   }
   if (keys.KeyE && p.med && p.hp < 100 && !keys.Fire && !p.sprint) {
-    p.heal += dt;
+    // Keep the HUD progress scale constant as treatment time decreases.
+    p.heal += dt * (p.treatmentRate ?? 1);
     if (p.heal >= tuning.healTime) {
       p.hp = Math.min(100, p.hp + tuning.med);
       p.med--;

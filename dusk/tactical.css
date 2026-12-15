@@ -234,3 +234,8 @@
     display: none;
   }
 }
+.tac [data-cmd=league],.tac-prize{color:#ffda89;font-weight:bold;display:flex;align-items:center;gap:8px}
+.tac [data-cmd=league]{margin-left:auto;padding:6px 10px;border-color:#ffc46362;white-space:nowrap}
+.tac-prize{margin:10px 0 2px}
+.tac-hint{font-size:13px}
+@media(max-width:950px){.tac header:has([data-cmd=league]) span{display:none}}

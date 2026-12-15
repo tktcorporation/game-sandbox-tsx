@@ -1,3 +1,4 @@
+import {beaten,prize,rank,trophy} from "./league.js";
 import { board } from "./board.js";
 import { cost } from "./raid.js";
 import { total, problem } from "./base.js";
@@ -20,13 +21,14 @@ const drafts = new WeakMap();
 const copy = (specs) => specs.map((s) => ({ ...s }));
 export function tactical(
   ui,
-  { edit, db, target, targets = [], entry = 0, home, choose, start, preview, store },
+  { edit, db, target, targets = [], entry = 0, home, choose, start, preview, store, ladder },
 ) {
+  const progress=rank(db);
   const specs = edit ? copy(drafts.get(db) ?? db.specs) : target.specs;
   if (edit) for (const s of specs) s.level = db.levels[s.type];
   ui.innerHTML = `<section class="tac">
   <div class="tac-map"></div>
-  <header><button data-cmd="home">‹　ホーム</button><span>KEEP　 /　夕凪町</span><small>80 × 80 M</small></header>
+  <header><button data-cmd="home">‹　ホーム</button><span>KEEP　 /　夕凪町</span>${!edit&&ladder?`<button data-cmd="league">${trophy}${progress.total}　攻略リーグ　›</button>`:"<small>80 × 80 M</small>"}</header>
   <aside>
    <div class="tac-scroll">
     <small>${edit ? "DEFENSE　/　01" : "RAID　/　01"}</small>
@@ -41,6 +43,7 @@ export function tactical(
        )
        .join("")}</div>`
         : `<label>攻略対象<select aria-label="攻略対象"></select></label>
+     ${ladder?`<div class="tac-prize">${trophy}${beaten(db,target)?"突破済み　再戦 CR 35%":"初勝利　+"+prize(target)+" トロフィー"}</div><div class="tac-hint"></div>`:""}
      <p><b>CORE</b>　半径4mを7秒間制圧。範囲内の地上機を排除しよう。</p>
      <p><b>A</b>　全回復・補給　 <b>B</b>　固定機と波動を停止<br>中継制圧ごとに 7 → 5 → 3.5 秒へ短縮。<br>コアの波動をジャンプでかわすと制圧が加速。</p>`
     }
@@ -63,8 +66,9 @@ export function tactical(
     find = (q) => root.querySelector(q);
   if (!edit) {
     const menu = find("select");
+    if(ladder)find(".tac-hint").textContent=target.hint||"プレイヤーが設計した防衛拠点";
     targets.forEach((t, i) => {
-      const opt = new Option((t.id ? "PLAYER" : "AI") + "　" + t.name, i);
+      const opt = new Option((t.id ? "PLAYER" : "AI") + "　" + t.name+(beaten(db,t)?"　済":""), i);
       menu.add(opt);
       opt.selected = t === target || (!!t.id && target.id === t.id) || (!t.id && t.name === target.name);
     });
@@ -124,6 +128,7 @@ export function tactical(
       if (edit) drafts.delete(db);
       return home();
     }
+    if(cmd==="league")return ladder();
     if (cmd === "look") return preview(target, entry);
     if (cmd === "undo") return view.undo();
     if (cmd === "play") {

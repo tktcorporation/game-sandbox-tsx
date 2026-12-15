@@ -169,7 +169,7 @@ function step(p, k, dt, boxes) {
   p.sprint = !!(wantsRun && !p.crouch);
   const speed = (p.sprint ? motion.run : p.crouch ? 2.6 : motion.walk) * (1 - 0.37 * ads);
   if (k.KeyQ && !p.dashHeld && !p.cool) {
-    p.cool = motion.recharge;
+    p.cool = p.dashCooldown ?? motion.recharge;
     p.dash = motion.duration;
     p.brakeQueued = false;
     p.vx = (forward || right ? x : -sin) * motion.dash;
