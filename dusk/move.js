@@ -10,6 +10,8 @@ export const motion = {
   jump: 7.12,
   dash: 18,
   duration: 0.19,
+  minDash: 0.075,
+  brakeADS: 0.35,
   recharge: 5,
   slideTime: 0.68,
   slideTop: 10.4,
@@ -143,12 +145,14 @@ function step(p, k, dt, boxes) {
   const ads = clamp(+p.ads || 0, 0, 1);
   const wantsRun = forward > 0 && (k.ShiftLeft || k.ShiftRight) && ads < 0.1;
   if (p.ground) p.glide = false;
-  if (low && !p.lowHeld && (p.sprint || wantsRun) && !p.dash && !p.slideLock) {
+  // A late crouch can carry an unobstructed dash into a low slide. Queue
+  // the request until dash expiry so the two impulses never stack.
+  if (low && !p.lowHeld && (p.sprint || wantsRun || p.dash) && !p.slideLock) {
     p.pendingSlide = motion.slideBuffer;
   }
   p.lowHeld = low;
   if (!low) p.slide = p.pendingSlide = 0;
-  if (p.pendingSlide && p.ground) {
+  if (p.pendingSlide && p.ground && !p.dash) {
     const v = Math.hypot(p.vx, p.vz);
     if (v > 6 && ads < 0.1) {
       p.slide = motion.slideTime;
@@ -165,14 +169,23 @@ function step(p, k, dt, boxes) {
   p.sprint = !!(wantsRun && !p.crouch);
   const speed = (p.sprint ? motion.run : p.crouch ? 2.6 : motion.walk) * (1 - 0.37 * ads);
   if (k.KeyQ && !p.dashHeld && !p.cool) {
-    p.cool = motion.recharge;
+    p.cool = p.dashCooldown ?? motion.recharge;
     p.dash = motion.duration;
+    p.brakeQueued = false;
     p.vx = (forward || right ? x : -sin) * motion.dash;
     p.vz = (forward || right ? z : -cos) * motion.dash;
     p.slide = p.slideGrace = p.pendingSlide = 0;
     p.glide = false;
   }
+  // Pressing aim *after* launching trades the end of a dash for an early
+  // return to normal ADS handling. A dodge begun in ADS keeps its range.
+  if (p.dash && p.dash < motion.duration && k.Aim && !p.aimHeld) p.brakeQueued = true;
   p.dashHeld = !!k.KeyQ;
+  p.aimHeld = !!k.Aim;
+  const brakeDash = p.dash && p.brakeQueued && p.dash <= motion.duration - motion.minDash;
+  if (p.ground && ads >= motion.brakeADS && (p.slide || brakeDash)) {
+    p.slide = p.slideGrace = p.pendingSlide = p.dash = 0;
+  }
   const jump = p.buffer && p.grace && !blocked(p, boxes, p.y, h + 0.04);
   if (jump && p.slideGrace) p.glide = true;
   if (!p.dash) {
@@ -190,6 +203,11 @@ function step(p, k, dt, boxes) {
     p.ground = false;
   }
   collide(p, boxes, h, dt);
+  // A direct impact used to freeze lateral input until the full dash
+  // elapsed. Keep glancing motion along a wall but release a stalled boost.
+  if ((p.dash || p.slide) && Math.hypot(p.vx, p.vz) < 1) {
+    p.dash = p.slide = p.slideGrace = p.pendingSlide = 0;
+  }
   if (p.ground && !p.slide) p.bob += Math.hypot(p.vx, p.vz) * dt * 1.93;
   p.eyeBase += ((p.crouch ? 0.96 : 1.64) - p.eyeBase) * decay(18, dt);
   // The trace, renderer and AI all read this same eye height.

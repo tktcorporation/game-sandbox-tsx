@@ -381,3 +381,20 @@ button.primary:hover {
     font-size: 15px;
   }
 }
+
+.top #leagues{color:#ffda89;font-size:17px;gap:7px;font-variant-numeric:tabular-nums;padding:7px 12px;border-color:#ebba6766}
+.top #leagues span{font-size:12px}
+.rail .tag{margin-bottom:min(4vh,45px)}
+.rail button:not(.primary){height:clamp(36px,6.55vh,68px)}
+@media(max-width:640px){
+ .top #leagues span{display:none}
+ .top #leagues,.top .funds{font-size:14px;letter-spacing:0}
+ .top #leagues,.top button{padding:6px}
+ .top .system{font-size:0;gap:0}
+}
+@media(max-height:450px){
+ .rail button:not(.primary){height:29px}
+ .rail{width:190px}
+ .rail .tag{margin:6px 0 10px}
+ .rail button.primary{height:36px;font-size:14px}
+}

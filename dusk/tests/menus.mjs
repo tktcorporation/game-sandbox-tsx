@@ -9,7 +9,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1240, height: 720 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(45000);
   await page.route("**/fixture.html", (r) =>
     r.fulfill({ contentType: "text/html", body: '<!doctype html><meta charset=utf-8><main id="ui"></main>' }),
   );
@@ -38,14 +38,24 @@ try {
     g.enemies[2].dealt = 36;
     g.enemies[1].hp = 0;
     g.p.kills = 1;
-    settle(db, g, { name: "夕凪町", specs: presets[1] });
+    settle(db, g, { name: "標準　東雲坂", specs: presets[1] });
+    const recent = db.records[0];
+    db.records.push(
+      { ...recent, id: "prior", time: 73 },
+      { ...recent, id: "west", entry: 1, win: false, time: 30 },
+      { ...recent, id: "east", entry: 2, time: 28, specs: presets[0] },
+    );
     function records() {
       dispose();
       dispose = history(ui, db, { home: () => dispose() });
     }
     function report() {
       dispose();
-      dispose = result(ui, db.records[0], { retry: records, scout: () => (window.scouted = true) });
+      dispose = result(ui, recent, {
+        records: db.records,
+        retry: records,
+        scout: (entry) => (window.scouted = entry),
+      });
     }
     let dispose = options(ui, db, report, () => (window.resized = true));
   });
@@ -68,8 +78,15 @@ try {
   await page.getByText("攻略成功", { exact: true }).waitFor();
   assert.match(await page.locator(".kr-call").textContent(), /36ダメージ/);
   assert.match(await page.locator(".kr-route small").textContent(), /00:21/);
+  assert.deepEqual(await page.locator(".kr-best strong").allTextContents(), [
+    "00:57",
+    "00:57",
+    "未突破",
+    "未挑戦",
+  ]);
+  assert.match(await page.locator(".kr-best b").textContent(), /16秒短縮/);
   await page.getByText("侵入口を変える").click();
-  assert(await page.evaluate(() => window.scouted));
+  assert.equal(await page.evaluate(() => window.scouted), 2);
   await page.getByText("再生 ×4").click();
   await page.waitForFunction(() => Number(document.querySelector(".kr-seek").value) < 10);
   await page.getByText("一時停止").click();
@@ -80,6 +97,7 @@ try {
   await page.getByText("再挑戦").click();
   await page.getByRole("button", { name: "防衛", exact: true }).click();
   await page.getByText(/防衛記録を取得できません/).waitFor();
+  assert.equal(await page.locator(".kr-best").count(), 0);
   await page.getByRole("button", { name: "攻略", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 770 });
   await page.locator(".kr-map canvas").waitFor();

@@ -1,3 +1,4 @@
+import { traceLink } from "./link.js";
 import { move } from "./move.js";
 import { combat } from "./combat.js";
 export const tuning = {
@@ -49,12 +50,13 @@ export function tick(g, keys, emit = () => {}) {
   move(p, keys, dt, boxes);
   if (!dash && p.cool) emit("dash", p);
   p.hurt = Math.max(0, p.hurt - dt);
-  if (!p.hurt && p.shield < 75) {
+  if (p.hurt <= (p.shieldLead ?? 0) && p.shield < 75) {
     p.shield = Math.min(75, p.shield + dt * tuning.regen);
     if (p.shield === 75) emit("regen", p);
   }
   if (keys.KeyE && p.med && p.hp < 100 && !keys.Fire && !p.sprint) {
-    p.heal += dt;
+    // Keep the HUD progress scale constant as treatment time decreases.
+    p.heal += dt * (p.treatmentRate ?? 1);
     if (p.heal >= tuning.healTime) {
       p.hp = Math.min(100, p.hp + tuning.med);
       p.med--;
@@ -64,6 +66,8 @@ export function tick(g, keys, emit = () => {}) {
   } else p.heal = 0;
   if (g.range) enemies[2].x = 3 + Math.sin(g.t * 1.8) * 3;
   combat(p, keys, dt, boxes, enemies, (kind, data) => {
+    if (kind === "shot" && g.link) traceLink(g, data);
+    if (kind === "counter" && p.counters === 1) g.events.push([Math.floor(g.t), "初回迎撃"]);
     if (kind === "kill")
       g.events.push([Math.floor(g.t), data.enemy.type + " 撃破", enemies.indexOf(data.enemy)]);
     emit(kind, data);

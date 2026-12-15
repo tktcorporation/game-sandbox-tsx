@@ -64,8 +64,15 @@ await publish(presets[1], 2);
 globalThis.localStorage = attacker;
 assert.equal((await opponents())[0].version, 2);
 while (!match.end) tick(match, {});
-match.events.push([1, "Sentinel 被弾", 0], [3, "波動回避 加速"]);
-const result = settle(load(), match, target);
+match.events.push(
+  [1, "Sentinel 被弾", 0],
+  [3, "波動回避 加速"],
+  [4, "リンク点火"],
+  [5, "連続リンク"],
+  [6, "初回迎撃"],
+);
+const {journey,...result} = settle(load(), match, target);
+assert.equal(journey.gain,0);
 await assert.rejects(report(target, { ...result, events: [[0, "<script>"]] }), /400/);
 await assert.rejects(report(target, { ...result, path: [[0, 41]] }), /400/);
 await assert.rejects(report({ ...target, version: 999 }, result), /404/);

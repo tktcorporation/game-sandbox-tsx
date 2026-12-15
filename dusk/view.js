@@ -1,3 +1,4 @@
+import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
 import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
@@ -111,6 +112,19 @@ export function view(renderer, settings) {
       crystal.rotation.y = -t;
     };
   });
+  const node = new T.Group(),
+    radius = linkRules.radius;
+  const gold = new T.MeshBasicMaterial({ color: 0xffcd57, toneMapped: false });
+  const border = new T.MeshBasicMaterial({ color: 0x321512 });
+  const hoop = new T.Mesh(new T.RingGeometry(radius * 0.78, radius, 48), gold);
+  const rim = new T.Mesh(new T.RingGeometry(radius * 0.68, radius * 1.1, 48), border);
+  rim.position.z = -0.008;
+  const glyph = new T.Mesh(new T.OctahedronGeometry(radius * 0.42), gold);
+  const clock = new T.Mesh(new T.RingGeometry(radius * 1.2, radius * 1.32, 60, 1, Math.PI / 2), gold);
+  glow(node, 0, 0, -0.05, 1.36, 0xffaf17, 0.6);
+  node.add(rim, hoop, glyph, clock);
+  node.visible = false;
+  scene.add(node);
   const aimLines = [],
     paths = [];
   const lane = new T.PlaneGeometry(2 * rush.contact, 1);
@@ -257,6 +271,7 @@ export function view(renderer, settings) {
       flash.color.set(enemy ? 0xff3b15 : data.slot === 2 ? 0xff9d36 : 0x44ffff);
       flash.intensity = data.slot === 2 ? 26 * data.power : 12;
     }
+    if (kind === "link" || kind === "counter") debris.burst(hit, "break", false);
     if (["shot", "kill", "break"].includes(kind)) {
       debris.burst(hit, kind, data.slot === 2);
     }
@@ -306,6 +321,16 @@ export function view(renderer, settings) {
       cam.fov = narrow ? 67 : 46;
       cam.position.set(-0.44 + 0.13 * Math.sin(t * 0.12), 1.06 + 0.04 * Math.sin(t * 0.21), 34.55);
       cam.rotation.set(narrow ? 0.03 : 0.052, -0.15, 0, "YXZ");
+    }
+    const target = g && currentLink(g);
+    node.visible = !!target;
+    if (target) {
+      node.position.copy(target);
+      node.quaternion.copy(cam.quaternion);
+      glyph.rotation.y = t * 4;
+      clock.visible = g.link.index === 1;
+      if (clock.visible)
+        clock.geometry.setDrawRange(0, 6 * Math.ceil((60 * (g.link.expires - t)) / linkRules.window));
     }
     cam.updateProjectionMatrix();
     sky(t, cam, flash);

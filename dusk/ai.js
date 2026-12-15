@@ -1,4 +1,4 @@
-import { lineClear } from "./combat.js";
+import { counter, lineClear } from "./combat.js";
 
 // Hull, shield, height, radius, speed, sight, arc (degrees), reach, windup, recovery, damage
 export const profiles = {
@@ -171,6 +171,8 @@ function sense(g, e, d) {
 // Award one close dodge per second. Ordinary movement can still avoid a hit.
 export const dodge = { refund: 2, shield: 10, grace: 0.16, interval: 1 };
 function discharge(g, e, emit) {
+  // A precision interrupt cannot cancel the following attack, even if it misses.
+  e.counterLocked = false;
   const { p, boxes, t } = g;
   const a = e.aim;
   const data = { ...a, enemy: e, damage: 0 };
@@ -353,6 +355,7 @@ function protect(g, e) {
 }
 function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
+  e.clock = t;
   e.protecting = -1;
   if (e.hp <= 0 || (g.b && e.type === "Anchor")) {
     e.state = e.hp <= 0 ? "dead" : "disabled";
@@ -361,14 +364,14 @@ function guard(g, e, dt, emit) {
   }
   const dog = e.type === "Hound";
   if (e.state === "lunge") return lunge(g, e, dt, emit);
-  if (e.state === "recover" && t < e.ready) return;
+  if ((e.state === "recover" || e.state === "interrupted") && t < e.ready) return;
   if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
   e.sense -= dt;
   const d = distance(e, p);
   if (e.sense <= 0) sense(g, e, d);
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
-    if (e.visible && e.warn > (dog ? rush.lock : 0.35) && lineClear(eye(e), at(p, p.eye), boxes))
+    if (e.visible && e.warn > (dog ? rush.lock : counter.window) && lineClear(eye(e), at(p, p.eye), boxes))
       e.aim = at(p, p.eye * 0.86);
     if (!e.warn) {
       if (dog) launch(e, emit);

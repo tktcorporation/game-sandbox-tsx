@@ -1,3 +1,4 @@
+import {award,remember,restoreCareer} from "./league.js";
 import { valid } from "./map.js";
 import { cost, presets } from "./raid.js";
 export const total = (specs) => specs.reduce((n, e) => n + cost[e.type], 0);
@@ -32,6 +33,7 @@ export function load() {
   const levels = Object.fromEntries(Object.keys(cost).map((k) => [k, 1]));
   const base = {
     levels,
+    training:{}, victories:{},
     credits: 300,
     rating: 1000,
     records: [],
@@ -55,7 +57,7 @@ export function load() {
   try {
     const old = JSON.parse(localStorage.getItem(key));
     if (old && !problem(old.specs) && Array.isArray(old.records))
-      return { ...base, ...old, settings: { ...base.settings, ...old.settings } };
+      return { ...base, ...old,victories:restoreCareer(old), settings: { ...base.settings, ...old.settings } };
   } catch {
     base.unsaved = true;
   }
@@ -86,11 +88,16 @@ export function settle(db, g, target) {
   if (g.record) return g.record;
   const { entry, p, t, a, b, core, path, events } = g,
     win = g.end === "win";
-  const reward = target.test
+  const journey=award(db,target,win);
+  remember(db,target);
+  const earned = target.test
     ? 0
     : Math.round(
         (win ? 100 + Math.max(0, 150 - t) * 0.5 : 0) + 20 * (+a + +b) + 10 * (p.kills || 0) + 25 * +g.reached,
       );
+  // Clearing the same defense is still useful practice, but the next
+  // undefeated base offers a better return on both wins and losses.
+  const reward=journey?.repeat?Math.round(earned*.35):earned;
   const record = {
     id: crypto.randomUUID(),
     entry,
@@ -107,8 +114,8 @@ export function settle(db, g, target) {
     b,
     core,
   };
-  g.record = record;
-  db.records.unshift({ ...record, name: target.name, cause: g.end });
+  g.record = journey ? {...record,journey}:record;
+  db.records.unshift({ ...g.record,test:!!target.test, name: target.name, cause: g.end });
   db.records.length = Math.min(20, db.records.length);
   if (!target.test) {
     db.credits += reward;
@@ -118,5 +125,5 @@ export function settle(db, g, target) {
     }
   }
   save(db);
-  return record;
+  return g.record;
 }

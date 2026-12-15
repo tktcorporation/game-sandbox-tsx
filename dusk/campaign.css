@@ -1,0 +1,218 @@
+.career {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #060f1e 20%, #112338ec 100%);
+  overflow: auto;
+}
+.career-inner {
+  width: min(90%, 1120px);
+  margin: auto;
+  padding: 4vh 0 7vh;
+}
+.career header,
+.career-title,
+.career-title strong,
+.career-list strong,
+.district-caption div,
+.career .rivals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.career header b,
+.career small {
+  font: 700 12px monospace;
+  color: #98b5c7;
+  letter-spacing: 0.1em;
+}
+.career h1,
+.career h2 {
+  margin: 4px 0;
+  font-size: clamp(26px, 4.3vh, 46px);
+  letter-spacing: 0.06em;
+}
+.career-title {
+  margin: 4vh 0 2vh;
+}
+.career-title strong {
+  font: 800 36px Arial;
+  color: #ffd380;
+}
+.career-title span {
+  border-left: 1px solid #ffffff42;
+  padding-left: 16px;
+  color: #e5edf6;
+  font: 700 14px/1.7 sans-serif;
+}
+.career .cup,
+.tac .cup,
+.top .cup {
+  width: 1.2em;
+  height: 1.2em;
+}
+.career nav,
+.career-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.career nav button {
+  background: #0a182acc;
+  color: var(--tint);
+  padding: 12px;
+  border-top: 2px solid #456;
+  justify-content: center;
+}
+.career nav button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: linear-gradient(180deg, #42536c88, #112032);
+}
+.career nav button:hover,
+.career-list button:hover:enabled {
+  background-color: #25394b;
+}
+.career nav small {
+  display: block;
+  margin-top: 5px;
+  letter-spacing: 0;
+}
+.crest {
+  width: 43px;
+}
+.career-rule,
+.career footer {
+  color: #c8d9e9;
+  font-size: 13px;
+  margin: 2.3vh 0;
+}
+.career-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5vw;
+}
+.career-list button {
+  display: block;
+  background: #112236;
+  text-align: left;
+  padding: 0;
+  overflow: hidden;
+  border-bottom: 2px solid var(--medal);
+}
+.district-map {
+  position: relative;
+  height: clamp(112px, 23vh, 246px);
+  background:
+    linear-gradient(90deg, #172a42aa 1px, transparent 1px), linear-gradient(#172a42aa 1px, transparent 1px),
+    #081526;
+  background-size: 22px 22px;
+  display: flex;
+  justify-content: center;
+}
+.district-map small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #0c1728d9;
+  padding: 3px 5px;
+}
+.blueprint {
+  height: 100%;
+  transform: skewY(-6deg) scaleX(1.15);
+  transition: transform 0.22s;
+}
+button:hover:enabled .blueprint {
+  transform: skewY(-3deg) scale(1.2, 1.04);
+}
+.district-caption {
+  padding: clamp(12px, 2vw, 24px);
+}
+.career h2 {
+  font-size: clamp(20px, 2vw, 30px);
+}
+.district-caption p {
+  margin: 6px 0 16px;
+  color: #c4d5e5;
+  font-size: 13px;
+  font-weight: 400;
+  min-height: 2.8em;
+}
+.district-caption div {
+  border-top: 1px solid #fff2;
+  padding-top: 12px;
+}
+.career-list strong {
+  gap: 7px;
+  color: #ffd480;
+}
+.career-list b {
+  color: var(--cyan);
+}
+.career .rivals {
+  flex-wrap: wrap;
+  justify-content: start;
+}
+@media (max-width: 740px), (max-height: 500px) {
+  .career header b,
+  .career-title span {
+    display: none;
+  }
+  .career header button {
+    font-size: 13px;
+    padding: 9px 13px;
+  }
+  .career-title strong {
+    font-size: 24px;
+    gap: 4px;
+  }
+  .career nav button {
+    padding: 8px 1px;
+    gap: 3px;
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .career nav small,
+  .career small {
+    font-size: 10px;
+  }
+  .crest {
+    width: 29px;
+  }
+  .career-list {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .career-list button {
+    display: grid;
+    grid-template-columns: 32% 1fr;
+    align-items: stretch;
+  }
+  .district-map {
+    height: 100%;
+    align-items: center;
+  }
+  .blueprint {
+    width: 90%;
+    height: auto;
+  }
+  .district-map small {
+    top: 2px;
+    left: 2px;
+  }
+  .district-caption p {
+    margin: 4px 0;
+    min-height: 0;
+    font-size: 11px;
+  }
+  .district-caption div {
+    padding-top: 5px;
+    font-size: 12px;
+  }
+  .career-title {
+    margin: 12px 0;
+  }
+}
+.district-caption em {
+  font-style: normal;
+  color: #72e8fc;
+  letter-spacing: 0;
+}
