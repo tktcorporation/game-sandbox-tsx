@@ -25,7 +25,7 @@ try {
   await p.goto(process.env.BASE || "http://localhost:3000/");
   const snap = (name) => p.screenshot({ path: out + "/" + name + ".jpg", quality: 91 });
   await p.click("#attack");
-  await p.click("[data-cmd=play]");
+  await p.click("[data-scout]");
   await p.waitForFunction(() => window.game?.p.ammo > 0);
   await p.evaluate(() => {
     game.p.z = -26.6;
@@ -48,8 +48,8 @@ try {
   await p.click(".kr-play");
   await p.waitForTimeout(600);
   await snap("replay");
-  await p.click(".kr-scout");
-  await p.waitForSelector('[data-entry="2"]');
+  await p.click(".kr-next");
+  await p.waitForSelector('[data-scout]');
   assert.equal(data.hits, 0);
   assert(data.events.some((e) => e[1] === "波動回避 加速"));
   assert.deepEqual(errors, []);

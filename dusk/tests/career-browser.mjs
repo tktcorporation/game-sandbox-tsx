@@ -20,6 +20,7 @@ page.on("pageerror", (e) => {
 const step = (ms) => page.clock.fastForward(ms);
 const press = (sel) => page.locator(sel).press("Enter");
 const snap = async (name) => {
+  await step(80);
   await page.evaluate(() =>
     document.getAnimations().forEach((a) => {
       if (Number.isFinite(a.effect?.getTiming().iterations)) a.finish();
@@ -30,7 +31,9 @@ const snap = async (name) => {
 };
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem("keep.dusk.1")));
 const won = async () => {
-  await press("[data-cmd=play]");
+  assert.equal(await page.locator("[data-entry]").count(), 0);
+  await press("[data-scout]");
+  assert.equal(await page.evaluate(() => game.entry), 0);
   await page.evaluate(() => {
     game.p.z = -27;
     for (const e of game.enemies) e.hp = 0;
@@ -67,7 +70,7 @@ try {
   assert.equal(trained.credits, 300 + trained.records[0].reward - 150);
   await snap("upgrade");
   await press("[data-action=go]");
-  assert.match(await page.locator("select option:checked").innerText(), /藍染横丁/);
+  assert.match(await page.locator(".match [data-name]").innerText(), /藍染横丁/);
   await won();
   assert.equal(await page.evaluate(() => game.p.dashCooldown), 4.75);
   assert.equal((await state()).records[0].journey.unlocked, "シルバー");
@@ -77,8 +80,9 @@ try {
   await step(96);
   await snap("mobile-promotion");
   await press(".kr-next");
-  assert.match(await page.locator("select option:checked").innerText(), /標準/);
-  await press("[data-cmd=league]");
+  assert.match(await page.locator(".match [data-name]").innerText(), /標準/);
+  await press(".match summary");
+  await press(".match [data-league]");
   await snap("mobile-league");
   await press("[data-grow]");
   await snap("mobile-upgrade");
@@ -86,8 +90,39 @@ try {
   await page.locator("#leagues").waitFor({ state: "attached" });
   assert.match(await page.locator("#leagues").innerText(), /20/);
   await press("#attack");
-  assert.match(await page.locator("select option:checked").innerText(), /標準/);
+  assert.match(await page.locator(".match [data-name]").innerText(), /標準/);
   assert.equal((await state()).training.dash, 1);
+  // Recovering via the next candidate must not force a trip through home.
+  const visited = new Set();
+  const retreat = async () => {
+    await step(80);
+    assert.equal(await page.evaluate(() => game.entry), 0);
+    await page.keyboard.press("Escape");
+    await press("#exit");
+    assert.equal(await page.locator(".kr-scout").count(), 0);
+    assert.equal(await page.locator(".kr-retry").isVisible(), true);
+    assert.equal(await page.locator(".kr-workshop").isVisible(), true);
+  };
+  for (let n = 0; n < 3; n++) {
+    const selected = await page.locator("[data-scout]").getAttribute("data-target");
+    assert.ok(selected && !visited.has(selected), "new defense after retreat");
+    visited.add(selected);
+    await press("[data-scout]");
+    await retreat();
+    const current = await state();
+    assert.equal(current.lastTarget, selected);
+    if (!n) {
+      await press(".kr-retry");
+      await retreat();
+      const retried = await state();
+      assert.equal(retried.lastTarget, selected);
+      assert.equal(retried.records[0].entry, current.records[0].entry);
+      assert.deepEqual(retried.records[0].specs, current.records[0].specs);
+    }
+    await press(".kr-next");
+    assert.notEqual(await page.locator("[data-scout]").getAttribute("data-target"), selected);
+  }
+  console.log("Retreat, same-configuration retry and consecutive districts", [...visited]);
   assert.deepEqual(errors, []);
   console.log("Success: unlock, training, next target, persistence");
 } finally {

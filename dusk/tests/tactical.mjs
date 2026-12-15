@@ -47,7 +47,7 @@ try {
   });
   const press = (key) => page.locator("[data-" + key + "]").press("Enter");
   await page.locator("[data-add=Wisp]").click();
-  for (const key of ["cmd=rotate", "cmd=patrol", 'entry="2"']) await press(key);
+  for (const key of ["cmd=rotate", "cmd=patrol"]) await press(key);
   await page.waitForFunction(() => session.camera);
   const canvas = page.locator(".tac-map canvas");
   await canvas.hover();
@@ -59,13 +59,13 @@ try {
   assert.equal(before.selected, 4);
   assert.equal(before.undo.length, 3);
   await press("cmd=play");
-  assert.equal(await page.evaluate(() => result), 2);
+  assert.equal(await page.evaluate(() => result), 0);
   await page.evaluate(() => show(true));
   assert.match(await page.locator(".tac-version").innerText(), /未保存/);
-  assert.equal(await page.locator('[data-entry="2"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("[data-entry],[aria-label=侵入口]").count(), 0);
   assert.equal(await page.locator('[data-unit="4"]').getAttribute("aria-pressed"), "true");
   const after = await page.evaluate(() => structuredClone(session));
-  for (const field of ["selected", "local", "entry", "undo"]) assert.deepEqual(after[field], before[field]);
+  for (const field of ["selected", "local", "undo"]) assert.deepEqual(after[field], before[field]);
   assert.equal(after.camera.zoom, before.camera.zoom);
   assert.deepEqual(after.camera.target, before.camera.target);
   await page.keyboard.press("Control+z");
@@ -84,6 +84,14 @@ try {
   await press("cmd=save");
   await press("cmd=confirm");
   assert.equal(await page.evaluate(() => saved.at(-1).patrol), 4);
+  for (const [width, height, limit] of [[1366, 768, 0.3], [1920, 1080, 0.3], [390, 844, 0.45], [844, 390, 0.4]]) {
+    await page.setViewportSize({ width, height });
+    const map = await page.locator(".tac-map").boundingBox();
+    const chrome = 1 - (map.width * map.height) / (width * height);
+    assert.ok(chrome < limit, `Editor controls occupy ${chrome} of ${width}×${height}`);
+    assert.equal(await page.locator(".tac aside").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+  }
+  await page.setViewportSize({ width: 1120, height: 690 });
   await page.screenshot({ path: "/tmp/tac-editor.png" });
   await page.evaluate(() => show(false));
   await page.setViewportSize({ width: 390, height: 844 });

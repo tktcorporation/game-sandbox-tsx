@@ -1,0 +1,473 @@
+{
+  "layout": "C",
+  "name": "defense",
+  "errors": [],
+  "events": [
+    {
+      "ms": 1952,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 1953,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 1954,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 1954,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 12289,
+      "intent": "#history",
+      "frame": 14
+    },
+    {
+      "ms": 17103,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "history",
+      "raf": 68,
+      "frame": 18
+    },
+    {
+      "ms": 17106,
+      "kind": "click",
+      "control": "history",
+      "x": 0,
+      "y": 0,
+      "raf": 65,
+      "frame": 18
+    },
+    {
+      "ms": 17167,
+      "action": "inbox",
+      "frame": 19
+    },
+    {
+      "ms": 17205,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "ARCHIVE攻防の記録攻略防衛防衛記録を取得中",
+      "raf": 2,
+      "frame": 19
+    },
+    {
+      "ms": 18827,
+      "intent": ".kr-context [data-second=\"19\"]",
+      "frame": 21
+    },
+    {
+      "ms": 18846,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "00:19コア到達",
+      "raf": 12,
+      "frame": 21
+    },
+    {
+      "ms": 18846,
+      "kind": "click",
+      "control": "00:19コア到達",
+      "x": 0,
+      "y": 0,
+      "raf": 12,
+      "frame": 21
+    },
+    {
+      "ms": 18973,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "00:19コア到達",
+      "raf": 0,
+      "frame": 21
+    },
+    {
+      "ms": 19351,
+      "intent": ".kr-unused",
+      "frame": 25
+    },
+    {
+      "ms": 19360,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "未交戦 1機",
+      "raf": 40,
+      "frame": 25
+    },
+    {
+      "ms": 19360,
+      "kind": "click",
+      "control": "未交戦 1機",
+      "x": 0,
+      "y": 0,
+      "raf": 40,
+      "frame": 25
+    },
+    {
+      "ms": 19611,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "未交戦 1機",
+      "raf": 1,
+      "frame": 25
+    },
+    {
+      "ms": 19981,
+      "intent": ".kr-edit",
+      "frame": 28
+    },
+    {
+      "ms": 19997,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "現行版を編集",
+      "raf": 66,
+      "frame": 28
+    },
+    {
+      "ms": 19998,
+      "kind": "click",
+      "control": "現行版を編集",
+      "x": 0,
+      "y": 0,
+      "raf": 65,
+      "frame": 28
+    },
+    {
+      "ms": 20590,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "‹　戻る\n      ホーム\n      防衛配",
+      "raf": 0,
+      "frame": 28
+    },
+    {
+      "ms": 21352,
+      "kind": "pointerdown",
+      "control": "",
+      "x": 241.38125610351562,
+      "y": 393.6640319824219,
+      "raf": 64,
+      "frame": 29
+    },
+    {
+      "ms": 21354,
+      "kind": "pointerup",
+      "control": "",
+      "x": 241.38125610351562,
+      "y": 393.6640319824219,
+      "raf": 62,
+      "frame": 29
+    },
+    {
+      "ms": 21415,
+      "kind": "click",
+      "control": "",
+      "x": 241,
+      "y": 393,
+      "raf": 4,
+      "frame": 29
+    },
+    {
+      "ms": 21778,
+      "intent": "[data-cmd=undo]",
+      "frame": 29
+    },
+    {
+      "ms": 22350,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "一手戻す",
+      "raf": 146,
+      "frame": 31
+    },
+    {
+      "ms": 22351,
+      "kind": "click",
+      "control": "一手戻す",
+      "x": 0,
+      "y": 0,
+      "raf": 145,
+      "frame": 31
+    },
+    {
+      "ms": 22908,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "一手戻す",
+      "raf": 0,
+      "frame": 31
+    },
+    {
+      "ms": 23664,
+      "kind": "pointerdown",
+      "control": "",
+      "x": 241.38125610351562,
+      "y": 393.6640319824219,
+      "raf": 60,
+      "frame": 32
+    },
+    {
+      "ms": 23666,
+      "kind": "pointerup",
+      "control": "",
+      "x": 241.38125610351562,
+      "y": 393.6640319824219,
+      "raf": 59,
+      "frame": 32
+    },
+    {
+      "ms": 23722,
+      "kind": "click",
+      "control": "",
+      "x": 241,
+      "y": 393,
+      "raf": 4,
+      "frame": 32
+    },
+    {
+      "ms": 24089,
+      "intent": "[data-cmd=play]",
+      "frame": 32
+    },
+    {
+      "ms": 24486,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "西口で試す",
+      "raf": 907,
+      "frame": 33
+    },
+    {
+      "ms": 24486,
+      "kind": "click",
+      "control": "西口で試す",
+      "x": 0,
+      "y": 0,
+      "raf": 907,
+      "frame": 33
+    },
+    {
+      "ms": 26591,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 32,
+      "frame": 34
+    },
+    {
+      "ms": 29683,
+      "kind": "keydown",
+      "key": "w",
+      "control": "",
+      "raf": 16,
+      "frame": 37
+    },
+    {
+      "ms": 33016,
+      "kind": "keyup",
+      "key": "w",
+      "control": "",
+      "raf": 19,
+      "frame": 40
+    },
+    {
+      "ms": 34972,
+      "kind": "keydown",
+      "key": "Escape",
+      "control": "",
+      "raf": 13,
+      "frame": 42
+    },
+    {
+      "ms": 35870,
+      "kind": "keyup",
+      "key": "Escape",
+      "control": "resume",
+      "raf": 0,
+      "frame": 43
+    },
+    {
+      "ms": 35872,
+      "intent": "#exit",
+      "frame": 43
+    },
+    {
+      "ms": 35922,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "exit",
+      "raf": 11,
+      "frame": 44
+    },
+    {
+      "ms": 35922,
+      "kind": "click",
+      "control": "exit",
+      "x": 0,
+      "y": 0,
+      "raf": 11,
+      "frame": 44
+    },
+    {
+      "ms": 36934,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "模擬戦撤退戦闘を振り返る\n      模擬戦　／",
+      "raf": 1,
+      "frame": 44
+    },
+    {
+      "ms": 37332,
+      "intent": ".kr-scout",
+      "frame": 45
+    },
+    {
+      "ms": 37343,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "配置を見直す",
+      "raf": 20,
+      "frame": 45
+    },
+    {
+      "ms": 37343,
+      "kind": "click",
+      "control": "配置を見直す",
+      "x": 0,
+      "y": 0,
+      "raf": 20,
+      "frame": 45
+    },
+    {
+      "ms": 37590,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "西口で試す",
+      "raf": 0,
+      "frame": 45
+    },
+    {
+      "ms": 37971,
+      "intent": "[data-cmd=save]",
+      "frame": 46
+    },
+    {
+      "ms": 37994,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "公開内容を見る",
+      "raf": 18,
+      "frame": 46
+    },
+    {
+      "ms": 37995,
+      "kind": "click",
+      "control": "公開内容を見る",
+      "x": 0,
+      "y": 0,
+      "raf": 17,
+      "frame": 46
+    },
+    {
+      "ms": 38018,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戻る",
+      "raf": 6,
+      "frame": 47
+    },
+    {
+      "ms": 38403,
+      "intent": "[data-cmd=confirm]",
+      "frame": 47
+    },
+    {
+      "ms": 38424,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "公開する",
+      "raf": 18,
+      "frame": 47
+    },
+    {
+      "ms": 38425,
+      "kind": "click",
+      "control": "公開する",
+      "x": 0,
+      "y": 0,
+      "raf": 17,
+      "frame": 47
+    },
+    {
+      "ms": 38428,
+      "action": "publish",
+      "frame": 47
+    },
+    {
+      "ms": 38431,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "公開内容を見る",
+      "raf": 11,
+      "frame": 47
+    }
+  ],
+  "timeline": [
+    16,
+    116,
+    218,
+    5413,
+    6058,
+    6804,
+    7419,
+    8025,
+    8718,
+    9389,
+    10110,
+    10857,
+    11474,
+    12258,
+    13381,
+    14529,
+    15318,
+    16006,
+    17117,
+    17226,
+    18497,
+    18989,
+    19070,
+    19153,
+    19257,
+    19631,
+    19731,
+    19825,
+    20614,
+    22116,
+    22305,
+    22923,
+    24354,
+    24491,
+    26617,
+    27634,
+    28670,
+    29696,
+    30965,
+    31986,
+    33039,
+    34106,
+    34992,
+    35896,
+    36986,
+    37612,
+    38004,
+    38438
+  ]
+}

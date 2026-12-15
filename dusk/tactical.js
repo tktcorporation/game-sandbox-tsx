@@ -5,12 +5,6 @@ import { cost } from "./raid.js";
 import { total, problem } from "./base.js";
 import "./tactical.css";
 
-const routes = ["南　中央街路", "西　裏路地", "東　駐車場"];
-const details = [
-  "最短ルート。車両を盾に前進。",
-  "塀を利用して接近。中継 A へ。",
-  "階段で高所を確保。中継 B へ。",
-];
 const roles = {
   Sentinel: "巡回警備。左右に動いて照準をずらす。",
   Bastion: "重装警備。側面と背面が弱点。",
@@ -32,7 +26,6 @@ function edition(v) {
   return Number.isSafeInteger(v) && v > 0 ? "版 " + v : "版情報なし";
 }
 const copy = (specs) => specs.map((s) => ({ ...s }));
-const entrances = ["南口", "西口", "東口"];
 const number = (i) => String(i + 1).padStart(2, "0");
 const title = { Sentinel: "巡回", Bastion: "重装", Wisp: "索敵", Hound: "追跡", Anchor: "固定" };
 const angle = (yaw) => ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360;
@@ -99,7 +92,6 @@ export function tactical(
     db,
     target,
     targets = [],
-    entry = 0,
     home,
     back,
     choose,
@@ -112,7 +104,6 @@ export function tactical(
     report,
     publicLevels,
     session = {},
-    onEntered,
     sound,
   },
 ) {
@@ -139,15 +130,14 @@ export function tactical(
       ${back ? control("back", "‹　戻る") : ""}
       ${control("home", "ホーム")}
       <h2>${edit ? "防衛配置" : "拠点偵察"}</h2>
-      <span class="tac-town">夕凪町　 /　80 × 80 m</span>
       ${edit ? '<span class="tac-version"></span>' : ladder ? control("league", trophy + progress.total + "　攻略リーグ　›") : ""}
     </header>
     <div class="tac-field">
-      ${path ? '<div class="tac-compare"></div>' : ""}
       <div class="tac-map"></div>
       <div class="tac-msg" role="status"></div>
     </div>
     <aside>
+      ${path ? '<div class="tac-compare"></div>' : ""}
       <div class="tac-scroll">
         ${
           edit
@@ -162,7 +152,7 @@ export function tactical(
             <span>${title[type]}</span><b>＋${cost[type]}</b></button>`,
             )
             .join("")}</div>`
-            : `<div class="tac-match"><b>${target.id ? "対人" : "AI"}</b><span>${target.id && !target.practice ? "正式戦　順位対象" : "順位対象外"}</span></div>
+            : `<div class="tac-match"><b>${target.id ? "公開拠点" : "街区"}</b><span>${target.id && !target.practice ? "正式戦　順位対象" : "順位対象外"}</span></div>
           <select aria-label="攻略対象"></select>
           <div class="tac-prize">${target.practice ? "" : trophy}${reward(db, target)}</div>
           <div class="tac-hint"></div>
@@ -184,9 +174,7 @@ export function tactical(
       ${edit ? `<div class="tac-revisions">${control("undo", "一手戻す")}${draft ? control("draft", "下書き保存") : ""}</div>` : ""}
     </aside>
     <footer>
-      <div class="tac-entry" aria-label="侵入口">${[1, 0, 2].map((i) => `<button data-entry="${i}">${entrances[i]}<small>${routes[i].slice(2)}</small></button>`).join("")}</div>
-      <div class="tac-detail"></div>
-      <div class="tac-final">${edit ? control("play", "") + control("save", "公開内容を見る") : control("look", "現地を見る") + control("play", "出撃　›")}</div>
+      <div class="tac-final">${edit ? control("play", "模擬戦") + control("save", "公開内容を見る") : control("look", "現地を見る") + control("play", "出撃　›")}</div>
     </footer>
     <dialog aria-labelledby="tac-question">
       <h3 id="tac-question"></h3><p></p>
@@ -204,13 +192,13 @@ export function tactical(
     const list = targets.length ? targets : [target];
     list.forEach((t, i) => {
       const option = new Option(
-        (t.id ? "PLAYER　" : "AI　") + t.name + (t.practice ? "　練習" : beaten(db, t) ? "　済" : ""),
+        t.name + (t.practice ? "　練習" : beaten(db, t) ? "　済" : ""),
         i,
       );
       menu.add(option);
       option.selected = t === target || (!!t.id && target.id === t.id) || (!t.id && t.name === target.name);
     });
-    menu.onchange = () => choose(list[menu.selectedIndex], entry);
+    menu.onchange = () => choose(list[menu.selectedIndex], 0);
   }
 
   function message(msg = "") {
@@ -232,16 +220,6 @@ export function tactical(
       delete session.selected;
       exit?.();
     });
-  }
-  function pick(i) {
-    entry = i;
-    if (edit) session.entry = i;
-    onEntered?.(i);
-    for (const el of root.querySelectorAll("[data-entry]"))
-      el.setAttribute("aria-pressed", Number(el.dataset.entry) === i);
-    find(".tac-detail").textContent = details[i];
-    if (edit) cmd("play").textContent = entrances[i] + "で試す";
-    view.setEntry(i);
   }
   function revision() {
     const pending = db.version && db.synced !== db.version;
@@ -281,7 +259,7 @@ export function tactical(
     view.setVisibility(samples);
     const sight = (r) => (r.first === null ? "なし" : r.first + "秒");
     find(".tac-compare").textContent =
-      `金線＝侵入経路　水色の点線＝見通し　／　当時 → ${candidate ? "仮配置" : "編集中"}　初視認 ${sight(old)} → ${sight(after)}　見通し ${old.share}% → ${after.share}%（地上・初期位置の推定）`;
+      `金線＝侵入経路　点線＝見通し\n当時 → ${candidate ? "仮配置" : "編集中"}（地上・初期位置の推定）\n初視認 ${sight(old)} → ${sight(after)}　見通し ${old.share}% → ${after.share}%`;
   }
   function previewPosition(s, i, error) {
     if (!edit) return;
@@ -320,7 +298,7 @@ export function tactical(
             ? `
         <div class="tac-actions">${control("rotate", "方向 " + angle(s.yaw) + "° ↻")}
           ${s.type === "Anchor" ? "" : control("patrol", "巡回 " + s.patrol + "m")}${control("remove", "撤去")}</div>
-        <div class="tac-level">端末 Lv.${s.level}　／　対人 Lv.${publicSpec(s).level}</div>`
+        <div class="tac-level">端末 Lv.${s.level}　／　公開 Lv.${publicSpec(s).level}</div>`
             : ""
         }`;
     }
@@ -336,13 +314,10 @@ export function tactical(
     session,
     reducedMotion: !!db.settings?.reduced,
     change,
-    entry,
-    onEntry: pick,
     path,
     onPreview: previewPosition,
     onPlace: () => sound?.("land"),
   });
-  pick(edit ? (session.entry ?? entry) : entry);
   change();
   if (session.scroll != null) scroll.scrollTop = session.scroll;
   if (session.focus) cmd(session.focus)?.focus({ preventScroll: true });
@@ -389,15 +364,14 @@ export function tactical(
   root.onclick = (ev) => {
     const b = ev.target.closest("button");
     if (!b || b.disabled) return;
-    const { cmd: action, add, entry: index, unit } = b.dataset;
+    const { cmd: action, add, unit } = b.dataset;
     if (action === "cancel") return dialog.close();
     if (action === "confirm") {
       dialog.close();
       return closeAction?.();
     }
-    if (!action && index == null && unit == null && !add) return;
+    if (!action && unit == null && !add) return;
     view.cancelMove?.();
-    if (index != null) return pick(+index);
     if (add) return view.add(add, db.levels[add]);
     if (unit != null) {
       if (edit && ev.detail === 0 && view.beginMove) return view.beginMove(+unit);
@@ -406,12 +380,12 @@ export function tactical(
     if (action === "home") return leave(home);
     if (action === "back") return leave(back);
     if (action === "league") return ladder();
-    if (action === "look") return preview(target, entry);
+    if (action === "look") return preview(target, 0);
     if (action === "undo") return view.undo();
     if (action === "play") {
       if (launched) return;
       launched = true;
-      start(edit ? { name: "模擬戦", test: true, specs: copy(specs) } : target, entry);
+      start(edit ? { name: "模擬戦", test: true, specs: copy(specs) } : target, 0);
       if (root.isConnected) launched = false;
       return;
     }
@@ -449,7 +423,7 @@ export function tactical(
         summary +
           "\n防衛コスト　" +
           total(specs) +
-          " / 20\n\n対人レベルを適用\n" +
+          " / 20\n\n公開用レベルを適用\n" +
           levels +
           "\n\n通信できない場合は、端末に保存して復帰後に再送します。",
         "公開する",

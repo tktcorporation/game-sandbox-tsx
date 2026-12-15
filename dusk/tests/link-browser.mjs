@@ -52,7 +52,7 @@ try {
   let mx = 480,
     my = 270;
   await page.mouse.move(mx, my);
-  await page.locator("[data-cmd=play]").press("Enter");
+  await page.locator("[data-scout]").press("Enter");
   await page.waitForFunction(() => window.game && document.pointerLockElement, null, { polling: 50 });
   console.log("entered");
   await page.evaluate(() => {

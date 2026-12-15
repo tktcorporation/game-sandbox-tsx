@@ -21,7 +21,7 @@ try {
   }, presets[0]);
   await page.goto(process.env.BASE || "http://127.0.0.1:3000/");
   await page.locator("#attack").tap();
-  await page.locator('[data-cmd="play"]').tap();
+  await page.locator('[data-scout]').tap();
   await page.waitForFunction(() => window.game?.p.ammo === 30);
 
   const tap = async (code) => {

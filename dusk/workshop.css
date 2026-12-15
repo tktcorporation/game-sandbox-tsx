@@ -108,34 +108,6 @@
     700 clamp(18px, 2.8vh, 30px) Arial,
     sans-serif;
 }
-.kw-scale {
-  position: relative;
-  grid-column: 1/-1;
-  background: #293b4c;
-  height: 12px;
-}
-.kw-scale::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #071721ab calc(5% - 2px) 5%);
-}
-.kw-scale div {
-  height: 100%;
-  background: currentColor;
-  box-shadow: 0 0 12px #7bdeff36;
-  transform-origin: left;
-  position: relative;
-}
-.kw-scale div::after {
-  position: absolute;
-  content: "";
-  background: white;
-  right: 0;
-  width: 3px;
-  height: calc(100% + 6px);
-  top: -3px;
-}
 .kw [data-replay] {
   margin: 6px 0 0 auto;
   padding: 6px 2px;
@@ -165,19 +137,6 @@
 }
 .kw footer button {
   flex: 1;
-}
-@media (prefers-reduced-motion: no-preference) {
-  #ui:not(.still) .kw .playing .kw-scale div {
-    animation: kw-run var(--duration) linear both;
-  }
-}
-@keyframes kw-run {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
 }
 @media (max-height: 680px) {
   .kw {
@@ -209,9 +168,6 @@
   }
   .kw .kw-buy {
     min-height: 44px;
-  }
-  .kw-scale {
-    height: 8px;
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {
@@ -249,13 +205,85 @@
   .kw .kw-buy {
     min-height: 46px;
   }
-  .kw-scale {
-    height: 9px;
-  }
 }
 .kw-compare p + .kw-time strong {
   color: #ffcd7a;
 }
-.kw-compare p + .kw-time .kw-scale > div {
-  background-color: #ffcd7a;
+
+.kw-bench {
+  width: min(40vw, 520px);
+}
+.kw-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.kw-name,
+.kw-compare p,
+.kw [data-replay] {
+  grid-column: 1/-1;
+}
+.kw-time {
+  grid-template-columns: 1fr;
+  gap: 0;
+  border-left: 2px solid currentColor;
+  padding-left: 10px;
+}
+.kw-time strong {
+  font-size: clamp(20px, 3vh, 30px);
+}
+.kw [data-replay] {
+  margin: 0;
+  justify-self: start;
+}
+.kw-status:empty {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .kw-bench {
+    gap: 4px;
+    width: min(43vw, 400px);
+  }
+  .kw-name {
+    display: none;
+  }
+  .kw-compare {
+    padding: 2px 0;
+  }
+  .kw-compare p {
+    margin: 4px 0;
+  }
+  .kw-time {
+    margin-top: 0;
+  }
+  .kw nav button {
+    flex-direction: column;
+    gap: 0;
+    padding: 2px;
+  }
+  .kw button {
+    min-height: 44px;
+  }
+  .kw-status {
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .kw-bench {
+    width: 100%;
+    margin: auto 0 3vh;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .kw-bench {
+    width: min(40vw, 400px);
+  }
+  .kw-title {
+    position: absolute;
+    top: 14px;
+    left: 19vw;
+  }
+  .kw-title span {
+    display: none;
+  }
 }

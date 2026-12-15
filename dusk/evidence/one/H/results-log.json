@@ -1,0 +1,363 @@
+{
+  "layout": "B",
+  "name": "results",
+  "errors": [],
+  "events": [
+    {
+      "ms": 2387,
+      "action": "inbox",
+      "frame": 4
+    },
+    {
+      "ms": 2387,
+      "action": "account",
+      "frame": 4
+    },
+    {
+      "ms": 2387,
+      "action": "opponents",
+      "frame": 4
+    },
+    {
+      "ms": 2387,
+      "action": "publish",
+      "frame": 4
+    },
+    {
+      "ms": 12721,
+      "intent": "#attack",
+      "frame": 15
+    },
+    {
+      "ms": 15995,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 264,
+      "frame": 19
+    },
+    {
+      "ms": 15996,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 263,
+      "frame": 19
+    },
+    {
+      "ms": 16912,
+      "kind": "keyup",
+      "target": "ai-0",
+      "key": "Enter",
+      "control": "‹　戻る\n      01　初級　灯通り中央に歩",
+      "raf": 2,
+      "frame": 20
+    },
+    {
+      "ms": 17301,
+      "intent": "[data-scout]",
+      "frame": 21
+    },
+    {
+      "ms": 17316,
+      "kind": "keydown",
+      "target": "ai-0",
+      "key": "Enter",
+      "control": "出撃",
+      "raf": 750,
+      "frame": 21
+    },
+    {
+      "ms": 17317,
+      "kind": "click",
+      "target": "ai-0",
+      "control": "出撃",
+      "x": 0,
+      "y": 0,
+      "raf": 749,
+      "frame": 21
+    },
+    {
+      "ms": 19742,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 17,
+      "frame": 21
+    },
+    {
+      "ms": 22349,
+      "intent": ".kr-review",
+      "frame": 25
+    },
+    {
+      "ms": 22361,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "戦闘を振り返る",
+      "raf": 28,
+      "frame": 25
+    },
+    {
+      "ms": 22361,
+      "kind": "click",
+      "control": "戦闘を振り返る",
+      "x": 0,
+      "y": 0,
+      "raf": 28,
+      "frame": 25
+    },
+    {
+      "ms": 22580,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戦果に戻る",
+      "raf": 1,
+      "frame": 27
+    },
+    {
+      "ms": 23652,
+      "intent": ".kr-review",
+      "frame": 31
+    },
+    {
+      "ms": 23679,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "戦果に戻る",
+      "raf": 9,
+      "frame": 31
+    },
+    {
+      "ms": 23679,
+      "kind": "click",
+      "control": "戦果に戻る",
+      "x": 0,
+      "y": 0,
+      "raf": 9,
+      "frame": 31
+    },
+    {
+      "ms": 23689,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戦闘を振り返る",
+      "raf": 59,
+      "frame": 31
+    },
+    {
+      "ms": 24058,
+      "intent": ".kr-next",
+      "frame": 34
+    },
+    {
+      "ms": 24071,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "次の拠点へ初級　藍染横丁",
+      "raf": 14,
+      "frame": 34
+    },
+    {
+      "ms": 24071,
+      "kind": "click",
+      "control": "次の拠点へ初級　藍染横丁",
+      "x": 0,
+      "y": 0,
+      "raf": 14,
+      "frame": 34
+    },
+    {
+      "ms": 24284,
+      "kind": "keyup",
+      "target": "ai-1",
+      "key": "Enter",
+      "control": "‹　戻る\n      02　初級　藍染横丁西に追",
+      "raf": 0,
+      "frame": 35
+    },
+    {
+      "ms": 24662,
+      "intent": "[data-scout]",
+      "frame": 36
+    },
+    {
+      "ms": 24679,
+      "kind": "keydown",
+      "target": "ai-1",
+      "key": "Enter",
+      "control": "出撃",
+      "raf": 20,
+      "frame": 36
+    },
+    {
+      "ms": 24679,
+      "kind": "click",
+      "target": "ai-1",
+      "control": "出撃",
+      "x": 0,
+      "y": 0,
+      "raf": 20,
+      "frame": 36
+    },
+    {
+      "ms": 25760,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 17,
+      "frame": 36
+    },
+    {
+      "ms": 27671,
+      "intent": ".kr-workshop",
+      "frame": 38
+    },
+    {
+      "ms": 29422,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "個人強化",
+      "raf": 213,
+      "frame": 39
+    },
+    {
+      "ms": 29422,
+      "kind": "click",
+      "control": "個人強化",
+      "x": 0,
+      "y": 0,
+      "raf": 213,
+      "frame": 39
+    },
+    {
+      "ms": 31133,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "‹　ホーム\n    端末 CR　500\n    ",
+      "raf": 71,
+      "frame": 42
+    },
+    {
+      "ms": 31501,
+      "intent": "[data-train=dash]",
+      "frame": 44
+    },
+    {
+      "ms": 37439,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "150 CR で強化　›",
+      "raf": 17,
+      "frame": 48
+    },
+    {
+      "ms": 37440,
+      "kind": "click",
+      "control": "150 CR で強化　›",
+      "x": 0,
+      "y": 0,
+      "raf": 16,
+      "frame": 48
+    },
+    {
+      "ms": 38222,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "350 CR で強化　›",
+      "raf": 6,
+      "frame": 49
+    },
+    {
+      "ms": 39454,
+      "intent": "[data-action=go]",
+      "frame": 51
+    },
+    {
+      "ms": 43105,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 14,
+      "frame": 55
+    },
+    {
+      "ms": 43106,
+      "kind": "click",
+      "control": "攻略へ　›",
+      "x": 0,
+      "y": 0,
+      "raf": 13,
+      "frame": 55
+    },
+    {
+      "ms": 43321,
+      "kind": "keyup",
+      "target": "ai-2",
+      "key": "Enter",
+      "control": "‹　戻る\n      02　初級　銀杏坂中央に固",
+      "raf": 0,
+      "frame": 56
+    }
+  ],
+  "timeline": [
+    73,
+    241,
+    360,
+    507,
+    5764,
+    6520,
+    7409,
+    8016,
+    8632,
+    9287,
+    9928,
+    10602,
+    11271,
+    11889,
+    12515,
+    13117,
+    13819,
+    14529,
+    15254,
+    16011,
+    17015,
+    19755,
+    20667,
+    21481,
+    22340,
+    22430,
+    22526,
+    22612,
+    22694,
+    22776,
+    22860,
+    23732,
+    23825,
+    23930,
+    24082,
+    24310,
+    25790,
+    26713,
+    27691,
+    29530,
+    29636,
+    29745,
+    31164,
+    31296,
+    33490,
+    34696,
+    35639,
+    36401,
+    37462,
+    38265,
+    39098,
+    39921,
+    40715,
+    41631,
+    42360,
+    43128,
+    43360
+  ]
+}

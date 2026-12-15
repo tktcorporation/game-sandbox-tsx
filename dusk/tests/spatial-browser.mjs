@@ -10,12 +10,16 @@ import { presets } from "../raid.js";
 import { paths } from "./map.mjs";
 
 // Run from dusk/ using Chromium, Playwright Core and FFmpeg with libass.
+// LAYOUT=C (fd4ffd73), A (fixed map), or B (default interactive map).
 // DIST=/path/to/dist SHOTS=/tmp/capture node tests/spatial-browser.mjs ai players results defense units
 // After manually setting each review.json for this specific capture:
 // REVIEW=1 SHOTS=/tmp/capture node tests/spatial-browser.mjs ai players results defense units
 const encode = promisify(execFile);
 const dist = resolve(process.env.DIST || "dist");
 const shots = resolve(process.env.SHOTS || "/tmp/before");
+const layout = process.env.LAYOUT || "B";
+assert(["A", "B", "C"].includes(layout));
+const old = layout === "C";
 const routes = process.argv.slice(2);
 const pathsToRecord = ["ai", "players", "results", "defense", "units"];
 for (const name of routes) assert(pathsToRecord.includes(name), "Unknown route " + name);
@@ -77,7 +81,7 @@ async function review(name) {
       "-i",
       "sampled.txt",
       "-vf",
-      "fps=10,pad=iw:ih+36:0:0,subtitles=keys.srt:force_style='FontName=Noto Sans CJK JP,FontSize=9,MarginV=4',format=yuv420p",
+      "fps=10,pad=ceil(iw/2)*2:ceil(ih/2)*2+36:0:0,subtitles=keys.srt:force_style='FontName=Noto Sans CJK JP,FontSize=9,MarginV=4',format=yuv420p",
       "-c:v",
       "libx264",
       "-threads",
@@ -182,7 +186,11 @@ async function run(name) {
             : action === "publish"
               ? { id: "a".repeat(64), version: body.version }
               : endpoints[action];
-        window.inputs.push({ ms: Date.now(), action });
+        window.inputs.push({
+          ms: Date.now(),
+          action,
+          ...(action === "begin" ? { target: body.id, version: body.version, entry: body.entry } : {}),
+        });
         return json === undefined ? new Response("", { status: 404 }) : Response.json(json);
       };
       for (const kind of ["keydown", "keyup", "pointerdown", "pointerup", "click", "change"])
@@ -193,6 +201,7 @@ async function run(name) {
             const evt = {
               ms: Date.now(),
               kind,
+              target: document.querySelector(".match")?.dataset.target,
               key: e.key,
               control:
                 node.id ||
@@ -253,9 +262,11 @@ async function run(name) {
     await wait();
   };
   try {
-    await page.goto("http://127.0.0.1/");
+    await page.goto("http://127.0.0.1/" + (layout === "A" ? "?layout=A" : ""));
     await page.waitForSelector("#attack", { timeout: 90000, state: "attached" });
+    await page.waitForFunction(() => window.inputs.some((e) => e.action === "opponents"));
     await wait(850);
+    const enter = old ? "[data-cmd=play]" : "[data-scout]";
     if (name === "units") {
       await click("#units");
       for (const k of ["Bastion", "Wisp", "Hound", "Anchor", "Sentinel"])
@@ -267,53 +278,61 @@ async function run(name) {
       await click("[data-action=units]");
     } else if (name === "ai") {
       await click("#attack");
-      await click('[data-entry="1"]');
-      await click("[data-cmd=play]", 0);
+      await click(enter, 0);
       await move();
-      assert.equal(await page.evaluate(() => game.entry), 1);
+      assert.equal(await page.evaluate(() => game.entry), 0);
     } else if (name === "players") {
-      const updated = await page.locator("#versus").isVisible();
-      await click(updated ? "#versus" : "#attack");
+      await click(old ? "#versus" : "#attack");
       await page.waitForSelector("[data-raid-player]", { state: "attached" });
       assert.equal(await page.locator("[data-raid-player]").count(), 3);
-      if (updated) {
-        for (const i of [1, 2, 1, 0]) await click('[data-select="' + i + '"]');
-        await click("[data-scout]");
-      } else {
-        await click('[data-pick="0"]');
-        for (const i of [1, 2, 1, 0]) {
-          const menu = page.locator(".tac select");
-          const option = await menu
-            .locator("option")
-            .filter({ hasText: "PLAYER" })
-            .nth(i)
-            .getAttribute("value");
-          await menu.selectOption(option);
-          await wait();
+      for (const i of [1, 2, 1, 0]) {
+        await click('[data-select="' + i + '"]');
+        if (!old) {
+          const selected = await page.locator('[data-select][aria-pressed=true]').getAttribute("data-select");
+          assert.equal(selected, String(i));
+          const ids = await page
+            .locator(".match,.match-map,[data-scout]")
+            .evaluateAll((nodes) => nodes.map((n) => n.dataset.target));
+          assert.equal(ids.length, 3);
+          assert.equal(new Set(ids).size, 1);
+          assert(ids[0]);
         }
       }
-      await click("[data-cmd=look]", 900);
+      const selected = await page.locator(".match").getAttribute("data-target");
+      if (old) await click("[data-scout]");
+      await click(old ? "[data-cmd=look]" : "[data-preview]", 900);
       assert(await page.evaluate(() => !window.game));
       await click("#peek button");
-      await click('[data-entry="2"]');
-      await click("[data-cmd=play]");
+      await click(enter);
+      if (!old) {
+        const opened = await page.evaluate(() => window.inputs.filter((input) => input.action === "begin"));
+        assert.equal(opened.length, 1);
+        assert.equal(opened[0].target, selected);
+        assert.equal(opened[0].entry, 0);
+      }
       await click("#deploy", 0);
       await move();
-      assert.equal(await page.evaluate(() => game.entry), 2);
+      assert.equal(await page.evaluate(() => game.entry), 0);
     } else if (name === "results") {
       await click("#attack");
-      await click("[data-cmd=play]");
+      const first = old ? null : await page.locator(".match").getAttribute("data-target");
+      await click(enter);
       // Stage terminal conditions only. The game itself settles both runs.
       await page.evaluate(() => {
         game.p.cause = "Sentinel";
         game.p.hp = 0;
       });
-      await page.waitForSelector(".kr-scout");
-      if (await page.locator(".kr-review").isVisible()) await click(".kr-review");
+      await page.waitForSelector(".kr-next");
+      await click(".kr-review");
       await wait(700);
-      await click(".kr-scout");
-      await click('[data-entry="2"]');
-      await click("[data-cmd=play]");
+      await click(".kr-review");
+      await click(".kr-next");
+      if (!old) {
+        const next = await page.locator(".match").getAttribute("data-target");
+        assert(first && next && first !== next);
+        assert.equal(await page.locator("[data-entry], #versus").count(), 0);
+      }
+      await click(enter);
       await page.evaluate(() => {
         game.p.x = 0;
         game.p.z = -27;
@@ -358,7 +377,7 @@ async function run(name) {
       .sort((a, b) => a.ms - b.ms)
       .map((e) => ({ ...e, ms: e.ms - start, frame: frames.findIndex((f) => f.ms >= e.ms) }));
     const timeline = frames.map((f) => f.ms - start);
-    await writeFile(folder + "/log.json", JSON.stringify({ name, errors, events, timeline }, null, 2));
+    await writeFile(folder + "/log.json", JSON.stringify({ layout, name, errors, events, timeline }, null, 2));
     await Promise.all(frames.map(({ data }, i) => writeFile(folder + "/" + i + ".jpg", data)));
     const playlist = frames
       .map(
@@ -376,7 +395,7 @@ async function run(name) {
       "-i",
       folder + "/frames.txt",
       "-vf",
-      "fps=10,format=yuv420p",
+      "fps=10,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p",
       "-c:v",
       "libx264",
       "-threads",
