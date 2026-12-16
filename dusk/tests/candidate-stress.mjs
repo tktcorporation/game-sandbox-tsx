@@ -36,7 +36,6 @@ try {
   await page.evaluate(async () => {
     await import("/shell.css");
     const { rivals } = await import("/rivals.js"),
-      { tactical } = await import("/tactical.js"),
       { districts } = await import("/districts.js"),
       { workshop } = await import("/workshop.js");
     const gl = WebGL2RenderingContext.prototype;
@@ -78,14 +77,14 @@ try {
         session,
         home: clear,
         start: choose,
-        preview: choose,
         train,
       });
     };
     function choose(target) {
       window.chosen = target.id || target.key;
       clear();
-      dispose = tactical(ui, { db, session, target, back: candidates, home: clear });
+      ui.innerHTML = "<button data-cmd=back>戻る</button>";
+      ui.firstElementChild.onclick = candidates;
     }
     function train() {
       clear();
@@ -100,22 +99,14 @@ try {
       if (
         !qa(".match [data-name]").textContent.includes(target.name) ||
         qa("[data-scout]").dataset.target !== candidate ||
-        qa(".match-map").dataset.target !== candidate
+        qa(".match").dataset.target !== candidate ||
+        qa("[data-select][aria-pressed=true]").dataset.target !== candidate
       )
         throw Error("mismatched selection");
-      if (
-        document.querySelectorAll("[data-board-unit]").length !== target.specs.length ||
-        document.querySelectorAll("[data-rival-unit] svg").length !== target.specs.length
-      )
-        throw Error("wrong roster size");
-      target.specs.forEach(({ type }, i) => {
-        if (
-          !qa('[data-board-unit="' + i + '"]')
-            .getAttribute("aria-label")
-            .includes(type)
-        )
-          throw Error("wrong model label");
-      });
+      if (qa(".match canvas, [data-rival-unit], [data-pin], [data-preview], [data-compare], [data-roster], .match-hint"))
+        throw Error("unexpected scouting controls");
+      if (!qa("[data-source]").textContent.includes(target.id ? "公開" : "端末"))
+        throw Error("wrong account");
       return candidate;
     };
     candidates();
@@ -131,12 +122,11 @@ try {
     });
     const fits = await page.evaluate(() =>
       [...document.querySelectorAll(".match-caption strong,.match-prize,[data-scout]")].every((n) => {
-        const box = n.getBoundingClientRect(),
-          map = document.querySelector(".match-map").getBoundingClientRect();
+        const box = n.getBoundingClientRect();
         return (
           box.bottom <= innerHeight &&
-          box.right <= innerWidth &&
-          box.left >= map.left + map.width * 0.55 &&
+          box.right <= innerWidth * 0.55 &&
+          box.left >= 0 &&
           box.width > 0 &&
           box.top >= 0
         );
@@ -145,21 +135,17 @@ try {
     if (!fits)
       console.log(
         await page
-          .locator("aside, .match-row, footer,[data-scout],.match-map")
+          .locator("aside, .match-row, footer,[data-scout]")
           .evaluateAll((ns) => ns.map((n) => [n.className, n.getBoundingClientRect().toJSON()])),
       );
-    assert(fits, "visible opponents with no map overlap " + width);
+    assert(fits, "visible opponents with street visible " + width);
     await page.tap('[data-select="0"]');
     const first = await page.evaluate(() => check());
-    await page.tap(".match summary");
-    await page.tap("[data-pin]");
     await page.tap('[data-select="1"]');
     const second = await page.evaluate(() => check());
     assert.notEqual(second, first);
-    await page.tap("[data-compare]");
+    await page.tap('[data-select="0"]');
     assert.equal(await page.evaluate(() => check()), first);
-    await page.tap("[data-pin]");
-    await page.tap("[data-close]");
     await page.tap('[data-select="0"]');
   }
   const result = await page.evaluate(async () => {
@@ -213,9 +199,9 @@ try {
           click('[data-select="' + (i % 3) + '"]');
           const selected = check();
           if (paint) await frame();
-          click("[data-preview]");
+          click("[data-scout]");
           if (paint) await frame();
-          if (chosen !== selected) throw Error("scouted wrong opponent");
+          if (chosen !== selected) throw Error("deployed wrong opponent");
           click("[data-cmd=back]");
           click("[data-school]");
           if (paint) await frame();

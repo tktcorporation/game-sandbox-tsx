@@ -82,13 +82,6 @@ button.primary:hover {
   font-size: 14px;
   color: #c9d5df;
 }
-#peek {
-  position: absolute;
-  bottom: 6%;
-  left: 6%;
-  display: flex;
-  gap: 10px;
-}
 #ui.still *,
 #ui.still *::after,
 #ui.still *::before {

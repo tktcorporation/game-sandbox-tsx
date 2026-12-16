@@ -131,10 +131,7 @@ try {
   assert.equal(await selected(), first.id);
   assert.equal(await b.locator("[data-entry]").count(), 0);
   await snap(b, "candidates");
-  await enter(b, "[data-preview]");
-  await wait(b, "#peek");
-  await snap(b, "scout");
-  await b.keyboard.press("Escape");
+  assert.equal(await b.locator("[data-preview], [data-roster], .match-map").count(), 0);
   assert.equal(await selected(), first.id);
   await request(b, "begin", () => enter(b, "[data-scout]"));
   await enter(b, "#deploy");

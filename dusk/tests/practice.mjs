@@ -28,9 +28,9 @@ try {
     await p.click("#exit");
     await p.getByRole("button", { name: i ? "次の拠点へ" : "配置を見直す" }).click();
   }
-  await p.waitForSelector("[data-preview]");
+  await p.waitForSelector("[data-scout]");
   assert.deepEqual(errors, []);
-  console.log("Retained draft, default spawn, practice retry and switch to scout OK");
+  console.log("Retained draft, default spawn, practice retry and switch to next opponent OK");
 } finally {
   await b.close();
 }

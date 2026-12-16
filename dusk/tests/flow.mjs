@@ -76,13 +76,7 @@ async function test(mobile) {
   await click("#attack");
   await shot("scout");
   assert.equal(await page.locator("[data-entry]").count(), 0);
-  if (!mobile) {
-    await click('[data-preview]');
-    await shot("entry-center-preview");
-    await click("#peek .primary");
-  } else {
-    await click('[data-scout]');
-  }
+  await click("[data-scout]");
   await page.waitForFunction(() => window.game?.p?.ammo > 0);
   if (mobile) {
     await page.setViewportSize({ width: 844, height: 390 });

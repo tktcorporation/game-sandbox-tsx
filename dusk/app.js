@@ -141,9 +141,10 @@ function logs(defense = false, session = {}, rows) {
   });
 }
 // A slate is a snapshot. Network completions can offer an update but never
-// change the opponent underneath the current pointer or a return from preview.
+// change the opponent underneath the current pointer or a return from training.
 function browse(session = {}, leave = home) {
   show("candidates", leave);
+  world.portrait(featured);
   const restoreList = () => browse(session, leave);
   session.targets ??= targets;
   session.offline ??= offline;
@@ -162,8 +163,7 @@ function browse(session = {}, leave = home) {
       offline: session.offline,
       loading,
       start: (t) => start(t, 0, restoreList),
-      preview: (t) => preview(t, 0, restoreList),
-      train: (t) => (t.id ? onlineSchool(undefined, restoreList) : grow(undefined, restoreList)),
+      train: (t) => (t.id ? onlineSchool(undefined, restoreList, restoreList) : grow(undefined, restoreList, restoreList)),
       async refresh(seen) {
         const root = ui.firstElementChild;
         const revision = session.revision;
@@ -176,7 +176,7 @@ function browse(session = {}, leave = home) {
           root.querySelector("[data-refresh]").disabled = false;
           return;
         }
-        browse({ seen, camera: session.camera, exclude: session.exclude }, leave);
+        browse({ seen, exclude: session.exclude }, leave);
       },
     },
     session.seen,
@@ -189,12 +189,12 @@ function browse(session = {}, leave = home) {
           ? "通信失敗・端末の拠点を表示中"
           : targets.some((t) => t.id)
             ? "公開拠点あり・候補を更新できます"
-            : "公開拠点なし";
+            : "";
     });
   }
 }
 let rosterReady = Promise.resolve();
-function onlineSchool(courseKey, leave = home) {
+function onlineSchool(courseKey, leave = home, go = () => browse()) {
   if (!profile)
     return notice("公開残高を取得できません。", [
       [
@@ -202,7 +202,7 @@ function onlineSchool(courseKey, leave = home) {
         async () => {
           const root = ui.firstElementChild;
           await loadAccount();
-          if (root.isConnected) onlineSchool(courseKey, leave);
+          if (root.isConnected) onlineSchool(courseKey, leave, go);
         },
       ],
       ["戻る", leave],
@@ -213,10 +213,10 @@ function onlineSchool(courseKey, leave = home) {
     demonstrate: world.training,
     courseKey,
     home,
-    go: () => browse(),
-    units: (key) => units("Sentinel", true, () => onlineSchool(key, leave)),
+    go,
+    units: (key) => units("Sentinel", true, () => onlineSchool(key, leave, go)),
     level: () => feedback("level"),
-    switchWallet: (key) => grow(key),
+    switchWallet: (key) => grow(key, leave, go),
     purchase,
   });
 }
@@ -377,7 +377,7 @@ async function prepare(t, i, restoreList) {
     abandoned = true;
     restoreList();
   };
-  notice(t.name + "　配置を確認中…", [["取り消す", leave]]);
+  notice(t.name + "　出撃を準備中…", [["取り消す", leave]]);
   back = leave;
   let session;
   try {
@@ -410,7 +410,7 @@ async function prepare(t, i, restoreList) {
     await cancel(key).catch(() => {});
     return notice("端末に記録できません。空き容量をご確認ください。", [["ホーム", home]]);
   }
-  notice(t.name + "　配置を固定しました。公開用の強化で出撃します。", [
+  notice(t.name + "　出撃準備が整いました。", [
     ["侵入開始", () => launch(t, i, session.training), "deploy"],
     [
       "戻る",
@@ -468,7 +468,7 @@ addEventListener("online", () => {
 });
 function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
-  if (["home", "peek", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
+  if (["home", "candidates", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
   mode = next;
   ui.dataset.mode = next;
   back = goBack;
@@ -721,23 +721,23 @@ function units(type = "Sentinel", online = false, leave = home, message = "") {
     );
   };
 }
-function grow(courseKey, leave = home) {
+function grow(courseKey, leave = home, go = () => browse()) {
   show("workshop", leave);
   world.portrait(featured);
   workshop(ui, db, {
     demonstrate: world.training,
     courseKey,
     home,
-    go: () => browse(),
-    units: (key) => units(featured, false, () => grow(key)),
+    go,
+    units: (key) => units(featured, false, () => grow(key, leave, go)),
     level: () => feedback("level"),
-    switchWallet: profile ? (key) => onlineSchool(key) : null,
+    switchWallet: profile ? (key) => onlineSchool(key, leave, go) : null,
   });
 }
 function ladder() {
   show("league");
   campaign(ui, db, {
-    home, workshop: grow, targets,
+    home, workshop: grow, targets, profile,
     choose(preferred) {
       if (!preferred || !picks(db, [preferred]).length)
         return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
@@ -778,19 +778,6 @@ function edit(_entry = 0, report, session = {}) {
       return save(db) ? "下書きを端末に保存しました" : "保存に失敗しました";
     },
   });
-}
-function preview(t, i, restoreBoard) {
-  show("peek", restoreBoard);
-  world.clear();
-  entry = i;
-  ui.innerHTML = '<div id="peek"><button>‹　偵察へ戻る</button><button class="primary">出撃</button></div>';
-  $("#peek button").onclick = back;
-  $("#peek .primary").textContent = t.practice
-    ? "練習・報酬なし"
-    : t.id
-      ? "出撃・公開 CR"
-      : "出撃・端末に記録";
-  $("#peek .primary").onclick = () => start(t, i, restoreBoard);
 }
 function start(t, i, restoreList = home) {
   if (t.id && !t.practice) return prepare(t, i, restoreList);
@@ -1084,7 +1071,7 @@ renderer.setAnimationLoop((now) => {
     world.render(stillFrame.t, 0, stillFrame);
     repaint = false;
   } else if (
-    ["home", "units", "peek", "workshop", "onlineSchool"].includes(mode) &&
+    ["home", "units", "candidates", "workshop", "onlineSchool"].includes(mode) &&
     (repaint || now - lastFrame > (ui.classList.contains("still") ? 250 : 32))
   ) {
     repaint = false;
@@ -1092,7 +1079,7 @@ renderer.setAnimationLoop((now) => {
       mode === "workshop" || mode === "onlineSchool" ? "units" : mode,
       ui.classList.contains("still"),
     );
-    world.render(now / 1000, Math.min(0.1, (now - lastFrame) / 1000), null, mode === "peek" ? entry : null);
+    world.render(now / 1000, Math.min(0.1, (now - lastFrame) / 1000), null);
     lastFrame = now;
   }
 });
