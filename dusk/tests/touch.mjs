@@ -21,7 +21,7 @@ try {
   }, presets[0]);
   if (process.env.DENY_FULLSCREEN) {
     await page.addInitScript(() => {
-      document.documentElement.requestFullscreen = async () => {
+      Element.prototype.requestFullscreen = async () => {
         window.deniedRequests = (window.deniedRequests || 0) + 1;
         throw new DOMException("Unavailable", "NotAllowedError");
       };
