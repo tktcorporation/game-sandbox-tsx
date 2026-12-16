@@ -57,3 +57,19 @@
   background: #ff603db0;
   box-shadow: 0 0 15px #ff67375e;
 }
+
+/* Keep the view and aim surface edge-to-edge, moving only the thumb controls. */
+.keep-touch {
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+.keep-touch span {
+  margin-right: var(--safe-right);
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+.keep-touch .pad {
+  margin-right: calc(-1 * var(--safe-left));
+}
+.keep-touch [data-code="pause"] {
+  margin-bottom: calc(-1 * env(safe-area-inset-top, 0px));
+}

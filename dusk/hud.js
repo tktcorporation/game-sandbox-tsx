@@ -11,7 +11,7 @@ function touch(root, { keys, look, press, release }, pause) {
   area.className = "keep-touch";
   root.append(area);
   const pointers = new Map();
-  const size = "clamp(36px, min(11vw, 10vh), 57px)";
+  const size = CSS.supports("height", "1dvh") ? "clamp(36px, min(11vw, 10dvh), 57px)" : "clamp(36px, min(11vw, 10vh), 57px)";
   area.style.setProperty("--size", size);
   for (const [code, text, x, y] of [
     ["Fire", "射撃", 1.25, 2.6],
