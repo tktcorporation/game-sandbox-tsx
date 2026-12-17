@@ -35,6 +35,9 @@ export function guide(g, keys, dt) {
   const previous = g.guided;
   g.guided = null;
   p.manualLook = Math.max(0, (p.manualLook || 0) - dt);
+  // The last target's pace fades whether or not anything is aimed at, so it
+  // never asks more of a look away from the next one.
+  g.pace = (g.pace || 0) * Math.exp(-dt / hold);
   // tick() records the view it settled on, so anything since is the player's
   // own look: recoil and the pull are left out, and a replay derives the same.
   const ownYaw = p.yaw - (p.viewYaw ?? p.yaw),
@@ -97,7 +100,7 @@ export function guide(g, keys, dt) {
   const bearing = p.yaw + horizontal,
     drift = previous === g.guided ? wrap(bearing - g.bearing) : 0;
   g.bearing = bearing;
-  g.pace = Math.max(Math.abs(drift) / dt, (g.pace || 0) * Math.exp(-dt / hold));
+  g.pace = Math.max(Math.abs(drift) / dt, g.pace);
   const tracking = ownYaw * drift > 0,
     turn = tracking ? ownYaw - drift : ownYaw;
   const [h, v] = miss(g.guided, eye, p.yaw - turn, p.pitch - ownPitch);
