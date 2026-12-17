@@ -134,7 +134,9 @@ try {
   assert.equal(await b.locator("[data-preview], [data-roster], .match-map").count(), 0);
   assert.equal(await selected(), first.id);
   await request(b, "begin", () => enter(b, "[data-scout]"));
-  await enter(b, "#deploy");
+  // The raid opens only once the server has recorded the deployment.
+  await request(b, "deploy", () => enter(b, "#deploy"));
+  await b.waitForFunction(() => !!window.game);
   if (win) {
     const receipt = await request(b, "verify", () => takeCore(b));
     assert.ok(receipt.record.win && receipt.record.a && receipt.record.entry === 0);

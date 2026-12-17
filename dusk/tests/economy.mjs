@@ -13,7 +13,7 @@ import { capture, checkpoint } from "../replay.js";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const sqlite = new DatabaseSync(":memory:");
-for (const name of ["0007_dusk.sql", "0008_dusk_raids.sql"]) {
+for (const name of ["0007_dusk.sql", "0008_dusk_raids.sql", "0009_dusk_deploys.sql"]) {
   sqlite.exec(readFileSync(new URL("../../migrations/" + name, import.meta.url), "utf8"));
 }
 const db = {
@@ -116,6 +116,7 @@ async function trial(mode, rate) {
           VALUES (?,?,?,1,0,'{}',?,1,'done',?)`).run(key(), key(), id, now, 1000 - wallet.attack - 101);
       }
       await server("begin", pairing);
+      await server("deploy", pairing);
       const receipt = await server("verify", { raid: pairing.raid, tape, retreat: !win });
       assert.equal(receipt.record.win, win);
       assert.equal(receipt.reward, win ? Math.round(225 - tape.ticks / 240) : tape.ticks ? 25 : 0);
