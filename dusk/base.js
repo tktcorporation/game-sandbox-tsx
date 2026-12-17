@@ -43,6 +43,7 @@ export function load() {
     settings: {
       sens: 1,
       aim: 0.65,
+      assist: 2,
       fov: 104,
       shake: 0.7,
       quality: 2,

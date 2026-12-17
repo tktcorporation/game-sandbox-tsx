@@ -81,6 +81,7 @@ function emit(kind) {
 function step(dt) {
   t += dt;
   mark -= dt;
+  Object.assign(game.p, {assist:settings.assist, aspect:cam.aspect, fov:settings.fov});
   tick(game, keys, emit);
   controls.consumed();
   if (game.end && !gray) {

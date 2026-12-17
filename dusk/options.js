@@ -43,6 +43,8 @@ export function options(ui, db, back, resize) {
   <div class="ko-grid">
    <section>
     <h2>操作・映像</h2>
+    <label>照準アシスト<select data-opt="assist" aria-label="照準アシスト">${["オフ", "標準", "強"].map((q, i) => `<option value="${i}" ${s.assist === i ? "selected" : ""}>${q}</option>`).join("")}</select></label>
+    <p>構えるか射撃すると、照準の近くに見えている敵を追います。大きく視点を動かすと手動操作を優先します。</p>
     ${slider("sens", "マウス感度", 0.1, 3, 0.05)}
     ${slider("aim", "ADS 感度", 0.1, 1.5, 0.05)}
     ${slider("fov", "水平視野角", 80, 120, 1)}

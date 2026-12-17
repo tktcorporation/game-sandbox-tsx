@@ -374,6 +374,7 @@ renderer.setAnimationLoop((now) => {
   audio.update(game?.p, now / 1000, mode);
   if (mode === "raid") {
     acc += dt;
+    Object.assign(game.p, {assist:s.assist, aspect:innerWidth/innerHeight, fov:s.fov});
     const before = performance.now();
     while (acc >= tuning.step && !game.end) {
       tick(game, controls.keys, emit);

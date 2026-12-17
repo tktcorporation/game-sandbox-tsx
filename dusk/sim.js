@@ -1,3 +1,4 @@
+import { guide } from "./assist.js";
 import { traceLink } from "./link.js";
 import { move } from "./move.js";
 import { combat } from "./combat.js";
@@ -65,6 +66,7 @@ export function tick(g, keys, emit = () => {}) {
     }
   } else p.heal = 0;
   if (g.range) enemies[2].x = 3 + Math.sin(g.t * 1.8) * 3;
+  guide(g, keys, dt);
   combat(p, keys, dt, boxes, enemies, (kind, data) => {
     if (kind === "shot" && g.link) traceLink(g, data);
     if (kind === "counter" && p.counters === 1) g.events.push([Math.floor(g.t), "初回迎撃"]);
