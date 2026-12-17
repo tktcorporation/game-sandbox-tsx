@@ -34,5 +34,6 @@ export const begin = (target, entry, raid) =>
   api("begin", { id: target.id, version: target.version, entry, raid });
 export const verify = (body) => api("verify", body);
 export const cancel = (raid) => api("cancel", { raid });
+export const deploy = (raid) => api("deploy", { raid });
 export const hide = (version) => api("hide", { version });
 export const active = () => api("active");
