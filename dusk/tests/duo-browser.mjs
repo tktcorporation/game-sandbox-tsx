@@ -1,3 +1,4 @@
+import { westCrossing } from "./street-point.mjs";
 // Start duo-server.mjs with an empty local database. Two independent browser
 // profiles share only the service. The defender has no open tab during the raid.
 import { chromium } from "playwright-core";
@@ -196,17 +197,12 @@ try {
   await step(back);
   const label = back
     .locator(".tac-map span")
-    .filter({ hasText: /Sentinel ·/ })
+    .filter({ hasText: /Sentinel ·|01 歩哨/ })
     .first();
   await label.click({ force: true });
   if (win) {
     // Move the isolated eastern sentry to the west crossing on the highlighted path.
-    const box = await back.locator(".tac-map canvas").boundingBox();
-    const scale = Math.min(box.width, box.height) / 90;
-    await back.mouse.click(
-      box.x + box.width / 2 - 22 * scale,
-      box.y + box.height / 2 + (12 * scale * 126) / Math.hypot(126, 51),
-    );
+    await westCrossing(back);
   } else await enter(back, "[data-cmd=rotate]");
   await enter(back, "[data-cmd=draft]");
   await wait(back, ".tac-compare");

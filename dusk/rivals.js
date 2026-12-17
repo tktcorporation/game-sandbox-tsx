@@ -15,7 +15,7 @@ function notice(db, targets, list, seen, offline, former) {
   if (offline) messages.push("通信できません。端末に記録します");
   else if (former && !players.some((t) => t.id === former) && !db.recent?.includes(former))
     messages.push("前の公開拠点は現在選べません");
-  else if (!players.length) messages.push("公開拠点なし");
+  else if (!players.length) messages.push("町の標準配置");
   else if (players.every((t) => db.recent?.includes(t.id))) messages.push("直近の対戦相手を除いています");
   if (list.length < 3) messages.push("現在の候補は" + list.length + "件です");
   else if (!messages.length && list.every((row) => !row.target.id)) messages.push("条件に合う公開拠点なし");
@@ -29,10 +29,8 @@ function reward(db, t, profile) {
   if (t.practice) return "練習・報酬なし";
   const won = beaten(db, t);
   const bonus = t.id && t.rating - profile?.attack >= 101;
-  return (
-    (won ? (t.id ? "突破済み" : "再戦 CR 35%") : "初突破 " + trophy + "+" + prize(t)) +
-    (bonus ? "<span>勝利 +25 CR</span>" : "")
-  );
+  const base = won ? (t.id ? "突破済み" : "再戦 CR 35%") : "初突破 " + trophy + "+" + prize(t);
+  return `<span>${base}</span>` + (bonus ? "<span>勝利 +25 CR</span>" : "");
 }
 
 export function rivals(
@@ -55,16 +53,12 @@ export function rivals(
   },
   seen = [],
 ) {
-  const flat = new URLSearchParams(location.search).get("layout") === "A";
   const player = { ...db, attack: profile?.attack, battles: profile?.battles };
   const list = picks(player, targets, seen);
   const preferred = seen.length ? null : session.preferred;
   // A base opened directly from the league can lie outside the recommended three.
   if (preferred && !list.some((r) => id(r.target) === id(preferred))) {
-    const [district] = picks(
-      player,
-      [preferred],
-    );
+    const [district] = picks(player, [preferred]);
     if (district) list.splice(2, 1, district);
   }
   const ids = list.map(({ target }) => id(target));
@@ -95,40 +89,46 @@ export function rivals(
   }
   const specs = [...(current()?.specs || [])];
 
-  ui.innerHTML = `<section class="match sortie ${flat ? "plan" : "model"}" aria-label="攻略候補">
-    <header>
-      <button data-back>‹　戻る</button>
-      <div aria-live="polite" aria-atomic="true"><b data-name></b><span data-detail></span></div>
-      ${list.length && train ? "<button data-school><b></b><span></span> ›</button>" : ""}
-    </header>
+  ui.innerHTML = `<section class="match sortie" aria-label="攻略先を選ぶ">
     <div class="match-map" aria-label="夕凪町の防衛配置"></div>
-    <nav class="match-units" aria-label="防衛機を選択"></nav>
+    <header>
+      <button data-back><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg>戻る</button>
+      <button data-roster aria-controls="defenders" aria-expanded="false">防衛機<span></span></button>
+      <nav id="defenders" class="match-units" aria-label="防衛機を選択" hidden></nav>
+      <span role="status" data-detail hidden></span>
+    </header>
     <aside>
-      <div class="match-title"><h1>攻略候補</h1><button data-refresh aria-label="候補を更新">候補を更新</button></div>
+      <div class="match-title"><h1>攻略先</h1><button data-refresh aria-label="候補を更新"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 9A7 7 0 1 0 16 14M17 4v5h-5"/></svg>候補を更新</button></div>
       <div class="match-strip">${list
         .map(
-          ({ target: t, label, hint }, i) => `
+          ({ target: t, hint }, i) => `
         <div class="match-row">
           <button data-select="${i}" ${t.id ? "data-raid-player" : ""}>
-            <span class="match-no">${number(i)}</span>
             <span class="match-caption"><strong></strong><span class="match-hint">${hint}</span></span>
-            <span class="match-prize"><b>${label}</b><span>${reward(db, t, profile)}</span></span>
+            <span class="match-prize">${reward(db, t, profile)}</span>
           </button>
         </div>`,
         )
         .join("")}</div>
-      ${list.length > 1 ? '<div class="match-tools"><button data-pin></button><button data-compare></button></div>' : ""}
+      <div class="sortie-options">
+        <details><summary>拠点情報</summary>
+          <div class="sortie-report">
+            <button data-close aria-label="拠点情報を閉じる">×</button>
+            <h2 data-origin></h2>
+            <p data-role></p>
+            ${list.length > 1 ? '<div class="match-tools"><button data-pin></button><button data-compare></button></div>' : ""}
+            ${profile ? `<p>公開 ${trophy} ${profile.trophies}　攻略 ${rating(profile.attack, profile.battles)}　防衛 ${rating(profile.defense, profile.defenses)}<br>公開拠点の24時間以内の再戦は練習です。端末と公開の残高は別です。</p>` : ""}
+            ${ladder ? "<button data-league>リーグを見る</button>" : ""}
+          </div>
+        </details>
+        ${list.length && train ? "<button data-school><b></b><span></span></button>" : ""}
+      </div>
       <footer>
-        <div class="match-meta"><p class="match-status">${status}</p><p data-source></p></div>
+        <div class="sortie-meta"><p class="match-status" role="status">${status}</p><p data-source></p></div>
         <div class="sortie-launch">
-          ${list.length ? (preview ? "<button data-preview>現地を見る</button>" : "") + "<button data-scout>出撃</button>" : "<p>候補を更新してください</p>"}
+          ${list.length ? (preview ? "<button data-preview>下見</button>" : "") + "<button data-scout>出撃</button>" : "<p>候補を更新してください</p>"}
         </div>
       </footer>
-      <details><summary>拠点情報</summary>
-        <p data-origin></p>
-        ${profile ? `<p>公開 ${trophy} ${profile.trophies}　攻略 ${rating(profile.attack, profile.battles)}　防衛 ${rating(profile.defense, profile.defenses)}<br>公開拠点の24時間以内の再戦は練習です。端末と公開の残高は別です。</p>` : ""}
-        ${ladder ? "<button data-league>リーグを見る</button>" : ""}
-      </details>
     </aside>
   </section>`;
   const root = ui.firstElementChild,
@@ -143,20 +143,20 @@ export function rivals(
   const view = board(host, specs, {
     session,
     compare: true,
-    cameraState: flat
-      ? { position: [0, 130, 2], target: [0, 0, 0], zoom: 1 }
-      : (session.camera ?? { position: [0, 108, 76], target: [0, 0, 0], zoom: 1.03 }),
     reducedMotion: !!db.settings?.reduced,
     change: detail,
   });
-  const guard = new AbortController();
-  if (flat) {
-    const prevent = (e) => e.stopImmediatePropagation();
-    for (const event of ["wheel", "pointerdown"])
-      host.querySelector("canvas").addEventListener(event, prevent, { capture: true, signal: guard.signal });
-  }
   const units = $(".match-units");
+  const rosterButton = $("[data-roster]");
+  function expandRoster(open) {
+    units.hidden = !open;
+    rosterButton.setAttribute("aria-expanded", String(open));
+    session.rosterOpen = open;
+  }
+  expandRoster(!!session.rosterOpen);
   function roster() {
+    rosterButton.hidden = !specs.length;
+    rosterButton.querySelector("span").textContent = specs.length + "機";
     units.innerHTML = specs
       .map(
         ({ type, level }, i) =>
@@ -168,9 +168,10 @@ export function rivals(
   function detail() {
     [...units.children].forEach((el, i) => el.setAttribute("aria-pressed", String(view.selected === i)));
     const unit = specs[view.selected];
+    $("[data-detail]").hidden = !unit;
     $("[data-detail]").textContent = unit
       ? unit.type + "　Lv." + unit.level + "　巡回 " + unit.patrol + "m"
-      : list[index]?.hint || "候補なし";
+      : "";
   }
   function display() {
     const target = current();
@@ -185,12 +186,14 @@ export function rivals(
       other: ids[other],
     });
     root.dataset.target = host.dataset.target = $("[data-scout]").dataset.target = ids[index];
-    $("[data-name]").textContent = number(index) + "　" + target.name;
+    $("[data-name]")?.removeAttribute("data-name");
+    rows[index].querySelector("strong").setAttribute("data-name", "");
+    $("[data-role]").textContent = list[index].label + "　" + list[index].hint;
     const action = target.practice ? "練習・報酬なし" : "出撃";
     $("[data-scout]").textContent = action;
     $("[data-scout]").setAttribute("aria-label", target.name + "　" + action);
     $("[data-source]").textContent = target.practice
-      ? "練習・報酬なし"
+      ? "順位の変動なし"
       : target.id
         ? "公開 CR に反映"
         : "端末に記録";
@@ -215,17 +218,13 @@ export function rivals(
     rows.forEach((row, i) => {
       row.toggleAttribute("data-current", i === index);
       row.querySelector("[data-select]").setAttribute("aria-pressed", String(i === index));
-      row.querySelector(".match-no").textContent = i === pin ? "固定" : number(i);
+      row.toggleAttribute("data-pinned", i === pin);
     });
     if (list.length < 2) return;
-    $("[data-pin]").textContent = pin < 0 ? "比較用に固定" : number(pin) + " の固定を解除";
+    $("[data-pin]").textContent = pin < 0 ? "比較用に固定" : "固定を解除";
     $("[data-compare]").disabled = pin < 0 || other < 0;
     $("[data-compare]").textContent =
-      pin < 0
-        ? "交互に比較"
-        : other < 0
-          ? "別の候補を選択"
-          : number(index) + " → " + number(index === pin ? other : pin) + " に切替";
+      pin < 0 ? "交互に比較" : other < 0 ? "別の候補を選択" : index === pin ? "比較先に戻る" : "固定先を見る";
   }
 
   function select(i, focus = false) {
@@ -247,6 +246,11 @@ export function rivals(
     if (!button || button.disabled) return;
     const d = button.dataset;
     if ("back" in d) return leave();
+    if ("close" in d) {
+      $("details").open = false;
+      return $("summary").focus();
+    }
+    if ("roster" in d) return expandRoster(units.hidden);
     if ("league" in d) return ladder();
     if ("preview" in d) return preview(current());
     if ("school" in d) return train(current());
@@ -256,7 +260,7 @@ export function rivals(
     }
     if ("select" in d) return select(+d.select);
     if ("rivalUnit" in d)
-      return view.select(+d.rivalUnit === view.selected ? -1 : +d.rivalUnit, { focus: !flat });
+      return view.select(+d.rivalUnit === view.selected ? -1 : +d.rivalUnit, { focus: true });
     if ("pin" in d) {
       pin = pin < 0 ? index : -1;
       other = -1;
@@ -271,7 +275,19 @@ export function rivals(
 
   const step = (delta) => select((index + delta + list.length) % list.length, true);
   const keys = (e) => {
-    if (!list.length || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Escape" && ($("details").open || !units.hidden)) {
+      e.preventDefault();
+      if ($("details").open) {
+        $("details").open = false;
+        $("summary").focus();
+      } else {
+        expandRoster(false);
+        rosterButton.focus();
+      }
+      return;
+    }
+    if (!list.length) return;
     if (
       (e.target === document.body || e.target.closest?.("[data-select]")) &&
       (e.key === "ArrowLeft" || e.key === "ArrowRight")
@@ -311,9 +327,7 @@ export function rivals(
   addEventListener("resize", cancel);
   addEventListener("keydown", keys, true);
   $("details").open = !!session.rivalDetails;
-  $("details").ontoggle = () => {
-    if ($("details").open) $("details").scrollIntoView({ block: "nearest" });
-  };
+
   $("aside").scrollTop = session.rivalScroll || 0;
   if (session.rivalFocus) $(session.rivalFocus)?.focus({ preventScroll: true });
   return () => {
@@ -322,10 +336,9 @@ export function rivals(
     removeEventListener("resize", cancel);
     session.rivalDetails = $("details").open;
     session.rivalScroll = $("aside").scrollTop;
-    session.rivalFocus = ["select", "preview", "scout", "pin", "compare", "school", "refresh"]
+    session.rivalFocus = ["select", "preview", "scout", "pin", "compare", "school", "refresh", "roster"]
       .map((k) => "[data-" + k + (k === "select" ? '="' + index + '"' : "") + "]")
       .find((q) => $(q) === document.activeElement);
-    guard.abort();
     view.destroy();
   };
 }

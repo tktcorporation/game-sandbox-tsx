@@ -1,3 +1,4 @@
+import { overviewPoint } from "./street-point.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -23,15 +24,17 @@ try {
       change: (m) => (window.msg = m),
     });
   });
-  const label = page.getByText("Wisp", { exact: false });
+  const inside = await overviewPoint(page, 10, 1);
+  const road = await overviewPoint(page, 0, 12);
+  const label = page.getByRole("button", { name: /Wisp/ });
   await label.click();
   assert.equal(await page.evaluate(() => view.selected), 1);
   await page.screenshot({ path: "/tmp/board.png" });
-  await page.mouse.click(340, 490);
+  await page.mouse.click(inside.x, inside.y);
   assert.match(await page.evaluate(() => msg), /侵入/);
   await label.hover();
   await page.mouse.down();
-  await page.mouse.move(275, 345, { steps: 5 });
+  await page.mouse.move(road.x, road.y, { steps: 5 });
   await page.mouse.up();
   assert.notEqual(await page.evaluate(() => specs[1].x), 2);
   await page.evaluate(() => view.undo());

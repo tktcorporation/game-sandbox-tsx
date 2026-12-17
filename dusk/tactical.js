@@ -27,7 +27,7 @@ function edition(v) {
 }
 const copy = (specs) => specs.map((s) => ({ ...s }));
 const number = (i) => String(i + 1).padStart(2, "0");
-const title = { Sentinel: "巡回", Bastion: "重装", Wisp: "索敵", Hound: "追跡", Anchor: "固定" };
+const title = { Sentinel: "歩哨", Bastion: "重装", Wisp: "索敵", Hound: "追跡", Anchor: "固定" };
 const angle = (yaw) => ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360;
 const marks = {
   Sentinel: "M3 8 12 3 21 8 19 17 12 21 5 17Z M7 11H17 M12 11V16",
@@ -128,7 +128,7 @@ export function tactical(
   ui.innerHTML = `<section class="tac ${edit ? "is-edit" : "is-scout"}">
     <header>
       ${back ? control("back", "‹　戻る") : ""}
-      ${control("home", "ホーム")}
+      ${control("home", back ? "ホーム" : "‹　ホーム")}
       <h2>${edit ? "防衛配置" : "拠点偵察"}</h2>
       ${edit ? '<span class="tac-version"></span>' : ladder ? control("league", trophy + progress.total + "　攻略リーグ　›") : ""}
     </header>
@@ -138,17 +138,18 @@ export function tactical(
     </div>
     <aside>
       ${path ? '<div class="tac-compare"></div>' : ""}
+      ${edit ? `<div class="tac-bar"><b>防衛コスト</b><strong></strong><span class="tac-limit"></span></div>` : ""}
       <div class="tac-scroll">
         ${
           edit
             ? `
-          <div class="tac-bar"><b>防衛コスト</b><strong></strong></div>
-          <div class="tac-budget"></div>
-          <div class="tac-limit"></div>
+          <div class="tac-unit"></div>
+          <div class="tac-roster" role="group" aria-label="配置中の機体"></div>
+          <div class="tac-caption">機体を追加</div>
           <div class="tac-types">${Object.keys(cost)
             .map(
               (type) =>
-                `<button data-add="${type}" aria-label="${type}を追加　${cost[type]}ポイント">${badge(type)}
+                `<button data-add="${type}" aria-label="${type}を追加　${cost[type]}ポイント" title="${type}　${roles[type]}">
             <span>${title[type]}</span><b>＋${cost[type]}</b></button>`,
             )
             .join("")}</div>`
@@ -162,19 +163,24 @@ export function tactical(
           中継の制圧で7秒から5秒、両方で3.5秒に短縮。波動をジャンプでかわすと制圧が加速。
           <p>PULSE ／ FLUX　照準アシスト ${["オフ", "標準", "強"][db.settings?.assist ?? 2]}</p></details>`
         }
-        <div class="tac-caption">${edit ? "配置中" : "防衛機"}<span>機体を選択</span></div>
-        <div class="tac-roster"></div>
-        <div class="tac-unit"></div>
-        <details class="tac-tip"><summary>地図の操作</summary>
+        ${edit ? "" : '<div class="tac-caption">防衛機<span>機体を選択</span></div><div class="tac-roster"></div><div class="tac-unit"></div>'}
+        <details class="tac-tip"><summary>操作方法${edit ? "と機体の役割" : ""}</summary>
          ドラッグで回転、右ドラッグで移動。ホイール・ピンチで拡大縮小。
          ${edit ? "機体をドラッグ、または選択後に地面をタップ。機体一覧から方向キーで移動し、Enterで確定。Escで取消、Ctrl＋Zで一手戻す。" : ""}
+         ${
+           edit
+             ? Object.keys(cost)
+                 .map((type) => `<p><b>${title[type]} · ${type}</b><br>${roles[type]}</p>`)
+                 .join("")
+             : ""
+         }
         </details>
         ${edit ? `<div class="tac-tools">${control("restore", "")}${unpublish ? control("hide", "公開を停止") : ""}</div>` : ""}
       </div>
       ${edit ? `<div class="tac-revisions">${control("undo", "一手戻す")}${draft ? control("draft", "下書き保存") : ""}</div>` : ""}
     </aside>
     <footer>
-      <div class="tac-final">${edit ? control("play", "模擬戦") + control("save", "公開内容を見る") : control("look", "現地を見る") + control("play", "出撃　›")}</div>
+      <div class="tac-final">${edit ? control("play", "模擬戦　›") + control("save", "公開内容を確認") : control("look", "現地を見る") + control("play", "出撃　›")}</div>
     </footer>
     <dialog aria-labelledby="tac-question">
       <h3 id="tac-question"></h3><p></p>
@@ -191,10 +197,7 @@ export function tactical(
     const menu = find("select");
     const list = targets.length ? targets : [target];
     list.forEach((t, i) => {
-      const option = new Option(
-        t.name + (t.practice ? "　練習" : beaten(db, t) ? "　済" : ""),
-        i,
-      );
+      const option = new Option(t.name + (t.practice ? "　練習" : beaten(db, t) ? "　済" : ""), i);
       menu.add(option);
       option.selected = t === target || (!!t.id && target.id === t.id) || (!t.id && t.name === target.name);
     });
@@ -236,7 +239,9 @@ export function tactical(
           : db.version
             ? "変更なし"
             : "初期配置";
-    find(".tac-version").textContent = status + "　/　" + local;
+    find(".tac-version").textContent = ["初期配置", "変更なし"].includes(local)
+      ? status
+      : status + "　/　" + local;
     if (unpublish) cmd("hide").hidden = !db.version || pending || !!db.hidden || publishing;
     cmd("restore").textContent = !db.version
       ? "初期配置に戻す"
@@ -250,9 +255,9 @@ export function tactical(
   function estimate(layout, candidate = false) {
     if (!edit) return;
     const inside = layout.filter((s) => Math.hypot(s.x, s.z + 30) <= 8);
-    find(".tac-limit").textContent = "コア周囲 8m　" + total(inside) + " / 8 pt";
+    find(".tac-limit").textContent = "コア8m圏 " + total(inside) + "/8";
     find(".tac-bar strong").textContent = total(layout) + " / 20";
-    find(".tac-budget").style.setProperty("--fill", total(layout) * 5 + "%");
+
     if (!path) return;
     const samples = [];
     const after = coverage(layout.map(publicSpec), path, samples);
@@ -261,10 +266,10 @@ export function tactical(
     find(".tac-compare").textContent =
       `金線＝侵入経路　点線＝見通し\n当時 → ${candidate ? "仮配置" : "編集中"}（地上・初期位置の推定）\n初視認 ${sight(old)} → ${sight(after)}　見通し ${old.share}% → ${after.share}%`;
   }
-  function previewPosition(s, i, error) {
+  function previewPosition(s, i) {
     if (!edit) return;
     estimate(s ? specs.map((u, n) => (i === n ? s : u)) : specs, !!s);
-    message(error || (s ? `仮配置　${s.type}　${s.x} m ／ ${s.z} m` : ""));
+    message("");
   }
   function change(msg = "") {
     if (!view || destroyed) return;
@@ -281,7 +286,7 @@ export function tactical(
       .map(
         (s, i) => `
       <button data-unit="${i}" aria-pressed="${view.selected === i}">
-       <small>${number(i)}</small>${badge(s.type)} ${s.type}<span>Lv.${s.level}</span>
+       <small>${number(i)}</small>${badge(s.type)} ${s.type}${edit ? "" : "<span>Lv." + s.level + "</span>"}
       </button>`,
       )
       .join("");
@@ -289,24 +294,31 @@ export function tactical(
     const unit = find(".tac-unit");
     if (!s) {
       unit.innerHTML = edit
-        ? "機体を選び、移動先をタップ。<br>ドラッグでも移動できます。"
+        ? specs.length
+          ? "<b>配置を変える</b>機体を選んで移動先をタップ"
+          : "<b>守りを組む</b>まずは機体を追加してください"
         : "機体を選ぶと向きと攻撃範囲を確認できます。";
     } else {
-      unit.innerHTML = `<b>${number(view.selected)}　${s.type}　/　${cost[s.type]} pt</b>
-        <div>${roles[s.type]}</div>${
+      unit.innerHTML = `<b><small>${number(view.selected)}</small> ${s.type}<span>${title[s.type]}　${cost[s.type]} pt</span></b>
+        <div>${edit ? "移動先をタップ" : roles[s.type]}</div>${
           edit
             ? `
         <div class="tac-actions">${control("rotate", "方向 " + angle(s.yaw) + "° ↻")}
           ${s.type === "Anchor" ? "" : control("patrol", "巡回 " + s.patrol + "m")}${control("remove", "撤去")}</div>
-        <div class="tac-level">端末 Lv.${s.level}　／　公開 Lv.${publicSpec(s).level}</div>`
+        <div class="tac-level">${s.level === publicSpec(s).level ? "端末・公開 Lv." + s.level : "端末 Lv." + s.level + "　／　公開 Lv." + publicSpec(s).level}</div>`
             : ""
         }`;
     }
     if (focusedUnit != null) find('[data-unit="' + focusedUnit + '"]')?.focus({ preventScroll: true });
     if (focusedCmd) cmd(focusedCmd)?.focus({ preventScroll: true });
     if (s) {
-      const delta = unit.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom;
-      if (delta > 0) scroll.scrollTop += delta + 8;
+      if (edit && focusedUnit != null && document.activeElement?.matches(":focus-visible"))
+        document.activeElement.scrollIntoView({ block: "nearest" });
+      else if (edit) scroll.scrollTop = 0;
+      else {
+        const delta = unit.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom;
+        if (delta > 0) scroll.scrollTop += delta + 8;
+      }
     }
   }
   view = board(find(".tac-map"), specs, {

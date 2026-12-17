@@ -1,3 +1,4 @@
+import { measureUI } from "./measure.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -5,7 +6,10 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 1120, height: 690 } });
+  const page = await browser.newPage({
+    viewport: { width: 1120, height: 690 },
+    deviceScaleFactor: Number(process.env.DPR || 1),
+  });
   page.setDefaultTimeout(40000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -17,6 +21,7 @@ try {
   );
   await page.goto((process.env.BASE || "http://127.0.0.1:3000") + "/fixture.html");
   await page.evaluate(async () => {
+    await import("/shell.css");
     const { tactical } = await import("/tactical.js");
     const { load } = await import("/base.js");
     const db = load();
@@ -51,8 +56,14 @@ try {
   await page.waitForFunction(() => session.camera);
   const canvas = page.locator(".tac-map canvas");
   await canvas.hover();
+  const range = () =>
+    page.evaluate(() => Math.hypot(...session.camera.position.map((x, i) => x - session.camera.target[i])));
+  const initial = await range();
   await page.mouse.wheel(0, -150);
-  await page.waitForFunction(() => session.camera.zoom > 1);
+  await page.waitForFunction(
+    (old) => Math.hypot(...session.camera.position.map((x, i) => x - session.camera.target[i])) < old,
+    initial,
+  );
   const before = await page.evaluate(() => structuredClone(session));
   assert.equal(before.local.length, 5);
   assert.equal(before.local.at(-1).patrol, 4);
@@ -66,7 +77,11 @@ try {
   assert.equal(await page.locator('[data-unit="4"]').getAttribute("aria-pressed"), "true");
   const after = await page.evaluate(() => structuredClone(session));
   for (const field of ["selected", "local", "undo"]) assert.deepEqual(after[field], before[field]);
-  assert.equal(after.camera.zoom, before.camera.zoom);
+  assert(
+    Math.abs(
+      (await range()) - Math.hypot(...before.camera.position.map((x, i) => x - before.camera.target[i])),
+    ) < 0.001,
+  );
   assert.deepEqual(after.camera.target, before.camera.target);
   await page.keyboard.press("Control+z");
   assert.equal(await page.evaluate(() => session.local.at(-1).patrol), 2);
@@ -84,12 +99,20 @@ try {
   await press("cmd=save");
   await press("cmd=confirm");
   assert.equal(await page.evaluate(() => saved.at(-1).patrol), 4);
-  for (const [width, height, limit] of [[1366, 768, 0.3], [1920, 1080, 0.3], [390, 844, 0.45], [844, 390, 0.4]]) {
+  for (const [width, height, limit] of [
+    [1366, 768, 0.3],
+    [1920, 1080, 0.3],
+    [744, 390, 0.4],
+    [844, 390, 0.4],
+  ]) {
     await page.setViewportSize({ width, height });
-    const map = await page.locator(".tac-map").boundingBox();
-    const chrome = 1 - (map.width * map.height) / (width * height);
+    const chrome = (await measureUI(page, "edit")).percent / 100;
+    console.log(width,height,chrome);
     assert.ok(chrome < limit, `Editor controls occupy ${chrome} of ${width}×${height}`);
-    assert.equal(await page.locator(".tac aside").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+    assert.equal(
+      await page.locator(".tac aside").evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+    );
   }
   await page.setViewportSize({ width: 1120, height: 690 });
   await page.screenshot({ path: "/tmp/tac-editor.png" });

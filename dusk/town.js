@@ -2,7 +2,19 @@
 // Face coordinates: +X is right along a facade, +Z points into the street.
 import * as T from "three";
 
-export function town(scene, boxes) {
+// The street survey uses a second renderer. Reuse the built facades and
+// their view-dependent triangle culling instead of baking both towns.
+const streetMeshes = new WeakMap();
+export function town(scene, boxes, reuse = false) {
+  if (reuse && streetMeshes.has(boxes)) {
+    for (const source of streetMeshes.get(boxes)) {
+      const mesh = source.clone();
+      mesh.onBeforeRender = source.onBeforeRender;
+      scene.add(mesh);
+    }
+    return;
+  }
+  const meshes = [];
   let seed = 523;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const pick = (a) => a[Math.floor(rand() * a.length)];
@@ -933,5 +945,7 @@ export function town(scene, boxes) {
     installCulling(mesh, boundaries, closed);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
+    meshes.push(mesh);
   }
+  if (!reuse) streetMeshes.set(boxes,meshes);
 }
