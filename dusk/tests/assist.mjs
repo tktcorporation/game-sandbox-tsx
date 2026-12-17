@@ -206,6 +206,27 @@ for (const z of [23, 29])
         hands.push(hits - off);
       }
 console.log({ hands: hands.length, gained: hands.reduce((a, b) => a + b) });
+// A target tracked earlier leaves nothing behind: after a rest, a still target
+// is let go as soon as one never tracked.
+{
+  const leave = (g) => {
+    g.enemies[0].x = 0;
+    g.p.yaw = bearing(g);
+    play(g, { Aim: true }, 0.5);
+    return play(g, { Aim: true }, 1.5, () => 2);
+  };
+  const g = still(),
+    e = g.enemies[0];
+  for (let n = 0; n < 240; n++) {
+    e.x = 2 * Math.sin(n / 30);
+    tick(g, { Aim: true });
+  }
+  assert(g.pace > 10 * deg);
+  play(g, {}, 20);
+  const fresh = leave(still());
+  assert(fresh > 0);
+  assert(Math.abs(leave(g) - fresh) <= 1);
+}
 // A plain look away from a moving target still wins, the same way or against it.
 for (const rate of [45, -45]) {
   const g = still(),
