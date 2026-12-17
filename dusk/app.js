@@ -250,7 +250,8 @@ function pending() {
   if (db.pending) return submit(db.pending);
   const session = db.active;
   if (!session) return home();
-  if (!session.deployed) return ready(session);
+  // A session saved before deployments were recorded has no marker; one with progress resumes as before.
+  if (!session.deployed && !session.progress) return ready(session);
   notice("未完了の出撃があります。撤退すると防衛側に結果が届きます。", [
     ...(Date.now() - session.localStart < 900000
       ? [
