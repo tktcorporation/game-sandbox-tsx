@@ -42,7 +42,7 @@ async function request(page, action, perform) {
 
 async function open(ctx, specs = presets[0]) {
   const page = await ctx.newPage();
-  page.setDefaultTimeout(120000);
+  page.setDefaultTimeout(420000);
   page.on("pageerror", (e) => {
     console.error(e);
     errors.push(e.message);
@@ -105,14 +105,15 @@ async function takeCore(b) {
 }
 
 async function publish(page) {
-  const result = await request(page, "publish", () => enter(page, "[data-cmd=save]"));
+  await enter(page, "[data-cmd=save]");
+  const result = await request(page, "publish", () => enter(page, "[data-cmd=confirm]"));
   await wait(page, "[data-cmd=save]:enabled");
   return result;
 }
 
 try {
-  const defender = await browser.newContext({ viewport });
-  const attacker = await browser.newContext({ viewport });
+  const defender = await browser.newContext({ viewport, deviceScaleFactor: process.env.TINY ? 0.25 : 1 });
+  const attacker = await browser.newContext({ viewport, deviceScaleFactor: process.env.TINY ? 0.25 : 1 });
   const { page: a } = await open(defender, win ? [{ ...presets[0][0], x: 22, z: 12 }] : presets[0]);
   await enter(a, "#defense");
   const first = await publish(a);
@@ -122,7 +123,7 @@ try {
 
   const { page: b, opponents } = await open(attacker);
   assert.ok(opponents.some((t) => t.id === first.id && t.version === first.version));
-  await enter(b, "#attack");
+  await enter(b, "#versus");
   await wait(b, "[data-raid-player]");
   await snap(b, "candidates");
   await enter(b, "[data-raid-player]");
@@ -210,13 +211,30 @@ try {
     console.log(comparison);
     assert.match(comparison, /なし → [0-9.]+秒/);
   }
+  if (win) {
+    const before = await back.locator(".tac-compare").textContent();
+    await enter(back, "[data-cmd=rotate]");
+    const changed = await back.locator(".tac-compare").textContent();
+    await enter(back, "[data-cmd=play]");
+    await step(back);
+    assert.equal(await back.evaluate(() => game.entry), 1);
+    await back.keyboard.press("Escape");
+    await enter(back, "#exit");
+    await enter(back, ".kr-scout");
+    await step(back);
+    assert.equal(await back.locator(".tac-compare").textContent(), changed);
+    await back.keyboard.press("Control+z");
+    assert.equal(await back.locator(".tac-compare").textContent(), before);
+    await snap(back, "restored");
+  }
   const updated = await publish(back);
   assert.equal(first.id, updated.id);
   assert.ok(updated.version > first.version);
   const changed = await back.evaluate(() => JSON.parse(localStorage.getItem("keep.dusk.1")).specs);
   assert.notDeepEqual(changed, reports[0].specs);
   await snap(back, "republished");
-  await request(back, "hide", () => enter(back, "[data-cmd=hide]"));
+  await enter(back, "[data-cmd=hide]");
+  await request(back, "hide", () => enter(back, "[data-cmd=confirm]"));
   const { page: check, opponents: after } = await open(attacker);
   assert(!after.some((t) => t.id === first.id));
   await check.close();

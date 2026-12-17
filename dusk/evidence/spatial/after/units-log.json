@@ -1,0 +1,458 @@
+{
+  "name": "units",
+  "errors": [],
+  "events": [
+    {
+      "ms": 6989,
+      "action": "inbox",
+      "frame": 2
+    },
+    {
+      "ms": 6989,
+      "action": "account",
+      "frame": 2
+    },
+    {
+      "ms": 6991,
+      "action": "opponents",
+      "frame": 2
+    },
+    {
+      "ms": 6991,
+      "action": "publish",
+      "frame": 2
+    },
+    {
+      "ms": 29331,
+      "intent": "#units",
+      "frame": 9
+    },
+    {
+      "ms": 37368,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "units",
+      "raf": 859,
+      "frame": 13
+    },
+    {
+      "ms": 37369,
+      "kind": "click",
+      "control": "units",
+      "x": 0,
+      "y": 0,
+      "raf": 858,
+      "frame": 13
+    },
+    {
+      "ms": 40242,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "01SentinelLv. 1",
+      "raf": 11,
+      "frame": 14
+    },
+    {
+      "ms": 42209,
+      "intent": "[data-k=Bastion]",
+      "frame": 16
+    },
+    {
+      "ms": 50145,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "02BastionLv. 1",
+      "raf": 142,
+      "frame": 20
+    },
+    {
+      "ms": 50145,
+      "kind": "click",
+      "control": "02BastionLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 142,
+      "frame": 20
+    },
+    {
+      "ms": 52054,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "02BastionLv. 1",
+      "raf": 13,
+      "frame": 21
+    },
+    {
+      "ms": 54490,
+      "intent": "[data-k=Wisp]",
+      "frame": 23
+    },
+    {
+      "ms": 67059,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "03WispLv. 1",
+      "raf": 46,
+      "frame": 27
+    },
+    {
+      "ms": 67059,
+      "kind": "click",
+      "control": "03WispLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 46,
+      "frame": 27
+    },
+    {
+      "ms": 68342,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "03WispLv. 1",
+      "raf": 12,
+      "frame": 28
+    },
+    {
+      "ms": 70347,
+      "intent": "[data-k=Hound]",
+      "frame": 30
+    },
+    {
+      "ms": 79482,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "04HoundLv. 1",
+      "raf": 257,
+      "frame": 34
+    },
+    {
+      "ms": 79483,
+      "kind": "click",
+      "control": "04HoundLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 256,
+      "frame": 34
+    },
+    {
+      "ms": 82296,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "04HoundLv. 1",
+      "raf": 8,
+      "frame": 35
+    },
+    {
+      "ms": 85042,
+      "intent": "[data-k=Anchor]",
+      "frame": 37
+    },
+    {
+      "ms": 92578,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "05AnchorLv. 1",
+      "raf": 30,
+      "frame": 41
+    },
+    {
+      "ms": 92578,
+      "kind": "click",
+      "control": "05AnchorLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 30,
+      "frame": 41
+    },
+    {
+      "ms": 93668,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "05AnchorLv. 1",
+      "raf": 5,
+      "frame": 42
+    },
+    {
+      "ms": 95159,
+      "intent": "[data-k=Sentinel]",
+      "frame": 44
+    },
+    {
+      "ms": 100464,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "01SentinelLv. 1",
+      "raf": 28,
+      "frame": 48
+    },
+    {
+      "ms": 100476,
+      "kind": "click",
+      "control": "01SentinelLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 16,
+      "frame": 48
+    },
+    {
+      "ms": 101843,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "01SentinelLv. 1",
+      "raf": 9,
+      "frame": 49
+    },
+    {
+      "ms": 102677,
+      "intent": "#level",
+      "frame": 51
+    },
+    {
+      "ms": 107996,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "level",
+      "raf": 10,
+      "frame": 55
+    },
+    {
+      "ms": 107996,
+      "kind": "click",
+      "control": "level",
+      "x": 0,
+      "y": 0,
+      "raf": 10,
+      "frame": 55
+    },
+    {
+      "ms": 109458,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "01SentinelLv. 2",
+      "raf": 3,
+      "frame": 56
+    },
+    {
+      "ms": 111018,
+      "intent": "#home",
+      "frame": 58
+    },
+    {
+      "ms": 116601,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "home",
+      "raf": 44,
+      "frame": 62
+    },
+    {
+      "ms": 116601,
+      "kind": "click",
+      "control": "home",
+      "x": 0,
+      "y": 0,
+      "raf": 44,
+      "frame": 62
+    },
+    {
+      "ms": 116642,
+      "action": "inbox",
+      "frame": 62
+    },
+    {
+      "ms": 116643,
+      "action": "account",
+      "frame": 62
+    },
+    {
+      "ms": 116643,
+      "action": "opponents",
+      "frame": 62
+    },
+    {
+      "ms": 117446,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "units",
+      "raf": 3,
+      "frame": 63
+    },
+    {
+      "ms": 119028,
+      "intent": "#grow",
+      "frame": 64
+    },
+    {
+      "ms": 127729,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "grow",
+      "raf": 29,
+      "frame": 68
+    },
+    {
+      "ms": 127729,
+      "kind": "click",
+      "control": "grow",
+      "x": 0,
+      "y": 0,
+      "raf": 29,
+      "frame": 68
+    },
+    {
+      "ms": 129580,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    ‹　ホーム\n   ",
+      "raf": 4,
+      "frame": 69
+    },
+    {
+      "ms": 131606,
+      "intent": "[data-train=dash]",
+      "frame": 71
+    },
+    {
+      "ms": 137443,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "150 CR で強化　›",
+      "raf": 23,
+      "frame": 75
+    },
+    {
+      "ms": 137443,
+      "kind": "click",
+      "control": "150 CR で強化　›",
+      "x": 0,
+      "y": 0,
+      "raf": 23,
+      "frame": 75
+    },
+    {
+      "ms": 138571,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 4,
+      "frame": 76
+    },
+    {
+      "ms": 139726,
+      "intent": "[data-action=units]",
+      "frame": 78
+    },
+    {
+      "ms": 144767,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "防衛機の整備",
+      "raf": 11,
+      "frame": 82
+    },
+    {
+      "ms": 144767,
+      "kind": "click",
+      "control": "防衛機の整備",
+      "x": 0,
+      "y": 0,
+      "raf": 12,
+      "frame": 82
+    },
+    {
+      "ms": 146285,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "01SentinelLv. 2",
+      "raf": 4,
+      "frame": 83
+    }
+  ],
+  "timeline": [
+    241,
+    437,
+    15764,
+    18030,
+    20436,
+    22653,
+    25250,
+    27026,
+    28505,
+    30168,
+    31895,
+    34462,
+    36144,
+    37402,
+    40303,
+    41849,
+    43837,
+    45482,
+    47130,
+    48654,
+    50266,
+    52140,
+    54369,
+    57006,
+    59779,
+    62347,
+    65329,
+    67109,
+    68402,
+    70191,
+    72268,
+    73993,
+    75578,
+    77175,
+    79563,
+    82542,
+    84793,
+    86694,
+    88283,
+    89774,
+    91482,
+    92597,
+    93747,
+    94979,
+    96006,
+    97159,
+    98104,
+    99115,
+    100511,
+    101867,
+    102503,
+    103205,
+    104388,
+    105392,
+    106708,
+    108026,
+    109497,
+    110555,
+    111683,
+    113044,
+    114049,
+    115229,
+    116656,
+    118658,
+    119583,
+    120976,
+    121835,
+    124865,
+    127854,
+    129646,
+    131313,
+    133095,
+    134101,
+    135786,
+    136562,
+    137472,
+    138605,
+    139372,
+    140567,
+    141450,
+    142287,
+    143775,
+    144803,
+    146334,
+    147289
+  ]
+}

@@ -1,0 +1,8 @@
+arrival
+training
+inbox
+edit-1366
+edit-390
+edit-844
+edit-1920
+Interruption, receipt recovery, entry, overlay and archive restoration passed

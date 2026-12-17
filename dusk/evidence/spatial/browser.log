@@ -1,0 +1,42 @@
+/tmp/test-robot
+{ frame: 1, calls: 78, triangles: 39740, points: 0, lines: 62 }
+/tmp/test-tactical
+/tmp/test-menus
+Settings, rebinding, result callback, offline history and narrow layout OK
+/tmp/test-audio
+stereo RMS [ 0.037847703285495186, 0.037548944692861894 ]
+/tmp/test-intercept
+Started practice
+{
+  peak: 9.22386593611292,
+  brakingDistance: 0.6965588685215565,
+  lateral: 1.6233173613975593,
+  ads: 0.9615475679722328,
+  shield: [ 53, 59, 37 ],
+  events: [ [ 0, '接触', 0 ], [ 0, 'Sentinel 被弾', 0 ], [ 2, '初回迎撃' ] ]
+}
+/tmp/test-handling
+Handling {
+  burstHits: 2,
+  reloadRemaining: '0.050',
+  kills: 1,
+  fluxSpent: 1,
+  refill: 30
+}
+/tmp/re-practice
+Retained draft, east entry, practice retry and switch to scout OK
+/tmp/re-hound
+Standing {
+  warn: 1.6583333333333299,
+  locked: 1.8999999999999957,
+  launch: 2.2166666666666615,
+  hit: 2.4083333333333274,
+  shield: 50
+}
+Dodge {
+  t: 3.9416666666666553,
+  shield: 60,
+  cool: 2.7666666666666573,
+  counter: 4.400000000000008,
+  kill: 4.6250000000000195
+}

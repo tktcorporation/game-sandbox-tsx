@@ -15,115 +15,164 @@ const glyphs = {
     <path d="M48 28v38Q33 57 33 46V34Z" fill="currentColor" stroke="none"/>
     <path d="m55 35 8 3m-8 5 8 3m-8 5 5 2"/>`,
 };
-function diagram(key) {
-  return `<svg class="kw-art" viewBox="0 0 180 108" fill="none" stroke="currentColor" aria-hidden="true">
-    <g opacity=".35"><circle cx="90" cy="54" r="47" stroke-dasharray="1 3"/>
-    <path d="M1 54h39m100 0h39M90 0v11m0 86v11"/></g>
-    <g stroke-width="2"><path d="M44 42a47 47 0 0 1 34-34m24 92a47 47 0 0 0 34-34"/>
-    <g transform="translate(42 6)" stroke-linejoin="round">${glyphs[key]}</g></g></svg>`;
+function glyph(key) {
+  return `<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">${glyphs[key]}</svg>`;
 }
 
-function panel(course, db, upgraded) {
-  const { key, name, description, effects, prices } = course;
-  const rank = [1, 2].includes(db.training?.[key]) ? db.training[key] : 0;
-  const price = prices[rank];
+function comparison(course, rank) {
+  const { key, name, effects, description } = course;
   const full = rank === effects.length - 1;
-  const short = !full && db.credits < price;
-  const rows = effects
-    .map(
-      (effect, i) => `
-    <li class="${i === rank ? "current" : i < rank ? "done" : ""}">
-      <span>Lv. ${i}</span><strong>${effect}</strong>
-      <small>${i === rank ? "適用中" : i < rank ? "取得済" : prices[i - 1] + " CR"}</small>
-    </li>`,
-    )
-    .join("");
-  return `<article data-track="${key}" class="${key === upgraded ? "kw-up" : ""}">
-    <div class="kw-print">${diagram(key)}</div>
-    <div class="kw-copy">
-      <h2>${name}<small>Lv. ${rank}</small></h2>
-      <p>${description}</p>
-    </div>
-    <ol>${rows}</ol>
-    <button data-train="${key}" aria-label="${name} ${full ? "最大レベル" : "強化する " + price + " CR"}"
-      ${full || short ? "disabled" : ""}>
-      ${
-        full
-          ? "最大レベル"
-          : short
-            ? "あと " + (price - db.credits) + " CR 必要"
-            : "強化する <b>−" + price + " CR</b>"
-      }
-    </button>
-  </article>`;
+  const first = full ? rank - 1 : rank;
+  const delta = (parseFloat(effects[first]) - parseFloat(effects[first + 1])).toFixed(2);
+  const pair = full ? ["前段階", "現在"] : ["現在", "強化後"];
+  return `<section class="kw-compare" data-track="${key}">
+   <div class="kw-name">${glyph(key)}<h2>${name}</h2><b>${delta} 秒短縮${full ? "済" : ""}</b></div>
+   <p>${description}</p>
+   ${pair
+     .map((label, i) => {
+       const value = effects[first + i],
+         seconds = parseFloat(value);
+       return `<div class="kw-time"><span>${label}　Lv. ${first + i}</span><strong>${value}</strong>
+      <div class="kw-scale"><div style="width:${(100 * seconds) / parseFloat(effects[0])}%;--duration:${seconds / 4}s"></div></div>
+     </div>`;
+     })
+     .join("")}
+   <button type="button" data-replay>▷　時間を比較　×4</button>
+ </section>`;
 }
 
-export function workshop(ui, db, { home, go, units, level, purchase }) {
+export function workshop(ui, db, { home, go, units, level, purchase, switchWallet, courseKey, demonstrate }) {
+  let current = courses.find((c) => c.key === courseKey) || courses[0];
+  const wallet = purchase ? "対人" : "端末";
+  const pending = new Set(),
+    blocked = new Set();
+  const rank = (key) => ([1, 2].includes(db.training?.[key]) ? db.training[key] : 0);
   ui.innerHTML = `<section class="kw" aria-labelledby="kw-title">
-    <header>
-      <button data-action="home">‹　ホーム</button>
-      <strong class="kw-wallet"><svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2 22 8v9l-10 5-10-5V8zM16 9l-4-2-5 3v5l5 2 4-2"/></svg>
-      <span></span> CR</strong>
-    </header>
-    <div class="kw-title">
-      <small>KEEP　 /　 TRAINING</small><h1 id="kw-title">個人強化</h1>
-      <p>${purchase ? "対人戦専用です。AI戦のCRと強化には影響しません。" : "攻撃時の動作時間を短縮します。CR は防衛ユニットの強化と共通です。"}</p>
-    </div>
-    <div class="kw-tracks"></div>
-    <div class="kw-status" role="status"></div>
-    <footer><button data-action="units">防衛ユニットを強化</button>
-      <button class="primary" data-action="go">攻略へ　›</button></footer>
-    </section>`;
+    <header><button data-action="home">‹　ホーム</button>
+    <strong class="kw-wallet"></strong>
+    ${switchWallet ? `<button data-wallet>${purchase ? "端末" : "対人"}に切替</button>` : ""}</header>
+    <main class="kw-bench">
+      <div class="kw-title"><h1 id="kw-title">個人訓練</h1><span>${purchase ? "対人戦用" : "AI 戦用"}</span></div>
+      <nav aria-label="訓練を選択">
+       ${courses.map(({ key, name }) => `<button data-course="${key}">${name}<small></small></button>`).join("")}
+      </nav>
+      <div class="kw-tracks"></div>
+      <div class="kw-cost"></div>
+      <button class="primary kw-buy"></button>
+      <div class="kw-status" role="status"></div>
+      <footer><button data-action="units">${purchase ? "対人防衛を強化" : "防衛機の整備"}</button>
+        <button data-action="go">攻略へ　›</button></footer>
+    </main>
+ </section>`;
   const root = ui.firstElementChild;
-  const tracks = root.querySelector(".kw-tracks");
-  const status = root.querySelector(".kw-status");
-  function refresh(upgraded) {
-    root.querySelector(".kw-wallet span").textContent = db.credits.toLocaleString("ja-JP");
-    tracks.innerHTML = courses.map((c) => panel(c, db, upgraded)).join("");
+  const find = (selector) => root.querySelector(selector);
+  const tracks = find(".kw-tracks"),
+    status = find(".kw-status"),
+    buy = find(".kw-buy");
+  const chips = [...root.querySelectorAll("[data-course]")];
+  function refresh(reset = false) {
+    const { key, prices } = current;
+    const value = rank(key),
+      price = prices[value],
+      short = db.credits < price;
+    const walletText = wallet + " CR　" + db.credits.toLocaleString("ja-JP");
+    find(".kw-wallet").textContent = walletText;
+    for (const chip of chips) {
+      const id = chip.dataset.course;
+      chip.setAttribute("aria-pressed", String(id === key));
+      chip.querySelector("small").textContent = "Lv. " + rank(id);
+    }
+    if (reset) {
+      tracks.innerHTML = comparison(current, value);
+      demonstrate?.(current, value, false);
+    }
+    buy.dataset.train = key;
+    buy.disabled = !price || short || pending.size > 0 || blocked.has(key);
+    buy.textContent =
+      pending.size > 0
+        ? "購入を確認中…"
+        : blocked.has(key)
+          ? "購入結果を再確認してください"
+          : !price
+            ? "最大レベル"
+            : short
+              ? "あと " + (price - db.credits) + " CR 必要"
+              : price + " CR で強化　›";
+    find(".kw-cost").textContent = price
+      ? walletText + " → " + (short ? "残高不足" : (db.credits - price).toLocaleString("ja-JP"))
+      : walletText;
   }
-  refresh();
-  for (const [action, callback] of Object.entries({ home, units, go })) {
-    root.querySelector('[data-action="' + action + '"]').onclick = () => callback();
+  function select(index) {
+    current = courses[index];
+    status.textContent = "";
+    refresh(true);
   }
-  if (purchase) root.querySelector('[data-action="units"]').textContent = "対人防衛を強化";
-  tracks.onclick = async (event) => {
-    const button = event.target.closest("button[data-train]");
-    if (!button || button.disabled) return;
-    const key = button.dataset.train;
-    const index = courses.findIndex((c) => c.key === key);
+  for (const [index, chip] of chips.entries()) {
+    chip.onclick = () => select(index);
+    chip.onkeydown = (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const i = (index + step + chips.length) % chips.length;
+      select(i);
+      chips[i].focus();
+    };
+  }
+  for (const [action, callback] of Object.entries({ home, go, units })) {
+    find('[data-action="' + action + '"]').onclick = () => callback(current.key);
+  }
+  if (switchWallet) find("[data-wallet]").onclick = () => switchWallet(current.key);
+  tracks.onclick = (e) => {
+    const play = e.target.closest("[data-replay]");
+    if (!play) return;
+    const chart = play.parentElement;
+    if (ui.classList.contains("still") || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const [a, b] = chart.querySelectorAll(".kw-time strong");
+      play.textContent = a.textContent + " → " + b.textContent;
+      return;
+    }
+    demonstrate?.(current, rank(current.key), true);
+    chart.classList.remove("playing");
+    void chart.offsetWidth;
+    chart.classList.add("playing");
+    play.textContent = "↻　もう一度比較　×4";
+  };
+  buy.onclick = async () => {
+    if (buy.disabled) return;
+    const { key, name, effects } = current;
+    const before = rank(key),
+      balance = db.credits;
+    const keyboard = buy.matches(":focus-visible");
+    status.textContent = "";
     if (purchase) {
-      tracks.inert = true;
+      pending.add(key);
+      refresh();
       try {
-        Object.assign(db, await purchase(key, (db.training[key] || 0) + 1));
+        const result = await purchase(key, before + 1);
+        Object.assign(db, result);
+        if (rank(key) !== before + 1) throw Error();
       } catch {
-        status.textContent = "購入を確認できません。対人強化を開き直して残高をご確認ください。";
+        blocked.add(key);
+        if (root.isConnected) {
+          status.classList.add("kw-error");
+          status.textContent = name + "の購入結果が不明です。対人訓練を開き直して残高を確認してください。";
+        }
         return;
       } finally {
-        tracks.inert = false;
+        pending.delete(key);
+        if (root.isConnected) refresh();
       }
     } else if (!train(db, key)) return;
     const saved = purchase || save(db);
-    level();
-    refresh(key);
-    const rank = [1, 2].includes(db.training?.[key]) ? db.training[key] : 0;
+    if (!root.isConnected) return;
+    if (saved) level();
+    refresh(current.key === key);
     status.classList.toggle("kw-error", !saved);
-    status.textContent =
-      courses[index].name +
-      "　Lv. " +
-      rank +
-      "　" +
-      courses[index].effects[rank] +
-      (saved ? " を適用しました" : "　端末に保存できませんでした");
-    for (const animation of status.getAnimations()) {
-      animation.currentTime = 0;
-      animation.play();
-    }
-    const buttons = [...tracks.querySelectorAll("button")];
-    const next = buttons
-      .slice(index)
-      .concat(buttons.slice(0, index))
-      .find((b) => !b.disabled);
-    (next || root.querySelector('[data-action="go"]')).focus({ preventScroll: event.detail !== 0 });
+    status.textContent = saved
+      ? `${name} Lv. ${before + 1}　${effects[before + 1]}　${wallet} CR ${balance} → ${db.credits}　適用済`
+      : "端末への保存に失敗しました";
+    if (keyboard && current.key === key && buy.disabled) find('[data-action="go"]').focus();
   };
+  refresh(true);
 }

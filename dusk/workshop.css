@@ -1,348 +1,261 @@
 .kw {
-  --amber: #ffd083;
-  --hair: #a5d9ed35;
   position: absolute;
   inset: 0;
+  overflow: auto;
+  padding: clamp(14px, 3.8vh, 48px) 5vw;
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 2vh, 30px);
-  overflow: auto;
-  padding: clamp(18px, 4vh, 50px) max(5vw, calc((100vw - 1180px) / 2));
-  background: radial-gradient(ellipse at 54% 48%, #172c42, #07111e 78%);
-  font-variant-numeric: tabular-nums;
+  gap: 2vh;
+  background: linear-gradient(90deg, #050d19f7 4%, #081425df 34%, #0813229c 49%, transparent 67%);
   font-size: 14px;
-  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .kw header,
+.kw-title,
 .kw footer,
-.kw h2,
-.kw-wallet {
+.kw-name,
+.kw nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+}
+.kw header {
+  justify-content: flex-start;
+}
+.kw button {
+  justify-content: center;
+  padding: 10px 16px;
+  font-size: 14px;
+  min-height: 44px;
 }
 .kw-wallet {
-  color: var(--amber);
-  font: bold 16px Arial;
+  margin-left: auto;
+  background: #0a1424de;
+  padding: 10px 16px;
+  color: #ffd682;
 }
-.kw-wallet span {
-  font: bold 24px Arial;
-}
-.kw-wallet svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  width: 24px;
-}
-.kw-title {
-  margin-top: auto;
-  padding-left: 18px;
-  border-left: 4px solid var(--orange);
-}
-.kw-title small {
-  font: bold 11px monospace;
-  letter-spacing: 0.23em;
-  color: #acc3d5;
+.kw-bench {
+  margin: auto 0;
+  width: min(47vw, 580px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(7px, 1.4vh, 19px);
 }
 .kw h1,
 .kw h2,
-.kw p,
-.kw ol {
+.kw p {
   margin: 0;
 }
 .kw h1 {
-  font-size: clamp(26px, 4vh, 42px);
-  letter-spacing: 0.08em;
-  line-height: 1.5;
+  font-size: clamp(24px, 4vh, 44px);
+  letter-spacing: 0.05em;
 }
-.kw p {
-  color: #c4d2de;
-  line-height: 1.65;
+.kw-title span {
+  border-left: 2px solid var(--orange);
+  padding-left: 12px;
+  font-weight: 700;
 }
-.kw-tracks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2vw, 24px);
+.kw nav {
+  gap: 2px;
 }
-.kw article {
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  border-top: 2px solid var(--hair);
-  background: #0a1727;
+.kw nav button {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 1px;
+  background: #18293be6;
+  border-bottom: 3px solid transparent;
 }
-.kw article:focus-within,
-.kw article:hover {
-  border-color: var(--cyan);
-}
-.kw-print {
-  background:
-    linear-gradient(var(--hair) 0.6px, transparent 0.6px) 50% 50%/26px 26px,
-    linear-gradient(90deg, var(--hair) 0.6px, transparent 0.6px) 50% 50%/26px 26px,
-    radial-gradient(ellipse at center, #194761, #11243a 70%);
-  display: grid;
-  place-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--hair);
-}
-.kw-art {
-  width: 100%;
-  height: clamp(75px, 15vh, 160px);
+.kw nav button[aria-pressed="true"] {
   color: var(--cyan);
-  filter: drop-shadow(0 0 8px #62eeff48);
-  transition: transform 0.19s;
+  background: #164154;
+  border-bottom-color: currentColor;
 }
-.kw article:focus-within .kw-art,
-.kw article:hover .kw-art {
-  transform: scale(1.06);
+.kw-compare {
+  border-bottom: 1px solid #7393a655;
+  padding: 1vh 0;
 }
-.kw-copy {
-  padding: clamp(12px, 2vh, 22px) 6% 10px;
+.kw-name svg {
+  width: 44px;
+  height: 44px;
+  color: var(--cyan);
 }
 .kw h2 {
-  font-size: clamp(17px, 1.8vw, 24px);
-  letter-spacing: 0.025em;
+  font-size: clamp(19px, 3.5vh, 32px);
 }
-.kw h2 small {
+.kw-name b {
+  margin-left: auto;
   color: var(--cyan);
-  font: bold 16px monospace;
-  white-space: nowrap;
 }
-.kw-copy p {
-  font-size: 13px;
-  padding-top: 3px;
+.kw p {
+  color: #d5e5f1;
+  font-size: 14px;
 }
-.kw ol {
-  padding: 0 6%;
-  list-style: none;
-}
-.kw li {
+.kw-time {
   display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  grid-template-columns: 1fr 1.5fr 1fr;
-  border-top: 1px solid var(--hair);
-  padding: clamp(6px, 1.1vh, 12px) 0;
-  color: #aec3d5;
-  font:
-    14px Arial,
-    sans-serif;
+  gap: 4px;
+  margin-top: 1.65vh;
+  color: #d7e3ef;
 }
-.kw li strong {
-  font-size: 16px;
-  text-align: center;
-}
-.kw li small {
-  text-align: right;
-  font:
-    12px "Noto Sans JP",
-    sans-serif;
-}
-.kw .done {
-  color: #869aad;
-}
-.kw .current {
+.kw-time + .kw-time {
   color: var(--cyan);
 }
-.kw .current span::before {
+.kw-time strong {
+  font:
+    700 clamp(18px, 2.8vh, 30px) Arial,
+    sans-serif;
+}
+.kw-scale {
+  position: relative;
+  grid-column: 1/-1;
+  background: #293b4c;
+  height: 12px;
+}
+.kw-scale::after {
   content: "";
-  display: inline-block;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #071721ab calc(5% - 2px) 5%);
+}
+.kw-scale div {
+  height: 100%;
   background: currentColor;
+  box-shadow: 0 0 12px #7bdeff36;
+  transform-origin: left;
+  position: relative;
+}
+.kw-scale div::after {
+  position: absolute;
+  content: "";
+  background: white;
+  right: 0;
   width: 3px;
-  height: 11px;
-  margin-right: 6px;
+  height: calc(100% + 6px);
+  top: -3px;
 }
-.kw [data-train] {
-  margin: clamp(10px, 2vh, 20px) 6%;
-  padding: 12px 16px;
-  justify-content: space-between;
-  background: #204257;
-  color: var(--ink);
-  border-left: 3px solid var(--cyan);
+.kw [data-replay] {
+  margin: 6px 0 0 auto;
+  padding: 6px 2px;
+  background: none;
+  color: var(--cyan);
 }
-.kw [data-train] b {
-  color: var(--amber);
-  font: bold 16px Arial;
+.kw-cost {
+  font-weight: 700;
+  color: #ffe2a1;
 }
-.kw [data-train]:enabled:hover {
-  background: #285f77;
+.kw .kw-buy {
+  min-height: 52px;
+  font-size: 18px;
 }
-.kw [data-train]:disabled {
-  justify-content: center;
-  color: #bbcbd7;
-  background: #142536;
+.kw .kw-buy:disabled {
   opacity: 1;
-  border-color: #476278;
+  background: #273a49 !important;
+  color: #d6e3ed !important;
 }
 .kw-status {
-  margin-bottom: auto;
   min-height: 1.5em;
   color: var(--cyan);
-  text-align: center;
+  font-size: 13px;
 }
 .kw-status.kw-error {
-  color: var(--amber);
+  color: #ffb792;
 }
 .kw footer button {
-  justify-content: center;
+  flex: 1;
 }
-.kw footer .primary {
-  min-width: 180px;
+@media (prefers-reduced-motion: no-preference) {
+  #ui:not(.still) .kw .playing .kw-scale div {
+    animation: kw-run var(--duration) linear both;
+  }
 }
-@keyframes kw-level {
+@keyframes kw-run {
   from {
-    background: #287380;
-    box-shadow: 0 0 24px #48e6ff4a;
+    transform: scaleX(0);
   }
   to {
-    background: transparent;
+    transform: scaleX(1);
   }
 }
-.kw-up .current {
-  animation: kw-level 0.55s ease-out;
-}
-@media (max-width: 850px) {
+@media (max-height: 680px) {
   .kw {
-    padding: 16px 3vw;
-    gap: 12px;
-  }
-  .kw button {
-    font-size: 14px;
-    padding: 10px 14px;
-  }
-  .kw [data-train] {
-    padding: 10px 8px;
+    padding: 10px 4vw;
     gap: 6px;
   }
-  .kw [data-train] b {
-    font-size: 14px;
+  .kw-bench {
+    gap: 6px;
+    width: min(53vw, 510px);
   }
-}
-@media (max-width: 690px) {
-  .kw {
-    padding: 16px;
-    gap: 16px;
-  }
-  .kw-title {
-    padding-left: 12px;
-  }
-  .kw-title p {
-    font-size: 13px;
-  }
-  .kw-tracks {
-    grid-template-columns: 1fr;
-  }
-  .kw article {
-    grid-template-columns: 27% 1fr;
-    grid-template-rows: auto auto auto;
-  }
-  .kw-art {
-    height: 64px;
-  }
-  .kw-print {
-    padding: 2px;
-    border: none;
-  }
-  .kw-copy {
-    padding: 10px 12px;
-  }
-  .kw-copy p {
-    font-size: 12px;
-  }
-  .kw ol {
-    grid-column: 1/-1;
-    display: flex;
-    padding: 10px 0 0;
-  }
-  .kw li {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 4px 0;
-    font-size: 12px;
-    border-top: none;
-  }
-  .kw li + li {
-    border-left: 1px solid var(--hair);
-  }
-  .kw [data-train] {
-    grid-column: 1/-1;
-    padding: 10px 16px;
-    margin: 10px 12px;
-  }
-  .kw footer {
-    position: sticky;
-    bottom: -16px;
-    padding: 10px 0 16px;
-    background: var(--navy);
-    margin-top: -8px;
-  }
-  .kw footer button {
-    flex: auto;
-    font-size: 13px;
-    padding: 11px 5px;
-  }
-  .kw footer .primary {
-    min-width: 0;
-  }
-  .kw-status:not(:empty) {
-    position: fixed;
-    top: 14px;
-    left: 16px;
-    right: 16px;
-    pointer-events: none;
-    background: var(--navy);
-    padding: 12px;
-    font-size: 13px;
-    animation: kw-fade 2.6s forwards;
-  }
-  @keyframes kw-fade {
-    80% {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-}
-@media (max-height: 640px) and (min-width: 691px) {
-  .kw {
-    padding-block: 12px;
-    gap: 9px;
-  }
-  .kw-title small {
-    display: none;
-  }
-  .kw-title {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-  }
-  .kw h1 {
-    white-space: nowrap;
-  }
-  .kw p {
-    font-size: 12px;
-  }
-  .kw button {
-    padding-block: 10px;
-  }
-  .kw-print {
+  .kw-compare {
     padding: 0;
   }
-  .kw-art {
-    height: 60px;
+  .kw-time {
+    margin-top: 7px;
   }
-  .kw-copy {
-    padding-block: 8px;
+  .kw-name svg {
+    width: 32px;
+    height: 32px;
+  }
+  .kw button {
+    padding: 6px;
+    min-height: 39px;
+  }
+  .kw nav button {
+    flex-direction: row;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .kw .kw-buy {
+    min-height: 44px;
+  }
+  .kw-scale {
+    height: 8px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .kw .kw-art {
-    transition: none;
+@media (max-width: 760px) and (orientation: portrait) {
+  .kw {
+    gap: 0;
+    padding: 14px 4vw;
+    background: linear-gradient(#050e1e4f, transparent 18%, #050e1ef0 35%, #050e1e 65%);
   }
-  .kw-up .current {
-    animation: none;
+  .kw-bench {
+    width: 100%;
+    gap: 6px;
+    margin: 19vh 0 0;
+  }
+  .kw button,
+  .kw-wallet {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .kw header {
+    gap: 6px;
+  }
+  .kw nav button {
+    padding-inline: 2px;
+  }
+  .kw-name svg {
+    width: 32px;
+    height: 32px;
+  }
+  .kw-compare {
+    padding: 5px 0;
+  }
+  .kw-time {
+    margin-top: 8px;
+  }
+  .kw .kw-buy {
+    min-height: 46px;
+  }
+  .kw-scale {
+    height: 9px;
   }
 }
-.kw [hidden]{display:none!important}
+.kw-compare p + .kw-time strong {
+  color: #ffcd7a;
+}
+.kw-compare p + .kw-time .kw-scale > div {
+  background-color: #ffcd7a;
+}

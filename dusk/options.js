@@ -33,7 +33,7 @@ const keyName = (code) => names[code] || code.replace(/^(Key|Digit)/, "");
 const allowed =
   /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Control(Left|Right)|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight)$/;
 
-export function options(ui, db, back, resize) {
+export function options(ui, db, back, resize, motionSetting) {
   const s = db.settings;
   const slider = (id, label, min = 0, max = 1, step = 0.01) =>
     `<label><span>${label}</span><input type="range" aria-label="${label}" data-opt="${id}" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output></output></label>`;
@@ -49,9 +49,11 @@ export function options(ui, db, back, resize) {
     ${slider("aim", "ADS 感度", 0.1, 1.5, 0.05)}
     ${slider("fov", "水平視野角", 80, 120, 1)}
     ${slider("shake", "カメラ揺れ")}
+    <label>メニューの動きを抑える<input data-opt="reduced" type="checkbox" ${s.reduced ? "checked" : ""}></label>
     <label>上下反転<input data-opt="invert" type="checkbox" ${s.invert ? "checked" : ""}></label>
     <label>描画品質<select data-opt="quality">${["低", "中", "高"].map((q, i) => `<option value="${i}" ${s.quality === i ? "selected" : ""}>${q}</option>`).join("")}</select></label>
     <h2>サウンド</h2>
+    ${navigator.vibrate ? `<label>配置・強化時の振動<input data-opt="haptic" type="checkbox" ${s.haptic ? "checked" : ""}></label>` : ""}
     ${slider("music", "音楽")}${slider("ambient", "環境音")}${slider("sfx", "効果音")}${slider("ui", "操作音")}
    </section>
    <section>
@@ -101,6 +103,7 @@ export function options(ui, db, back, resize) {
       s[id] = elem.type === "checkbox" ? elem.checked : Number(elem.value);
       display();
       if (id === "quality") resize();
+      if (id === "reduced") motionSetting?.();
       persist();
     };
   }

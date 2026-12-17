@@ -1,3 +1,4 @@
+import { garage } from "./garage.js";
 import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
 import { town } from "./town.js";
@@ -30,6 +31,8 @@ export function view(renderer, settings) {
     edge = new T.DirectionalLight(0xbadaff, 1.28);
   edge.position.set(2, 5, 6);
   scene.add(flash, edge);
+  const bay = garage(scene, cam, edge, flash);
+  const showroom = new Map();
   const beacons = sites.map(({ x, z }, i) => {
     const group = new T.Group();
     group.position.set(x, 0, z);
@@ -200,6 +203,7 @@ export function view(renderer, settings) {
     beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v);
   }
   function clear() {
+    bay.hide();
     debris.clear();
     paths.forEach((p) => (p.visible = false));
     aimLines.forEach((beam) => {
@@ -216,7 +220,8 @@ export function view(renderer, settings) {
     clear();
     pose = unit({ type, x: 1.76, z: 31.36, yaw: 2.11 });
     if (type === "Wisp") pose.y = 0.7;
-    hero = robot(type, true);
+    if (!showroom.has(type)) showroom.set(type, robot(type, true));
+    hero = showroom.get(type);
     actors.push(hero);
     scene.add(hero);
   }
@@ -309,18 +314,14 @@ export function view(renderer, settings) {
       if (!fresh) flash.intensity *= Math.exp(-22 * dt);
       fresh = false;
     } else if (preview != null) {
-      cam.position.set(entries[preview].x, 1.64, 35);
+      cam.position.set(entries[preview].x, 1.62, entries[preview].z);
       cam.rotation.set(0, 0, 0);
-      cam.fov = 65;
-    } else {
-      const narrow = aspect < 1.05;
-      if (hero) {
-        pose.x = narrow ? 0.93 : Math.min(1.52, aspect * 0.77);
-        hero.update(pose, t);
-      }
-      cam.fov = narrow ? 67 : 46;
-      cam.position.set(-0.44 + 0.13 * Math.sin(t * 0.12), 1.06 + 0.04 * Math.sin(t * 0.21), 34.55);
-      cam.rotation.set(narrow ? 0.03 : 0.052, -0.15, 0, "YXZ");
+      cam.fov = Math.max(
+        48,
+        (360 / Math.PI) * Math.atan(Math.tan((settings.fov * Math.PI) / 360) / Math.max(1.26, aspect)),
+      );
+    } else if (hero) {
+      bay.frame(hero, pose, t, dt);
     }
     const target = g && currentLink(g);
     node.visible = !!target;
@@ -337,5 +338,17 @@ export function view(renderer, settings) {
     renderer.render(scene, cam);
     if (g) draw(renderer, g.p, t, aspect, settings);
   }
-  return { render, portrait, raid, clear, emit, cam };
+  return {
+    render,
+    portrait,
+    raid,
+    clear,
+    emit,
+    cam,
+    training: bay.training,
+    stage: bay.stage,
+    turn: bay.turn,
+    react: bay.react,
+    zoom: bay.zoom,
+  };
 }

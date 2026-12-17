@@ -44,6 +44,7 @@ try {
   await p.waitForSelector(".kr-data");
   await p.waitForTimeout(500);
   await snap("outcome");
+  await p.click(".kr-review");
   await p.click(".kr-play");
   await p.waitForTimeout(600);
   await snap("replay");

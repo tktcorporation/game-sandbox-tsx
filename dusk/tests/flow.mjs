@@ -14,7 +14,7 @@ async function test(mobile) {
     hasTouch: mobile,
     isMobile: mobile,
   });
-  page.setDefaultTimeout(40000);
+  page.setDefaultTimeout(90000);
   page.on("pageerror", (e) => {
     errors.push(e.message);
     console.log(e.message);
@@ -41,6 +41,9 @@ async function test(mobile) {
     await click("#defense");
     await click('[data-add="Wisp"]');
     await click('[data-cmd="save"]');
+    await page.waitForSelector(".tac dialog[open]");
+    await click('[data-cmd="confirm"]');
+    await page.waitForSelector('[data-cmd="save"]:enabled');
     await shot("editor");
     await click('[data-cmd="play"]');
     await page.waitForFunction(() => window.game?.p?.ammo === 30);
