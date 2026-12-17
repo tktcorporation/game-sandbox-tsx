@@ -67,6 +67,15 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/keep-ui-hook.mjs\""
+          }
+        ]
+      },
+      {
         "matcher": "^mcp__.+__(?:github_)?create_pull_request$",
         "hooks": [
           {

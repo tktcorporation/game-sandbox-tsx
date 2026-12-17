@@ -1,0 +1,341 @@
+import { currentLink, linkRules } from "./link.js";
+import * as T from "three";
+import { town } from "./town.js";
+import { atmosphere, glow } from "./atmosphere.js";
+import { robot } from "./robot.js";
+import { hands } from "./hands.js";
+import { boxes, entries } from "./map.js";
+import { sites } from "./raid.js";
+import { tuning } from "./sim.js";
+import { lineClear } from "./combat.js";
+import { sparks } from "./sparks.js";
+import { unit, rush } from "./ai.js";
+
+const V = T.Vector3;
+export function view(renderer, settings) {
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(65, 1, 0.035, 300);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.info.autoReset = false;
+  const sky = atmosphere(scene, settings);
+  town(scene, boxes);
+  const draw = hands();
+  let actors = [],
+    fx = [],
+    run = 0,
+    hero,
+    pose;
+  const flash = new T.PointLight(0x74efff, 0, 6),
+    edge = new T.DirectionalLight(0xbadaff, 1.28);
+  edge.position.set(2, 5, 6);
+  scene.add(flash, edge);
+  const beacons = sites.map(({ x, z }, i) => {
+    const group = new T.Group();
+    group.position.set(x, 0, z);
+    const mat = new T.MeshBasicMaterial({ color: new T.Color(0.08, 2.7, 3.5) });
+    const r = i === 2 ? 4 : 3;
+    const ring = new T.Mesh(new T.RingGeometry(r - 0.085, r, 84), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    group.add(ring);
+    const crystal = new T.Mesh(new T.OctahedronGeometry(i === 2 ? 1 : 0.55), mat.clone());
+    crystal.material.transparent = true;
+    crystal.material.depthWrite = false;
+    crystal.position.y = 1.8;
+    group.add(crystal);
+    const frame = new T.Mesh(
+      new T.IcosahedronGeometry(i === 2 ? 1.35 : 0.84),
+      new T.MeshBasicMaterial({ color: 0x83ffff, wireframe: true }),
+    );
+    group.add(frame);
+    const beam = new T.Mesh(
+      new T.CylinderGeometry(0.046, 0.23, 27, 12),
+      new T.MeshBasicMaterial({
+        color: 0x55ffff,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    beam.position.y = 13.5;
+    group.add(beam);
+    const halo = glow(group, 0, 1.7, 0, 6, 0x12ffff, 0.75);
+    const lamp = new T.PointLight(0x28ffff, 13, 5);
+    lamp.position.y = 1.8;
+    group.add(lamp);
+    const arc = new T.Mesh(
+      new T.RingGeometry(r - 0.24, r - 0.1, 96),
+      new T.MeshBasicMaterial({ color: new T.Color(0.05, 2, 1.4), depthWrite: false }),
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.position.y = 0.05;
+    group.add(arc);
+    const wave = new T.Mesh(
+      new T.RingGeometry(0.86, 1, 72),
+      new T.MeshBasicMaterial({
+        color: new T.Color(3, 0.29, 0.065),
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    wave.rotation.x = -Math.PI / 2;
+    wave.position.y = 0.12;
+    group.add(wave);
+    scene.add(group);
+    return (t, g) => {
+      const fade = g ? T.MathUtils.smoothstep(Math.hypot(g.p.x - x, g.p.z - z), 1.6, 7) : 1;
+      crystal.material.opacity = 0.055 + 0.87 * fade;
+      halo.material.opacity = 0.03 + 0.57 * fade;
+      beam.material.opacity = 0.02 + 0.26 * fade;
+      frame.material.transparent = true;
+      frame.material.opacity = 0.11 + 0.82 * fade;
+      group.visible = !!g && g.progress[i] < 1;
+      if (!group.visible) return;
+      const phase = g.progress[i],
+        alert = i === 2 && g.pulseAt > t;
+      arc.geometry.setDrawRange(0, Math.floor(phase * 96) * 6);
+      arc.rotation.z = t * 0.35;
+      wave.visible = alert;
+      if (alert) {
+        const remaining = (g.pulseAt - t) / tuning.pulseDelay;
+        wave.scale.setScalar(0.15 + remaining * r);
+        wave.material.opacity = 0.55 + 0.42 * Math.cos(remaining * 8 * Math.PI);
+      }
+      mat.color.setRGB(...(alert ? [2.8, 0.16, 0.03] : [0.08, 2.7, 3.5]));
+      lamp.color.setHex(alert ? 0xff5522 : 0x28ffff);
+      lamp.intensity = 13 + phase * 8 + phase * 7 * Math.sin(14 * t);
+      frame.position.y = crystal.position.y = 1.75 + 0.14 * Math.sin(t * 2);
+      frame.rotation.set(t * 0.3, t + phase * 8, 0);
+      crystal.rotation.y = -t;
+    };
+  });
+  const node = new T.Group(),
+    radius = linkRules.radius;
+  const gold = new T.MeshBasicMaterial({ color: 0xffcd57, toneMapped: false });
+  const border = new T.MeshBasicMaterial({ color: 0x321512 });
+  const hoop = new T.Mesh(new T.RingGeometry(radius * 0.78, radius, 48), gold);
+  const rim = new T.Mesh(new T.RingGeometry(radius * 0.68, radius * 1.1, 48), border);
+  rim.position.z = -0.008;
+  const glyph = new T.Mesh(new T.OctahedronGeometry(radius * 0.42), gold);
+  const clock = new T.Mesh(new T.RingGeometry(radius * 1.2, radius * 1.32, 60, 1, Math.PI / 2), gold);
+  glow(node, 0, 0, -0.05, 1.36, 0xffaf17, 0.6);
+  node.add(rim, hoop, glyph, clock);
+  node.visible = false;
+  scene.add(node);
+  const aimLines = [],
+    paths = [];
+  const lane = new T.PlaneGeometry(2 * rush.contact, 1);
+  lane.rotateX(-Math.PI / 2);
+  // A single transparent decal. Arrowheads point along local +Z, toward
+  // the committed destination. Thin borders mark the actual contact radius.
+  const stamp = document.createElement("canvas");
+  stamp.width = 256;
+  stamp.height = 512;
+  const ink = stamp.getContext("2d");
+  ink.fillStyle = "#ff491516";
+  ink.fillRect(0, 0, 256, 512);
+  ink.fillStyle = "#ff5226";
+  ink.fillRect(0, 0, 6, 512);
+  ink.fillRect(250, 0, 6, 512);
+  for (let y = 46; y < 512; y += 105) {
+    ink.beginPath();
+    ink.moveTo(95, y);
+    ink.lineTo(128, y + 23);
+    ink.lineTo(161, y);
+    ink.strokeStyle = "#55140c";
+    ink.lineWidth = 13;
+    ink.stroke();
+    ink.strokeStyle = "#ff773c";
+    ink.lineWidth = 8;
+    ink.stroke();
+  }
+  const map = new T.CanvasTexture(stamp);
+  map.colorSpace = T.SRGBColorSpace;
+  const laneMat = new T.MeshBasicMaterial({
+    map,
+    toneMapped: false,
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+  });
+  function rushLane(e, i) {
+    const dx = e.aim.x - e.x,
+      dz = e.aim.z - e.z;
+    if (!paths[i]) {
+      paths[i] = new T.Mesh(lane, laneMat);
+      scene.add(paths[i]);
+    }
+    const path = paths[i];
+    path.visible = true;
+    path.scale.z = Math.hypot(dx, dz);
+    path.position.set(e.x + dx / 2, e.y + 0.042, e.z + dz / 2);
+    path.rotation.y = Math.atan2(dx, dz);
+  }
+  const warningMaterial = new T.MeshBasicMaterial({
+    color: new T.Color(3, 0.3, 0.04),
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  });
+  function trackingBeam(e, i) {
+    if (paths[i]) paths[i].visible = false;
+    let beam = aimLines[i];
+    if (beam) beam.visible = false;
+    if (!(e.hp > 0 && e.warn > 0 && e.warn <= (e.type === "Hound" ? rush.lock : 0.35) && e.aim)) return;
+    const start = new V(e.x, e.y + e.h * 0.78, e.z);
+    if (!lineClear(start, e.aim, boxes)) return;
+    if (e.type === "Hound") return rushLane(e, i);
+    if (!beam) {
+      beam = aimLines[i] = new T.Mesh(trail, warningMaterial);
+      scene.add(beam);
+    }
+    const v = new V().copy(e.aim).sub(start);
+    const length = Math.max(0.01, v.length() - 0.6);
+    beam.visible = true;
+    beam.scale.set(0.62, length, 0.62);
+    beam.position.copy(start).addScaledVector(v.normalize(), length / 2);
+    beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v);
+  }
+  function clear() {
+    debris.clear();
+    paths.forEach((p) => (p.visible = false));
+    aimLines.forEach((beam) => {
+      beam.visible = false;
+    });
+    actors.forEach((a) => scene.remove(a));
+    for (const f of fx) scene.remove(f);
+    actors = [];
+    fx = [];
+    hero = null;
+    flash.intensity = 0;
+  }
+  function portrait(type = "Sentinel") {
+    clear();
+    pose = unit({ type, x: 1.76, z: 31.36, yaw: 2.11 });
+    if (type === "Wisp") pose.y = 0.7;
+    hero = robot(type, true);
+    actors.push(hero);
+    scene.add(hero);
+  }
+  function raid(g) {
+    clear();
+    actors = g.enemies.map((e) => {
+      const a = robot(e.type);
+      scene.add(a);
+      return a;
+    });
+  }
+  const debris = sparks(scene);
+  let fresh = false;
+  const trail = new T.CylinderGeometry(0.012, 0.007, 1, 5);
+  const mats = [0xff5028, 0x48ffff, 0xffc235].map(
+    (c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(3) }),
+  );
+  const sweepGeo = new T.RingGeometry(0.87, 1, 72);
+  function emit(kind, data) {
+    if (kind === "pulse" || kind === "capture") {
+      const sweep = new T.Mesh(sweepGeo, mats[kind === "capture" || data.bonus ? 1 : 0]);
+      sweep.rotation.x = -Math.PI / 2;
+      sweep.position.set(data.x, 0.11, data.z);
+      sweep.life = 0.38;
+      sweep.sweep = true;
+      scene.add(sweep);
+      fx.push(sweep);
+    }
+    const hit = new V(data.x, data.y, data.z);
+    if (kind === "shot" || kind === "attack") {
+      const enemy = kind === "attack",
+        e = data.enemy;
+      if (enemy && e.type === "Hound") {
+        debris.burst(new V(e.x, e.y + 0.08, e.z), "launch", false);
+        return;
+      }
+      const start = enemy
+        ? new V(e.x, e.y + e.h * 0.78, e.z)
+        : new V(0.16 * (1 - data.ads), -0.11 + 0.065 * data.ads, -0.63)
+            .applyEuler(new T.Euler(data.pitch, data.yaw, 0, "YXZ"))
+            .add(data.origin);
+      const line = new T.Mesh(trail, mats[enemy ? 0 : data.slot === 2 ? 2 : 1]);
+      line.position.lerpVectors(start, hit, 0.5);
+      line.scale.y = start.distanceTo(hit);
+      line.quaternion.setFromUnitVectors(new V(0, 1, 0), hit.clone().sub(start).normalize());
+      line.scale.x = line.scale.z = enemy ? 1 : data.slot === 2 ? 1.6 * data.power : 0.54;
+      line.life = enemy ? 0.09 : 0.061;
+      fresh = true;
+      scene.add(line);
+      fx.push(line);
+      flash.position.copy(start);
+      flash.color.set(enemy ? 0xff3b15 : data.slot === 2 ? 0xff9d36 : 0x44ffff);
+      flash.intensity = data.slot === 2 ? 26 * data.power : 12;
+    }
+    if (kind === "link" || kind === "counter") debris.burst(hit, "break", false);
+    if (["shot", "kill", "break"].includes(kind)) {
+      debris.burst(hit, kind, data.slot === 2);
+    }
+  }
+  function render(t, dt, g, preview) {
+    renderer.info.reset();
+    const aspect = (cam.aspect = innerWidth / innerHeight);
+    beacons.forEach((f) => f(t, g));
+    if (g) {
+      const p = g.p;
+      actors.forEach((a, i) => {
+        a.update(g.enemies[i], t);
+        trackingBeam(g.enemies[i], i);
+      });
+      run = T.MathUtils.damp(run, p.sprint ? 1 : 0, 9, dt);
+      cam.position.set(p.x, p.y + p.eye, p.z);
+      const roll = (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) * -0.002 * settings.shake;
+      cam.rotation.set(p.pitch, p.yaw, roll * (1 - p.ads), "YXZ");
+      cam.fov = Math.max(
+        48 - p.ads * 10,
+        (360 / Math.PI) *
+          Math.atan(
+            Math.tan(((settings.fov - p.ads * 33 + run * 6 + (p.dash ? 7 : 0)) * Math.PI) / 360) /
+              Math.max(1.26, aspect),
+          ),
+      );
+      debris.update(dt);
+      for (const a of fx) {
+        if (a.shown) a.life -= dt;
+        a.shown = true;
+        if (a.sweep) a.scale.setScalar(0.18 + 15 * (0.38 - a.life));
+        if (a.life <= 0) scene.remove(a);
+      }
+      fx = fx.filter((a) => a.life > 0);
+      if (!fresh) flash.intensity *= Math.exp(-22 * dt);
+      fresh = false;
+    } else if (preview != null) {
+      cam.position.set(entries[preview].x, 1.64, 35);
+      cam.rotation.set(0, 0, 0);
+      cam.fov = 65;
+    } else {
+      const narrow = aspect < 1.05;
+      if (hero) {
+        pose.x = narrow ? 0.93 : Math.min(1.52, aspect * 0.77);
+        hero.update(pose, t);
+      }
+      cam.fov = narrow ? 67 : 46;
+      cam.position.set(-0.44 + 0.13 * Math.sin(t * 0.12), 1.06 + 0.04 * Math.sin(t * 0.21), 34.55);
+      cam.rotation.set(narrow ? 0.03 : 0.052, -0.15, 0, "YXZ");
+    }
+    const target = g && currentLink(g);
+    node.visible = !!target;
+    if (target) {
+      node.position.copy(target);
+      node.quaternion.copy(cam.quaternion);
+      glyph.rotation.y = t * 4;
+      clock.visible = g.link.index === 1;
+      if (clock.visible)
+        clock.geometry.setDrawRange(0, 6 * Math.ceil((60 * (g.link.expires - t)) / linkRules.window));
+    }
+    cam.updateProjectionMatrix();
+    sky(t, cam, flash);
+    renderer.render(scene, cam);
+    if (g) draw(renderer, g.p, t, aspect, settings);
+  }
+  return { render, portrait, raid, clear, emit, cam };
+}

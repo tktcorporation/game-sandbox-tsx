@@ -1,19 +1,22 @@
 /**
- * KEEP's screens' rules, checked without a browser (docs/keep/ui.md):
+ * KEEP's screens' rules, checked without a browser: the parts library's (docs/keep/ui/README.md,
+ * scripts/keep-ui-library.ts) and the old stylesheet's (docs/keep/ui/legacy.md):
  *
  *   npm run lint:keep            # fails on a broken rule, naming the line
  *   npm run lint:keep -- --write # rewrites the stylesheet's token block and the doc's table from src/keep/view/design.ts
  *
  * The tokens are written once, in src/keep/view/design.ts. The stylesheet's `:root` block and the
- * table in docs/keep/ui.md are written from it, and every value the stylesheet uses must be one of
+ * table in docs/keep/ui/legacy.md are written from it, and every value the stylesheet uses must be one of
  * them: a colour by its name, a size of the type scale, a weight the page loads, a corner of the set.
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FONTS, RADII, TYPE, WEIGHTS, Z_MAX, tokenTable, tokens } from "../src/keep/view/design";
+import { lintLibrary } from "./keep-ui-library";
+import { FONT_LINK } from "../src/keep/ui/tokens";
 
 const CSS = "src/keep/style.css";
 const HTML = "keep/index.html";
-const DOC = "docs/keep/ui.md";
+const DOC = "docs/keep/ui/legacy.md";
 const write = process.argv.includes("--write");
 
 const problems: string[] = [];
@@ -82,11 +85,17 @@ function lintCss() {
 
 function lintHtml() {
   const html = readFileSync(HTML, "utf8");
-  const link = html.match(/fonts\.googleapis\.com\/css2\?[^"]*/)?.[0] ?? "";
-  for (const face of [FONTS.num, FONTS.jp].map((f) => f.match(/"([^"]+)"/)![1].replace(/ /g, "+")))
-    if (!link.includes(`family=${face}`)) say(HTML, 1, "font-family", `the font link does not load ${face.replace(/\+/g, " ")}`);
+  // The fonts come with the parts library (mountUi() puts FONT_LINK on the page): the old stylesheet
+  // may use only the faces and weights it loads.
+  const css = readFileSync(CSS, "utf8").replace(CSS_BLOCK, "");
+  const link = FONT_LINK;
+  const used = (Object.keys(FONTS) as (keyof typeof FONTS)[]).filter((k) => css.includes(`var(--${k})`));
+  for (const face of used.map((k) => FONTS[k].match(/"([^"]+)"/)![1].replace(/ /g, "+")))
+    if (!link.includes(`family=${face}`)) say(CSS, 1, "font-family", `the parts' font link does not load ${face.replace(/\+/g, " ")}`);
   const loaded = new Set([...link.matchAll(/wght@([0-9;]+)/g)].flatMap((m) => m[1].split(";")));
-  for (const w of WEIGHTS) if (!loaded.has(String(w))) say(HTML, 1, "font-weight", `the font link does not load weight ${w}`);
+  for (const w of new Set([...css.matchAll(/font-weight:\s*([0-9]+)/g)].map((m) => m[1])))
+    if (!loaded.has(w)) say(CSS, 1, "font-weight", `the parts' font link does not load weight ${w}`);
+  if (/fonts\.googleapis\.com/.test(html)) say(HTML, 1, "font-link", "the fonts come with the parts library (mountUi): no font link in the page");
   html.split("\n").forEach((l, i) => {
     if (/\sstyle="/.test(l)) say(HTML, i + 1, "inline-style", "a style attribute: style it in src/keep/style.css");
   });
@@ -108,9 +117,10 @@ synced(DOC, DOC_BLOCK, docBlock());
 lintCss();
 lintHtml();
 lintTs();
+const parts = lintLibrary(say, write);
 if (problems.length) {
   console.error(problems.join("\n"));
   console.error(`\nKEEP UI LINT FAILED: ${problems.length}`);
   process.exit(1);
 }
-console.log(`KEEP UI LINT OK: ${tokens().length} tokens, type scale ${TYPE.join("/")} px`);
+console.log(`KEEP UI LINT OK: ${parts} parts, ${tokens().length} old tokens, type scale ${TYPE.join("/")} px`);

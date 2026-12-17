@@ -1,0 +1,59 @@
+.keep-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.keep-touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.keep-touch span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 1px solid #edfcff96;
+  color: white;
+  background: #0b172b70;
+  font: 700 12px sans-serif;
+  transform: translate(50%, 50%);
+}
+.keep-touch span.on {
+  background: #37e5f980;
+  border-color: #53faff;
+}
+.keep-touch .fire {
+  width: calc(1.4 * var(--size));
+  height: calc(1.4 * var(--size));
+  background: #f9512977;
+}
+.keep-touch .pad {
+  width: calc(2 * var(--size));
+  height: calc(2 * var(--size));
+  pointer-events: none;
+}
+.keep-touch .pad i {
+  width: 50%;
+  height: 50%;
+  background: #ffffff60;
+  border-radius: 50%;
+}
+.keep-touch span {
+  transition:
+    background-color 90ms,
+    border-color 90ms,
+    box-shadow 90ms;
+}
+.keep-touch .fire.on {
+  border-color: #ffaf80;
+  background: #ff603db0;
+  box-shadow: 0 0 15px #ff67375e;
+}
