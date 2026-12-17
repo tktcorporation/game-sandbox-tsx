@@ -144,3 +144,7 @@
 .ko input[type="range"] {
   touch-action: none;
 }
+@media (pointer: coarse) {
+  /* Avoid focus zoom when opening a native picker on iOS. */
+  .ko select { font-size: 16px; }
+}

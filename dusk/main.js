@@ -1,3 +1,11 @@
+// Keep long presses on game controls out of mobile selection/callout menus.
+for (const type of ["contextmenu", "selectstart"]) {
+  document.addEventListener(type, (event) => {
+    if (!matchMedia("(pointer: coarse)").matches) return;
+    if (!event.target.closest?.('input, textarea, [contenteditable="true"]')) event.preventDefault();
+  });
+}
+
 if (/[?&](range|encounter|gray)/.test(location.search)) import("./lab.js");
 else {
   const portrait = matchMedia("(pointer: coarse) and (orientation: portrait) and (max-width: 600px)");

@@ -11,11 +11,6 @@
 body {
   font-family: "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
   color: var(--ink);
-  user-select: none;
-}
-body > canvas {
-  position: fixed;
-  inset: 0;
 }
 button {
   border: none;
@@ -733,3 +728,13 @@ button.primary:hover {
 }
 .survey-camera button:first-child {font-size:15px;}
 .survey-camera button:hover {background:#235166;}
+
+@media (pointer: coarse) {
+  .suspend > div {
+    padding: 14px 20px;
+    margin: auto;
+  }
+  .suspend h2 { margin: 0 0 8px; }
+  .suspend button { min-height: 44px; padding: 8px 16px; justify-content: center; }
+  .suspend #exit { margin-top: 16px; }
+}

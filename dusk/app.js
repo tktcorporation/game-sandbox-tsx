@@ -35,13 +35,24 @@ let stillFrame,
   repaint = false;
 let scale = 1,
   frameCount = 0;
+// CSS owns the screen rectangle. Adaptive quality changes only the drawing buffer.
+let lastWidth, lastHeight, lastRatio;
 function resize() {
-  const dpr = Math.min(devicePixelRatio, 1.5, Math.sqrt(2400000 / (innerWidth * innerHeight)));
-  renderer.setPixelRatio(Math.min(dpr, [0.56, 0.8, 1.3][s.quality]) * scale);
-  renderer.setSize(innerWidth, innerHeight);
+  const { clientWidth: width, clientHeight: height } = renderer.domElement;
+  if (!width || !height) return;
+  const ratio = Math.min(devicePixelRatio, Math.sqrt(2400000 / (width * height)), [0.56, 0.8, 1.3][s.quality]) * scale;
+  if (width !== lastWidth || height !== lastHeight || ratio !== lastRatio) {
+    renderer.setDrawingBufferSize(width, height, ratio);
+    lastWidth = width;
+    lastHeight = height;
+    lastRatio = ratio;
+  }
   repaint = true;
 }
+new ResizeObserver(resize).observe(renderer.domElement);
 addEventListener("resize", resize);
+addEventListener("pageshow", resize);
+document.addEventListener("fullscreenchange", resize);
 resize();
 const world = view(renderer, s);
 let mode = "boot",
@@ -783,7 +794,23 @@ function start(t, i, restoreList = home) {
   if (t.id && !t.practice) return prepare(t, i, restoreList);
   launch(t.practice ? { ...t, test: true } : t, i, t.practice ? profile?.training : db.training);
 }
+const touchScreen = matchMedia("(pointer: coarse)");
+let attemptedFullscreen = false;
+function canExpand() {
+  return touchScreen.matches && document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+}
+async function expand(button) {
+  attemptedFullscreen = true;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+  } catch {
+    // Embedded browsers may deny fullscreen. Keep the whole available viewport playable.
+    if (button?.isConnected) button.textContent = "全画面にできませんでした・再試行";
+  }
+}
 function launch(t, i, training, progress) {
+  // Use the launch gesture once. Respect an explicit exit on subsequent raids.
+  if (!attemptedFullscreen && canExpand() && !document.fullscreenElement) expand();
   show("start");
   entry = i;
   target = structuredClone(t);
@@ -800,6 +827,8 @@ function launch(t, i, training, progress) {
   resume();
 }
 function resume() {
+  dispose?.();
+  dispose = null;
   game.p.shake = s.shake;
   controls.clear();
   mode = "raid";
@@ -824,6 +853,32 @@ function pause() {
   show("pause", resume);
   ui.innerHTML =
     '<section class="suspend"><div><h2>一時停止</h2><p>WASD 移動　Shift ダッシュ　C スライド<br>Space ジャンプ　Q 加速　E 長押しで治療<br>左 射撃　右 ADS　1 / 2 装備　R 充填</p><button class="primary" id="resume">再開</button><button id="opts">設定</button><button id="exit">撤退する</button></div></section>';
+  if (touchScreen.matches) {
+    $(".suspend p").remove();
+    if (canExpand()) {
+      const toggle = document.createElement("button");
+      toggle.id = "fullscreen";
+      const label = () => {
+        toggle.textContent = document.fullscreenElement ? "全画面を解除" : "全画面で表示";
+      };
+      label();
+      toggle.onclick = async () => {
+        if (toggle.disabled) return;
+        toggle.disabled = true;
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await expand(toggle);
+        } catch {
+          label();
+        } finally {
+          toggle.disabled = false;
+        }
+      };
+      $("#resume").after(toggle);
+      document.addEventListener("fullscreenchange", label);
+      dispose = () => document.removeEventListener("fullscreenchange", label);
+    }
+  }
   $("#resume").focus();
   $("#resume").onclick = resume;
   $("#opts").onclick = () => options(pause);
