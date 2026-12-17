@@ -400,6 +400,10 @@ export function hud(el, game, controls, pause, settings = {}) {
     const z = game.zone,
       healing = p.heal > 0,
       stuck = game.blockers?.length;
+    if (game.firstAssist && t < 4 && !p.shots && !p.ads && !healing && !p.hurt) {
+      rect(X - 143, h * 0.72 - 18, 286, 28, navy);
+      label("敵の近くで構えると照準が追います", X, h * 0.72, 14, cyan);
+    }
     if (z >= 0 || healing || p.reload > 0) {
       const progress = healing
         ? p.heal / tuning.healTime

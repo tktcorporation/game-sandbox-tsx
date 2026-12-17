@@ -27,3 +27,12 @@ export const publish = (specs, version) => api("publish", { specs, version });
 export const opponents = () => api("opponents");
 export const inbox = () => api("inbox");
 export const report = ({ id, version }, record) => api("report", { id, version, record });
+
+export const account = () => api("account");
+export const trainOnline = (skill, level, raid) => api("train", { skill, level, raid });
+export const begin = (target, entry, raid) =>
+  api("begin", { id: target.id, version: target.version, entry, raid });
+export const verify = (body) => api("verify", body);
+export const cancel = (raid) => api("cancel", { raid });
+export const hide = (version) => api("hide", { version });
+export const active = () => api("active");

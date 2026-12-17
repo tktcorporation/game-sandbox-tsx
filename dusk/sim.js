@@ -82,7 +82,20 @@ export function tick(g, keys, emit = () => {}) {
     }
     emit(kind, data);
   });
+  // Only sense() sets visible from the unit's own sightline. Both hearing
+  // and a Wisp report can update seen/last without direct contact.
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    if (!e.visible || e.spotted) continue;
+    e.spotted = true;
+    g.events.push([Math.floor(g.t), "接触", i]);
+  }
   if (p.hp <= 0) g.end = p.cause || "機能停止";
   else if (!g.range && g.t >= tuning.time) g.end = "時間切れ";
-  else g.objectives?.(g, dt, emit);
+  else if (g.objectives) {
+    g.objectives(g, dt, emit);
+    // The objective alone decides which units contest the occupied core.
+    // Simultaneous blockers each earn the interval, never idle guard time.
+    if (!g.end && g.zone === 2) for (const e of g.blockers) e.blocked += dt;
+  }
 }

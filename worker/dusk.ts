@@ -1,3 +1,4 @@
+import { raids, training } from "./raids";
 import type { Db } from "./api";
 import { ensureSchema, type Migration } from "./schema";
 
@@ -89,7 +90,7 @@ function validateReport(r: Row, base: Spec[]) {
           ].includes(e[1])) ||
           (e.length === 3 &&
             integer(e[2], 0, base.length - 1) &&
-            [" 撃破", " 被弾"].some((suffix) => e[1] === base[e[2]].type + suffix))),
+            (e[1] === "接触" || [" 撃破", " 被弾"].some((suffix) => e[1] === base[e[2]].type + suffix)))),
     )
   )
     return;
@@ -124,7 +125,7 @@ function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 }
 const invalid = () => json({ error: "invalid" }, 400);
-async function read(request: Request) {
+async function read(request: Request, limit = 32768) {
   if (!request.body || !request.headers.get("Content-Type")?.startsWith("application/json")) return;
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -134,7 +135,7 @@ async function read(request: Request) {
     const { value, done } = await reader.read();
     if (done) break;
     bytes += value.byteLength;
-    if (bytes > 32768) {
+    if (bytes > limit) {
       await reader.cancel();
       return;
     }
@@ -156,36 +157,70 @@ export async function handleDusk(request: Request, db: Db | undefined, migration
   const id = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
   try {
     await ensureSchema(db, migrations);
+    if (request.method === "GET" && ["account", "active"].includes(action))
+      return await raids(action, db, id, {});
     if (request.method === "GET" && action === "opponents") {
       const result = await db
         .prepare(
-          `SELECT guest, version, specs FROM dusk_bases AS b
-        WHERE guest != ? AND version = (SELECT MAX(version) FROM dusk_bases WHERE guest = b.guest)
+          `SELECT guest, version, specs,
+          EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=b.guest AND received>?) AS practice,
+          1000-COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE defender=b.guest),0) AS rating
+          FROM dusk_bases AS b
+        WHERE guest != ? AND NOT EXISTS (SELECT 1 FROM dusk_hidden WHERE guest=b.guest AND through_version>=b.version) AND version = (SELECT MAX(version) FROM dusk_bases WHERE guest = b.guest)
         ORDER BY published DESC LIMIT 12`,
         )
-        .bind(id)
-        .all<Base>();
+        .bind(id, Date.now() - 86400000, id)
+        .all<Base & { practice: number; rating: number }>();
       return json(
-        result.results.map((row) => ({ id: row.guest, version: row.version, specs: JSON.parse(row.specs) })),
+        result.results.map((row) => ({
+          id: row.guest,
+          practice: !!row.practice,
+          rating: row.rating,
+          version: row.version,
+          specs: JSON.parse(row.specs),
+        })),
       );
     }
     if (request.method === "GET" && action === "inbox") {
       const result = await db
         .prepare(
-          `SELECT record FROM dusk_reports WHERE defender = ?
+          `SELECT record,version,received,1 AS verified FROM dusk_raids WHERE defender=? AND state='done'
+        UNION ALL SELECT record,version,received,0 AS verified FROM dusk_reports WHERE defender = ?
         ORDER BY received DESC LIMIT 20`,
         )
-        .bind(id)
-        .all<{ record: string }>();
-      return json(result.results.map((r) => JSON.parse(r.record)));
+        .bind(id, id)
+        .all<{ record: string; version: number; received: number; verified: number }>();
+      return json(
+        result.results.map((r) => ({
+          ...JSON.parse(r.record),
+          version: r.version,
+          received: r.received,
+          verified: !!r.verified,
+        })),
+      );
     }
     if (request.method !== "POST") return invalid();
-    const body = await read(request);
+    const body = await read(request, action === "verify" ? 2097152 : 32768);
+    if (object(body) && ["begin", "verify", "cancel", "train"].includes(action))
+      return await raids(action, db, id, body);
     if (!object(body) || !integer(body.version, 1, Number.MAX_SAFE_INTEGER)) return invalid();
     const version = body.version;
+    if (action === "hide") {
+      await db
+        .prepare(
+          "INSERT INTO dusk_hidden(guest,through_version) SELECT guest,version FROM dusk_bases WHERE guest=? AND version=? ON CONFLICT(guest) DO UPDATE SET through_version=MAX(through_version,excluded.through_version)",
+        )
+        .bind(id, version)
+        .run();
+      return json({ version });
+    }
     if (action === "publish") {
       const list = specs(body.specs);
       if (!list) return invalid();
+      // A public revision uses the levels purchased with online credits.
+      // Offline progress stays available for local tests.
+      const levels = await training(db, id);
+      for (const e of list) e.level = 1 + (levels[e.type] || 0);
       const serialized = JSON.stringify(list);
       await db
         .prepare("INSERT OR IGNORE INTO dusk_bases(guest,version,specs,published) VALUES(?,?,?,?)")

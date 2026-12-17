@@ -15,9 +15,11 @@ const outcome = (r, def) => (def ? (r.win ? "防衛失敗" : "防衛成功") : r
 // The archive retains the latest 20 raids overall. Compare only victories
 // against this exact deployment so layout changes cannot manufacture a record.
 function comparison(r, records, live = false) {
-  if (!records || r.test || !/^(初級|標準|上級|特級)　/.test(r.name)) return null;
+  if (!records || r.test || r.practice || !/^(初級|標準|上級|特級)　/.test(r.name)) return null;
   const snapshot = JSON.stringify(r.specs);
-  const matches = records.filter((item) => item.name === r.name && JSON.stringify(item.specs) === snapshot);
+  const matches = records.filter(
+    (item) => !item.practice && !item.test && item.name === r.name && JSON.stringify(item.specs) === snapshot,
+  );
   if (!matches.length) return null;
   const fastest = (list) => Math.min(...list.filter((item) => item.win).map((item) => item.time));
   const best = fastest(matches);
@@ -159,6 +161,8 @@ function playback(panel, r) {
     mark.onclick = () => {
       stop();
       seek(Number(mark.dataset.second));
+      if (matchMedia("(max-width: 860px)").matches)
+        panel.querySelector(".kr-map").scrollIntoView({ block: "center" });
     };
   if (!r.time || !r.path.length) {
     play.disabled = cursor.disabled = true;
@@ -200,18 +204,34 @@ function showJourney(root, journey) {
 }
 
 function nextStep(record, nextName) {
+  if (record.verified) return "次の相手から別の拠点を探そう。同じ拠点への再挑戦は練習になります。";
   const { first, repeat } = record.journey;
-  const result = first
-    ? "この拠点を初めて突破。"
-    : repeat
-      ? "同じ拠点を再び突破。"
-      : "コアを奪取。";
-  return result + (nextName
-    ? `次は「${nextName}」で防衛の薄い侵入口を探そう。`
-    : "個人強化でCRを使って、次の攻略に備えよう。");
+  const result = first ? "この拠点を初めて突破。" : repeat ? "同じ拠点を再び突破。" : "コアを奪取。";
+  return (
+    result +
+    (nextName
+      ? `次は「${nextName}」で防衛の薄い侵入口を探そう。`
+      : "個人強化でCRを使って、次の攻略に備えよう。")
+  );
 }
 
-function details(panel, r, def = false, pace = null, suggestion = null) {
+function eventTitle(record, label, index, defense) {
+  const actor = record.units[index];
+  if (!actor) return label;
+  const name = "#" + (index + 1) + " " + actor.type;
+  if (label === "接触") return name + " 接触";
+  if (!defense) return label;
+  if (label.endsWith(" 撃破")) return name + " 損失";
+  if (label.endsWith(" 被弾")) return name + " 命中";
+  return label;
+}
+
+function reportBadge(record, defense) {
+  if (record.practice) return '<span class="kr-source training">練習・順位対象外</span>';
+  if (record.verified) return '<span class="kr-source verified">検証済み</span>';
+  return defense ? '<span class="kr-source legacy">旧記録・未検証</span>' : "";
+}
+function details(panel, r, def = false, pace = null, suggestion = null, review = null) {
   const header = panel.parentElement.querySelector("header");
   if (pace) header.insertAdjacentHTML("beforeend", pace.html);
   const won = def ? !r.win : r.win;
@@ -222,21 +242,22 @@ function details(panel, r, def = false, pace = null, suggestion = null) {
   const progress = Math.round(100 * r.core);
   const metric = (label, value) => `<div><small>${label}</small><strong>${escapeText(value)}</strong></div>`;
   panel.innerHTML = `<section class="kr-data">
-  <div class="kr-row"><div><small>${def ? "自拠点" : escapeText(r.name)}　／　${route(r)}${cause}</small>
+  <div class="kr-row"><div><small>${reportBadge(r, def)}${def ? "自拠点　" + escapeText(review.stamp) : escapeText(r.name)}　<span class="kr-route-label">／　${route(r)}</span>${cause}</small>
    <h2 style="color:${won ? "var(--cyan)" : "var(--orange)"}">${outcome(r, def)}</h2></div>
    ${def ? "" : '<div class="kr-rank"><small>評価</small>' + grade + "</div>"}</div>
-  <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric("撃破", r.kills)}${metric("命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
+  <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric(def ? "機体損失" : "撃破", r.kills)}${metric(def ? "相手命中率" : "命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
   <div class="kr-row"><b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
   <div class="kr-bar"><i style="width:${progress}%"></i></div>
-  <aside class="kr-call"><small>${def ? "次の配置" : "次の一手"}</small>${escapeText(suggestion ?? hint(r, def, first, pace))}</aside>
+  ${review?.context || ""}
+  <aside class="kr-call"><small>${def ? "侵入の傾向" : "次の一手"}</small>${escapeText(suggestion ?? hint(r, def, first, pace))}</aside>
   <div class="kr-log"><section><small>戦闘経過</small>
-   ${r.events.map(([s, label]) => `<button data-second="${Number(s)}"><time>${clock(s)}</time>${escapeText(label)}</button>`).join("")}
+   ${r.events.map(([s, label, id]) => `<button data-second="${Number(s)}"><time>${clock(s)}</time>${escapeText(eventTitle(r, label, id, def))}</button>`).join("")}
    <button data-second="${Number(r.time)}"><time>${clock(r.time)}</time>作戦終了</button></section>
    <section><small>防衛機　／　与ダメージ</small>
-   ${r.units.map((u, i) => `<div class="kr-row"><span>${i + 1}　${escapeText(u.type)}</span><span class="${u.dead ? "lost" : ""}">${u.dead ? "撃破　" : ""}${Math.round(u.dealt)}</span></div>`).join("")}</section>
+   ${r.units.map((u, i) => (review ? review.unit(u, i) : `<div class="kr-row"><span>${i + 1}　${escapeText(u.type)}</span><span class="${u.dead ? "lost" : ""}">${u.dead ? "撃破　" : ""}${Math.round(u.dealt)}</span></div>`)).join("")}</section>
   </div>
  </section>
- <section class="kr-route"><div class="kr-map"></div><small>━　侵入経路　　 ${status}</small>
+ <section class="kr-route"><div class="kr-map"></div><small>━　${def ? "経路記録　／　防衛機は当時の初期配置" : "侵入経路　　 " + status}</small>
  <div class="kr-transport"><button class="kr-play">再生 ×4</button>
  <input aria-label="侵入経路の再生位置" class="kr-seek" type="range" min="0" max="${Number(r.time)}" value="${Number(r.time)}" step="0.5">
  <output>${clock(r.time)}</output></div></section>`;
@@ -255,17 +276,27 @@ function shell(ui, title, label, buttons) {
   return root;
 }
 export function result(ui, record, { retry, next, home, scout, records, workshop, nextName }) {
-  const journey = !record.test && record.journey;
+  const journey = !record.test && !record.practice && record.journey;
   const pace = comparison(record, records, !journey);
   const changeEntry = () => (pace?.candidate ? scout(pace.candidate.entry) : scout());
   const advance = journey && record.win;
   const actions = [["ホーム", home]];
   if (workshop && journey) actions.push(["個人強化", workshop, "kr-workshop"]);
   if (!advance) actions.push(["次の相手", next, "kr-next"]);
-  if (scout) actions.push([record.test ? "配置を見直す" : "侵入口を変える", changeEntry, "kr-scout"]);
+  if (scout)
+    actions.push([
+      record.practice ? "偵察へ戻る" : record.test ? "配置を見直す" : "侵入口を変える",
+      changeEntry,
+      "kr-scout",
+    ]);
   actions.push(["再挑戦", retry, advance ? "kr-retry" : "kr-retry primary"]);
   if (advance) actions.push(["次の相手", next, "kr-next primary"]);
-  const root = shell(ui, "作戦結果", "RAID REPORT", actions);
+  const root = shell(
+    ui,
+    record.practice ? "練習結果" : "作戦結果",
+    record.practice ? "TRAINING" : "RAID REPORT",
+    actions,
+  );
   if (journey) {
     showJourney(root, journey);
     if (nextName) {
@@ -288,15 +319,147 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
   );
   return () => map.destroy();
 }
-export function history(ui, db, { home, edit }) {
+// D1 returns the latest 20 reports, newest first. IDs also disambiguate
+// separate results with the same server timestamp. Legacy rows may lack one.
+const readKey = "keep.dusk.read";
+const archiveSelection = new WeakMap();
+function seen() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(readKey));
+    if (Array.isArray(ids)) return new Set(ids);
+  } catch {}
+  return new Set();
+}
+export function unread(rows) {
+  const ids = seen();
+  return rows.filter((row) => row.id && !ids.has(row.id)).length;
+}
+function receipt(rows, seenIds) {
+  const fresh = rows.filter((r) => r.id && !seenIds.has(r.id));
+  const shown = fresh.length ? fresh : rows;
+  const prefix = fresh.length ? "新しい攻撃" : "直近の攻撃";
+  const total = (entry) => shown.filter((row) => row.entry === entry).length;
+  return `<section class="kr-inbox" aria-label="防衛受信箱">
+   <div><small>${prefix}</small><strong>${shown.length}件</strong></div>
+   <div><small>中央</small><strong>${total(0)}件</strong></div>
+   <div><small>西</small><strong>${total(1)}件</strong></div>
+   <div><small>東</small><strong>${total(2)}件</strong></div>
+   <div><small>コア奪取</small><strong>${shown.filter((r) => r.win).length}件</strong></div>
+  </section>`;
+}
+function receivedAt(value) {
+  if (!Number.isFinite(value) || !Number.isFinite(new Date(value).getTime())) return "";
+  return new Date(value).toLocaleString("ja-JP", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+function zone(x, z) {
+  if (Math.hypot(x, z + 30) <= 7) return "コア周辺";
+  if (z < -22) return x < 0 ? "西広場" : "東広場";
+  return x < -10 ? "西路地" : x > 10 ? "東駐車場" : "中央街路";
+}
+// Locations are sampled attacker positions, not guesses at a patrol's location.
+function place(r, event) {
+  if (!event || !r.path.length) return "";
+  return zone(...r.path[Math.min(r.path.length - 1, Math.floor(event[0] * 2))]);
+}
+// Older reports may have sightings without timing counters. Never turn
+// missing telemetry into a fabricated zero or infer a sighting from damage.
+function unitActivity(u) {
+  const duration = (n) => (n > 0 && n < 0.1 ? "0.1秒未満" : Math.round(n * 10) / 10 + "秒");
+  const durations = [];
+  if (Number.isFinite(u.shared)) durations.push(["共有", u.shared + "回"]);
+  if (Number.isFinite(u.chased)) durations.push(["追跡", duration(u.chased)]);
+  if (Number.isFinite(u.blocked)) durations.push(["制圧妨害", duration(u.blocked)]);
+  if (!durations.length) return "";
+  return (
+    '<small class="kr-activity">' +
+    durations.map(([key, value]) => `<span>${key} <em>${value}</em></span>`).join("") +
+    "</small>"
+  );
+}
+function defenseReview(r, rows, currentVersion) {
+  const first = r.events.find(([, label]) => label === "接触");
+  const loss = r.events.find(([, label]) => label.endsWith(" 撃破"));
+  const contacts = new Map();
+  for (const event of r.events) {
+    if (event[1] === "接触" && !contacts.has(event[2])) contacts.set(event[2], event);
+  }
+  // Older records do not distinguish a quiet raid from missing sight data.
+  const inactive = r.units.flatMap((u, i) => {
+    const observed = first || (r.verified && u.spotted === false);
+    const engaged = contacts.has(i) || u.spotted || u.shared || u.chased || u.blocked || u.dealt || u.dead;
+    return observed && !engaged ? [i] : [];
+  });
+  const nearest = rows.slice(0, 5);
+  const same = nearest.filter((item) => item.entry === r.entry);
+  const summary = [`直近${nearest.length}件中、${route(r)}から${same.length}件。`];
+  if (r.a || r.b) summary.push(`中継${[r.a ? "A" : "", r.b ? "B" : ""].filter(Boolean).join("・")}を奪取。`);
+  if (inactive.length) {
+    const lane = (i) => (r.specs[i].x < -10 ? "西" : r.specs[i].x > 10 ? "東" : "中央");
+    const id = inactive[0],
+      side = lane(id);
+    const n = inactive.filter((i) => lane(i) === side).length;
+    summary.push(`${side}の${n}機は未交戦。`);
+    if (same.length >= 3 && r.win) summary.push(`#${id + 1}を横断路に寄せて試そう。`);
+  } else if (same.length >= 3 && r.win && loss) {
+    summary.push(`#${loss[2] + 1}の周辺にもう1機の視野を重ねて試そう。`);
+  }
+  const version = !r.version ? "版不明" : r.version === currentVersion ? "現行版" : "過去の配置";
+  const timestamp = receivedAt(r.received);
+  const marker = (event, title) => {
+    if (!event) return "";
+    const where = place(r, event);
+    const number = Number.isInteger(event[2]) ? " #" + (event[2] + 1) : "";
+    return `<button data-second="${Number(event[0])}"><time>${clock(event[0])}</time>${title}　${where}${number}</button>`;
+  };
+  const contact = first ? marker(first, "初接触") : marker([0], "侵入");
+  const reach = r.events.find(([, label]) => label === "コア到達");
+  const breach = loss
+    ? marker(loss, "初の機体損失")
+    : reach
+      ? marker(reach, "コア到達")
+      : marker([r.time], "作戦終了");
+  return {
+    stamp: [version, timestamp && timestamp + " 受信"].filter(Boolean).join("　"),
+    text: summary.join(""),
+    context: `<div class="kr-context">${contact}${breach}</div>`,
+    unit(u, i) {
+      const event = contacts.get(i);
+      const state = event
+        ? clock(event[0]) + (u.spotted ? " 視認" : " 接触")
+        : inactive.includes(i)
+          ? "未交戦"
+          : u.spotted === true
+            ? "視認あり"
+            : u.spotted === false
+              ? "視認なし"
+              : "接触記録なし";
+      return `<div class="kr-unit" data-unit="${i}"><div class="kr-row"><span>#${i + 1}　${escapeText(u.type)}</span>
+        <b class="${u.dead ? "lost" : ""}">${Math.round(u.dealt)}</b></div>
+        <small>${state}　${u.dead ? "撃破された" : "生存"}</small>${r.verified ? unitActivity(u) : ""}</div>`;
+    },
+  };
+}
+export function history(ui, db, { home, edit, practice, defense = false }) {
+  let selected;
   const root = shell(ui, "攻防の記録", "ARCHIVE", [
     ["ホーム", home],
-    ["防衛を編集", edit, "primary"],
+    ...(practice ? [["この入口で試す", () => practice(selected), "kr-practice"]] : []),
+    ["防衛を編集", () => (selected ? edit(selected.entry, selected) : edit()), "kr-edit primary"],
   ]);
   const bar = root.querySelector("nav"),
     panel = root.querySelector("article");
   bar.innerHTML = '<button>攻略</button><button>防衛</button><select aria-label="戦闘を選択"></select>';
   const [attack, defend, select] = bar.children;
+  const tryButton = root.querySelector(".kr-practice"),
+    editButton = root.querySelector(".kr-edit");
+  const state = archiveSelection.get(db) || [{}, {}];
+  archiveSelection.set(db, state);
+  const seenIds = seen();
   let map,
     closed = false,
     def = false,
@@ -308,33 +471,64 @@ export function history(ui, db, { home, edit }) {
     panel.innerHTML = "";
     const records = def ? received : db.records;
     const r = records[select.selectedIndex];
+    selected = def && r;
+    if (tryButton) tryButton.hidden = !selected;
+    editButton.textContent = selected ? "現行版を編集" : "防衛を編集";
     root.querySelector(".kr-best")?.remove();
-    if (r) map = details(panel, r, def, def ? null : comparison(r, db.records));
-    else panel.textContent = def ? notice : "攻略すると、ここで侵入経路や戦闘の経過を確認できます。";
+    if (!r) {
+      panel.textContent = def ? notice : "攻略すると、ここで侵入経路や戦闘の経過を確認できます。";
+      return;
+    }
+    const last = state[+def];
+    if (last.id !== r.id) {
+      last.id = r.id;
+      last.offset = last.scroll = 0;
+    }
+    const review = def ? defenseReview(r, received, db.version) : null;
+    map = details(panel, r, def, def ? null : comparison(r, db.records), review?.text, review);
+    const list = panel.querySelector(".kr-data");
+    list.scrollTop = last.offset || 0;
+    root.scrollTop = last.scroll || 0;
+    list.onscroll = () => (last.offset = list.scrollTop);
   }
+  root.onscroll = () => {
+    if (map) state[+def].scroll = root.scrollTop;
+  };
   function tab(value) {
     def = value;
     attack.classList.toggle("primary", !def);
     defend.classList.toggle("primary", def);
+    attack.setAttribute("aria-pressed", String(!def));
+    defend.setAttribute("aria-pressed", String(def));
+    root.querySelector(".kr-inbox")?.remove();
+    if (def && received.length) {
+      root.querySelector("header").insertAdjacentHTML("beforeend", receipt(received, seenIds));
+      try {
+        localStorage.setItem(readKey, JSON.stringify(received.map((row) => row.id)));
+      } catch {}
+    }
     const records = def ? received : db.records;
     select.hidden = !records.length;
     select.replaceChildren(
       ...records.map(
         (r, i) =>
           new Option(
-            `${i ? "#" + (i + 1) : "最新"}　${outcome(r, def)}　${route(r)}　${clock(r.time)}`,
+            `${i ? "#" + (i + 1) : "最新"}　${def ? (r.verified ? "検証済み " : "旧記録 ") : r.practice ? "練習 " : ""}${outcome(r, def)}　${route(r)}　${clock(r.time)}`,
             String(i),
           ),
       ),
     );
+    const previous = records.findIndex((r) => r.id === state[+def].id);
+    if (previous >= 0) select.selectedIndex = previous;
     draw();
   }
   select.onchange = draw;
   attack.onclick = () => tab(false);
   defend.onclick = () => tab(true);
-  tab(false);
+  tab(defense);
   inbox()
     .then((rows) => {
+      if (!Array.isArray(rows)) throw Error("Invalid inbox");
       received = rows;
       notice = "防衛記録はまだありません。";
     })

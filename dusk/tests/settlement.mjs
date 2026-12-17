@@ -1,0 +1,223 @@
+// node --import tsx tests/settlement.mjs
+// Local SQLite stands in for the D1 binding. Yield between operations so
+// simultaneous requests can interleave reads before their guarded updates.
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
+import { handleDusk } from "../../worker/dusk.ts";
+import { raid } from "../raid.js";
+import { capture, checkpoint } from "../replay.js";
+import { tick } from "../sim.js";
+
+const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql"].map((name) => ({
+  name,
+  sql: readFileSync(new URL("../../migrations/" + name, import.meta.url), "utf8"),
+}));
+const sqlite = new DatabaseSync(":memory:");
+const db = {
+  prepare(query) {
+    let params = [];
+    const stmt = () => sqlite.prepare(query.replace(/\?\d+/g, "?"));
+    return {
+      bind(...values) {
+        params = values;
+        return this;
+      },
+      async run() {
+        await setImmediate();
+        return stmt().run(...params);
+      },
+      async all() {
+        await setImmediate();
+        return { results: stmt().all(...params) };
+      },
+    };
+  },
+  async batch(statements) {
+    for (const s of statements) await s.run();
+  },
+};
+const uuid = () => crypto.randomUUID();
+async function send(guest, action, body) {
+  const req = new Request("https://dusk.test/api/dusk/" + action, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", "X-Dusk-Guest": guest },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const res = await handleDusk(req, db, migrations);
+  return { status: res.status, data: await res.json() };
+}
+async function request(guest, action, body, status = 200) {
+  const result = await send(guest, action, body);
+  assert.equal(result.status, status, action + ": " + JSON.stringify(result.data));
+  return result.data;
+}
+const day = 86400000;
+let now = Date.UTC(2026, 0, 1, 9);
+const realNow = Date.now;
+Date.now = () => now;
+
+const owner = uuid(),
+  guest = uuid();
+const account = (who) => request(who, "account");
+const course = (skill, level = 1) => ({ raid: uuid(), skill, level });
+const retreat = (raid) => ({ raid, tape: { v: 1, ticks: 0, frames: [] }, retreat: true });
+const blank = {
+  credits: 300,
+  attack: 1000,
+  defense: 1000,
+  trophies: 0,
+  battles: 0,
+  defenses: 0,
+  training: {},
+};
+
+// Capture a full successful raid with real movement around the two barriers.
+// A lone distant defense leaves the central route uncontested.
+function winningTape(specs) {
+  const g = raid(specs);
+  const step = (keys) => {
+    capture(g, keys);
+    tick(g, keys);
+    checkpoint(g);
+  };
+  for (const [x, z] of [
+    [3, 14],
+    [3, 6],
+    [-0.5, 3],
+    [-0.5, -12],
+    [3, -15],
+    [3, -22],
+    [0, -30],
+  ]) {
+    while (Math.hypot(g.p.x - x, g.p.z - z) > 0.35) {
+      assert(!g.end && g.t < 30, "route blocked");
+      g.p.yaw = Math.atan2(g.p.x - x, g.p.z - z);
+      step({ KeyW: true, ShiftLeft: true });
+    }
+  }
+  while (!g.end) step({});
+  assert.equal(g.end, "win");
+  return g.tape;
+}
+
+try {
+  assert.deepEqual(await account(guest), blank);
+  const specs = [{ type: "Anchor", x: -22, z: 12, level: 1, yaw: Math.PI, patrol: 0 }];
+  const { id } = await request(owner, "publish", { version: 7, specs });
+  const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
+  const first = pairing(7);
+  const opened = await request(guest, "begin", first);
+  assert.deepEqual(opened.training, {});
+  await request(guest, "begin", pairing(7), 409);
+  await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });
+
+  const purchase = course("dash");
+  const purchases = await Promise.all([request(guest, "train", purchase), request(guest, "train", purchase)]);
+  assert.deepEqual(purchases[0], purchases[1]);
+  assert.deepEqual(await account(guest), { ...blank, credits: 150, training: { dash: 1 } });
+  assert.deepEqual(await request(guest, "begin", first), opened);
+  await request(guest, "train", course("dash"), 409);
+  await request(guest, "train", course("dash", 2), 409);
+
+  now += 6 * 60000;
+  await request(uuid(), "begin", pairing(7), 409);
+  const tape = winningTape(specs);
+  const submission = { raid: first.raid, tape, retreat: false };
+  const [win, duplicate] = await Promise.all([
+    request(guest, "verify", submission),
+    request(guest, "verify", submission),
+  ]);
+  assert.deepEqual(duplicate, win);
+  assert.deepEqual(await request(guest, "verify", submission), win);
+  assert.equal(win.record.win, true);
+  assert.deepEqual(win.record.specs, specs);
+  assert.equal(win.trophy, 10);
+  assert.equal(win.delta, 12);
+  assert(win.reward > 100);
+  assert.deepEqual(await account(guest), {
+    ...blank,
+    battles: 1,
+    credits: 150 + win.reward,
+    attack: 1012,
+    trophies: 10,
+    training: { dash: 1 },
+  });
+  assert.deepEqual(await account(owner), { ...blank, defenses: 1, defense: 988 });
+  assert.deepEqual(await request(owner, "inbox"), [
+    { ...win.record, version: 7, received: now, verified: true },
+  ]);
+  assert.deepEqual(await request(guest, "inbox"), []);
+  const [latest] = await request(guest, "opponents");
+  assert.equal(latest.version, 8);
+  assert.equal(latest.practice, true);
+
+  now += day - 1;
+  await request(guest, "begin", pairing(8), 409);
+  now += 2;
+  assert.equal((await request(guest, "opponents"))[0].practice, false);
+  const rematch = pairing(8);
+  assert.deepEqual((await request(guest, "begin", rematch)).training, { dash: 1 });
+  const again = await request(guest, "verify", { ...submission, raid: rematch.raid });
+  assert(again.record.win);
+  assert.equal(again.trophy, 0);
+  assert.equal((await account(guest)).trophies, 10);
+  const upgraded = await request(guest, "train", course("dash", 2));
+  assert.equal(upgraded.training.dash, 2);
+  assert.equal(upgraded.credits, 150 + win.reward + again.reward - 350);
+
+  const trainee = uuid();
+  assert.deepEqual(await account(trainee), blank);
+  await request(trainee, "train", course("med"));
+  const concurrent = await Promise.all(
+    ["dash", "shield"].map((skill) => send(trainee, "train", course(skill))),
+  );
+  assert.deepEqual(concurrent.map((x) => x.status).sort(), [200, 409]);
+  assert.equal((await account(trainee)).credits, 0);
+  assert.equal(Object.keys((await account(trainee)).training).length, 2);
+
+  const abandoned = pairing(8);
+  await request(trainee, "begin", abandoned);
+  now += day + 1;
+  await request(trainee, "verify", retreat(abandoned.raid), 409);
+  assert.equal((await account(trainee)).battles, 0);
+  const changed = pairing(8);
+  await request(trainee, "begin", changed);
+  await request(trainee, "cancel", { raid: changed.raid });
+  await request(trainee, "verify", retreat(changed.raid), 409);
+
+  for (let i = 0; i < 4; i++) {
+    const player = uuid(),
+      attempt = pairing(8);
+    await request(player, "begin", attempt);
+    const loss = await request(player, "verify", retreat(attempt.raid));
+    assert.equal(loss.record.win, false);
+    assert.equal(loss.reward, 0);
+    assert.equal((await account(player)).battles, 1);
+    assert.equal((await account(owner)).credits, 300 + Math.min(90, (i + 1) * 30));
+  }
+  assert.equal((await request(owner, "inbox")).length, 6);
+  const lastGuest = uuid(),
+    open = pairing(8);
+  await request(lastGuest, "begin", open);
+  assert.equal((await request(lastGuest, "active")).raid, open.raid);
+  await request(owner, "hide", { version: 8 });
+  assert.deepEqual(await request(lastGuest, "opponents"), []);
+  await request(uuid(), "begin", pairing(8), 409);
+  await request(lastGuest, "verify", retreat(open.raid));
+  await request(owner, "publish", { version: 9, specs });
+  assert.equal((await request(lastGuest, "opponents"))[0].version, 9);
+  const stronger = await request(owner, "train", course("Anchor"));
+  assert.equal(stronger.training.Anchor, 1);
+  const official = async () => (await request(guest, "opponents"))[0].specs[0].level;
+  assert.equal(await official(), 1);
+  await request(owner, "publish", { version: 10, specs });
+  assert.equal(await official(), 2);
+  console.log(
+    "Verified 7→8 snapshot, duplicate settlement, training, 24h pairing, expiry, daily cap and guest accounts",
+  );
+} finally {
+  Date.now = realNow;
+  sqlite.close();
+}

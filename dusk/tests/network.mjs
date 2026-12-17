@@ -8,12 +8,10 @@ import { raid, presets } from "../raid.js";
 import { tick } from "../sim.js";
 
 const sqlite = new DatabaseSync(":memory:");
-const migrations = [
-  {
-    name: "0007_dusk.sql",
-    sql: readFileSync(new URL("../../migrations/0007_dusk.sql", import.meta.url), "utf8"),
-  },
-];
+const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql"].map((name) => ({
+  name,
+  sql: readFileSync(new URL(`../../migrations/${name}`, import.meta.url), "utf8"),
+}));
 const db = {
   prepare(query) {
     const stmt = () => sqlite.prepare(query.replace(/\?\d+/g, "?"));
@@ -71,8 +69,8 @@ match.events.push(
   [5, "連続リンク"],
   [6, "初回迎撃"],
 );
-const {journey,...result} = settle(load(), match, target);
-assert.equal(journey.gain,0);
+const { journey, ...result } = settle(load(), match, target);
+assert.equal(journey.gain, 0);
 await assert.rejects(report(target, { ...result, events: [[0, "<script>"]] }), /400/);
 await assert.rejects(report(target, { ...result, path: [[0, 41]] }), /400/);
 await assert.rejects(report({ ...target, version: 999 }, result), /404/);
@@ -80,7 +78,10 @@ await report(target, result);
 await report(target, result);
 assert.deepEqual(await inbox(), []);
 globalThis.localStorage = defender;
-assert.deepEqual(await inbox(), [result]);
+const [{ version, received, verified, ...stored }] = await inbox();
+assert.equal(version, 1);
+assert(received && !verified);
+assert.deepEqual(stored, result);
 await assert.rejects(report(target, result), /400/);
 assert.equal(
   (await handleDusk(new Request("https://dusk.test/api/dusk/inbox"), undefined, migrations)).status,
