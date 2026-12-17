@@ -1,0 +1,10 @@
+公開拠点あり・候補を更新できます ai-0
+選択を維持しました。候補を更新できます ai-1
+ 1111111111111111111111111111111111111111111111111111111111111111
+Late arrival, interrupted refresh and explicit adoption OK ai-0 ai-1
+1 { documents: 1, nodes: 871, jsEventListeners: 179 } contexts created 2
+10 { documents: 1, nodes: 3526, jsEventListeners: 602 } contexts created 2
+20 { documents: 1, nodes: 6476, jsEventListeners: 1072 } contexts created 2
+30 { documents: 1, nodes: 9426, jsEventListeners: 1542 } contexts created 2
+40 { documents: 1, nodes: 12376, jsEventListeners: 2012 } contexts created 2
+50 { documents: 1, nodes: 15326, jsEventListeners: 2482 } contexts created 2

@@ -484,28 +484,6 @@
   }
 }
 @media (max-width: 620px) {
-  .kr footer:has(.kr-workshop) {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-auto-flow: dense;
-  }
-  .kr footer:has(.kr-workshop) button {
-    grid-column: span 2;
-    padding: 8px 2px;
-    width: 100%;
-    justify-content: center;
-    min-height: 40px;
-    font-size: clamp(11px, 3.2vw, 13px);
-  }
-  .kr footer:has(.kr-workshop) .kr-next,
-  .kr footer:has(.kr-workshop) .kr-retry {
-    grid-row: 2;
-    grid-column: span 3;
-    text-align: center;
-    min-width: 0;
-    height: 48px;
-    padding: 4px;
-  }
   .kr footer .kr-next small {
     max-width: 40vw;
   }
@@ -870,9 +848,9 @@
   background:
     linear-gradient(0deg, #040d1bf5, #040d1b80 22%, transparent 72%),
     linear-gradient(90deg, #03101fe6, #03101fb8 29%, transparent 74%);
-  justify-content: flex-end;
-  gap: 14px;
-  padding-bottom: 5vh;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 3vh 5vw 5vh;
 }
 .kr-result:not(.kr-expanded) header {
   border: 0;
@@ -887,11 +865,12 @@
 }
 .kr-result:not(.kr-expanded) header small {
   color: #f2f4eb;
+  font-size: 14px;
   letter-spacing: 0.1em;
 }
 .kr-result:not(.kr-expanded) h1 {
   color: var(--result-color);
-  font-size: clamp(52px, 6.4vw, 102px);
+  font-size: clamp(44px, 5.6vw, 86px);
   line-height: 1.3;
   letter-spacing: 0.07em;
   text-shadow: 0 3px 16px #03101f88;
@@ -901,12 +880,24 @@
   min-height: auto;
   flex: none;
 }
+.kr-result:not(.kr-expanded) :is(header > div, article, nav) {
+  width: fit-content;
+  max-width: min(100%, 27rem);
+  overflow-wrap: anywhere;
+}
+.kr-result:not(.kr-expanded) footer {
+  position: static;
+}
+.kr-result button {
+  min-height: 44px;
+}
 .kr-result .kr-brief {
   display: grid;
-  gap: 7px;
+  gap: 4px;
 }
 .kr-result .kr-brief small {
   color: #d0dfeb;
+  font-size: 14px;
 }
 .kr-result .kr-brief strong {
   font-size: clamp(21px, 2.2vw, 34px);
@@ -917,17 +908,19 @@
 }
 .kr-result:not(.kr-expanded) .kr-journey {
   order: 1;
-  width: min(100%, 380px);
+  width: min(100%, 330px);
   background: #091722aa;
   padding: 10px 16px;
   border-left: 2px solid #ffd176;
 }
 .kr-result:not(.kr-expanded) nav {
   order: 2;
-  margin-bottom: 2vh;
+  margin-bottom: 1vh;
 }
 .kr-result footer {
   order: 3;
+  border: 0;
+  padding-block: 0;
 }
 .kr-result .kr-review {
   padding: 10px 16px;
@@ -982,11 +975,23 @@
   }
 }
 @media (max-width: 620px) {
-  .kr-result .kr-retry {
-    font-size: 12px;
+  .kr-result footer:is(:has(.kr-workshop), :has(.kr-scout)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .kr-result footer:is(:has(.kr-workshop), :has(.kr-scout)) button {
+    grid-area: auto;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    width: 100%;
+    padding: 5px;
+    font-size: 14px;
+    line-height: 1.25;
   }
   .kr-result:not(.kr-expanded) {
-    gap: 11px;
+    gap: 7px;
     padding-bottom: 12px;
   }
   .kr-result:not(.kr-expanded) h1 {
@@ -1010,7 +1015,7 @@
     gap: 2px;
   }
   .kr-result:not(.kr-expanded) .kr-journey {
-    width: 310px;
+    width: 300px;
     padding: 4px 12px;
   }
   .kr-result:not(.kr-expanded) nav {
@@ -1020,7 +1025,10 @@
     padding: 6px 12px;
   }
   .kr-result footer button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 9px 8px;
   }
+}
+.kr-restored .kr-journey * {
+  animation: none;
 }

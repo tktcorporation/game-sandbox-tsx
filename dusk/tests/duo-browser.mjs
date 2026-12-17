@@ -59,7 +59,7 @@ async function open(ctx, specs = presets[0]) {
   return { page, opponents };
 }
 
-// WIN=1 follows the existing west test route by steering with browser input.
+// WIN=1 starts at the default spawn, then traverses the alley to join the west route.
 // No direct changes to the clocked simulation, result, currency or training.
 async function takeCore(b) {
   const { paths } = await import("./map.mjs");
@@ -73,7 +73,7 @@ async function takeCore(b) {
   };
   await b.setViewportSize({ width: 560, height: 340 });
   await run();
-  for (const [x, z] of paths[1]) {
+  for (const [x, z] of [[0, 28], ...paths[1]]) {
     for (let i = 0; ; i++) {
       const current = await b.evaluate(
         ([x, z]) => {
@@ -123,18 +123,23 @@ try {
 
   const { page: b, opponents } = await open(attacker);
   assert.ok(opponents.some((t) => t.id === first.id && t.version === first.version));
-  await enter(b, "#versus");
+  assert.equal(await b.locator("#versus").count(), 0);
+  await enter(b, "#attack");
   await wait(b, "[data-raid-player]");
+  const selected = () => b.locator("[data-scout]").getAttribute("data-target");
+  assert.equal(await selected(), first.id);
+  assert.equal(await b.locator("[data-entry]").count(), 0);
   await snap(b, "candidates");
-  await enter(b, "[data-raid-player]");
-  await wait(b, "[data-cmd=play]");
-  if (win) await enter(b, "[data-entry='1']");
+  await enter(b, "[data-preview]");
+  await wait(b, "#peek");
   await snap(b, "scout");
-  await request(b, "begin", () => enter(b, "[data-cmd=play]"));
+  await b.keyboard.press("Escape");
+  assert.equal(await selected(), first.id);
+  await request(b, "begin", () => enter(b, "[data-scout]"));
   await enter(b, "#deploy");
   if (win) {
     const receipt = await request(b, "verify", () => takeCore(b));
-    assert.ok(receipt.record.win && receipt.record.a && receipt.record.entry === 1);
+    assert.ok(receipt.record.win && receipt.record.a && receipt.record.entry === 0);
     console.log("Verified win", receipt.reward, receipt.record.time, receipt.delta);
     await wait(b, ".kr-workshop");
     await snap(b, "win");
@@ -159,7 +164,7 @@ try {
     if (process.env.RECOVER) {
       const position = await b.evaluate(() => game.p.z);
       await b.reload();
-      await enter(b, "#attack");
+      await enter(b, "#pending");
       await enter(b, "#continue");
       assert.equal(await b.evaluate(() => game.p.z), position);
       await b.keyboard.press("Escape");
@@ -168,7 +173,7 @@ try {
       await wait(b, "#resend");
       await b.unroute("**/api/dusk/verify");
       await b.reload();
-      await request(b, "verify", () => enter(b, "#attack"));
+      await request(b, "verify", () => enter(b, "#pending"));
     } else await request(b, "verify", () => enter(b, "#exit"));
     await snap(b, "retreat");
   }
@@ -217,7 +222,7 @@ try {
     const changed = await back.locator(".tac-compare").textContent();
     await enter(back, "[data-cmd=play]");
     await step(back);
-    assert.equal(await back.evaluate(() => game.entry), 1);
+    assert.equal(await back.evaluate(() => game.entry), 0);
     await back.keyboard.press("Escape");
     await enter(back, "#exit");
     await enter(back, ".kr-scout");

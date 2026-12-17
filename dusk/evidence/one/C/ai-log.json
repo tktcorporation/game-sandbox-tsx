@@ -1,0 +1,133 @@
+{
+  "layout": "C",
+  "name": "ai",
+  "errors": [],
+  "events": [
+    {
+      "ms": 1732,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 1732,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 1732,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 1733,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 10839,
+      "intent": "#attack",
+      "frame": 13
+    },
+    {
+      "ms": 13791,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 78,
+      "frame": 17
+    },
+    {
+      "ms": 13792,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 77,
+      "frame": 17
+    },
+    {
+      "ms": 14270,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "ホーム\n      拠点偵察\n      夕凪町",
+      "raf": 1,
+      "frame": 18
+    },
+    {
+      "ms": 14641,
+      "intent": "[data-cmd=play]",
+      "frame": 19
+    },
+    {
+      "ms": 14653,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 720,
+      "frame": 19
+    },
+    {
+      "ms": 14653,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 720,
+      "frame": 19
+    },
+    {
+      "ms": 16683,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 22,
+      "frame": 19
+    },
+    {
+      "ms": 19081,
+      "kind": "keydown",
+      "key": "w",
+      "control": "",
+      "raf": 14,
+      "frame": 22
+    },
+    {
+      "ms": 21353,
+      "kind": "keyup",
+      "key": "w",
+      "control": "",
+      "raf": 7,
+      "frame": 25
+    }
+  ],
+  "timeline": [
+    16,
+    184,
+    300,
+    4059,
+    4698,
+    5321,
+    6235,
+    7282,
+    7964,
+    8721,
+    9346,
+    10009,
+    10653,
+    11233,
+    11838,
+    12401,
+    13232,
+    13807,
+    14308,
+    16701,
+    17488,
+    18261,
+    19092,
+    19853,
+    20594,
+    21391,
+    22130,
+    22868
+  ]
+}

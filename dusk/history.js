@@ -37,19 +37,10 @@ function comparison(r, records, live = false) {
     return {
       entry,
       clear: Number.isFinite(time),
-      fresh: !attempts.length,
       label: Number.isFinite(time) ? clock(time) : attempts.length ? "未突破" : "未挑戦",
     };
   });
   const cleared = lanes.filter((lane) => lane.clear).length;
-  const other = lanes.filter((lane) => lane.entry !== r.entry);
-  // Choose a fresh route first, favouring the relay that addresses the last obstacle.
-  const anchor = r.units.some((u) => u.type === "Anchor" && u.dealt > 0);
-  const preferred = !r.b && (anchor || r.cause === "コア波動") ? 2 : !r.a && !r.win ? 1 : 0;
-  const candidate =
-    other.find((lane) => lane.fresh && lane.entry === preferred) ||
-    other.find((lane) => lane.fresh) ||
-    other.find((lane) => !lane.clear);
   const row = lanes
     .map(
       (lane) =>
@@ -57,24 +48,11 @@ function comparison(r, records, live = false) {
     )
     .join("");
   return {
-    candidate,
-    html: `<section class="kr-best" aria-label="同じAI拠点の記録">
+    html: `<section class="kr-best" aria-label="同じ配置の記録">
       <div><small>自己ベスト</small><strong>${Number.isFinite(best) ? clock(best) : "—"}</strong></div>${row}
       <span><small>直近20戦中、この配置で${matches.length}戦　／　${cleared}経路突破</small><b>${split}</b></span>
     </section>`,
   };
-}
-
-function hint(r, def, first, pace) {
-  if (!r.win || !pace?.candidate?.fresh) return advice(r, def, first);
-  const goal = [
-    "中央街路からコアに直行して、最短記録を狙おう。",
-    "西路地のAで補給してから、広場へ回り込もう。",
-    "東駐車場からBに降りて、コア波動を止めよう。",
-  ];
-  const lead = r.units.reduce((best, u) => (u.dealt > (best?.dealt || 0) ? u : best), null);
-  const recap = lead ? `${lead.type}から${Math.round(lead.dealt)}ダメージ。` : "";
-  return recap + "次は未挑戦の" + goal[pace.candidate.entry];
 }
 
 // Suggestions depend on this raid's evidence and deployment. Initial positions
@@ -93,24 +71,12 @@ function advice(r, def, first) {
     }
     return damage + `${route(r)}から${r.time}秒の侵入。経路に近い位置へ巡回範囲を寄せてみよう。`;
   }
-  if (r.cause === "コア波動" && !r.b)
-    return "コア波動で作戦終了。東駐車場からBに寄れば、波動とAnchorの両方を停止できる。";
-  if (r.time >= 145 && !r.win) return `${r.time}秒経過。中央街路の車を右から回り、コアへの最短経路を試そう。`;
+  if (r.cause === "コア波動" && !r.b) return "コア波動で作戦終了。中継Bを制圧すると波動が停止します。";
+  if (r.cause === "時間切れ") return `${r.time}秒で時間切れ。コア制圧 ${Math.round(100 * r.core)}%。`;
   if (!r.b && r.units.some((u) => u.type === "Anchor" && u.dealt > 0))
-    return damage + "東駐車場からBを制圧すると、Anchorとコア波動を停止できる。";
-  if (!r.a && !r.win && top) return damage + "西路地のAで体力を戻し、回復キットを補給してから広場へ。";
-  if (r.win && (r.a || r.b) && r.entry !== 0)
-    return `${r.time}秒で奪取。次は中央街路から中継地点を飛ばし、7秒の直接制圧を試そう。`;
-  const lanes = [0, 1, 2].map((entry) => ({
-    entry,
-    count: r.specs.filter((s) => s.z > -20 && (s.x < -10 ? 1 : s.x > 10 ? 2 : 0) === entry).length,
-  }));
-  const other = lanes.filter((lane) => lane.entry !== r.entry).sort((a, b) => a.count - b.count)[0];
-  const goal = ["中央街路からコアへ直行", "西路地からAを確保", "東駐車場の屋上からBへ降下"][other.entry];
-  return (
-    (damage || `${r.time}秒で作戦終了。`) +
-    `次は${goal}。この通りの広場手前には${other.count}機が配置されている。`
-  );
+    return damage + "中継Bを制圧すると、固定設備とコア波動を停止できます。";
+  if (!r.a && !r.win && top) return damage + "中継Aで体力を回復し、回復キットを補給できます。";
+  return damage + `${r.time}秒で作戦終了。コア制圧 ${Math.round(100 * r.core)}%。`;
 }
 
 function playback(panel, r, session = {}) {
@@ -251,15 +217,10 @@ function showJourney(root, journey) {
 }
 
 function nextStep(record, nextName) {
-  if (record.verified) return "次の相手から別の拠点を探そう。同じ拠点への再挑戦は練習になります。";
   const { first, repeat } = record.journey;
   const result = first ? "この拠点を初めて突破。" : repeat ? "同じ拠点を再び突破。" : "コアを奪取。";
-  return (
-    result +
-    (nextName
-      ? `次は「${nextName}」で防衛の薄い侵入口を探そう。`
-      : "個人強化でCRを使って、次の攻略に備えよう。")
-  );
+  if (record.verified) return result + "同じ拠点への再挑戦は練習になります。";
+  return result + (nextName ? `次の候補は「${nextName}」。` : "個人強化で次の攻略に備えよう。");
 }
 
 function eventTitle(record, label, index, defense) {
@@ -296,7 +257,7 @@ function details(panel, r, def = false, pace = null, suggestion = null, review =
   <div class="kr-row"><b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
   <div class="kr-bar"><i style="width:${progress}%"></i></div>
   ${review?.summary || ""}
-  <aside class="kr-call"><small>${def ? "侵入の傾向" : "次の一手"}</small>${escapeText(suggestion ?? hint(r, def, first, pace))}</aside>
+  <aside class="kr-call"><small>${def ? "侵入の傾向" : "次の一手"}</small>${escapeText(suggestion ?? advice(r, def, first))}</aside>
   <div class="kr-log"><section><small>戦闘経過</small>
    ${r.events.map(([s, label, id]) => `<button data-second="${Number(s)}"><time>${clock(s)}</time>${escapeText(eventTitle(r, label, id, def))}</button>`).join("")}
    <button data-second="${Number(r.time)}"><time>${clock(r.time)}</time>作戦終了</button></section>
@@ -340,51 +301,46 @@ function shell(ui, title, label, buttons) {
   }
   return root;
 }
-export function result(ui, record, { retry, next, home, scout, records, workshop, nextName }) {
+export function result(
+  ui,
+  record,
+  { retry, next, home, scout, records, workshop, nextName, session = {} },
+) {
   const journey = !record.test && !record.practice && record.journey;
   const pace = comparison(record, records, !journey);
-  const changeEntry = () => (pace?.candidate ? scout(pace.candidate.entry) : scout());
   const { test, practice, verified, win, cause } = record;
   const reached = record.core > 0 || record.events.some(([, label]) => label === "コア到達");
-  const primary =
-    win && next && !test
-      ? "next"
-      : scout && !win && !reached && !test && cause !== "撤退"
-        ? "scout"
-        : "retry";
+  const simulation = test && !practice;
+  const hasNext = next && nextName;
   const actions = [["ホーム", home]];
-  if (workshop && journey) actions.push(["個人強化", workshop, "kr-workshop"]);
-  const action = (key, name, cb) =>
-    cb && actions.push([name, cb, "kr-" + key + (key === primary ? " primary" : "")]);
-  if (primary !== "next") action("next", "次の相手", next);
-  if (scout)
-    action(
-      "scout",
-      practice ? "偵察へ戻る" : record.archive ? "記録に戻る" : test ? "配置を見直す" : "侵入口を変える",
-      changeEntry,
-    );
-  action("retry", verified || practice ? "再挑戦・練習（報酬なし）" : "同じ入口で再挑戦", retry);
-  if (primary === "next") action("next", "次の相手", next);
+  if (workshop && !simulation) actions.push(["個人強化", workshop, "kr-workshop"]);
+  if (retry)
+    actions.push([
+      verified || practice ? "再挑戦・練習（報酬なし）" : "再挑戦",
+      retry,
+      hasNext || simulation ? "kr-retry" : "kr-retry primary",
+    ]);
+  if (hasNext) actions.push(["次の拠点へ", next, simulation ? "kr-next" : "kr-next primary"]);
+  if (simulation && scout)
+    actions.push([record.archive ? "記録に戻る" : "配置を見直す", scout, "kr-scout primary"]);
   const title = win ? "コア奪取" : cause === "撤退" ? "撤退" : cause === "時間切れ" ? "時間切れ" : "攻略失敗";
   const root = shell(
     ui,
     title,
-    practice ? "練習結果" : test ? "模擬戦" : verified ? "対人戦　結果確定" : "AI 戦　／　作戦結果",
+    practice ? "練習・順位対象外" : test ? "模擬戦" : verified ? "結果確定" : "端末に記録",
     actions,
   );
   root.classList.add("kr-result", win ? "kr-win" : "kr-loss");
-  if (journey) {
-    showJourney(root, journey);
-    if (nextName && next) {
-      const button = root.querySelector(".kr-next");
-      button.setAttribute("aria-label", "次の相手");
-      button.setAttribute("aria-description", nextName);
-      const rival = document.createElement("small");
-      rival.textContent = nextName;
-      const label = document.createElement("span");
-      label.textContent = "次の相手";
-      button.replaceChildren(label, rival);
-    }
+  if (journey) showJourney(root, journey);
+  if (hasNext) {
+    const button = root.querySelector(".kr-next");
+    button.setAttribute("aria-label", "次の拠点へ");
+    button.setAttribute("aria-description", nextName);
+    const rival = document.createElement("small");
+    rival.textContent = nextName;
+    const label = document.createElement("span");
+    label.textContent = "次の拠点へ";
+    button.replaceChildren(label, rival);
   }
   const panel = root.querySelector("article");
   const nav = root.querySelector("nav");
@@ -396,10 +352,12 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
   const insight = win
     ? "残り " + clock(Math.max(0, tuning.time - record.time)) + (journey?.first ? "　初突破" : "")
     : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
-  const funds = test || practice ? "報酬なし" : (verified ? "対人" : "端末") + " CR　+" + record.reward;
-  const reportState = {};
+  const funds = test || practice ? "報酬なし" : (verified ? "サーバー" : "端末") + " CR　+" + record.reward;
+  if (session.returning) root.classList.add("kr-restored");
   let map;
   function expand(open) {
+    if (map) session.offset = panel.querySelector(".kr-data").scrollTop;
+    session.expanded = open;
     root.classList.toggle("kr-expanded", open);
     review.setAttribute("aria-expanded", String(open));
     review.textContent = open ? "戦果に戻る" : "戦闘を振り返る";
@@ -409,7 +367,7 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
       map = null;
       root.querySelector(".kr-best")?.remove();
       panel.innerHTML = `<div class="kr-data kr-brief">
-      <small>${reportBadge(record, false)}${escapeText(record.name)}　／　${route(record)}</small>
+      <small>${escapeText(record.name)}${!simulation && !hasNext ? "　／　別の候補なし" : ""}</small>
       <strong>${escapeText(insight)}</strong>
       ${verified && !test && !practice ? "" : `<b>${escapeText(funds)}</b>`}
       </div>`;
@@ -422,12 +380,13 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
       journey ? null : pace,
       journey && win ? nextStep(record, nextName) : null,
       null,
-      reportState,
+      session,
     );
-    if (!win && firstHit) {
+    panel.querySelector(".kr-data").scrollTop = session.offset || 0;
+    if (firstHit) {
       const mark = panel.querySelector(`[data-second="${Number(firstHit[0])}"]`);
       const jump = document.createElement("button");
-      jump.textContent = "初被弾　" + clock(firstHit[0]) + "　" + place(record, firstHit);
+      jump.textContent = "初被弾　" + clock(firstHit[0]) + (record.path.length ? "　" + place(record, firstHit) : "");
       jump.onclick = () => mark?.click();
       panel.querySelector(".kr-route").prepend(jump);
     }
@@ -440,10 +399,20 @@ export function result(ui, record, { retry, next, home, scout, records, workshop
     expand(false);
     review.focus();
   }
-  expand(false);
+  expand(!!session.expanded);
+  if (session.returning) {
+    root.scrollTop = session.scroll;
+    root.querySelector(session.focus || ".kr-next")?.focus({ preventScroll: true });
+  }
   window.addEventListener("keydown", escape, true);
   return () => {
     window.removeEventListener("keydown", escape, true);
+    session.returning = true;
+    session.scroll = root.scrollTop;
+    if (map) session.offset = panel.querySelector(".kr-data").scrollTop;
+    session.focus = [".kr-next", ".kr-workshop", ".kr-review"].find(
+      (selector) => document.activeElement === root.querySelector(selector),
+    );
     map?.destroy();
   };
 }

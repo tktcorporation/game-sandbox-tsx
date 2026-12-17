@@ -1,5 +1,5 @@
 // Start the built application with BASE set to /dusk/. Only the two accounts,
-// the inbox and the failed response are fixtures. No raid simulation is started.
+// the inbox and the failed response are fixtures. The final archive practice uses a historical non-default spawn.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -98,6 +98,7 @@ try {
   await press(".kr-unused");
   await shot("inbox");
   await press(".kr-edit");
+  assert.equal(await p.locator("[data-entry]").count(), 0);
   await step();
   assert.equal(await p.locator("[data-unit='0']").getAttribute("aria-pressed"), "true");
   const box = await p.locator(".tac-map canvas").boundingBox();
@@ -121,6 +122,14 @@ try {
   await press("[data-cmd=back]");
   assert.equal(await p.locator(".kr-seek").inputValue(), "8");
   assert.equal(await p.locator(".kr-unit[aria-pressed=true]").getAttribute("data-unit"), "0");
+  await press(".kr-practice");
+  await step();
+  assert.equal(await p.evaluate(() => game.entry), 1, "archived west spawn retained");
+  await p.keyboard.press("Escape");
+  await press("#exit");
+  await press(".kr-scout");
+  await step();
+  assert.equal(await p.locator(".kr-seek").inputValue(), "8");
   assert.deepEqual(errors, []);
   console.log("Interruption, receipt recovery, entry, overlay and archive restoration passed");
 } finally {

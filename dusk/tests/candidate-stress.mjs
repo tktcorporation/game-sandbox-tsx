@@ -74,7 +74,13 @@ try {
     };
     const candidates = () => {
       clear();
-      dispose = rivals(ui, db, targets, profile, { session, home: clear, choose, train });
+      dispose = rivals(ui, db, targets, profile, {
+        session,
+        home: clear,
+        start: choose,
+        preview: choose,
+        train,
+      });
     };
     function choose(target) {
       window.chosen = target.id || target.key;
@@ -134,6 +140,12 @@ try {
         );
       }),
     );
+    if (!fits)
+      console.log(
+        await page
+          .locator("aside, .match-row, footer,[data-scout],.match-map")
+          .evaluateAll((ns) => ns.map((n) => [n.className, n.getBoundingClientRect().toJSON()])),
+      );
     assert(fits, "visible opponents with no map overlap " + width);
     await page.tap('[data-select="0"]');
     const first = await page.evaluate(() => check());
@@ -168,6 +180,8 @@ try {
   });
   console.log("10 changes, synchronous JS (ms)", result);
   await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => window.chosen), undefined, "selection alone cannot deploy");
+  await page.locator("[data-scout]").press("Enter");
   assert.equal(await page.evaluate(() => window.chosen), result.id);
   await page.locator("[data-cmd=back]").press("Enter");
   assert.equal(await page.evaluate(() => check()), result.id);
@@ -194,7 +208,7 @@ try {
           click('[data-select="' + (i % 3) + '"]');
           const selected = check();
           if (paint) await frame();
-          click("[data-scout]");
+          click("[data-preview]");
           if (paint) await frame();
           if (chosen !== selected) throw Error("scouted wrong opponent");
           click("[data-cmd=back]");

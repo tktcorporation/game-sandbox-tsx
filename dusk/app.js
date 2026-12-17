@@ -1,3 +1,4 @@
+import { picks } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
@@ -5,7 +6,7 @@ import { unread } from "./history.js";
 import { begin, verify, inbox, account, trainOnline, cancel, hide, active } from "./net.js";
 import { districts as bots } from "./districts.js";
 import { campaign } from "./campaign.js";
-import { rank, recommend, available, trophy } from "./league.js";
+import { rank, recommend, trophy } from "./league.js";
 import { equip } from "./training.js";
 import { workshop } from "./workshop.js";
 import { releaseTrigger } from "./combat.js";
@@ -92,7 +93,9 @@ async function purchase(key, level) {
     if (mode === "units" && ui.querySelector("[data-await-wallet]")) refreshStand?.();
   }
 }
+let loading = false;
 function refresh() {
+  loading = true;
   const id = ++rosterRequest;
   return opponents()
     .then((rows) => {
@@ -108,6 +111,9 @@ function refresh() {
       if (id !== rosterRequest) return;
       offline = true;
       targets = bots;
+    })
+    .finally(() => {
+      if (id === rosterRequest) loading = false;
     });
 }
 let returnToEditor;
@@ -134,21 +140,15 @@ function logs(defense = false, session = {}, rows) {
     },
   });
 }
-async function browse(seen = [], session = {}, cached = false) {
-  show("candidates");
-  if (!cached) {
-    const root = document.createElement("div");
-    ui.append(root);
-    root.innerHTML =
-      '<section class="suspend"><div>公開拠点を確認中… <button>AI戦へ</button><button>ホーム</button></div></section>';
-    root.querySelector("button").onclick = () => choose(recommend(db, bots));
-    root.querySelector("button:last-child").onclick = home;
-    await Promise.all([refresh(), loadAccount()]);
-    if (!root.isConnected) return;
-    session.targets = targets;
-    session.offline = offline;
-  }
-  const restoreList = () => browse(seen, session, true);
+// A slate is a snapshot. Network completions can offer an update but never
+// change the opponent underneath the current pointer or a return from preview.
+function browse(session = {}, leave = home) {
+  show("candidates", leave);
+  const restoreList = () => browse(session, leave);
+  session.targets ??= targets;
+  session.offline ??= offline;
+  if (!session.targets.some((t) => t.id && !t.practice))
+    session.preferred ??= recommend(db, bots, session.previous);
   dispose = rivals(
     ui,
     db,
@@ -156,17 +156,57 @@ async function browse(seen = [], session = {}, cached = false) {
     profile,
     {
       home,
+      leave,
       session,
+      ladder,
       offline: session.offline,
-      choose: (t) => choose(t, session.entry || 0, false, null, session, restoreList),
-      train: () => onlineSchool(undefined, restoreList),
-      refresh: (next) => browse(next, session),
+      loading,
+      start: (t) => start(t, 0, restoreList),
+      preview: (t) => preview(t, 0, restoreList),
+      train: (t) => (t.id ? onlineSchool(undefined, restoreList) : grow(undefined, restoreList)),
+      async refresh(seen) {
+        const root = ui.firstElementChild;
+        const revision = session.revision;
+        const status = root.querySelector(".match-status");
+        status.textContent = "公開拠点を確認中…";
+        await Promise.all([refresh(), loadAccount()]);
+        if (!root.isConnected) return;
+        if (revision !== session.revision) {
+          status.textContent = offline ? "通信失敗・選択を維持しました" : "選択を維持しました。候補を更新できます";
+          root.querySelector("[data-refresh]").disabled = false;
+          return;
+        }
+        browse({ seen, camera: session.camera, exclude: session.exclude }, leave);
+      },
     },
-    seen,
+    session.seen,
   );
+  if (loading) {
+    const status = ui.querySelector(".match-status");
+    rosterReady.then(() => {
+      if (status?.isConnected && !loading)
+        status.textContent = offline
+          ? "通信失敗・端末の拠点を表示中"
+          : targets.some((t) => t.id)
+            ? "公開拠点あり・候補を更新できます"
+            : "公開拠点なし";
+    });
+  }
 }
+let rosterReady = Promise.resolve();
 function onlineSchool(courseKey, leave = home) {
-  if (!profile) return browse();
+  if (!profile)
+    return notice("公開残高を取得できません。", [
+      [
+        "再確認",
+        async () => {
+          const root = ui.firstElementChild;
+          await loadAccount();
+          if (root.isConnected) onlineSchool(courseKey, leave);
+        },
+      ],
+      ["戻る", leave],
+    ]);
   show("onlineSchool", leave);
   world.portrait(featured);
   workshop(ui, profile, {
@@ -294,36 +334,50 @@ async function submit(payload) {
   }
   audio.play(r.win ? "win" : "loss");
   const again = { ...t, practice: true };
-  show("result");
-  dispose = result(ui, record, {
-    retry: () => start(again, r.entry),
-    next: () => browse(),
-    home,
-    scout: (i) => choose(again, i ?? r.entry),
-    records: db.records,
-    workshop: async () => {
-      const source = ui.firstElementChild;
-      await wallet;
-      if (source.isConnected) onlineSchool();
-    },
-    nextName: "別の拠点を探す",
-  });
-  ui.querySelector(".kr header small").textContent =
-    "対人戦　確定　攻略 " +
-    (receipt.delta >= 0 ? "+" : "") +
-    receipt.delta +
-    "　／　対人 CR +" +
-    receipt.reward;
+  const receiptView = {};
+  const finalFrame = stillFrame;
+  const showReceipt = () => {
+    stillFrame = finalFrame;
+    show("result");
+    dispose = result(ui, record, {
+      session: receiptView,
+      retry: () => start(again, r.entry),
+      next: () => browse({ exclude: t.id, previous: t }, showReceipt),
+      home,
+      records: db.records,
+      workshop: async () => {
+        const source = ui.firstElementChild;
+        await wallet;
+        if (source.isConnected) onlineSchool(undefined, showReceipt);
+      },
+      nextName: "別の守りを探す",
+    });
+    ui.querySelector(".kr header small").textContent =
+      "結果確定　攻略 " +
+      (receipt.delta >= 0 ? "+" : "") +
+      receipt.delta +
+      "　／　公開 CR +" +
+      receipt.reward;
+  };
+  showReceipt();
 }
-async function prepare(t, i) {
-  if (db.active) return verifying ? home() : pending();
+async function prepare(t, i, restoreList) {
+  if (db.active)
+    return notice(
+      verifying ? "戦績を確認中です。確定後に公開拠点へ出撃できます。" : "前の試合が未完了です。",
+      [
+        ["候補へ戻る", restoreList],
+        ...(verifying ? [] : [["未完了の試合を見る", pending]]),
+        ["ホーム", home],
+      ],
+    );
   const key = crypto.randomUUID();
   let abandoned = false;
   const leave = () => {
     abandoned = true;
-    home();
+    restoreList();
   };
-  notice(t.name + "　" + ["南口", "西口", "東口"][i] + "の配置を確認中…", [["取り消す", leave]]);
+  notice(t.name + "　配置を確認中…", [["取り消す", leave]]);
   back = leave;
   let session;
   try {
@@ -334,8 +388,16 @@ async function prepare(t, i) {
     } catch {}
     if (abandoned) return;
     return notice("拠点の更新、再戦制限、または通信状態により出撃できません。", [
-      ["候補を更新", () => browse(), "renew"],
-      ["AI戦へ", () => choose()],
+      [
+        "候補を更新",
+        async () => {
+          const prompt = ui.firstElementChild;
+          await refresh();
+          if (prompt.isConnected) browse();
+        },
+        "renew",
+      ],
+      ["ホーム", home],
     ]);
   }
   if (abandoned) {
@@ -348,7 +410,7 @@ async function prepare(t, i) {
     await cancel(key).catch(() => {});
     return notice("端末に記録できません。空き容量をご確認ください。", [["ホーム", home]]);
   }
-  notice(t.name + "　配置を固定しました。対人用の強化で出撃します。", [
+  notice(t.name + "　配置を固定しました。公開用の強化で出撃します。", [
     ["侵入開始", () => launch(t, i, session.training), "deploy"],
     [
       "戻る",
@@ -396,11 +458,13 @@ async function store(specs) {
     return "端末への保存に失敗しました。公開内容は変わっていません";
   }
   await sync();
-  return db.synced === db.version ? "対人用の機体レベルで公開しました" : "端末に保存済み　通信復帰時に再送";
+  return db.synced === db.version ? "公開用の機体レベルで公開しました" : "端末に保存済み　通信復帰時に再送";
 }
 addEventListener("online", () => {
   sync();
-  refresh();
+  rosterReady = refresh();
+  const status = ui.querySelector(".match-status");
+  if (status) status.textContent = "再接続・候補を更新できます";
 });
 function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
@@ -469,9 +533,9 @@ function home() {
     ${funds()}<button id="options" aria-label="設定">${icon("options")}</button></header>
     <div class="rail">${word}
     <div class="tag">非同期拠点攻略 FPS</div>
-    <button id="attack" class="primary">${icon("attack")}攻略へ <small>AI 戦</small>${icon("arrow")}</button>
-    <button id="versus">${icon("pin")}対人拠点を探す<small></small></button>
+    <button id="attack" class="primary">${icon("attack")}攻略へ${icon("arrow")}</button>
     <nav>${btn("defense", "防衛配置")}${btn("units", "機体整備")}${btn("grow", "個人訓練")}${btn("history", "攻防記録")}</nav></div>
+    <button id="street" tabindex="-1" aria-label="街路から攻略へ"></button>
     <button id="service" aria-label="${featured} を整備"><span><i></i>${featured} <b>整備　›</b></span></button>
     <button id="arrival" hidden></button>
     <footer class="baseLine"><span class="status" role="status"></span><span class="location">18:42　 /　 雨上がり</span></footer>
@@ -483,18 +547,16 @@ function home() {
   returning = true;
   $("#grow").onclick = () => grow();
   $("#leagues").onclick = () => ladder();
-  $("#attack").onclick = () => (db.active ? pending() : choose(recommend(db, bots)));
-  if (db.active)
-    $("#attack").textContent = verifying ? "戦績を確認中…" : db.pending ? "戦績を再送" : "未完了の出撃";
-  if (verifying) $("#attack").disabled = true;
+  $("#street").onclick = $("#attack").onclick = () => browse();
   if (db.active) {
-    const bypass = document.createElement("button");
-    bypass.textContent = "AI 戦へ";
-    bypass.className = "quick";
-    bypass.onclick = () => choose(recommend(db, bots));
-    $(".baseLine").append(bypass);
+    const resume = document.createElement("button");
+    resume.id = "pending";
+    resume.textContent = verifying ? "戦績を確認中…" : db.pending ? "戦績を再送" : "未完了の出撃";
+    resume.disabled = !!verifying;
+    resume.className = "quick";
+    resume.onclick = pending;
+    $(".baseLine").append(resume);
   }
-  $("#versus").onclick = () => browse();
   const historyButton = $("#history"),
     signal = $("#arrival");
   inbox()
@@ -539,11 +601,7 @@ function home() {
               : "防衛配置　公開待ち"
             : "自分のコアを守り、相手のコアを奪え";
   loadAccount();
-  refresh().then(() => {
-    if (!status.isConnected) return;
-    const count = targets.filter((t) => t.id).length;
-    $("#versus small").textContent = offline ? "通信失敗" : count ? count + " 拠点" : "候補・強化";
-  });
+  rosterReady = refresh();
 }
 async function options(returnTo) {
   const from = ui.firstElementChild;
@@ -572,15 +630,15 @@ function units(type = "Sentinel", online = false, leave = home, message = "") {
     max = lv >= 3;
   ui.innerHTML = `<section class="hangar">
     <header class="head"><button id="home">‹　${leave === home ? "ホーム" : "訓練へ"}</button>
-    <span class="funds">${icon("credit")}${online ? "対人" : "端末"}　${balance} CR</span></header>
+    <span class="funds">${icon("credit")}${online ? "公開" : "端末"}　${balance} CR</span></header>
     <div class="bench">
-    <div class="tag">機体整備　/　${online ? "対人防衛" : "模擬戦"}</div>
+    <div class="tag">機体整備　/　${online ? "公開防衛" : "模擬戦"}</div>
     <h1>${type}<sup> // ${serial(type)}</sup></h1>
     <b>${roles[type][0]}　・　配置コスト ${cost[type]}</b><p>${roles[type][1]}</p>
     <nav>${modelNames.map((k) => `<button aria-pressed="${type === k}" data-k="${k}"><i>${serial(k)}</i>${k}<strong>Lv. ${levels[k]}</strong></button>`).join("")}</nav>
     <article>
     <div class="specs">${max ? "最大レベル" : `Lv. ${lv} → ${lv + 1}　 耐久 +4　索敵 +1m　出力 +1`}</div>
-    <p>${online ? "次の公開で反映" : "端末の模擬戦用"}${max ? "" : `　／　${online ? "対人" : "端末"} CR ${balance} ${balance >= price ? "→ " + (balance - price) : "・不足 " + (price - balance)}`}</p>
+    <p>${online ? "次の公開で反映" : "端末の模擬戦用"}${max ? "" : `　／　${online ? "公開" : "端末"} CR ${balance} ${balance >= price ? "→ " + (balance - price) : "・不足 " + (price - balance)}`}</p>
     <button class="primary" id="level" ${max || balance < price || (online && buying) ? "disabled" : ""}>${max ? "最大レベル" : online && buying ? "確認中…" : price + " CR で強化"} ${icon("grow")}</button>
     <output role="status">${message}</output></article></div>
     <div class="turn"><div class="grab"></div><div><button aria-label="左に回す">↶</button><button aria-label="拡大切替">拡大</button><button aria-label="右に回す">↷</button></div></div></section>`;
@@ -663,14 +721,14 @@ function units(type = "Sentinel", online = false, leave = home, message = "") {
     );
   };
 }
-function grow(courseKey) {
-  show("workshop");
+function grow(courseKey, leave = home) {
+  show("workshop", leave);
   world.portrait(featured);
   workshop(ui, db, {
     demonstrate: world.training,
     courseKey,
     home,
-    go: () => choose(recommend(db, bots)),
+    go: () => browse(),
     units: (key) => units(featured, false, () => grow(key)),
     level: () => feedback("level"),
     switchWallet: profile ? (key) => onlineSchool(key) : null,
@@ -678,49 +736,34 @@ function grow(courseKey) {
 }
 function ladder() {
   show("league");
-  campaign(ui, db, { home, choose, workshop: grow, targets });
+  campaign(ui, db, {
+    home, workshop: grow, targets,
+    choose(preferred) {
+      if (!preferred || !picks(db, [preferred]).length)
+        return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
+      browse({ preferred }, ladder);
+    },
+  });
 }
 function onlineLevels() {
   return Object.fromEntries(Object.keys(cost).map((type) => [type, 1 + (profile?.training[type] || 0)]));
 }
-function edit(i = 0, report, session = {}) {
-  choose(bots[0], i, true, report, session, session.back);
-}
-function scoutRoster(selected, list) {
-  const rows = list.filter((t) => available(db, t));
-  const i = rows.findIndex((t) => (selected.id ? t.id === selected.id : t.key === selected.key));
-  if (i < 0) rows.unshift(selected);
-  else rows[i] = selected;
-  return rows;
-}
-function choose(t = recommend(db, targets), i = 0, editing = false, report, session = {}, leave) {
-  if (!editing && !available(db, t)) return ladder();
-  show("board", leave);
-  const restoreBoard = () => choose(t, session.entry ?? i, editing, report, session, leave);
-  if (editing) returnToEditor = restoreBoard;
-  session.entry = i;
-
+function edit(_entry = 0, report, session = {}) {
+  show("board", session.back);
+  returnToEditor = () => edit(0, report, session);
   dispose = tactical(ui, {
-    edit: editing,
+    edit: true,
     publicLevels: onlineLevels(),
     report,
     db,
-    target: t,
-    // Use the roster the player actually compared, even after a background refresh.
-    targets: scoutRoster(t, session.targets ?? targets),
-    ladder,
-    entry: i,
+    target: bots[0],
+    targets: bots,
+    entry: 0,
     home,
     session,
     sound: feedback,
-    onEntered: (index) => (session.entry = index),
-    back: leave,
-    choose(next, index) {
-      session.selected = -1;
-      choose(next, index, false, null, session, leave);
-    },
+    back: session.back,
     start,
-    preview: (target, index) => preview(target, index, restoreBoard),
     store,
     async unpublish() {
       const v = db.version;
@@ -742,11 +785,15 @@ function preview(t, i, restoreBoard) {
   entry = i;
   ui.innerHTML = '<div id="peek"><button>‹　偵察へ戻る</button><button class="primary">出撃</button></div>';
   $("#peek button").onclick = back;
-  if (t.practice) $("#peek .primary").textContent = "練習・報酬なし";
-  $("#peek .primary").onclick = () => start(t, i);
+  $("#peek .primary").textContent = t.practice
+    ? "練習・報酬なし"
+    : t.id
+      ? "出撃・公開 CR"
+      : "出撃・端末に記録";
+  $("#peek .primary").onclick = () => start(t, i, restoreBoard);
 }
-function start(t, i) {
-  if (t.id && !t.practice) return prepare(t, i);
+function start(t, i, restoreList = home) {
+  if (t.id && !t.practice) return prepare(t, i, restoreList);
   launch(t.practice ? { ...t, test: true } : t, i, t.practice ? profile?.training : db.training);
 }
 function launch(t, i, training, progress) {
@@ -814,38 +861,40 @@ function end() {
   }
   const record = settle(db, game, target);
   audio.play(record.win ? "win" : "loss");
-  show("result", target.test && !target.practice ? returnToEditor : home);
-  sync();
-  const retry = () => start(target, entry);
-  const rival = recommend(db, targets, target);
-  const next = () => (targets.some((t) => t.id) ? browse() : choose(rival));
-  const scout = target.archive
-    ? returnToEditor
-    : target.practice
-      ? () => choose(target, entry)
-      : target.test
-        ? returnToEditor
-        : (preferredEntry) => choose(target, Number.isInteger(preferredEntry) ? preferredEntry : entry);
-  dispose = result(
-    ui,
-    {
-      ...record,
-      name: target.name,
-      cause: game.end,
-      test: target.test,
-      archive: target.archive,
-      practice: target.practice,
-    },
-    {
-      retry,
-      next,
-      home,
-      scout,
-      records: db.records,
-      workshop: grow,
-      nextName: targets.some((t) => t.id) ? "候補を比較" : rival.name,
-    },
-  );
+  const opponent = target;
+  const origin = entry;
+  const rival = recommend(db, bots, opponent);
+  const editor = returnToEditor;
+  const last = game;
+  const resultView = {};
+  const showResult = () => {
+    stillFrame = last;
+    show("result", opponent.test && !opponent.practice ? editor : home);
+    dispose = result(
+      ui,
+      {
+        ...record,
+        name: opponent.name,
+        cause: last.end,
+        test: opponent.test,
+        archive: opponent.archive,
+        practice: opponent.practice,
+      },
+      {
+        session: resultView,
+        retry: () => start(opponent, origin),
+        next: () => browse({ exclude: opponent.id || opponent.key, previous: opponent }, showResult),
+        home,
+        scout: editor,
+        records: db.records,
+        workshop: opponent.practice
+          ? () => onlineSchool(undefined, showResult)
+          : () => grow(undefined, showResult),
+        nextName: targets.some((t) => t.id && !t.practice) ? "別の守りを探す" : rival.name,
+      },
+    );
+  };
+  showResult();
 }
 function feedback(kind) {
   if (document.hidden) return;
@@ -966,12 +1015,18 @@ addEventListener("keydown", (e) => {
   }
   pick?.focus();
 });
+addEventListener("duskportrait", () => {
+  if (mode === "raid") pause();
+  else controls.clear();
+});
 home();
 sync();
+const rotationGuide = $("#rotate");
 const frames = (window.framesDusk = []);
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, Math.max(0, (now - prev) / 1000));
   prev = now;
+  if (rotationGuide.open) return;
   audio.update(game?.p, now / 1000, mode);
   if (mode === "raid") {
     if (target.id && !target.test && Date.now() - db.active.localStart >= 900000) {

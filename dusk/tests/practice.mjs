@@ -1,4 +1,4 @@
-// Practice: return to the draft on the same entry, then switch to a real raid.
+// Practice: return to the draft with automatic spawn, then switch to a real raid.
 import { chromium } from "playwright-core";
 import { presets } from "../raid.js";
 import assert from "node:assert/strict";
@@ -18,19 +18,19 @@ try {
   await p.goto(process.env.BASE || "http://localhost:3000/");
   await p.click("#defense");
   await p.click("[data-add=Wisp]");
-  await p.click('[data-entry="2"]');
+  assert.equal(await p.locator("[data-entry]").count(), 0);
   for (let i = 0; i < 2; i++) {
     await p.click("[data-cmd=play]");
     await p.waitForFunction(
-      () => window.game?.entry === 2 && game.enemies.length === 5 && game.t > 0 && !game.end,
+      () => window.game?.entry === 0 && game.enemies.length === 5 && game.t > 0 && !game.end,
     );
     await p.keyboard.press("Escape");
     await p.click("#exit");
-    await p.getByRole("button", { name: i ? "次の相手" : "配置を見直す" }).click();
+    await p.getByRole("button", { name: i ? "次の拠点へ" : "配置を見直す" }).click();
   }
-  await p.waitForSelector("[data-cmd=look]");
+  await p.waitForSelector("[data-preview]");
   assert.deepEqual(errors, []);
-  console.log("Retained draft, east entry, practice retry and switch to scout OK");
+  console.log("Retained draft, default spawn, practice retry and switch to scout OK");
 } finally {
   await b.close();
 }

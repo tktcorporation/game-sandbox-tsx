@@ -51,6 +51,8 @@ const read = () =>
     return { p, t, end, core, b, enemies, lock: !!document.pointerLockElement };
   });
 const route = [
+  [0, 28],
+  [22, 28],
   [22, 0.5],
   [22, -11],
   [25, -14],
@@ -100,8 +102,8 @@ async function pilot() {
       .sort((a, b) => dist(p, a) - dist(p, b))[0];
     const goal = { x: route[index][0], z: route[index][1] };
     const d = dist(p, goal);
-    const near = d < (index === 0 ? 1.7 : index === route.length - 1 ? 2.5 : 1.2);
-    if (near && (index > 0 || b) && index < route.length - 1) {
+    const near = d < (index === 2 ? 1.7 : index === route.length - 1 ? 2.5 : 1.2);
+    if (near && (index !== 2 || b) && index < route.length - 1) {
       index++;
       continue;
     }
@@ -142,12 +144,12 @@ try {
   await page.waitForTimeout(480);
   await shot("home");
   await page.locator("#attack").click();
-  await page.locator('[data-entry="2"]').click();
+  await page.locator("[data-scout]").waitFor();
   await page.waitForTimeout(480);
   await shot("scout");
-  await page.locator('[data-cmd="play"]').click();
+  await page.locator('[data-scout]').click();
   await page.waitForFunction(() => window.game?.p?.ammo > 0 && document.pointerLockElement);
-  await shot("entry-east");
+  await shot("default-start");
   // Count actual animation callbacks. The application limits physics catch-up
   // after long stalls, so simulation deltas cannot be used to measure frame time.
   await page.evaluate(() => {

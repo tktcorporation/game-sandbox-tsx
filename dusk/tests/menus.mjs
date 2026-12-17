@@ -76,7 +76,8 @@ try {
       dispose = result(ui, recent, {
         records: db.records,
         retry: records,
-        scout: (entry) => (window.scouted = entry),
+        nextName: "別の守り",
+        next: () => (window.advanced = true),
       });
     }
     let dispose = options(ui, db, report, () => (window.resized = true));
@@ -110,8 +111,9 @@ try {
     "未挑戦",
   ]);
   assert.match(await page.locator(".kr-best b").textContent(), /16秒短縮/);
-  await page.getByText("侵入口を変える").click();
-  assert.equal(await page.evaluate(() => window.scouted), 2);
+  assert.equal(await page.locator(".kr-scout").count(), 0);
+  await page.locator(".kr-next").click();
+  assert.equal(await page.evaluate(() => window.advanced), true);
   await page.getByText("再生 ×4").click();
   await page.waitForFunction(() => Number(document.querySelector(".kr-seek").value) < 10);
   await page.getByText("一時停止").click();

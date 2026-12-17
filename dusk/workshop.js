@@ -28,31 +28,23 @@ function comparison(course, rank) {
   return `<section class="kw-compare" data-track="${key}">
    <div class="kw-name">${glyph(key)}<h2>${name}</h2><b>${delta} 秒短縮${full ? "済" : ""}</b></div>
    <p>${description}</p>
-   ${pair
-     .map((label, i) => {
-       const value = effects[first + i],
-         seconds = parseFloat(value);
-       return `<div class="kw-time"><span>${label}　Lv. ${first + i}</span><strong>${value}</strong>
-      <div class="kw-scale"><div style="width:${(100 * seconds) / parseFloat(effects[0])}%;--duration:${seconds / 4}s"></div></div>
-     </div>`;
-     })
-     .join("")}
+   ${pair.map((label, i) => `<div class="kw-time"><span>${label}　Lv. ${first + i}</span><strong>${effects[first + i]}</strong></div>`).join("")}
    <button type="button" data-replay>▷　時間を比較　×4</button>
  </section>`;
 }
 
 export function workshop(ui, db, { home, go, units, level, purchase, switchWallet, courseKey, demonstrate }) {
   let current = courses.find((c) => c.key === courseKey) || courses[0];
-  const wallet = purchase ? "対人" : "端末";
+  const wallet = purchase ? "公開" : "端末";
   const pending = new Set(),
     blocked = new Set();
   const rank = (key) => ([1, 2].includes(db.training?.[key]) ? db.training[key] : 0);
   ui.innerHTML = `<section class="kw" aria-labelledby="kw-title">
     <header><button data-action="home">‹　ホーム</button>
     <strong class="kw-wallet"></strong>
-    ${switchWallet ? `<button data-wallet>${purchase ? "端末" : "対人"}に切替</button>` : ""}</header>
+    ${switchWallet ? `<button data-wallet>${purchase ? "端末" : "公開"}に切替</button>` : ""}</header>
     <main class="kw-bench">
-      <div class="kw-title"><h1 id="kw-title">個人訓練</h1><span>${purchase ? "対人戦用" : "AI 戦用"}</span></div>
+      <div class="kw-title"><h1 id="kw-title">個人訓練</h1><span>${purchase ? "公開拠点用" : "端末拠点用"}</span></div>
       <nav aria-label="訓練を選択">
        ${courses.map(({ key, name }) => `<button data-course="${key}">${name}<small></small></button>`).join("")}
       </nav>
@@ -60,7 +52,7 @@ export function workshop(ui, db, { home, go, units, level, purchase, switchWalle
       <div class="kw-cost"></div>
       <button class="primary kw-buy"></button>
       <div class="kw-status" role="status"></div>
-      <footer><button data-action="units">${purchase ? "対人防衛を強化" : "防衛機の整備"}</button>
+      <footer><button data-action="units">${purchase ? "公開防衛を強化" : "防衛機の整備"}</button>
         <button data-action="go">攻略へ　›</button></footer>
     </main>
  </section>`;
@@ -133,9 +125,6 @@ export function workshop(ui, db, { home, go, units, level, purchase, switchWalle
       return;
     }
     demonstrate?.(current, rank(current.key), true);
-    chart.classList.remove("playing");
-    void chart.offsetWidth;
-    chart.classList.add("playing");
     play.textContent = "↻　もう一度比較　×4";
   };
   buy.onclick = async () => {
@@ -156,7 +145,7 @@ export function workshop(ui, db, { home, go, units, level, purchase, switchWalle
         blocked.add(key);
         if (root.isConnected) {
           status.classList.add("kw-error");
-          status.textContent = name + "の購入結果が不明です。対人訓練を開き直して残高を確認してください。";
+          status.textContent = name + "の購入結果が不明です。公開訓練を開き直して残高を確認してください。";
         }
         return;
       } finally {

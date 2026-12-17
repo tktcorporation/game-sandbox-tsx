@@ -1,7 +1,7 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { entries, boxes } from "./map.js";
+import { boxes } from "./map.js";
 import { sites } from "./raid.js";
 import { unit } from "./ai.js";
 import { lineClear } from "./combat.js";
@@ -349,8 +349,6 @@ export function board(
   {
     edit = false,
     change = () => {},
-    entry,
-    onEntry,
     path,
     events = [],
     time,
@@ -778,34 +776,6 @@ export function board(
       label({ x, z }, "初被弾", red, 4);
       ring(overlay, { x, z }, 1.2, red, 0.4);
     }
-    entries.forEach((p, i) => {
-      const color = entry === i ? gold : fog;
-      ring(overlay, p, 1.4, color);
-      label(
-        p,
-        ["南", "西", "東"][i] + (renderPath && i === entry ? " IN" : " ▼"),
-        color,
-        2,
-        onEntry
-          ? (ev) => {
-              ev.stopPropagation();
-              onEntry(i);
-            }
-          : null,
-      );
-    });
-    if (entry != null && !renderPath && !edit && onEntry) {
-      const x = entries[entry].x;
-      for (let z = 32; z > 15; z -= 2) {
-        const y = entry === 2 ? Math.min(3, Math.max(0, (28.5 - z) * 0.5)) : 0;
-        line(
-          overlay,
-          [v(x - 0.48, y + 0.13, z + 0.46), v(x, y + 0.13, z), v(x + 0.48, y + 0.13, z + 0.46)],
-          gold,
-          0.78,
-        );
-      }
-    }
     specs.forEach((s, i) => {
       if (defeated.has(i) || (s.type === "Anchor" && captured.has("B"))) {
         for (const sign of [-1, 1]) {
@@ -1046,6 +1016,7 @@ export function board(
     controls.enabled = true;
     cancelMove();
   };
+  addEventListener("duskportrait", root.onpointercancel, { signal: listeners.signal });
   root.onpointerup = (e) => {
     if (!down || down.id !== e.pointerId) return;
     const { i, moved } = down,
@@ -1073,11 +1044,6 @@ export function board(
     setTime: seek,
     checkpoint,
     select,
-    setEntry(i) {
-      if (entry === i) return;
-      entry = i;
-      refresh();
-    },
     get selected() {
       return selected;
     },
