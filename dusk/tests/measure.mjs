@@ -2,7 +2,7 @@ const selectors = {
   home: ".top>*,.rail,.rail .word,#service span,#arrival,.baseLine>*",
   units: ".head>*,.bench,.turn>div:last-child",
   train: ".kw header>*,.kw-bench",
-  scout: ".match header>*,.match aside,.match-units button,.match-map span,.match-map>div>div,.survey-camera",
+  scout: ".match header>*,.match aside",
   edit: ".tac header,.tac aside,.tac footer,.tac-map span,.tac-map>div>div,.tac-msg:not(:empty)",
   loss: ".kr header>div,.kr-brief,.kr-journey,.kr nav button,.kr footer button",
 };

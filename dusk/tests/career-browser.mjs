@@ -81,7 +81,7 @@ try {
   await snap("mobile-promotion");
   await press(".kr-next");
   assert.match(await page.locator(".match [data-name]").innerText(), /標準/);
-  await press(".match summary");
+  assert.equal(await page.locator(".match summary, [data-preview], [data-pin]").count(), 0);
   await press(".match [data-league]");
   await snap("mobile-league");
   await press("[data-grow]");

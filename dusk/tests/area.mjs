@@ -106,9 +106,8 @@ try {
     await esc();
     await press("#attack");
     await shot("scout");
-    await press("[data-roster]");
-    await press("[data-rival-unit]");
-    await shot("inspect", "scout");
+    await press('[data-select="1"]');
+    await shot("alternate", "scout");
     await press("[data-scout]");
     await page.clock.fastForward(100);
     await esc();

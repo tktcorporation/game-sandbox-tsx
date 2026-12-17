@@ -1,6 +1,5 @@
 import { available, recommend, beaten, leagues, rank, prize, trophy } from "./league.js";
 import { districts } from "./districts.js";
-import { boxes } from "./map.js";
 import "./campaign.css";
 
 function crest(i) {
@@ -12,21 +11,9 @@ function crest(i) {
  ${Array.from({ length: i + 1 }, (_, j) => `<path d="M${26 - 4 * j} ${38 - 4 * j}l-6 6m${14 + 8 * j} -6 6 6" stroke-width="3"/>`).join("")}
  </svg>`;
 }
-export function blueprint(t) {
-  const buildings = boxes
-    .map((b) => `<rect x="${b.x - b.w / 2}" y="${b.z - b.d / 2}" width="${b.w}" height="${b.d}"/>`)
-    .join("");
-  const markers = t.specs
-    .map((e) => `<circle cx="${e.x}" cy="${e.z}" r="2" fill="#ff754c" stroke="#381912" stroke-width=".75"/>`)
-    .join("");
-  return `<svg viewBox="-43 -43 86 86" aria-hidden="true" class="blueprint">
- <g fill="#355167" stroke="#7396a8" stroke-width=".25">${buildings}</g>
- <defs><radialGradient id="heat-${t.key||t.id}"><stop stop-color="#ff6037" stop-opacity=".7"/><stop offset="1" stop-color="#ff6037" stop-opacity="0"/></radialGradient></defs>
- ${t.specs.map((e) => `<circle cx="${e.x}" cy="${e.z}" r="10" fill="url(#heat-${t.key||t.id})"/>`).join("")}
- <g fill="none" stroke="#6ceafd" stroke-width=".9"><path d="M0-36l6 6-6 6-6-6Z"/><circle cx="-22" r="3"/><circle cx="22" r="3"/></g>
- ${markers}</svg>`;
-}
-export function campaign(ui, db, { home, choose, workshop, targets }) {
+const rating = (n, count) => (count < 5 ? "計測中 " + count + "/5" : n);
+
+export function campaign(ui, db, { home, choose, workshop, targets, profile }) {
   const status = rank(db);
   let active = status.tier;
   const pick = recommend(db, targets);
@@ -46,12 +33,12 @@ export function campaign(ui, db, { home, choose, workshop, targets }) {
    .map((t) => {
      const won = beaten(db, t);
      return `<button data-base="${t.key}" ${available(db, t) ? "" : "disabled"}>
- <div class="district-map">${blueprint(t)}<small>区画　/　${String(districts.indexOf(t) + 1).padStart(2, "0")}</small></div>
- <div class="district-caption"><small>${!won && pick.key === t.key ? "<em>おすすめ</em>　" : ""}${t.specs.length} 機配備</small><h2>${t.name.split("　")[1]}</h2><p>${t.hint}</p>
- <div><strong>${trophy}${won ? "突破済み" : "+" + prize(t)}</strong><b>${won ? "再戦　›" : locked ? "未解放" : "偵察　›"}</b></div></div></button>`;
+ <div class="district-caption"><small>区画 ${String(districts.indexOf(t)+1).padStart(2,"0")}　${!won && pick.key === t.key ? "<em>おすすめ</em>　" : ""}</small><h2>${t.name.split("　")[1]}</h2>
+ <div><strong>${trophy}${won ? "突破済み" : "+" + prize(t)}</strong><b>${won ? "再戦　›" : locked ? "未解放" : "選択　›"}</b></div></div></button>`;
    })
    .join("")}</div>
  <footer>トロフィーは初勝利で獲得。突破済みの拠点では獲得CRが通常の35%になります。</footer>
+ ${profile ? `<footer>公開 ${trophy} ${profile.trophies}　攻略 ${rating(profile.attack, profile.battles)}　防衛 ${rating(profile.defense, profile.defenses)}<br>公開拠点の24時間以内の再戦は練習です。端末と公開の残高は別です。</footer>` : ""}
  ${online.length ? '<h3>公開中の拠点</h3><div class="rivals">' + online.map((t, i) => `<button data-player="${i}">${t.name}　${beaten(db, t) ? "突破済み" : "初勝利 +" + prize(t)}　›</button>`).join("") + "</div>" : ""}
  </div></section>`;
     const el = ui.firstChild;

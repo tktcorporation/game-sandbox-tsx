@@ -92,8 +92,8 @@ try {
     await page.evaluate(() => {
       for (const sel of [
         "#attack",
-        "[data-preview]",
-        "#peek button",
+        '[data-select="1"]',
+        '[data-select="0"]',
         ".match [data-back]",
         "#grow",
         "[data-action=home]",

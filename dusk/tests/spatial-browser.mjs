@@ -295,7 +295,7 @@ async function run(name) {
           const selected = await page.locator("[data-select][aria-pressed=true]").getAttribute("data-select");
           assert.equal(selected, String(i));
           const ids = await page
-            .locator(".match,.match-map,[data-scout]")
+            .locator(".match,[data-select][aria-pressed=true],[data-scout]")
             .evaluateAll((nodes) => nodes.map((n) => n.dataset.target));
           assert.equal(ids.length, 3);
           assert.equal(new Set(ids).size, 1);
@@ -304,9 +304,9 @@ async function run(name) {
       }
       const selected = await page.locator(".match").getAttribute("data-target");
       if (old) await click("[data-scout]");
-      await click(old ? "[data-cmd=look]" : "[data-preview]", 900);
+      if (old) await click("[data-cmd=look]", 900);
       assert(await page.evaluate(() => !window.game));
-      await click("#peek button");
+      if (old) await click("#peek button");
       await click(enter);
       if (!old) {
         const opened = await page.evaluate(() => window.inputs.filter((input) => input.action === "begin"));

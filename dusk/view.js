@@ -5,7 +5,7 @@ import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { hands } from "./hands.js";
-import { boxes, entries } from "./map.js";
+import { boxes } from "./map.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
@@ -281,7 +281,7 @@ export function view(renderer, settings) {
       debris.burst(hit, kind, data.slot === 2);
     }
   }
-  function render(t, dt, g, preview) {
+  function render(t, dt, g) {
     renderer.info.reset();
     const aspect = (cam.aspect = innerWidth / innerHeight);
     beacons.forEach((f) => f(t, g));
@@ -313,13 +313,6 @@ export function view(renderer, settings) {
       fx = fx.filter((a) => a.life > 0);
       if (!fresh) flash.intensity *= Math.exp(-22 * dt);
       fresh = false;
-    } else if (preview != null) {
-      cam.position.set(entries[preview].x, 1.62, entries[preview].z);
-      cam.rotation.set(0, 0, 0);
-      cam.fov = Math.max(
-        48,
-        (360 / Math.PI) * Math.atan(Math.tan((settings.fov * Math.PI) / 360) / Math.max(1.26, aspect)),
-      );
     } else if (hero) {
       bay.frame(hero, pose, t, dt);
     }

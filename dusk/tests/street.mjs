@@ -73,15 +73,19 @@ try {
   await press('[data-select="1"]');
   const other = await p.locator("[data-scout]").getAttribute("data-target");
   assert.notEqual(first, other);
-  assert.equal(await p.locator(".match-map").getAttribute("data-target"), other);
+  assert.equal(await p.locator("[data-select][aria-pressed=true]").getAttribute("data-target"), other);
   await shot("change");
-  await press("[data-roster]");
-  await press('[data-rival-unit="0"]');
-  await shot("machine");
-  await press("[data-preview]");
-  await p.keyboard.press("Escape");
+  assert.equal(
+    await p
+      .locator(".match canvas,.match-map,[data-preview],[data-pin],[data-compare],[data-rival-unit]")
+      .count(),
+    0,
+  );
+  await press("[data-school]");
+  await press("[data-action=go]");
   assert.equal(await p.locator("[data-scout]").getAttribute("data-target"), other);
-  assert.equal(await p.locator('[data-rival-unit="0"]').getAttribute("aria-pressed"), "true");
+  await press("[data-scout]");
+  assert.equal(await p.evaluate(() => game.entry), 0);
   assert.deepEqual(errors, []);
 } finally {
   await b.close();
