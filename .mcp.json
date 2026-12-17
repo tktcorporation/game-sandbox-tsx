@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "bun",
+      "args": [".devcontainer/run-chrome-devtools-mcp.ts"],
+      "env": {}
+    }
+  }
+}
