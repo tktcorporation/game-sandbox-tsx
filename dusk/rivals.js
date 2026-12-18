@@ -1,4 +1,5 @@
 import { chosen, picks } from "./match.js";
+import { board } from "./board.js";
 import { beaten, prize, trophy } from "./league.js";
 import "./campaign.css";
 import "./sortie.css";
@@ -68,6 +69,7 @@ export function rivals(
     status = "公開拠点が更新されました";
 
   ui.innerHTML = `<section class="match sortie" aria-label="攻略先を選ぶ">
+    ${list.length ? '<div class="match-glance" aria-hidden="true"></div>' : ""}
     <header><button data-back>‹　戻る</button>${ladder ? "<button data-league>リーグ　›</button>" : ""}</header>
     <aside>
       <div class="match-title"><h1>攻略先</h1><button data-refresh>候補を更新</button></div>
@@ -92,9 +94,19 @@ export function rivals(
     row.querySelector("strong").textContent = list[i].target.name;
   });
   $(".match-status").textContent = status;
+  // Clash-style scouting: the whole base at a glance behind the list, nothing to inspect.
+  const specs = [];
+  const host = $(".match-glance");
+  const view = host && board(host, specs, { glance: true });
+  let shown;
   function display() {
     const target = current();
     if (!target) return;
+    if (view && shown !== target) {
+      shown = target;
+      specs.splice(0, specs.length, ...(target.specs || []).map((s) => ({ ...s })));
+      view.refresh({ roster: true });
+    }
     Object.assign(session, {
       candidate: ids[index],
       player: target.id,
@@ -189,6 +201,7 @@ export function rivals(
   addEventListener("keydown", keys, true);
   if (session.rivalFocus) $(session.rivalFocus)?.focus({ preventScroll: true });
   return () => {
+    view?.destroy();
     removeEventListener("keydown", keys, true);
     removeEventListener("blur", cancel);
     removeEventListener("resize", cancel);

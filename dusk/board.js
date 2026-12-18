@@ -37,6 +37,8 @@ export function board(
     onPreview,
     onPlace,
     compare = false,
+    // A read-only look at a whole base before deploying: fixed camera, no labels, no input.
+    glance = false,
     reducedMotion = false,
   } = {},
 ) {
@@ -80,7 +82,7 @@ export function board(
   root.append(canvas);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(2300000 / (innerWidth * innerHeight))));
   const camera = new T.PerspectiveCamera(49, 1, 0.15, 320);
-  const home = full ? v(8, 42, 31) : v(0, 96, 30);
+  const home = glance ? v(0, 92, 38) : full ? v(8, 42, 31) : v(0, 96, 30);
   camera.position.copy(home);
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 0, full ? -11 : 0);
@@ -91,7 +93,16 @@ export function board(
   controls.screenSpacePanning = false;
   controls.maxTargetRadius = 49;
   controls.update();
-  if (cameraState) {
+  // The street's fog is tuned for walking height; from overhead it would wash the whole base out.
+  const fogRange = glance && scene.fog ? [scene.fog.near, scene.fog.far] : null;
+  if (fogRange) [scene.fog.near, scene.fog.far] = [fogRange[0] * 2, fogRange[1] * 2];
+  if (glance) {
+    controls.enabled = false;
+    north.hidden = true;
+    canvas.style.cursor = "default";
+    root.style.background = "none";
+  }
+  if (cameraState && !glance) {
     camera.position.fromArray(cameraState.position);
     camera.zoom = cameraState.zoom;
     controls.target.fromArray(cameraState.target);
@@ -219,6 +230,7 @@ export function board(
     } else renderPath();
   }
   function label(point, text, color, priority, action, index) {
+    if (glance) return;
     const node = document.createElement("span");
     node.textContent = text;
     node.style.cssText =
@@ -375,10 +387,13 @@ export function board(
     height = root.clientHeight;
     if (!width || !height || dead) return;
     renderer.setSize(width, height, false);
-    const panel = full ? el.closest(".tac,.match")?.querySelector("aside") : null;
+    const panel = full || glance ? el.closest(".tac,.match")?.querySelector("aside") : null;
     const inset = panel ? Math.min(width * 0.4, panel.offsetWidth + 16) : 0;
+    // Shift the view away from the panel: the editor's sits right, the glance's left.
+    const box = panel?.getBoundingClientRect();
+    const side = glance && box && box.left + box.width / 2 < root.getBoundingClientRect().left + width / 2 ? -1 : 1;
     camera.aspect = width / height;
-    camera.setViewOffset(width, height, inset / 2, 0, width, height);
+    camera.setViewOffset(width, height, (side * inset) / 2, 0, width, height);
     north.style.right = inset + 32 + "px";
     camera.updateProjectionMatrix();
     draw();
@@ -533,6 +548,7 @@ export function board(
       const owned = captured.has(s.name);
       label(s, (s.name === "CORE" ? "コア" : "中継 " + s.name) + (owned ? " ✓" : ""), owned ? gold : aqua, 3);
       if (owned) ring(overlay, s, s.name === "CORE" ? 4.4 : 3.4, gold);
+      else if (glance) ring(overlay, s, s.name === "CORE" ? 4.4 : 3.4, aqua);
     }
     if (renderPath && firstHit && firstHit[0] <= playhead) {
       const [x, z] = path[Math.min(path.length - 1, Math.max(0, Math.round(firstHit[0] * 2)))];
@@ -549,6 +565,18 @@ export function board(
       const color = i === selected ? gold : edit ? aqua : red;
       const shape = figure(s.type, color, edit);
       shape.position.set(s.x, 0, s.z);
+      if (glance) {
+        // From this height a robot is a few pixels: a dot through the roofs reads as "someone stands here".
+        shape.scale.setScalar(1.45);
+        const dot = new T.Mesh(
+          new T.CircleGeometry(1.5, 32),
+          new T.MeshBasicMaterial({ color: red, transparent: true, opacity: 0.75, depthTest: false, toneMapped: false, fog: false }),
+        );
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set(s.x, 0.2, s.z);
+        dot.renderOrder = 5;
+        overlay.add(dot);
+      }
       shape.rotation.y = s.yaw;
       shape.userData.index = i;
       cast.add(shape);
@@ -729,7 +757,7 @@ export function board(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (e.button) return;
+      if (e.button || glance) return;
       const point = cursor(e);
       let index;
       let best = Infinity;
@@ -845,6 +873,7 @@ export function board(
       dispose(live);
       dispose(field);
       scene.remove(overlay, cast, live, field);
+      if (fogRange) [scene.fog.near, scene.fog.far] = fogRange;
       renderer.renderLists.dispose();
       root.remove();
     },
