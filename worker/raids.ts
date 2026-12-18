@@ -1,3 +1,4 @@
+import { pool, reserves } from "./dusk-match";
 import type { Db } from "./api";
 import { replay } from "../dusk/replay.js";
 type Row = Record<string, unknown>;
@@ -95,7 +96,12 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
   }
   const select = `SELECT r.*,d.deployed FROM dusk_raids r LEFT JOIN dusk_deploys d ON d.raid=r.raid`;
   const load = async () =>
-    (await db.prepare(select + " WHERE r.attacker=? AND r.raid=?").bind(id, key).all<Session>()).results[0];
+    (
+      await db
+        .prepare(select + " WHERE r.attacker=? AND r.raid=?")
+        .bind(id, key)
+        .all<Session>()
+    ).results[0];
   const receipt = (r: Session) =>
     response({ record: JSON.parse(r.record!), delta: r.delta, trophy: r.trophy, reward: r.reward });
   // Settles an open raid from its tape, once: a duplicate finds the record the first one wrote.
@@ -118,6 +124,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     const p = g.p,
       win = g.end === "win";
     const diff = row.gap;
+    const cpu = row.defender.startsWith("cpu:");
     const delta = Math.round(24 * (Number(win) - 1 / (1 + 10 ** (diff / 400))));
     const reward = Math.round(
       (win ? 100 + Math.max(0, 150 - g.t) * 0.5 + (diff >= 101 ? 25 : 0) : 0) +
@@ -167,13 +174,16 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
         win ? 10 : 0,
         row.defender,
         now - (now % day),
-        win ? 0 : 30,
+        win || cpu ? 0 : 30,
         row.raid,
         id,
       )
       .run();
     const settled = (
-      await db.prepare(select + " WHERE r.attacker=? AND r.raid=?").bind(id, row.raid).all<Session>()
+      await db
+        .prepare(select + " WHERE r.attacker=? AND r.raid=?")
+        .bind(id, row.raid)
+        .all<Session>()
     ).results[0];
     return settled.record ? receipt(settled) : invalid("inactive");
   }
@@ -195,7 +205,9 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     // A battle left open past a day is not let lapse once a unit was deployed: it is a surrender.
     const stale = (
       await db
-        .prepare(select + " WHERE r.attacker=? AND r.state='active' AND r.started<? AND d.deployed IS NOT NULL")
+        .prepare(
+          select + " WHERE r.attacker=? AND r.state='active' AND r.started<? AND d.deployed IS NOT NULL",
+        )
         .bind(id, now - day)
         .all<Session>()
     ).results;
@@ -204,6 +216,25 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
       .prepare("UPDATE dusk_raids SET state='expired' WHERE attacker=? AND state='active' AND started<?")
       .bind(id, now - day)
       .run();
+    // Only an actual shortage may create a system pairing. Recompute the
+    // offer server-side and pin its immutable layout for replay and recovery.
+    if (other.startsWith("cpu:") && !(await load())) {
+      const fill = await reserves(db, id, now, await pool(db, id, now));
+      const base = fill.find((r) => !r.practice && r.id === other && r.version === version);
+      if (!base) return invalid("refresh");
+      const layout = JSON.stringify(base.specs);
+      await db
+        .prepare("INSERT OR IGNORE INTO dusk_bases(guest,version,specs,published) VALUES(?,?,?,?)")
+        .bind(other, version, layout, now)
+        .run();
+      const saved = (
+        await db
+          .prepare("SELECT specs FROM dusk_bases WHERE guest=? AND version=?")
+          .bind(other, version)
+          .all<{ specs: string }>()
+      ).results[0];
+      if (saved?.specs !== layout) return invalid("refresh");
+    }
     // A superseded base remains available for the five-minute scouting window.
     await db
       .prepare(

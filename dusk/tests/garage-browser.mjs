@@ -84,6 +84,9 @@ try {
   await p.keyboard.press("Escape");
   assert.equal(await p.evaluate(() => document.activeElement.id), "service");
   await press("#grow");
+  assert.match(await p.locator(".kw-wallet").innerText(), /公開.*510/);
+  await press("[data-wallet]");
+  assert.match(await p.locator(".kw-wallet").innerText(), /端末/);
   await press("[data-wallet]");
   await press("[data-train=dash]");
   await p.locator(".kw-status").filter({ hasText: "360" }).waitFor({ state: "attached" });

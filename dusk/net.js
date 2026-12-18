@@ -11,7 +11,11 @@ function guest() {
 async function api(action, body) {
   const response = await fetch("/api/dusk/" + action, {
     method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "X-Dusk-Guest": guest() },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Dusk-Guest": guest(),
+      ...(action === "opponents" ? { "X-Dusk-Match": "1" } : {}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(6000),
     cache: "no-store",

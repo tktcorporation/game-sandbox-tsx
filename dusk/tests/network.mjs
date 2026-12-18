@@ -50,10 +50,15 @@ assert.deepEqual(await publish(presets[0], 1), base);
 await assert.rejects(publish(presets[1], 1), /409/);
 await assert.rejects(publish([{ ...presets[0][0], type: "<b>" }], 2), /400/);
 await assert.rejects(publish([{ ...presets[0][0], z: 22 }], 2), /400/);
-assert.equal((await opponents()).length, 0);
+const ownPool = await opponents();
+assert.equal(ownPool.filter(r => !r.cpu).length, 0);
+assert.equal(ownPool.length, 3);
+assert(ownPool.every(r => r.cpu && r.id !== base.id));
 
 globalThis.localStorage = attacker;
-const [target] = await opponents();
+const sparse = await opponents();
+assert.equal(sparse.filter(r => r.cpu).length, 2);
+const [target] = sparse;
 assert.equal(target.id, base.id);
 assert.deepEqual(target.specs, presets[0]);
 const match = raid(target.specs);

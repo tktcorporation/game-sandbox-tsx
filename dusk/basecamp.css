@@ -247,12 +247,6 @@
     transform: rotate(360deg);
   }
 }
-.basecamp [data-local] {
-  position: absolute;
-  bottom: calc(100% + 12px);
-  right: 0;
-  padding: 0 16px;
-}
 @media (max-width: 1050px), (max-height: 580px) {
   .basecamp #attack {
     font-size: var(--d-type-head);

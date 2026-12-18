@@ -95,7 +95,11 @@ export function picks(db, targets, seen = []) {
       return {
         target,
         gap:
-          target.id && !target.practice && Number.isFinite(db.attack) && Number.isFinite(target.rating)
+          target.id &&
+          !target.cpu &&
+          !target.practice &&
+          Number.isFinite(db.attack) &&
+          Number.isFinite(target.rating)
             ? target.rating - db.attack
             : null,
         shape,
@@ -183,8 +187,15 @@ export function picks(db, targets, seen = []) {
 
 // One search yields an ordered, immutable set of opponents. Exhaust eligible
 // owners before offering districts. A practice rematch is always deliberate.
-export function rotation(db, targets, seen = [], exclude) {
-  const pool = candidates(db, targets).filter((t) => !t.practice && key(t) !== exclude);
+export function rotation(db, targets, seen = [], exclude, random = Math.random) {
+  const allowed = candidates(db, targets).filter((t) => key(t) !== exclude);
+  const pool = allowed.filter((t) => !t.practice);
+  if (!pool.length)
+    return picks(
+      db,
+      allowed.filter((t) => t.cpu && t.practice),
+      seen,
+    );
   const queue = [];
   const used = new Set();
   for (const publicBase of [true, false]) {
@@ -205,5 +216,19 @@ export function rotation(db, targets, seen = [], exclude) {
       if (!publicBase) break;
     }
   }
-  return queue;
+  // Weight each eligible author four times as much as a reserve. Draw
+  // without replacement and keep this exact order until explicit refresh.
+  const online = queue.filter((row) => row.target.id);
+  const drawn = [];
+  while (online.length) {
+    const weights = online.map(({ target }) => {
+      const gap = Math.abs((target.rating ?? db.attack) - db.attack);
+      const weight = target.cpu ? 1 : gap > 150 ? 2 : 4;
+      return seen.includes(target.id) && online.some((row) => !seen.includes(row.target.id)) ? 0 : weight;
+    });
+    let draw = random() * weights.reduce((a, b) => a + b, 0);
+    const i = weights.findIndex((w) => (draw -= w) < 0);
+    drawn.push(...online.splice(i, 1));
+  }
+  return drawn.concat(queue.filter((row) => !row.target.id));
 }

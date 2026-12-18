@@ -1,4 +1,4 @@
-import { chosen, picks } from "./match.js";
+import { chosen } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
@@ -114,11 +114,12 @@ function refresh() {
     .then((rows) => {
       if (id !== rosterRequest) return;
       offline = false;
-      targets = bots.concat(
-        rows
-          .filter((r) => /^[a-f0-9]{64}$/.test(r.id) && r.specs.length && !problem(r.specs))
-          .map((r) => ({ ...r, name: "区画 " + r.id.slice(0, 6) })),
-      );
+      targets = rows
+        .filter((r) => {
+          const validId = r.cpu ? /^cpu:ai-\d+$/.test(r.id) : /^[a-f0-9]{64}$/.test(r.id);
+          return validId && r.specs.length && !problem(r.specs);
+        })
+        .map((r) => (r.cpu ? r : { ...r, name: "区画 " + r.id.slice(0, 6) }));
     })
     .catch(() => {
       if (id !== rosterRequest) return;
@@ -165,7 +166,7 @@ function browse(session = {}, leave = home) {
   const restoreList = () => browse(session, leave);
   session.targets ??= targets;
   session.offline ??= offline;
-  if (!session.targets.some((t) => t.id && !t.practice))
+  if (session.offline && !session.targets.some((t) => t.id && !t.practice))
     session.preferred ??= recommend(db, bots, session.previous);
   dispose = rivals(
     ui,
@@ -185,7 +186,7 @@ function browse(session = {}, leave = home) {
         const root = ui.firstElementChild;
         const revision = session.revision;
         const status = root.querySelector(".match-status");
-        status.textContent = "公開拠点を確認中…";
+        status.textContent = "対戦相手を確認中…";
         await Promise.all([refresh(), loadAccount()]);
         if (!root.isConnected) return;
         if (revision !== session.revision) {
@@ -207,7 +208,7 @@ function browse(session = {}, leave = home) {
         status.textContent = offline
           ? "通信失敗・端末の拠点を表示中"
           : targets.some((t) => t.id)
-            ? "公開拠点あり・再検索できます"
+            ? "再検索できます"
             : "";
     });
   }
@@ -346,7 +347,7 @@ function settled(session, receipt, waiting) {
   const journey = award(db, t, r.win);
   remember(db, t);
   db.recent = [t.id, ...(db.recent || []).filter((id) => id !== t.id)].slice(0, 3);
-  const record = { ...r, journey, name: t.name, version: t.version, verified: true };
+  const record = { ...r, journey, name: t.name, cpu: !!t.cpu, version: t.version, verified: true };
   db.records.unshift(record);
   db.records.length = Math.min(20, db.records.length);
   delete db.pending;
@@ -355,6 +356,7 @@ function settled(session, receipt, waiting) {
   // A retry may have been credited before this page loaded. Never add it twice.
   const wallet = loadAccount();
   targets = targets.map((row) => (row.id === t.id ? { ...row, practice: true } : row));
+  refresh();
   if (!waiting.isConnected) {
     if (mode === "home") home();
     return;
@@ -369,7 +371,12 @@ function settled(session, receipt, waiting) {
     dispose = result(ui, record, {
       session: receiptView,
       retry: () => start(again, r.entry),
-      next: () => browse({ exclude: t.id, previous: t }, showReceipt),
+      async next() {
+        const source = ui.firstElementChild;
+        if (loading) source.querySelector(".kr-next small").textContent = "対戦相手を検索中…";
+        await rosterReady;
+        if (source.isConnected) browse({ exclude: t.id, previous: t }, showReceipt);
+      },
       home,
       records: db.records,
       workshop: async () => {
@@ -618,9 +625,8 @@ function home() {
     <nav>${btn("defense","防衛配置")}${btn("units","機体整備")}${btn("grow","個人訓練")}${btn("history","攻防記録")}</nav>
     <div class="deploy">
       <div class="rating" hidden></div>
-      <div class="signal" role="status">公開拠点を確認中…</div>
+      <div class="signal" role="status">対戦相手を確認中…</div>
       <button id="attack" class="primary">${icon("globe")}<span>グローバルマッチ</span>${icon("arrow")}</button>
-      <button data-local hidden>待たずに街区へ</button>
     </div>
   </section>`;
   const lobby = ui.firstElementChild;
@@ -630,10 +636,8 @@ function home() {
   let searching = false;
   function reportPool() {
     if (!lobby.isConnected || searching) return;
-    const publicMatch = picks({ ...db, attack: profile?.attack }, targets.filter(t => t.id && !t.practice)).length;
-    signalText.textContent = loading ? "公開拠点を確認中…" : offline ? "オフライン ・ 街区に出撃可能"
-      : publicMatch ? "公開拠点あり ・ 相手を探す"
-      : targets.some(t => t.id) ? "条件に合う相手なし ・ 街区に出撃可能" : "公開拠点なし ・ 街区に出撃可能";
+    signalText.textContent = loading ? "対戦相手を検索中…" : offline ? "オフライン ・ 端末に記録"
+      : "レートに近い相手とランダムマッチ";
     const wallet = $("#public-funds");
     wallet.hidden = !Number.isFinite(profile?.credits);
     if (!wallet.hidden) wallet.querySelector("b").textContent = profile.credits.toLocaleString() + " CR";
@@ -646,7 +650,6 @@ function home() {
     back = null;
     lobby.classList.remove("finding");
     attack.querySelector("span").textContent = "グローバルマッチ";
-    $("[data-local]").hidden = true;
     reportPool();
   }
   async function find() {
@@ -657,8 +660,7 @@ function home() {
     lobby.classList.add("finding");
     $(".rating").hidden = true;
     attack.querySelector("span").textContent = "検索を中止";
-    signalText.textContent = "公開拠点を検索中…";
-    $("[data-local]").hidden = false;
+    signalText.textContent = "対戦相手を検索中…";
     if (!loading) {
       loadAccount();
       refresh();
@@ -666,7 +668,7 @@ function home() {
     while (lobby.isConnected && searching && loading) await rosterReady;
     if (lobby.isConnected && searching) browse();
   }
-  $("[data-local]").onclick = () => browse({targets: bots});
+
   const machine = $("[data-machine]");
   const identify = () => {
     machine.innerHTML = `<small>${roles[featured][0]}　/　${serial(featured)}</small><b>${featured}</b>`;
@@ -684,7 +686,7 @@ function home() {
     (source && !source.hidden ? source : $("#attack")).focus({ preventScroll: true });
   }
   returning = true;
-  $("#grow").onclick = () => grow();
+  $("#grow").onclick = () => (profile && !offline ? onlineSchool() : grow());
   $("#leagues").onclick = () => ladder();
   $("#street").onclick = $("#attack").onclick = find;
   if (db.active) {
@@ -721,7 +723,7 @@ function home() {
     button.onpointerenter = button.onfocus = () => world.react("focus");
     button.onpointerdown = () => world.react("press");
     button.onblur = button.onpointerleave = button.onpointercancel = () => world.react("cancel");
-    button.onclick = () => units(featured);
+    button.onclick = () => units(featured, !!profile && !offline);
   }
   $("#options").onclick = () => options(home);
   $("#history").onclick = () => logs(!!historyButton.dataset.count);
@@ -880,7 +882,7 @@ function grow(courseKey, leave = home, go = () => browse()) {
 function ladder() {
   show("league");
   campaign(ui, db, {
-    home, workshop: grow, targets, profile,
+    home, workshop: grow, targets: [...bots, ...targets.filter(t => t.id && !t.cpu)], profile,
     choose(preferred) {
       if (!preferred || !chosen(db, preferred))
         return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
@@ -1037,7 +1039,7 @@ function end() {
   audio.play(record.win ? "win" : "loss");
   const opponent = target;
   const origin = entry;
-  const rival = recommend(db, bots, opponent);
+
   const editor = returnToEditor;
   const last = game;
   const resultView = {};
@@ -1064,7 +1066,7 @@ function end() {
         workshop: opponent.practice
           ? () => onlineSchool(undefined, showResult)
           : () => grow(undefined, showResult),
-        nextName: targets.some((t) => t.id && !t.practice) ? "別の守りを探す" : rival.name,
+        nextName: "別の守りを探す",
       },
     );
   };

@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 import { handleDusk } from "../../worker/dusk.ts";
+import { lineClear } from "../combat.js";
 import { raid } from "../raid.js";
 import { capture, checkpoint } from "../replay.js";
 import { tick } from "../sim.js";
@@ -40,9 +41,15 @@ const db = {
 };
 const uuid = () => crypto.randomUUID();
 async function send(guest, action, body) {
+  const match = action === "match";
+  if (match) action = "opponents";
   const req = new Request("https://dusk.test/api/dusk/" + action, {
     method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "X-Dusk-Guest": guest },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Dusk-Guest": guest,
+      ...(match ? { "X-Dusk-Match": "1" } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   const res = await handleDusk(req, db, migrations);
@@ -76,9 +83,24 @@ const blank = {
 
 // Capture a full successful raid with real movement around the two barriers.
 // A lone distant defense leaves the central route uncontested.
-function winningTape(specs) {
+function winningTape(specs, fight = false) {
   const g = raid(specs);
   const step = (keys) => {
+    if (fight) {
+      const p = g.p;
+      const eye = { x: p.x, y: p.y + p.eye, z: p.z };
+      p.pitch = 0;
+      for (const e of g.enemies) {
+        if (e.hp <= 0) continue;
+        const y = e.y + e.h * 0.63;
+        const distance = Math.hypot(p.x - e.x, p.z - e.z);
+        if (distance > 24 || !lineClear(eye, { x: e.x, y, z: e.z }, g.boxes)) continue;
+        p.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+        p.pitch = Math.atan2(y - eye.y, distance);
+        keys = { Aim: true, Fire: true };
+        break;
+      }
+    }
     capture(g, keys);
     tick(g, keys);
     checkpoint(g);
@@ -105,8 +127,62 @@ function winningTape(specs) {
 
 try {
   assert.deepEqual(await account(guest), blank);
+  const solo = uuid();
+  const reserves = await request(solo, "match");
+  assert.equal(reserves.length, 3);
+  assert(reserves.every((t) => t.cpu && !t.practice));
+  const cpu = { raid: uuid(), id: reserves[0].id, version: 1, entry: 0 };
+  await request(solo, "begin", { ...cpu, id: "cpu:ai-999" }, 409);
+  await request(solo, "begin", { ...cpu, version: 2 }, 409);
+  const openedCpu = await request(solo, "begin", cpu);
+  assert.deepEqual(await request(solo, "begin", cpu), openedCpu);
+  await deploy(solo, cpu.raid);
+  const settledCpu = await request(solo, "verify", retreat(cpu.raid));
+  assert.deepEqual(await request(solo, "verify", retreat(cpu.raid)), settledCpu);
+  assert.deepEqual(settledCpu.record.specs, reserves[0].specs);
+  assert.equal(settledCpu.delta, -12);
+  assert.deepEqual(await account(solo), { ...blank, attack: 988, battles: 1 });
+  const withRating = (await request(uuid(), "match")).find((t) => t.id === cpu.id);
+  assert.equal(withRating.rating, 1012);
+  assert.deepEqual(await request(solo, "opponents"), []);
+  assert(!(await request(solo, "match")).some((t) => t.id === cpu.id));
+  await request(solo, "begin", { ...cpu, raid: uuid() }, 409);
+  const raider = uuid();
+  const street = (await request(raider, "match")).find((t) => t.id === "cpu:ai-0");
+  const attack = { raid: uuid(), id: street.id, version: street.version, entry: 0 };
+  await request(raider, "begin", attack);
+  await deploy(raider, attack.raid);
+  const victory = await request(raider, "verify", {
+    raid: attack.raid,
+    tape: winningTape(street.specs, true),
+    retreat: false,
+  });
+  assert(victory.record.win && victory.reward > 0);
+  assert.equal(victory.delta, 12);
+  assert.deepEqual(await account(raider), {
+    ...blank,
+    attack: 1012,
+    battles: 1,
+    trophies: 10,
+    credits: 300 + victory.reward,
+  });
+  assert.equal((await request(uuid(), "match")).find((t) => t.id === street.id).rating, street.rating - 12);
+  console.log("Empty pool, reserve replay, cooldown, duplicate and shared rating passed");
   const specs = [{ type: "Anchor", x: -22, z: 12, level: 1, yaw: Math.PI, patrol: 0 }];
   const { id } = await request(owner, "publish", { version: 7, specs });
+  const sparse = await request(guest, "match");
+  assert.equal(sparse.filter((t) => t.cpu).length, 2);
+  assert.equal(sparse.filter((t) => !t.cpu)[0].id, id);
+  const additions = [uuid(), uuid()];
+  for (const [index, who] of additions.entries()) {
+    await request(who, "publish", { version: 1, specs });
+    assert.equal((await request(guest, "match")).filter((t) => t.cpu).length, 1 - index);
+  }
+  const staleCpu = sparse.find((t) => t.cpu);
+  await request(guest, "begin", { raid: uuid(), id: staleCpu.id, version: 1, entry: 0 }, 409);
+  for (const who of additions) await request(who, "hide", { version: 1 });
+  assert.equal((await request(guest, "match")).filter((t) => t.cpu).length, 2);
+  console.log("Live pool 0/1/2/3, stale reserve rejection and refill after hide passed");
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
@@ -310,8 +386,11 @@ try {
   for (let i = 0; i < 13; i++) await publishAt(1351);
 
   // Force both tie orders rather than making rotation a probabilistic test.
-  let direction = 1, sequence = 0;
+  let direction = 1,
+    sequence = 0;
   sqlite.function("random", () => direction * ++sequence);
+  assert(!(await request(hunter, "match")).some((t) => t.cpu));
+  await request(hunter, "begin", { ...cpu, raid: uuid() }, 409);
   const firstPool = await request(hunter, "opponents");
   direction = -1;
   const secondPool = await request(hunter, "opponents");

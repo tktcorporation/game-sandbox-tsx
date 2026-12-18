@@ -37,7 +37,7 @@ try {
     await p.screenshot({ path: process.env.SHOTS + "/" + name + ".jpg", quality: 90 });
   };
   await p.goto(base + "/dusk/");
-  await p.getByText("公開拠点あり", { exact: false }).waitFor();
+  await p.getByText("ランダムマッチ", { exact: false }).waitFor();
   await shot("lobby");
   await p.setViewportSize({ width: 844, height: 390 });
   await shot("mobile");
