@@ -1,3 +1,4 @@
+import { posts } from "./approach.js";
 import { board } from "./board.js";
 import { tuning } from "./sim.js";
 import { inbox } from "./net.js";
@@ -10,16 +11,31 @@ const escapeText = (value) =>
     .replaceAll(">", "&gt;");
 const clock = (seconds) =>
   [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
-const route = (r) => ["中央街路", "西路地", "東駐車場"][r.entry];
+const route = (r) => r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
+const front = (r) => "南街区 " + r.front + "/" + posts.length;
+const onBase = (r) => r.path.some(([, z]) => z <= 40);
+const lossEvent = (r, event) => !!r.units[event[2]] && event[1].endsWith(" 撃破");
+// Put the actual capture times beside the local 3D board. An uncaptured
+// district has no timestamp, so it cannot become a playback shortcut.
+function checkpoints(r) {
+  if (!(r.rules >= 4)) return "";
+  const milestones = posts.map(({name}) => [name, r.events.find(([, title]) => title === name + " 制圧")?.[0]]);
+  const index = r.path.findIndex(([, z]) => z <= 40);
+  milestones.push(["本拠地", index >= 0 ? Math.min(index / 2, r.time) : undefined]);
+  return `<div class="kr-posts" aria-label="南街区の制圧と本拠地への到達">${milestones.map(([name, at]) =>
+    at == null ? `<span>${name}<time>—</time></span>` :
+    `<button data-second="${at}">${name}<time>${clock(Math.floor(at))}</time></button>`
+  ).join("")}</div>`;
+}
 const outcome = (r, def) => (def ? (r.win ? "防衛失敗" : "防衛成功") : r.win ? "攻略成功" : "攻略失敗");
 
 // The archive retains the latest 20 raids overall. Compare only victories
 // against this exact deployment so layout changes cannot manufacture a record.
 function comparison(r, records, live = false) {
-  if (!records || r.test || r.practice || !/^(初級|標準|上級|特級)　/.test(r.name)) return null;
+  if (r.rules >= 4 || !records || r.test || r.practice || !/^(初級|標準|上級|特級)　/.test(r.name)) return null;
   const snapshot = JSON.stringify(r.specs);
   const matches = records.filter(
-    (item) => !item.practice && !item.test && item.name === r.name && JSON.stringify(item.specs) === snapshot,
+    (item) => !(item.rules >= 4) && !item.practice && !item.test && item.name === r.name && JSON.stringify(item.specs) === snapshot,
   );
   if (!matches.length) return null;
   const fastest = (list) => Math.min(...list.filter((item) => item.win).map((item) => item.time));
@@ -71,6 +87,8 @@ function advice(r, def, first) {
     }
     return damage + `${route(r)}から${r.time}秒の侵入。経路に近い位置へ巡回範囲を寄せてみよう。`;
   }
+  if (r.rules >= 4 && r.front < posts.length)
+    return `${front(r)}を制圧。次の目標は${posts[r.front].name}です。`;
   if (r.cause === "コア波動" && !r.b) return "コア波動で作戦終了。中継Bを制圧すると波動が停止します。";
   if (r.cause === "時間切れ") return `${r.time}秒で時間切れ。コア制圧 ${Math.round(100 * r.core)}%。`;
   if (!r.b && r.units.some((u) => u.type === "Anchor" && u.dealt > 0))
@@ -117,6 +135,8 @@ function playback(panel, r, session = {}) {
   const cursor = panel.querySelector(".kr-seek");
   const time = panel.querySelector("output");
   const marks = [...panel.querySelectorAll("[data-second]")];
+  const caption = panel.querySelector(".kr-route small");
+  const legend = caption.textContent;
   let frame = 0,
     last = 0,
     position = r.time;
@@ -131,8 +151,13 @@ function playback(panel, r, session = {}) {
     time.textContent = clock(Math.floor(position));
     cursor.setAttribute("aria-valuetext", time.textContent + (Number(cursor.value) % 1 ? ".5" : ""));
     boardView.seek(position);
+    if (r.rules >= 4 && r.path.length) {
+      const index = position >= r.time ? r.path.length - 1 : Math.min(Math.floor(position * 2), r.path.length - 1);
+      const [x, z] = r.path[index];
+      caption.textContent = z > 40 ? zone(x, z) + "　／　地図は本拠地のみ" : legend;
+    }
     marks.forEach((node) => node.classList.toggle("kr-future", Number(node.dataset.second) > position));
-    for (const node of panel.querySelectorAll(".kr-context button"))
+    for (const node of panel.querySelectorAll(".kr-context button,.kr-posts button"))
       node.setAttribute("aria-current", String(Number(node.dataset.second) === position));
     if (
       roster.length &&
@@ -167,7 +192,7 @@ function playback(panel, r, session = {}) {
       if (matchMedia("(max-width: 860px)").matches)
         panel.querySelector(".kr-map").scrollIntoView({ block: "center" });
     };
-  if (Number.isFinite(session.time) || roster.length) seek(session.time ?? r.time);
+  seek(session.time ?? r.time);
   if (roster.length && r.units[session.selected]) {
     boardView.select(session.selected);
     highlight(session.selected);
@@ -246,16 +271,16 @@ function details(panel, r, def = false, pace = null, suggestion = null, review =
   const won = def ? !r.win : r.win;
   const grade = r.win ? (r.time <= 70 || (r.a && r.b) ? "S" : "A") : r.core > 0 || r.a || r.b ? "B" : "C";
   const cause = r.cause && !r.win ? " ／ " + escapeText(r.cause) : "";
-  const first = r.events.find((e) => e.length === 3 && e[1].endsWith(" 撃破"));
-  const status = first ? "最初の撃破　" + clock(first[0]) + "　" + escapeText(first[1]) : "撃破なし";
+  const first = r.events.find((e) => lossEvent(r, e));
+  const status = first ? "本拠地で初撃破　" + clock(first[0]) + "　" + escapeText(first[1]) : "本拠地での撃破なし";
   const progress = Math.round(100 * r.core);
   const metric = (label, value) => `<div><small>${label}</small><strong>${escapeText(value)}</strong></div>`;
   panel.innerHTML = `<section class="kr-data">
   <div class="kr-row"><div><small>${reportBadge(r, def)}${def ? "自拠点　" + escapeText(review.stamp) : escapeText(r.name) + '　<span class="kr-route-label">／　' + route(r) + "</span>"}${cause}</small>
    <h2 style="color:${won ? "var(--cyan)" : "var(--orange)"}">${outcome(r, def)}</h2></div>
    ${def ? "" : '<div class="kr-rank"><small>評価</small>' + grade + "</div>"}</div>
-  <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric(def ? "機体損失" : "撃破", r.kills)}${metric(def ? "相手命中率" : "命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
-  <div class="kr-row"><b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
+  <div class="kr-stats">${metric("攻略時間", clock(r.time))}${metric(def ? "機体損失" : "撃破", def ? r.units.filter(u => u.dead).length : r.kills)}${metric(def ? "相手命中率" : "命中率", r.accuracy + "%")}${def ? metric("生存", r.units.filter((u) => !u.dead).length) : metric("獲得 CR", "+" + r.reward)}</div>
+  <div class="kr-row">${r.rules >= 4 ? "<b>" + escapeText(front(r)) + "</b>" : ""}<b>コア制圧　${progress}%</b><span>中継地点　<b class="${r.a ? "lit" : ""}">A</b>　<b class="${r.b ? "lit" : ""}">B</b></span></div>
   <div class="kr-bar"><i style="width:${progress}%"></i></div>
   ${review?.summary || ""}
   <aside class="kr-call"><small>${def ? "侵入の傾向" : "次の一手"}</small>${escapeText(suggestion ?? advice(r, def, first))}</aside>
@@ -266,7 +291,7 @@ function details(panel, r, def = false, pace = null, suggestion = null, review =
    ${r.units.map((u, i) => (review ? review.unit(u, i) : `<div class="kr-row"><span>${i + 1}　${escapeText(u.type)}</span><span class="${u.dead ? "lost" : ""}">${u.dead ? "撃破　" : ""}${Math.round(u.dealt)}</span></div>`)).join("")}</section>
   </div>
  </section>
- <section class="kr-route"><div class="kr-map"></div><small>━　${def ? "推定経路（0.5秒間隔）　● 記録地点　／　当時の初期配置" : "侵入経路　　 " + status}</small>
+ <section class="kr-route">${checkpoints(r)}<div class="kr-map"></div><small>━　${def ? "推定経路（0.5秒間隔）　● 記録地点　／　当時の初期配置" : "侵入経路　　 " + status}</small>
  ${review?.context || ""}
  <div class="kr-transport"><button class="kr-play">再生 ×4</button>
  <input aria-label="侵入経路の再生位置" class="kr-seek" type="range" min="0" max="${Number(r.time)}" value="${Number(r.time)}" step="0.5">
@@ -351,8 +376,10 @@ export function result(
   const firstHit = record.events.find(([, label]) => label.endsWith(" 被弾"));
   const reason = cause && !["時間切れ", "撤退", "機能停止"].includes(cause) ? cause + "　／　" : "";
   const insight = win
-    ? "残り " + clock(Math.max(0, tuning.time - record.time)) + (journey?.first ? "　初突破" : "")
-    : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
+    ? "残り " + clock(Math.max(0, (record.limit ?? tuning.time) - record.time)) + (journey?.first ? "　初突破" : "")
+    : record.rules >= 4 && record.front < posts.length
+      ? reason + front(record) + "　次は" + posts[record.front].name
+      : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
   const funds = test || practice ? "報酬なし" : (verified ? "サーバー" : "端末") + " CR　+" + record.reward;
   if (session.returning) root.classList.add("kr-restored");
   let map;
@@ -438,6 +465,13 @@ function receipt(rows, seenIds) {
   const shown = fresh.length ? fresh : rows;
   const prefix = fresh.length ? "新しい攻撃" : "直近の攻撃";
   const total = (entry) => shown.filter((row) => row.entry === entry).length;
+  const extended = shown.filter(r => r.rules >= 4);
+  if (extended.length) return `<section class="kr-inbox" aria-label="防衛受信箱">
+    <div><small>${prefix}</small><strong>${shown.length}件</strong></div>
+    <div><small>南街区制圧</small><strong>${extended.filter(r => r.front === posts.length).length}件</strong></div>
+    <div><small>本拠地到達</small><strong>${shown.filter(onBase).length}件</strong></div>
+    <div><small>コア奪取</small><strong>${shown.filter(r => r.win).length}件</strong></div>
+  </section>`;
   return `<section class="kr-inbox" aria-label="防衛受信箱">
    <div><small>${prefix}</small><strong>${shown.length}件</strong></div>
    <div><small>中央</small><strong>${total(0)}件</strong></div>
@@ -456,6 +490,10 @@ function receivedAt(value) {
   });
 }
 function zone(x, z) {
+  if (z > 40) {
+    const nearest = posts.find(s => Math.hypot(s.x - x, s.z - z) <= 12);
+    return "南街区" + (nearest ? "・" + nearest.name + "付近" : "");
+  }
   if (Math.hypot(x, z + 30) <= 7) return "コア周辺";
   if (z < -22) return x < 0 ? "西広場" : "東広場";
   return x < -10 ? "西路地" : x > 10 ? "東駐車場" : "中央街路";
@@ -481,8 +519,8 @@ function unitActivity(u) {
   );
 }
 function defenseReview(r, rows, currentVersion) {
-  const first = r.events.find(([, label]) => label === "接触");
-  const loss = r.events.find(([, label]) => label.endsWith(" 撃破"));
+  const first = r.events.find(([, label, id]) => r.units[id] && label === "接触");
+  const loss = r.events.find((e) => lossEvent(r, e));
   const contacts = new Map();
   for (const event of r.events) {
     if (event[1] === "接触" && !contacts.has(event[2])) contacts.set(event[2], event);
@@ -494,8 +532,10 @@ function defenseReview(r, rows, currentVersion) {
     return observed && !engaged ? [i] : [];
   });
   const nearest = rows.slice(0, 5);
-  const same = nearest.filter((item) => item.entry === r.entry);
-  const summary = [`直近${nearest.length}件中、${route(r)}から${same.length}件。`];
+  const same = nearest.filter((item) => route(item) === route(r));
+  const summary = r.rules >= 4
+    ? [front(r) + "を制圧。" + (onBase(r) ? "本拠地へ到達。" : "本拠地への到達記録なし。")]
+    : [`直近${nearest.length}件中、${route(r)}から${same.length}件。`];
   if (r.a || r.b) summary.push(`中継${[r.a ? "A" : "", r.b ? "B" : ""].filter(Boolean).join("・")}を奪取。`);
   if (inactive.length) {
     const lane = (i) => (r.specs[i].x < -10 ? "西" : r.specs[i].x > 10 ? "東" : "中央");
@@ -503,7 +543,7 @@ function defenseReview(r, rows, currentVersion) {
       side = lane(id);
     const n = inactive.filter((i) => lane(i) === side).length;
     summary.push(`${side}の${n}機は未交戦。`);
-    if (same.length >= 3 && r.win) summary.push(`#${id + 1}を横断路に寄せて試そう。`);
+    if (same.length >= 3 && r.win && onBase(r)) summary.push(`#${id + 1}を横断路に寄せて試そう。`);
   } else if (same.length >= 3 && r.win && loss) {
     summary.push(`#${loss[2] + 1}の周辺にもう1機の視野を重ねて試そう。`);
   }
@@ -517,7 +557,7 @@ function defenseReview(r, rows, currentVersion) {
   };
   const keyframes = r.events.filter((e) => e === first || e === loss || /^(A|B) 制圧$|^コア到達$/.test(e[1]));
   const jumps = keyframes.map((e) => marker(e, e === first ? "初視認" : e === loss ? "初損失" : e[1]));
-  const arrival = ["南口", "西口", "東口"][r.entry] + "から侵入";
+  const arrival = r.rules >= 4 ? front(r) : ["南口", "西口", "東口"][r.entry] + "から侵入";
   return {
     stamp: [version, timestamp && timestamp + " 受信"].filter(Boolean).join("　"),
     text: summary.join(""),

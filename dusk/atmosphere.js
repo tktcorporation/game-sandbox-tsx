@@ -43,7 +43,7 @@ export function glow(parent, x, y, z, size, color, alpha = 1) {
   parent.add(m);
   return m;
 }
-export function atmosphere(scene, settings) {
+export function atmosphere(scene, settings, south = 40) {
   const grain = new T.DataTexture(
     Uint8Array.from({ length: 512 * 512 * 4 }, () => rand() * 256),
     512,
@@ -91,7 +91,12 @@ export function atmosphere(scene, settings) {
   const sun = new T.DirectionalLight(0xffb378, 2.45);
   sun.position.set(-22, 25, -50);
   scene.add(hemi, sun);
-  const floor = new Reflector(new T.PlaneGeometry(220, 220), {
+  // Extend the mesh itself so position.xy still maps to (x, -z) for
+  // puddles, drainage lines and the player's reflected muzzle flash.
+  const extension = south - 40;
+  const asphalt = new T.PlaneGeometry(220, 220 + extension);
+  asphalt.translate(0, -extension / 2, 0);
+  const floor = new Reflector(asphalt, {
     textureWidth: 768,
     textureHeight: 432,
     multisample: 0,

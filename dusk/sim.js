@@ -4,6 +4,7 @@ import { move } from "./move.js";
 import { combat } from "./combat.js";
 export const tuning = {
   time: 150,
+  campaignTime: 240,
   regen: 18,
   med: 45,
   healTime: 1.35,
@@ -67,18 +68,21 @@ export function tick(g, keys, emit = () => {}) {
   } else p.heal = 0;
   if (g.range) enemies[2].x = 3 + Math.sin(g.t * 1.8) * 3;
   guide(g, keys, dt);
+  const actor = e => e.post == null ? [enemies.indexOf(e)] : [];
   combat(p, keys, dt, boxes, enemies, (kind, data) => {
     if (kind === "shot" && g.link) traceLink(g, data);
     if (kind === "counter" && p.counters === 1) g.events.push([Math.floor(g.t), "初回迎撃"]);
-    if (kind === "kill")
-      g.events.push([Math.floor(g.t), data.enemy.type + " 撃破", enemies.indexOf(data.enemy)]);
+    if (kind === "kill") {
+      if (data.enemy.post != null) g.p.streetKills = (p.streetKills || 0) + 1;
+      g.events.push([Math.floor(g.t), data.enemy.type + " 撃破", ...actor(data.enemy)]);
+    }
     emit(kind, data);
   });
   if (p.dash || p.slide) p.lastEvasive = g.t;
   g.think?.(g, dt, (kind, data) => {
     if (kind === "hurt" && !g.firstHurt) {
       g.firstHurt = true;
-      g.events.push([Math.floor(g.t), data.enemy.type + " 被弾", enemies.indexOf(data.enemy)]);
+      g.events.push([Math.floor(g.t), data.enemy.type + " 被弾", ...actor(data.enemy)]);
     }
     emit(kind, data);
   });
@@ -88,10 +92,10 @@ export function tick(g, keys, emit = () => {}) {
     const e = enemies[i];
     if (!e.visible || e.spotted) continue;
     e.spotted = true;
-    g.events.push([Math.floor(g.t), "接触", i]);
+    if (e.post == null) g.events.push([Math.floor(g.t), "接触", i]);
   }
   if (p.hp <= 0) g.end = p.cause || "機能停止";
-  else if (!g.range && g.t >= tuning.time) g.end = "時間切れ";
+  else if (!g.range && g.t >= (g.limit ?? tuning.time)) g.end = "時間切れ";
   else if (g.objectives) {
     g.objectives(g, dt, emit);
     // The objective alone decides which units contest the occupied core.

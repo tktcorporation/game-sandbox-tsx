@@ -102,7 +102,7 @@ export function settle(db, g, target) {
   const earned = target.test
     ? 0
     : Math.round(
-        (win ? 100 + Math.max(0, 150 - t) * 0.5 : 0) +
+        (win ? 100 + Math.max(0, (g.limit ?? 150) - t) * 0.5 : 0) +
           20 * (+a + +b) +
           10 * Math.min(4, p.kills || 0) +
           25 * +g.reached,
@@ -115,12 +115,13 @@ export function settle(db, g, target) {
     entry,
     win,
     time: Math.round(t),
+    ...(g.rules >= 4 ? { rules: g.rules, front: g.front, limit: g.limit } : {}),
     kills: p.kills || 0,
     accuracy: Math.round((100 * (p.hits || 0)) / (p.shots || 1)),
     reward,
     path,
     events,
-    units: g.enemies.map((e) => ({ type: e.type, dead: e.hp <= 0, dealt: e.dealt })),
+    units: g.enemies.slice(0, target.specs.length).map((e) => ({ type: e.type, dead: e.hp <= 0, dealt: e.dealt })),
     specs: target.specs,
     a,
     b,

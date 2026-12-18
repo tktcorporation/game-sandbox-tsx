@@ -67,8 +67,9 @@ function collide(p, boxes, h, dt) {
   }
   const limit = 40 - r;
   for (const axis of ["x", "z"]) {
-    if (Math.abs(p[axis]) > limit) {
-      p[axis] = clamp(p[axis], -limit, limit);
+    const max = axis === "z" && boxes.south ? boxes.south - r : limit;
+    if (p[axis] < -limit || p[axis] > max) {
+      p[axis] = clamp(p[axis], -limit, max);
       p["v" + axis] = 0;
     }
   }
@@ -127,6 +128,7 @@ function steer(p, x, z, speed, dt) {
 }
 
 function step(p, k, dt, boxes) {
+  if (boxes.nearby) boxes = boxes.nearby[Math.floor((p.z + 40) / 8)];
   for (const key of ["cool", "slide", "dash", "buffer", "grace", "pendingSlide", "slideLock", "slideGrace"])
     p[key] = Math.max(0, p[key] - dt);
   p.land *= Math.exp(-13 * dt);

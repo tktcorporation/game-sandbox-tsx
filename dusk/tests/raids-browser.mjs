@@ -1,3 +1,4 @@
+import { runApproach } from "./front-input.mjs";
 // Serve production assets at BASE. Inject only a pre-unlocked career before boot.
 // Use the usual input handlers, menus, collisions and clocked 120 Hz ticks.
 // Fast mode discards GL draws on SwiftShader. Do not infer FPS or visual quality.
@@ -58,12 +59,15 @@ async function run(id, route) {
   await page.waitForFunction(() => !!document.pointerLockElement, null, { polling: 50 });
   const district = await page.evaluate(() => !!game.district);
   if (!process.env.BASELINE) assert.equal(district, true);
+  if (await page.evaluate(() => game.rules >= 4)) {
+    ({ mx, my } = await runApproach(page, (_, ms) => step(ms), { reaction, mx, my }));
+  }
   const captured = new Set();
   let pending, firstUplink;
   let index = 0,
     lastTarget = -1,
     ready = 0;
-  for (let stepIndex = 0; stepIndex < 1600; stepIndex++) {
+  for (let stepIndex = 0; stepIndex < 3600; stepIndex++) {
     await step(100);
     if (pending) {
       await page.screenshot({ path: shots + "/" + id + "-" + route + "-" + pending + ".jpg", quality: 90 });

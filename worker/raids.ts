@@ -24,7 +24,7 @@ const day = 86400000;
 // battle has begun, ending it is a surrender and a loss
 // (https://clashofclans.fandom.com/wiki/Multiplayer_Battles, "Prior to Battle").
 // Raids begun under rules 1 (before deployment was recorded) keep their old free cancel.
-const RULES = 3;
+const RULES = 4;
 const surrender = { v: 1, ticks: 0, frames: [] };
 const response = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -167,10 +167,10 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     const diff = row.gap;
     const cpu = row.defender.startsWith("cpu:");
     const delta = Math.round(24 * (Number(win) - 1 / (1 + 10 ** (diff / 400))));
-    const bonus = win && row.rules >= 3 && challenge(specs).met(g) ? bounty : 0;
+    const bonus = win && row.rules >= 3 && challenge(specs, row.rules).met(g) ? bounty : 0;
     const reward = Math.round(
       bonus +
-      (win ? 100 + Math.max(0, 150 - g.t) * 0.5 + (diff >= 101 ? 25 : 0) : 0) +
+      (win ? 100 + Math.max(0, (g.limit ?? 150) - g.t) * 0.5 + (diff >= 101 ? 25 : 0) : 0) +
         20 * (Number(g.a) + Number(g.b)) +
         10 * Math.min(4, p.kills || 0) +
         25 * Number(!!g.reached),
@@ -180,13 +180,14 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
       entry: row.entry,
       win,
       time: Math.round(g.t),
+      ...(row.rules >= 4 ? { rules: row.rules, front: g.front, limit: g.limit } : {}),
       kills: p.kills || 0,
       accuracy: Math.round((100 * (p.hits || 0)) / (p.shots || 1)),
       reward,
       bonus,
       path: g.path,
       events: g.events,
-      units: g.enemies.map((e) => ({
+      units: g.enemies.slice(0, specs.length).map((e) => ({
         type: e.type,
         dead: e.hp <= 0,
         dealt: e.dealt,

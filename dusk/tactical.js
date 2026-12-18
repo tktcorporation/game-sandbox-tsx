@@ -110,7 +110,7 @@ export function tactical(
   const owned = (list) => list.map((s) => ({ ...s, level: db.levels[s.type] }));
   if (edit) session.report = report ?? session.report;
   const record = edit && session.report;
-  const path = record?.path?.length ? record.path : undefined;
+  const path = record?.path?.some(([, z]) => z <= 40) ? record.path : undefined;
   const old = path && coverage(record.specs, path);
   const specs = edit
     ? owned(session.local ?? (target?.test ? target.specs : db.draft || db.specs))
@@ -263,8 +263,9 @@ export function tactical(
     const after = coverage(layout.map(publicSpec), path, samples);
     view.setVisibility(samples);
     const sight = (r) => (r.first === null ? "なし" : r.first + "秒");
+    const legend = record.rules >= 4 ? "金線＝本拠地内　点線＝見通し" : "金線＝侵入経路　点線＝見通し";
     find(".tac-compare").textContent =
-      `金線＝侵入経路　点線＝見通し\n当時 → ${candidate ? "仮配置" : "編集中"}（地上・初期位置の推定）\n初視認 ${sight(old)} → ${sight(after)}　見通し ${old.share}% → ${after.share}%`;
+      `${legend}\n当時 → ${candidate ? "仮配置" : "編集中"}（地上・初期位置の推定）\n初視認 ${sight(old)} → ${sight(after)}　見通し ${old.share}% → ${after.share}%`;
   }
   function previewPosition(s, i) {
     if (!edit) return;

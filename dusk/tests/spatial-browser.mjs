@@ -348,7 +348,7 @@ async function run(name) {
         game.p.x = 0;
         game.p.z = -27;
         for (const e of game.enemies) e.hp = 0;
-        game.a = game.b = true;
+        game.front = 5; game.a = game.b = true;
         game.progress[0] = game.progress[1] = 1;
         game.progress[2] = 0.9999;
       });

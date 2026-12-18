@@ -153,7 +153,7 @@ function logs(defense = false, session = {}, rows) {
     },
     practice(r) {
       returnToEditor = restoreLog;
-      start({ test: true, archive: true, name: "防衛記録の模擬戦", specs: r.specs }, r.entry);
+      start({ test: true, archive: true, rules: r.rules, name: "防衛記録の模擬戦", specs: r.specs }, r.entry);
     },
   });
 }
@@ -1020,7 +1020,7 @@ function launch(t, i, training, progress) {
   entry = i;
   target = structuredClone(t);
   // Older persisted online sessions predate explicit rules in begin.
-  const rules = target.id && !target.test ? (db.active.rules ?? 2) : 3;
+  const rules = target.id && !target.test ? (db.active.rules ?? 2) : (target.test && !target.practice ? (target.rules ?? 3) : 4);
   game = window.game = progress
     ? restore(target.specs, entry, progress, training, rules)
     : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"), rules);

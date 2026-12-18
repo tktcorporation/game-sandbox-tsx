@@ -191,15 +191,19 @@ export function board(
       const index = Math.floor(sample),
         next = path[index + 1] || path[index];
       const current = path[index].map((value, i) => value + (next[i] - value) * (sample - index));
-      const pos = project(current);
-      const d =
-        "M" +
-        path
-          .slice(0, index + 1)
-          .map(project)
-          .join("L") +
-        "L" +
-        pos;
+      // The defense board is the original 80 m square. A southern sample
+      // can project behind the camera and back across the board. Start a
+      // new stroke on each re-entry while retaining the real sample clock.
+      let d = "", drawing = false;
+      for (let i = 0; i <= index + 1; i++) {
+        const samplePoint = i > index ? current : path[i];
+        if (samplePoint[1] > 40) {
+          drawing = false;
+          continue;
+        }
+        d += (drawing ? "L" : "M") + project(samplePoint);
+        drawing = true;
+      }
       outline.setAttribute("d", d);
       stroke.setAttribute("d", d);
       if (visibleSamples) {
@@ -215,8 +219,10 @@ export function board(
         });
         estimate.setAttribute("d", ranges.join(""));
       }
-      origin.setAttribute("transform", "translate(" + project(path[0]) + ")");
-      marker.setAttribute("transform", "translate(" + pos + ")");
+      origin.style.display = path[0][1] > 40 ? "none" : "";
+      if (!origin.style.display) origin.setAttribute("transform", "translate(" + project(path[0]) + ")");
+      marker.style.display = current[1] > 40 ? "none" : "";
+      if (!marker.style.display) marker.setAttribute("transform", "translate(" + project(current) + ")");
       marker.lastElementChild.setAttribute("r", playhead >= duration ? "3.6" : "2");
     };
   }
@@ -558,8 +564,10 @@ export function board(
     }
     if (renderPath && firstHit && firstHit[0] <= playhead) {
       const [x, z] = path[Math.min(path.length - 1, Math.max(0, Math.round(firstHit[0] * 2)))];
-      label({ x, z }, "初被弾", red, 4);
-      ring(overlay, { x, z }, 1.2, red, 0.4);
+      if (z <= 40) {
+        label({ x, z }, "初被弾", red, 4);
+        ring(overlay, { x, z }, 1.2, red, 0.4);
+      }
     }
     specs.forEach((s, i) => {
       if (defeated.has(i) || (s.type === "Anchor" && captured.has("B"))) {

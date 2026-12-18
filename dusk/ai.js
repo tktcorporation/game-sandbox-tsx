@@ -69,9 +69,9 @@ function terrain(e, boxes) {
       .map((b) => ({ ...b, w: b.w + 2 * e.r, d: b.d + 2 * e.r, b: -1, h: 2 }));
     const clear = (x, z) =>
       Math.abs(x) < 40 - e.r &&
-      Math.abs(z) < 40 - e.r &&
+      z > -40 + e.r && z < (boxes.south || 40) - e.r &&
       !walls.some((b) => Math.abs(b.x - x) <= b.w / 2 && Math.abs(b.z - z) <= b.d / 2);
-    cache.set(key, { walls, clear });
+    cache.set(key, { walls, clear, rows: (boxes.south || 40) + 41 });
   }
   return cache.get(key);
 }
@@ -79,7 +79,7 @@ const direct = (a, b, m) => lineClear({ x: a.x, y: 0, z: a.z }, { x: b.x, y: 0, 
 const point = (i) => ({ x: (i % 81) - 40, z: Math.floor(i / 81) - 40 });
 // Unit-cost four-way graph. Keep nearest accessible waypoint if the sound came from another floor.
 function route(e, target, m) {
-  const n = 81 * 81;
+  const n = 81 * m.rows;
   if (!m.cells) m.cells = Uint8Array.from({ length: n }, (_, i) => m.clear(point(i).x, point(i).z));
   let start = -1,
     nearest = Infinity;
@@ -157,10 +157,10 @@ function remember(e, pos, time) {
 }
 // A relay reports its own location once, never the attacker's live position.
 // Leave heavy core guards on post. A feint at the other relay can split patrols.
-export function respond(g, site) {
+export function respond(g, site, reserve) {
   const patrol = g.enemies.filter(e =>
-    e.hp > 0 && e.speed >= 2 && !e.visible && !e.warn && distance(e,site) < 32
-  ).sort((a,b) => distance(a,site) - distance(b,site)).slice(0,2);
+    e.hp > 0 && (!e.reserve || e === reserve) && e.speed >= 2 && !e.visible && !e.warn && distance(e,site) < 32
+  ).sort((a,b) => Number(b === reserve) - Number(a === reserve) || distance(a,site) - distance(b,site)).slice(0,2);
   for (const e of patrol) {
     remember(e, site, g.t);
     e.dispatchUntil = g.t + 9;
@@ -199,11 +199,11 @@ function sense(g, e, d, emit) {
     d < e.sight &&
     (Math.abs(delta(angle(e, p) - e.yaw)) < e.cone || (!anchor && d < 3)) &&
     lineClear(eye(e), at(p, p.eye), boxes);
-  if (g.district && e.type === "Wisp") relay(g, e, emit);
+  if ((g.district || e.post != null) && e.type === "Wisp") relay(g, e, emit);
   if (e.visible) {
     remember(e, p, t);
     e.last.y = p.y + p.eye;
-    if (!g.district && e.type === "Wisp") {
+    if (!g.district && e.post == null && e.type === "Wisp") {
       for (const u of enemies) {
         if (u === e || distance(e, u) >= 14 || u.visible) continue;
         // Count newly alerted recipients, not each 80 ms position refresh.
@@ -212,7 +212,7 @@ function sense(g, e, d, emit) {
         remember(u, p, t);
       }
     }
-  } else if (!anchor && (e.flash > 0 || d < (p.noise ? 19 : p.sprint ? 10 : 0))) {
+  } else if (!anchor && (e.flash > 0 || !e.reserve && d < (p.noise ? 19 : p.sprint ? 10 : 0))) {
     remember(e, { x: Math.round(p.x / 2) * 2, z: Math.round(p.z / 2) * 2 }, t);
   }
   e.sense = 0.08;
@@ -503,6 +503,7 @@ function guard(g, e, dt, emit) {
 }
 export function think(game, dt, emit = () => {}) {
   for (const e of game.enemies) {
+    if (game.rules >= 4 && Math.abs(e.z - game.p.z) > 46 && !e.visible && !e.warn) continue;
     const x = e.x,
       z = e.z;
     guard(game, e, dt, emit);
