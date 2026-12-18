@@ -2,6 +2,7 @@
 // Face coordinates: +X is right along a facade, +Z points into the street.
 import * as T from "three";
 import { boxes as coreBoxes } from "./map.js";
+import { junctions } from "./junctions.js";
 import { posts } from "./approach.js";
 
 // The street survey uses a second renderer. Reuse the built facades and
@@ -453,7 +454,10 @@ export function town(scene, boxes, reuse = false) {
           [x + 1.5, 0.023, z - 1.41],
           [x - 1.5, 0.023, z - 1.41],
         );
-        plant(k - 0.71, z + 0.18, 1.2 + rand() * 1.84);
+        // Pots are decorative. Keep the leaves below the eye line at exposed
+        // corners; foliage is not a ballistic blocker or AI cover.
+        const height = 1.2 + rand() * 1.84;
+        plant(k - 0.71, z + 0.18, b.z > 40 && Math.abs(b.x) < 33 ? 0.88 : height);
         plant(k - 1.27, z + 0.18, 0.73);
         box(k - 2.32, 0.4, z + 0.18, 0.89, 0.68, 0.36, 0xafa899);
         panel(aircon, k - 2.32, 0.4, z + 0.366, 0.89, 0.68);
@@ -869,7 +873,7 @@ export function town(scene, boxes, reuse = false) {
   }
   // Suspended street names mark the five neighbourhoods. The support lines
   // cross the street above the fight; all uprights are outside the play area.
-  function avenues() {
+  function avenues(boxes, current) {
     const districts = [
       ["#ae251d", "#ffeba3", 0xca3520],
       ["#134272", "#c0f5ff", 0x288ab5],
@@ -900,26 +904,36 @@ export function town(scene, boxes, reuse = false) {
         }
       }
     }
-    for (const [i, { x, z, name }] of posts.entries()) {
-      const [bg, fg, trimColor] = districts[i];
+    for (const [i, { x, z, name }] of (current ? junctions : posts).entries()) {
+      const [bg, fg, trimColor] = districts[i] ?? ["#125548", "#f3fff1", 0x34e9aa];
       const plate = sign("夕凪町　" + name, bg, fg, 1.45);
       // A light rail spans the two building fronts behind each intersection.
       face({x, z:z-3.3}, 0);
       const start = -41-x, stop = 41-x;
-      for (const a of [start, stop]) {
+      if (i < 5) for (const a of [start, stop]) {
         box(a,4.1,0,0.24,8.2,0.24,iron);
         for (const q of [-1,1]) cable([a,8.1,0],[q*2.3,6,0],0.5);
       }
-      box(-x,5.97,0,82,0.12,0.12,trim);
+      if (i < 5) box(-x,5.97,0,82,0.12,0.12,trim);
       for (const q of [-1,1]) box(q*2.3,5.58,0,0.065,0.89,0.08,iron);
       box(0,5.04,0,5.9,1.36,0.22,dark);
       panel(plate,0,5.04,0.12,5.72,1.21);
       panel(plate,0,5.04,-0.12,-5.72,1.21);
       box(0,4.35,0,5.9,0.056,0.24,trimColor);
+      if (current && (i === 0 || i === 2)) {
+        const west = sign(i === 0 ? "↑ 薬局 ＋" : "← 診療所 ＋", "#144537", "#edffdb");
+        const east = sign(i === 0 ? "車庫前 →" : "商店街 →", "#10395b", "#e8f8ff");
+        for (const side of [-1,1]) {
+          const offset = 4.9 * side;
+          box(offset,5.04,0,3.6,0.83,0.19,dark);
+          box(offset,5.72,0,0.09,0.55,0.08,iron);
+          panel(side < 0 ? west : east,offset,5.04,0.105,3.49,0.74);
+        }
+      }
       // The market and arcade have rows of festival lamps over the road.
       if (i === 0 || i === 3) {
         for (let j=-14; j<=14; j++) {
-          if (Math.abs(j) <= 3) continue;
+          if (Math.abs(j) <= (current && i === 0 ? 7 : 3)) continue;
           const x = j * 0.93;
           const y = 5.4 - 0.18 * Math.cos(j);
           box(x,5.63,0,0.033,0.64,0.033,dark);
@@ -953,7 +967,8 @@ export function town(scene, boxes, reuse = false) {
     }
     // Vending machines sit flush on the walls. The street plates reuse the
     // backlit atlas, so these details don't allocate another material batch.
-    for (const [x,z,id] of [[-6,212,0],[5,193,1],[9,161,4],[-5,141,2],[9,90,3],[9,58,1]]) {
+    const fronts = current ? [[-6,212,0],[5,193,1],[9,161,4],[-9.5,141,2],[8.5,90,3],[9.5,58,1]] : [[-6,212,0],[5,193,1],[9,161,4],[-5,141,2],[9,90,3],[9,58,1]];
+    for (const [x,z,id] of fronts) {
       const side = -Math.sign(x);
       blade(x,z+1.5,id,side);
       dispenser(x,z,side*Math.PI/2);
@@ -1073,15 +1088,25 @@ export function town(scene, boxes, reuse = false) {
   if (!boxes.south) return;
   border(2, boxes.south - 40);
   for (const side of [1,3]) border(side, (boxes.south + 40) / 2, boxes.south - 40);
-  for (const b of boxes) if (b.z > 40) model(b);
-  avenues();
   bake(south);
+  // Share the skyline. Only rebuild an older street layout on actual resume.
+  const versions = new Map();
+  function buildStreets(layout) {
+    const batch = [];
+    for (const b of layout) if (b.z > 40) model(b);
+    avenues(layout, layout === boxes);
+    bake(batch);
+    versions.set(layout,batch);
+  }
+  buildStreets(boxes);
   let open;
   function showSouth(active) {
     if (active === open) return;
     open = active;
     for (const mesh of oldBoundary) mesh.visible = !open;
-    for (const mesh of south) mesh.visible = open;
+    for (const mesh of south) mesh.visible = !!open;
+    if (active && !versions.has(active)) buildStreets(active);
+    for (const [layout,batch] of versions) for (const mesh of batch) mesh.visible = layout === active;
   }
   showSouth(false);
   return showSouth;

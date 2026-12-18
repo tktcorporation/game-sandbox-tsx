@@ -62,6 +62,6 @@ assert.equal(replay([],0,idle.tape,{},false,4).end,"時間切れ");
 assert.equal(raid([]).p.z,35);
 assert.equal(motion.run,7.65);
 for (const i of [0,6,11]) {
-  const {g,spent}=expedition(districts[i].specs,0.45,flank);
+  const {g,spent}=expedition(districts[i].specs,0.45,flank,5);
   console.log("Flank",i,g.end,g.t.toFixed(1),g.front,spent,g.p.taken);
 }

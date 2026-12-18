@@ -1,3 +1,4 @@
+import { locations, options, nextPost } from "./junctions.js";
 import { posts } from "./approach.js";
 import { board } from "./board.js";
 import { tuning } from "./sim.js";
@@ -19,7 +20,15 @@ const lossEvent = (r, event) => !!r.units[event[2]] && event[1].endsWith(" 撃�
 // district has no timestamp, so it cannot become a playback shortcut.
 function checkpoints(r) {
   if (!(r.rules >= 4)) return "";
-  const milestones = posts.map(({name}) => [name, r.events.find(([, title]) => title === name + " 制圧")?.[0]]);
+  const milestones = posts.map((_,front) => {
+    const row = { rules:r.rules, front };
+    for (const id of options(row)) {
+      const name = locations(r)[id].name;
+      const event = r.events.find(([,title])=>title===name+" 制圧");
+      if (event) return [name,event[0]];
+    }
+    return [options(row).length > 1 ? "分岐" : nextPost(row), undefined];
+  });
   const index = r.path.findIndex(([, z]) => z <= 40);
   milestones.push(["本拠地", index >= 0 ? Math.min(index / 2, r.time) : undefined]);
   return `<div class="kr-posts" aria-label="南街区の制圧と本拠地への到達">${milestones.map(([name, at]) =>
@@ -88,7 +97,7 @@ function advice(r, def, first) {
     return damage + `${route(r)}から${r.time}秒の侵入。経路に近い位置へ巡回範囲を寄せてみよう。`;
   }
   if (r.rules >= 4 && r.front < posts.length)
-    return `${front(r)}を制圧。次の目標は${posts[r.front].name}です。`;
+    return `${front(r)}を制圧。次の目標は${nextPost(r)}です。`;
   if (r.cause === "コア波動" && !r.b) return "コア波動で作戦終了。中継Bを制圧すると波動が停止します。";
   if (r.cause === "時間切れ") return `${r.time}秒で時間切れ。コア制圧 ${Math.round(100 * r.core)}%。`;
   if (!r.b && r.units.some((u) => u.type === "Anchor" && u.dealt > 0))
@@ -154,7 +163,7 @@ function playback(panel, r, session = {}) {
     if (r.rules >= 4 && r.path.length) {
       const index = position >= r.time ? r.path.length - 1 : Math.min(Math.floor(position * 2), r.path.length - 1);
       const [x, z] = r.path[index];
-      caption.textContent = z > 40 ? zone(x, z) + "　／　地図は本拠地のみ" : legend;
+      caption.textContent = z > 40 ? zone(x, z, r) + "　／　地図は本拠地のみ" : legend;
     }
     marks.forEach((node) => node.classList.toggle("kr-future", Number(node.dataset.second) > position));
     for (const node of panel.querySelectorAll(".kr-context button,.kr-posts button"))
@@ -378,7 +387,7 @@ export function result(
   const insight = win
     ? "残り " + clock(Math.max(0, (record.limit ?? tuning.time) - record.time)) + (journey?.first ? "　初突破" : "")
     : record.rules >= 4 && record.front < posts.length
-      ? reason + front(record) + "　次は" + posts[record.front].name
+      ? reason + front(record) + "　次は" + nextPost(record)
       : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
   const funds = test || practice ? "報酬なし" : (verified ? "サーバー" : "端末") + " CR　+" + record.reward;
   if (session.returning) root.classList.add("kr-restored");
@@ -489,9 +498,9 @@ function receivedAt(value) {
     minute: "2-digit",
   });
 }
-function zone(x, z) {
+function zone(x, z, r) {
   if (z > 40) {
-    const nearest = posts.find(s => Math.hypot(s.x - x, s.z - z) <= 12);
+    const nearest = locations(r).find(s => Math.hypot(s.x - x, s.z - z) <= 12);
     return "南街区" + (nearest ? "・" + nearest.name + "付近" : "");
   }
   if (Math.hypot(x, z + 30) <= 7) return "コア周辺";
@@ -501,7 +510,7 @@ function zone(x, z) {
 // Locations are sampled attacker positions, not guesses at a patrol's location.
 function place(r, event) {
   if (!event || !r.path.length) return "";
-  return zone(...r.path[Math.min(r.path.length - 1, Math.floor(event[0] * 2))]);
+  return zone(...r.path[Math.min(r.path.length - 1, Math.floor(event[0] * 2))], r);
 }
 // Older reports may have sightings without timing counters. Never turn
 // missing telemetry into a fabricated zero or infer a sighting from damage.
