@@ -19,6 +19,7 @@ function pavement(boxes) {
   y.fill(blocked, size - width);
   for (let i = 0; i < size; i += width) y[i] = y[i + width - 1] = blocked;
   for (const b of boxes) {
+    if (b.b >= motion.height) continue;
     const floor = b.kind === "step" || b.kind === "deck";
     const w = b.w / 2 + (floor ? 0 : motion.radius + 0.18);
     const d = b.d / 2 + (floor ? 0 : motion.radius + 0.18);
@@ -100,6 +101,7 @@ export function guidance(scene) {
     for (const mark of marks) mark.visible = false;
     if (!g || (!advancing(g) && !(g.rules >= 7))) return;
     const p = g.p;
+    if (g.rules >= 8 && p.y > 0.35) return;
     const site = g.rules >= 7
       ? hunt(g) ? g.enemies.find(e => e.carrier).home : sites[locked(g) ? +(p.x >= 0) : 2]
       : locations(g)[nearestPost(g)];
