@@ -285,6 +285,9 @@ export function view(renderer, settings) {
     renderer.info.reset();
     const aspect = (cam.aspect = innerWidth / innerHeight);
     beacons.forEach((f) => f(t, g));
+    // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame
+    // shown again (pause, result) puts the raid back as it was.
+    if (g && (hero || bay.shown)) raid(g);
     if (g) {
       const p = g.p;
       actors.forEach((a, i) => {

@@ -251,6 +251,9 @@ export function garage(scene, cam, edge, flash) {
     notice = Math.max(0, notice - dt);
   }
   return {
+    get shown() {
+      return bay.visible;
+    },
     frame,
     training,
     hide,
