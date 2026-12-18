@@ -565,8 +565,14 @@ function icon(name) {
     '"/></svg>'
   );
 }
-const word =
-  '<svg class="word" viewBox="0 0 372 88" role="img" aria-label="KEEP"><g fill="currentColor" transform="translate(14 2) skewX(-9)"><path d="M0 0H24V31L54 0H84L44 40L82 84H50L24 52V84H0Z"/><path id="e" d="M88 0H166V19H113V32H159V51H113V65H166V84H88Z"/><use href="#e" x="88"/><path fill-rule="evenodd" d="M264 0H334L349 15V46L334 61H289V84H264ZM289 19V42H320L325 37V24L320 19Z"/></g></svg>';
+const word = `<svg class="word" viewBox="0 0 372 88" role="img" aria-label="DUSK">
+  <g fill="currentColor" transform="translate(15 2) skewX(-9)">
+    <path fill-rule="evenodd" d="M0 0H62L80 18V66L62 84H0ZM24 20V64H49L56 57V27L49 20Z"/>
+    <path d="M89 0H113V58L119 64H138L144 58V0H168V68L152 84H105L89 68Z"/>
+    <path d="M193 0H256V19H205L201 23V31H242L256 45V69L241 84H177V65H228L232 61V53H191L177 39V16Z"/>
+    <path d="M265 0H289V32L319 0H349L309 41L348 84H316L289 52V84H265Z"/>
+  </g>
+</svg>`;
 const funds = () => '<span class="funds">' + icon("credit") + db.credits.toLocaleString() + " CR</span>";
 let refreshStand;
 let featured = "Sentinel",

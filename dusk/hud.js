@@ -100,6 +100,8 @@ function touch(root, { keys, look, press, release }, pause) {
   return () => aim.classList.toggle("on", !!keys.Aim);
 }
 
+// Show the tradeoff on the street, without revealing the enemy roster.
+const relayBenefit = (i, game) => i === 0 ? "回復・補給" : game.pulseUsed ? "砲台停止" : "波動・砲台停止";
 const cyan = "#65f7ff",
   white = "#fffdf4",
   danger = "#ff6146",
@@ -204,7 +206,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       until = game.t + (event === "capture" ? 2 : 0.96);
       banner =
         event === "capture"
-          ? { A: "A 制圧   /   全回復・補給", B: "B 制圧   /   Anchor 停止", CORE: "コア奪取" }[data.name]
+          ? { A: "A 制圧   /   全回復・補給", B: "B 制圧   /   " + relayBenefit(1, game), CORE: "コア奪取" }[data.name]
           : event === "kill"
             ? data.enemy.type.toUpperCase() + "  撃破"
             : event === "break"
@@ -319,9 +321,13 @@ export function hud(el, game, controls, pause, settings = {}) {
         y = start;
         while (blocked(y) && y < h - 116) y += 30;
       }
+      const benefit = i !== 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
+        ? i === 1 && !game.pulseUsed ? "波動停止" : relayBenefit(i, game)
+        : "";
+      const tag = [s.name, benefit, dist + "m"].filter(Boolean).join("  ");
       occupied.push({ x, y });
-      const tag = s.name + "  " + dist + "m";
-      rect(x - 45, y - 17, 90, 23, navy);
+      const half = benefit ? 84 : 45;
+      rect(x - half, y - 17, half * 2, 23, navy);
       label((x === 62 ? "‹ " : "") + tag + (x === w - 62 ? " ›" : ""), x, y, 14, i === 2 ? cyan : white);
     }
     for (const e of enemies) {
@@ -400,7 +406,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     const z = game.zone,
       healing = p.heal > 0,
       stuck = game.blockers?.length;
-    if (game.firstAssist && t < 4 && !p.shots && !p.ads && !healing && !p.hurt) {
+    if (game.firstAssist && z < 0 && !p.reload && t < 4 && !p.shots && !p.ads && !healing && !p.hurt) {
       rect(X - 143, h * 0.72 - 18, 286, 28, navy);
       label("敵の近くで構えると照準が追います", X, h * 0.72, 14, cyan);
     }
@@ -416,7 +422,9 @@ export function hud(el, game, controls, pause, settings = {}) {
         : z >= 0
           ? stuck
             ? "制圧停止  /  " + game.blockers[0].type
-            : sites[z].name + "  制圧中"
+            : z === 2
+              ? "コア奪取まで"
+              : sites[z].name + "  " + relayBenefit(z, game)
           : "リロード";
       const y = w < h ? Y + 128 : h * 0.74;
       if (node && !healing) {
@@ -440,7 +448,10 @@ export function hud(el, game, controls, pause, settings = {}) {
         if (link.index) rect(X - 106, y - 24, (212 * (link.expires - t)) / linkRules.window, 3, "#ffdf78");
       }
       rect(X - 106, y - 20, 212, 36, navy);
-      label(txt + "   " + Math.floor(progress * 100) + "%", X, y, 15, stuck ? danger : white);
+      const remaining = z === 2 && !healing && !stuck
+        ? (Math.ceil((1 - progress) * tuning.capture[+game.a + +game.b] * 10) / 10).toFixed(1) + "秒"
+        : Math.floor(progress * 100) + "%";
+      label(txt + "   " + remaining, X, y, 15, stuck ? danger : white);
       rect(X - 95, y + 8, 190, 5, navy);
       rect(X - 95, y + 8, 190 * progress, 5, stuck ? danger : cyan);
     }
