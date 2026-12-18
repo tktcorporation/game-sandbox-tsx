@@ -127,7 +127,7 @@ export function sound(settings) {
     let pan = 0,
       gain = 1,
       blocked = false;
-    if (enemy && p && ["warn", "attack", "hurt"].includes(kind)) {
+    if (enemy && p && ["uplink", "warn", "attack", "hurt"].includes(kind)) {
       const dx = enemy.x - p.x,
         dz = enemy.z - p.z,
         d = Math.hypot(dx, dz);
@@ -157,6 +157,10 @@ export function sound(settings) {
     );
     const dust = (hz, end, len, vol, delay) => note(hz, end, len, vol, "noise", delay);
     switch (kind) {
+      case "uplink":
+        note(540, 760, 0.11, 0.13, "triangle");
+        note(760, 1140, 0.14, 0.11, "triangle", 0.13);
+        break;
       case "shot": {
         const heavy = data?.slot === 2;
         const power = heavy ? Math.min(1, Math.max(0, data.power ?? 1)) : 1;

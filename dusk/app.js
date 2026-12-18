@@ -870,7 +870,7 @@ function launch(t, i, training, progress) {
   target = structuredClone(t);
   game = window.game = progress
     ? restore(target.specs, entry, progress, training)
-    : raid(target.specs, entry);
+    : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"));
   equip(game.p, training);
   game.keys = controls.keys;
   game.p.shake = s.shake;

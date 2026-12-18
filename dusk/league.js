@@ -1,4 +1,4 @@
-import { districts } from "./districts.js";
+import { districts, originals } from "./districts.js";
 
 export const leagues = [
   { name: "ブロンズ", at: 0, prize: 10, color: "#e69b6a" },
@@ -42,7 +42,7 @@ export function restoreCareer(old) {
   } else {
     for (const row of old.records) {
       if (!row?.win || row.test) continue;
-      const target = districts.find(
+      const target = [...districts, ...originals].find(
         (t) => t.name === row.name && JSON.stringify(t.specs) === JSON.stringify(row.specs),
       );
       if (target) victories[target.key] = prize(target);
