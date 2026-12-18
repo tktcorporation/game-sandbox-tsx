@@ -1,5 +1,6 @@
+import { arrival, detail } from "./station.js";
 import { junctions, sentryLine, nextPost } from "./junctions.js";
-import { forkBoxes, battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
+import { stationBoxes, forkBoxes, battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
 import { posts } from "./approach.js";
 import { openLink, commitLink } from "./link.js";
 import { fieldUnit, unit, think, respond, dispatch } from "./ai.js";
@@ -73,10 +74,10 @@ export function locked(g) {
   return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || baseKills(g) < 3);
 }
 export function hunt(g) {
-  if (!locked(g) || g.p.z <= 86) return false;
+  if (!locked(g) || g.p.z <= (g.rules >= 8 ? 84 : 86)) return false;
   // Once committed to the opposite alley, keep guidance pointing forward.
   const side = Math.sign(g.enemies.find(e => e.carrier).home.x);
-  return g.p.z > 114 || g.p.x * side > -9;
+  return g.p.z > (g.rules >= 8 ? 108 : 114) || g.p.x * side > -9;
 }
 export function objectiveText(g) {
   if (g.rules >= 7) {
@@ -105,12 +106,12 @@ export function raid(specs, entry = 0, district = false, rules = 2, drill = fals
     ...(long ? { front: 0, limit: rules >= 7 ? tuning.time : tuning.campaignTime } : {}),
     district,
     rules,
-    p: { ...(rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
+    p: { ...(rules >= 8 ? arrival(specs) : rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
     entry,
-    boxes: fork ? forkBoxes : long ? battleBoxes : boxes,
+    boxes: rules >= 8 ? stationBoxes : fork ? forkBoxes : long ? battleBoxes : boxes,
     think,
     objectives,
-    enemies: (long ? specs.concat(rules >= 7 ? convoy(specs) : fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
+    enemies: (long ? specs.concat(rules >= 8 ? detail(specs) : rules >= 7 ? convoy(specs) : fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
     a: false,
     b: false,
     core: 0,

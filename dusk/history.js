@@ -12,7 +12,7 @@ const escapeText = (value) =>
     .replaceAll(">", "&gt;");
 const clock = (seconds) =>
   [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
-const route = (r) => r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
+const route = (r) => r.rules >= 8 ? "夕凪町駅" : r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
 const stoleKey = r => r.events.some(([,title]) => title === "鍵を奪取");
 const front = (r) => r.rules >= 7
   ? stoleKey(r) ? "鍵を奪取" : r.a || r.b ? "中継で解錠" : "未解錠"
@@ -503,6 +503,13 @@ function receivedAt(value) {
   });
 }
 function zone(x, z, r) {
+  // The tape contains no height. Do not infer platform vs underpass.
+  if (r.rules >= 8 && z > 40) {
+    if (z > 111) return "駅前広場";
+    if (z > 85) return x < -10 ? "魚市場付近" : x > 10 ? "東階段付近" : "切符売場付近";
+    if (z >= 75) return "夕凪町駅";
+    return x > 10 ? "倉庫通り" : x < -10 ? "西参道" : "鳥居付近";
+  }
   if (z > 40) {
     const nearest = locations(r).find(s => Math.hypot(s.x - x, s.z - z) <= 12);
     return "南街区" + (nearest ? "・" + nearest.name + "付近" : "");

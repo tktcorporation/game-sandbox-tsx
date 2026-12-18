@@ -6,7 +6,7 @@ import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { hands } from "./hands.js";
-import { forkBoxes, advancing } from "./front.js";
+import { stationBoxes, advancing } from "./front.js";
 import { junctions, locations, options } from "./junctions.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
@@ -21,8 +21,8 @@ export function view(renderer, settings) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false;
-  const sky = atmosphere(scene, settings, forkBoxes.south);
-  const showSouth = town(scene, forkBoxes);
+  const sky = atmosphere(scene, settings, stationBoxes.south);
+  const showSouth = town(scene, stationBoxes);
   const guide = guidance(scene);
   const draw = hands();
   let actors = [],

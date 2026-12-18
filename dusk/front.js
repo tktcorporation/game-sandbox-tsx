@@ -1,3 +1,4 @@
+import { station } from "./station.js";
 import { additions, posts, sentries } from "./approach.js";
 import { streets, nearestPost, options, locations } from "./junctions.js";
 import { boxes } from "./map.js";
@@ -14,6 +15,7 @@ function build(terrain) {
 }
 export const battleBoxes = build(additions);
 export const forkBoxes = build(streets);
+export const stationBoxes = build(station);
 export const streetStart = { x: 0, z: 215 };
 export const advancing = g => g.rules >= 4 && g.rules < 7 && g.front < posts.length;
 export const seconds = [7, 9, 10, 9, 11];

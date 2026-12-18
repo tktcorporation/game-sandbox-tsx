@@ -1020,7 +1020,7 @@ function launch(t, i, training, progress) {
   entry = i;
   target = structuredClone(t);
   // Older persisted online sessions predate explicit rules in begin.
-  const rules = target.id && !target.test ? (db.active.rules ?? 2) : (target.test && !target.practice ? (target.rules ?? 3) : 7);
+  const rules = target.id && !target.test ? (db.active.rules ?? 2) : (target.test && !target.practice ? (target.rules ?? 3) : 8);
   game = window.game = progress
     ? restore(target.specs, entry, progress, training, rules)
     : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"), rules, target.test && !target.archive);

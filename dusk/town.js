@@ -1,3 +1,5 @@
+import { stationArt } from "./station-art.js";
+import { forkBoxes, stationBoxes } from "./front.js";
 // Yūnagi's building kit. Only positions, normals and UVs survive construction.
 // Face coordinates: +X is right along a facade, +Z points into the street.
 import * as T from "three";
@@ -658,6 +660,85 @@ export function town(scene, boxes, reuse = false) {
     }
   }
   function model(b) {
+    if (["canopy","brace","depot"].includes(b.kind)) {
+      face(b,0);
+      const {w,d,h,kind}=b, top=b.b+h;
+      box(0,b.b+h/2,0,w,h,d,kind==="brace"?0xbf623d:0x40697b);
+      if(kind==="brace") return;
+      for(let i=0;i<w*2;i++)
+        box((i+0.5)/2-w/2,top,0,0.045,0.04,d,iron);
+      for(const s of [-1,1]) {
+        box(0,top-0.14,s*d/2,w,0.24,0.06,0xffa639);
+        box(0,top-0.27,s*d/2,w,0.05,0.06,trim);
+        box(s*(w/2-0.23),top+0.015,0,0.13,0.025,d,0xffad31);
+      }
+      if(kind==="depot") {
+        for(let j=0;j<22;j++)box(0,0.14*j,0,w+0.015,0.048,d+0.01,iron);
+        panel(sign("夕 凪 倉 庫","#22352b","#fbecca"),0,3.28,5.04,4.3,0.67);
+      } else {
+        for(let j=-6;j<=6;j+=4)box(0,3.31,j,3,0.075,0.14,white,lantern);
+      }
+      return;
+    }
+    if (["viaduct","pier","train","bellows"].includes(b.kind)) return;
+    if (["roof","shutter","counter","garden","kiosk","gate","lintel"].includes(b.kind)) {
+      face(b,0);
+      const { w,d,h,kind }=b, y=b.b+h/2;
+      if (kind==="gate" || kind==="lintel") {
+        box(0,y,0,w,h,d,0xbd3a1e);
+        if (kind==="gate") {
+          box(0,0.36,0,w+0.09,0.72,d+0.09,dark);
+          box(0,4.28,0,1,0.22,0.8,iron);
+        } else {
+          box(0,5,0,10,0.23,0.9,dark);
+          box(0,3.86,0,8,0.18,0.23,0xae291a);
+          for (const s of [-1,1]) box(4*s,4.12,0,0.32,0.6,0.32,white,lantern);
+        }
+      } else if(kind==="garden"){
+        box(0,y,0,w,h,d,0x696766,block,3,1);
+        box(0,h,0,w+0.04,0.08,d+0.04,iron);
+        for (let i=-2;i<=2;i++) for (const s of [-1,1]) plant(i*1.1,s*1.2,2.1+Math.cos(i)*1.1);
+      } else if(kind==="roof"){
+        box(0,y,0,w,h,d,0x343e4b);
+        for(let i=-10;i<=10;i+=4) {
+          box(0,3.91,i,w,0.2,0.22,iron);
+          for(const s of [-1,1]) box(s*4,3.79,i,3.2,0.06,0.18,white,lights);
+        }
+        for(let i=-9;i<=9;i++) {
+          box(i,3.59,11.48,0.96,0.87,0.16,i%2?0x173960:0xe6dbb9);
+          if(Math.abs(i)>3) box(i,2.86,11.52,0.32,0.56,0.32,white,lantern);
+        }
+        panel(sign("夕 凪　魚 市 場","#153448","#fff6c8",1.65),0,4.16,11.6,7,1.35);
+        for(const [x,z,title,col] of [[-5,4,"本 日 の 鮮 魚","#245998"],[5,-1,"仲 卸　丸 八","#9a3822"],[-4,-8,"北 口　↑　駅","#176563"]]) {
+          box(x,3.38,z,4.8,0.8,0.1,dark);
+          panel(sign(title,col,"#fff7da",1.7),x,3.38,z+0.06,4.7,0.75);
+          for(const s of [-1,1]) {
+            box(x+2*s,3.89,z,0.05,0.32,0.05,iron);
+            box(x+2.6*s,3.41,z,0.29,0.57,0.29,white,lantern);
+          }
+        }
+        for(let j=-9;j<=9;j+=3)box(0,0.005,j,18,0.01,0.055,0x767674);
+        for(const s of [-1,1]) box(s*2.6,0.01,0,0.09,0.015,22,0xe7ac55);
+      } else if(kind==="shutter"){
+        box(0,y,0,w,h,d,0x54616f);
+        for(let j=0;j<20;j++) box(0,0.2*j,0,w+0.035,0.03,d+0.035,iron);
+        box(0,1.18,0,w+0.04,0.11,d+0.04,0xed8948);
+      } else if(kind==="counter"){
+        box(0,y-0.08,0,w,h-0.16,d,0x246470);
+        box(0,h-0.18,0,w,0.1,d,0xbfbaba);
+        for(let i=0;i<Math.floor(w);i++) for(const s of [-1,1]){
+          box(i-w/2+0.5,h-0.09,s*0.45,0.94,0.17,0.8,0xeacb94);
+          for(let k=-1;k<=1;k++) box(i-w/2+0.5,h,s*0.45+k*0.2,0.67,0.05,0.15,s===1?0x809faa:0xc2694b);
+        }
+      } else {
+        box(0,y,0,w,h,d,0x354656);
+        box(0,b.b+0.59*h,0,w+0.03,0.35*h,d+0.03,0xe7c889,lights);
+        for(let i=-w/2;i<=w/2;i++) box(i,y,0,0.06,h,d+0.09,dark);
+        box(0,b.b+h-0.25,0,w+0.12,0.42,d+0.16,0x19635c);
+        panel(sign("き っ ぷ","#134436","#ffffff"),0,b.b+h-0.32,d/2+0.1,2.3,0.57);
+      }
+      return;
+    }
     if (["house", "shop"].includes(b.kind)) {
       face(b, 0);
       contact(b.w / 2 + 1, b.d / 2 + 1);
@@ -900,9 +981,19 @@ export function town(scene, boxes, reuse = false) {
         for (let j = -1; j <= 1; j++) {
           const y = 10.7 - Math.abs(j) * 0.1;
           if (z < 222) cable([x+j,y,z], [x+j,y,z+18], 1.23);
-          if (side > 0) cable([-x,y,z+j*0.7], [x,y,z+j*0.7], 2.5+j*0.39);
+          if (side > 0 && (boxes !== stationBoxes || z !== 78)) cable([-x,y,z+j*0.7], [x,y,z+j*0.7], 2.5+j*0.39);
         }
       }
+    }
+    if (boxes === stationBoxes) {
+      stationArt({boxes,face,box,panel,sign,paint,solid,lights,dark,iron,trim,lantern,white,cable});
+      face({x:0,z:0},0);
+      for (let i=-8;i<=8;i++) paint(i*0.8,115,0.46,3);
+      for (const side of [-1,1]) {
+        for(let z=96;z<112;z+=3.5) paint(16+side*2,z,0.13,2.1,0xffbb53);
+        for(let z=44;z<71;z+=4) paint(16*side,z,0.11,2.3);
+      }
+      return;
     }
     for (const [i, { x, z, name }] of (current ? junctions : posts).entries()) {
       const [bg, fg, trimColor] = districts[i] ?? ["#125548", "#f3fff1", 0x34e9aa];
@@ -1094,7 +1185,7 @@ export function town(scene, boxes, reuse = false) {
   function buildStreets(layout) {
     const batch = [];
     for (const b of layout) if (b.z > 40) model(b);
-    avenues(layout, layout === boxes);
+    avenues(layout, layout === forkBoxes);
     bake(batch);
     versions.set(layout,batch);
   }

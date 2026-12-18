@@ -1,12 +1,12 @@
 // Drive the real input handlers through the known approach. No simulation writes.
 import assert from "node:assert/strict";
-import { approach } from "./lanes.mjs";
-import { forkBoxes } from "../front.js";
+import { stationRoute } from "./lanes.mjs";
+import { stationBoxes } from "../front.js";
 import { lineClear } from "../combat.js";
 import { currentLink } from "../link.js";
 import { paths } from "./map.mjs";
 
-const geometry = forkBoxes;
+const geometry = stationBoxes;
 const finish = [[3, 13], [-23, 13], ...paths[1].slice(4, 8), [22, -11], ...paths[2]];
 
 export async function runApproach(
@@ -23,10 +23,10 @@ export async function runApproach(
     my = 0,
   } = {},
 ) {
-  const street = approach(process.env.LANE ?? "E");
+  const street = stationRoute(process.env.LANE ?? "E");
   assert.deepEqual(street.at(-1), [0,35]);
   const route = street.concat(full ? process.env.DIRECT ? paths[0] : finish : []).map(([x,z]) => ({x,z}));
-  await page.waitForFunction(() => window.game?.rules === 7 && document.pointerLockElement !== null);
+  await page.waitForFunction(() => window.game?.rules === 8 && document.pointerLockElement !== null);
   console.log("start", target, await page.evaluate(() => [game.p.x, game.p.z]));
   const keys = new Set();
   async function set(key, down) {
@@ -151,7 +151,10 @@ export async function runApproach(
       await page.mouse.move((mx += Math.round(turn / sens)), (my += Math.round((p.pitch - pitch) / sens)));
     await set("w", move);
     await set("Shift", move);
-    await set("Space", stuck === 6);
+    const roof = process.env.LANE === "R";
+    const launch = move && roof && ((p.z < 76.7 && p.z > 75.5) || (p.z < 56.3 && p.z > 55));
+    await set("Space", launch || stuck === 6);
+    if (roof && p.z < 49 && p.z > 46) assert(p.y > 3.8, "missed depot landing");
     await set("e", heal);
     await set("r", !enemy && !p.reload && p.ammo < 18);
     await set("right", !!enemy);
@@ -159,6 +162,7 @@ export async function runApproach(
     phase = enemy ? "fight" : heal ? "heal" : move ? "move" : "hold";
     if (shots) {
       const name =
+        p.z > 47 && p.z < 50 ? "depot" : p.z > 76 && p.z < 83 ? "rail" : p.z > 97 && p.z < 100 ? "market" : p.z > 59 && p.z < 63 ? "garden" :
         core > 0
           ? "core"
           : enemy && p.ads > 0.9
