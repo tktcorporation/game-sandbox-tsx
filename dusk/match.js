@@ -73,6 +73,11 @@ function candidates(db, targets) {
   );
 }
 
+// A base chosen in the league opens whatever its rating: the league lists every public base, and the
+// rating band only draws the recommended three. Both the league's check and the candidate list use this.
+export function chosen(db, target) {
+  return picks({ ...db, attack: undefined }, [target])[0];
+}
 export function picks(db, targets, seen = []) {
   const records = (db.records || []).filter((r) => !r.test && !r.practice);
   const previous = valid(records[0]?.specs) ? profile(records[0].specs) : null;

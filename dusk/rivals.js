@@ -1,4 +1,4 @@
-import { picks } from "./match.js";
+import { chosen, picks } from "./match.js";
 import { beaten, prize, trophy } from "./league.js";
 import "./campaign.css";
 import "./sortie.css";
@@ -52,7 +52,7 @@ export function rivals(
   const preferred = seen.length ? null : session.preferred;
   // A base opened directly from the league can lie outside the recommended three.
   if (preferred && !list.some((r) => id(r.target) === id(preferred))) {
-    const [district] = picks(player, [preferred]);
+    const district = chosen(player, preferred);
     if (district) list.splice(2, 1, district);
   }
   const ids = list.map(({ target }) => id(target));
