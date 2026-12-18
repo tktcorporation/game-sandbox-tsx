@@ -28,6 +28,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - run: npm run test:npm-age
       - run: npx tsc -b
       - run: npm run lint:ringfall
       - run: npm run lint:dusk

@@ -10,6 +10,11 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/npm-age-session.mjs\"" }]
+      }
     ]
   }
 }
