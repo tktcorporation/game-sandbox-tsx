@@ -1,4 +1,4 @@
-import { picks } from "./match.js";
+import { chosen } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
@@ -794,7 +794,7 @@ function ladder() {
   campaign(ui, db, {
     home, workshop: grow, targets, profile,
     choose(preferred) {
-      if (!preferred || !picks(db, [preferred]).length)
+      if (!preferred || !chosen(db, preferred))
         return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
       browse({ preferred }, ladder);
     },

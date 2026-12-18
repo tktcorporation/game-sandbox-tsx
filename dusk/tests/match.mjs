@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { districts } from "../districts.js";
-import { picks } from "../match.js";
+import { chosen, picks } from "../match.js";
 import { prize } from "../league.js";
 
 const db = { records: [], recent: [], victories: {} };
@@ -178,3 +178,9 @@ assert.deepEqual(
   [-190, 230, 120],
 );
 assert.equal(overlap[2].label, "別の守り方");
+
+// A public base chosen in the league opens even far outside the rating band the three are drawn from.
+const far = rated(west, 600);
+assert.equal(picks(account, [far]).length, 0);
+assert.equal(chosen(account, far)?.target, far);
+console.log("League choice outside the rating band passed");
