@@ -1,7 +1,7 @@
 import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
-import { profiles, rush } from "./ai.js";
+import { profiles, rush, callDelay } from "./ai.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
@@ -320,10 +320,12 @@ export function hud(el, game, controls, pause, settings = {}) {
     label("B", X + 70, 39, 17, game.b ? cyan : white);
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     const occupied = [];
+    const labelY = (x,y) => Math.abs(x - X) < 96 && Math.abs(y - Y) < 46 ? Y - 48 : y;
     for (const e of enemies) {
       if (
         e.hp <= 0 ||
         !(
+          e.callAt > t || e.sentUntil > t ||
           e.warn > 0 ||
           e.flash > 0 ||
           e.state === "recover" ||
@@ -333,7 +335,12 @@ export function hud(el, game, controls, pause, settings = {}) {
       )
         continue;
       point.set(e.x, e.y + e.h + 0.25, e.z).project(cam);
-      if (point.z > 0 && point.z < 1) occupied.push({ x: X * (1 + point.x), y: Y * (1 - point.y) });
+      if (point.z > 0 && point.z < 1) {
+        const x = X * (1 + point.x);
+        const y = labelY(x, Y * (1 - point.y));
+        occupied.push({ x, y });
+        if (e.callAt > t || e.sentUntil > t) occupied.push({ x, y: y - 36 });
+      }
     }
     for (const i of [2, 0, 1]) {
       if (game.zone === i || game.progress[i] >= 1) continue;
@@ -414,9 +421,14 @@ export function hud(el, game, controls, pause, settings = {}) {
         continue;
       }
       const x = X * (1 + point.x);
-      let y = Y * (1 - point.y);
-      if (Math.abs(x - X) < 96 && Math.abs(y - Y) < 46) y = Y - 48;
-      if (e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
+      const y = labelY(x, Y * (1 - point.y));
+      if (e.callAt > t && !e.warn) {
+        const amber = "#ffd07a";
+        label("通信中 ・ 撃破で阻止", x, y - 36, 14, amber);
+        rect(x - 38, y - 29, 76, 4, navy);
+        rect(x - 37, y - 28, 74 * (e.callAt - t) / callDelay, 2, amber);
+      } else if (e.sentUntil > t) label("位置を送信", x, y - 26, 14, danger);
+      if (e.callAt > t || e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
         label(
           (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
             ? "突進  "

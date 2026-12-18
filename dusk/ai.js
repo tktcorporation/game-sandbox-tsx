@@ -155,17 +155,43 @@ function remember(e, pos, time) {
   e.last = { x: pos.x, z: pos.z };
   e.seen = time;
 }
-function sense(g, e, d) {
+// Authored districts only. Published defenses retain their recorded rules.
+export const callDelay = 1.4;
+const callRange = 22;
+function relay(g, e, emit) {
+  const recipient = (u) =>
+    u !== e && u.hp > 0 && u.type !== "Anchor" && !u.visible && distance(e, u) < 14;
+  if (!e.visible || distance(e, g.p) > callRange || !g.enemies.some(recipient)) {
+    e.callAt = 0;
+    return;
+  }
+  if (!e.callAt) {
+    if (e.warn || !g.enemies.some(u => recipient(u) && g.t - u.seen >= memorySeconds)) return;
+    e.callAt = g.t + callDelay;
+    emit("uplink", { ...eye(e), enemy: e });
+  }
+  if (g.t < e.callAt) return;
+  for (const u of g.enemies) {
+    if (!recipient(u)) continue;
+    if (g.t - u.seen >= memorySeconds) {
+      e.shared++;
+      e.sentUntil = g.t + 0.65;
+    }
+    remember(u, g.p, g.t);
+  }
+}
+function sense(g, e, d, emit) {
   const { p, t, boxes, enemies } = g;
   const anchor = e.type === "Anchor";
   e.visible =
     d < e.sight &&
     (Math.abs(delta(angle(e, p) - e.yaw)) < e.cone || (!anchor && d < 3)) &&
     lineClear(eye(e), at(p, p.eye), boxes);
+  if (g.district && e.type === "Wisp") relay(g, e, emit);
   if (e.visible) {
     remember(e, p, t);
     e.last.y = p.y + p.eye;
-    if (e.type === "Wisp") {
+    if (!g.district && e.type === "Wisp") {
       for (const u of enemies) {
         if (u === e || distance(e, u) >= 14 || u.visible) continue;
         // Count newly alerted recipients, not each 80 ms position refresh.
@@ -368,6 +394,7 @@ function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
   e.clock = t;
   e.protecting = -1;
+  if (e.callAt && (e.hp <= 0 || e.state === "interrupted")) e.callAt = 0;
   if (e.hp <= 0 || (g.b && e.type === "Anchor")) {
     e.state = e.hp <= 0 ? "dead" : "disabled";
     e.warn = 0;
@@ -379,7 +406,7 @@ function guard(g, e, dt, emit) {
   if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
   e.sense -= dt;
   const d = distance(e, p);
-  if (e.sense <= 0) sense(g, e, d);
+  if (e.sense <= 0) sense(g, e, d, emit);
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
     if (e.visible && e.warn > (dog ? rush.lock : counter.window) && lineClear(eye(e), at(p, p.eye), boxes))
@@ -406,6 +433,7 @@ function guard(g, e, dt, emit) {
       const intercept = e.type === "Bastion" && protect(g, e);
       if (
         t >= e.ready &&
+        !(e.callAt > t) &&
         t >= (g.nextWarning || 0) &&
         (stationary || Math.abs(delta(face - e.yaw)) < 0.31) &&
         lineClear(eye(e), at(p, p.eye), boxes)
@@ -457,7 +485,7 @@ function guard(g, e, dt, emit) {
   } else e.state = "idle";
   if (!stationary) {
     e.yaw += clamp(delta(face - e.yaw), turn * dt);
-    travel(g, e, goal, dt, pace);
+    if (!(e.callAt > t)) travel(g, e, goal, dt, pace);
   }
 }
 export function think(game, dt, emit = () => {}) {
