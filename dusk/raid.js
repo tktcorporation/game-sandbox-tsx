@@ -1,3 +1,5 @@
+import { industrial, districtOf, mount, watch } from "./districts-geometry.js";
+import { industrialBoxes, castleBoxes } from "./front.js";
 import { arrival, detail } from "./station.js";
 import { junctions, sentryLine, nextPost } from "./junctions.js";
 import { stationBoxes, forkBoxes, battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
@@ -74,10 +76,10 @@ export function locked(g) {
   return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || baseKills(g) < 3);
 }
 export function hunt(g) {
-  if (!locked(g) || g.p.z <= (g.rules >= 8 ? 84 : 86)) return false;
+  if (!locked(g) || g.p.z <= (g.boxes === castleBoxes ? 60 : g.rules >= 8 ? 84 : 86)) return false;
   // Once committed to the opposite alley, keep guidance pointing forward.
   const side = Math.sign(g.enemies.find(e => e.carrier).home.x);
-  return g.p.z > (g.rules >= 8 ? 108 : 114) || g.p.x * side > -9;
+  return g.p.z > (g.boxes === castleBoxes ? 88 : g.rules >= 8 ? 108 : 114) || g.p.x * side > -9;
 }
 export function objectiveText(g) {
   if (g.rules >= 7) {
@@ -100,18 +102,19 @@ export function objectiveText(g) {
     ? other + " または あと " + left + " 機撃破" : other;
 }
 export function raid(specs, entry = 0, district = false, rules = 2, drill = false) {
+  const hill = rules >= 9 && !industrial(specs);
   const long = rules >= 4, fork = rules >= 6;
   const count = long ? 3 + (fork ? junctions : posts).length : 3;
   return init({
     ...(long ? { front: 0, limit: rules >= 7 ? tuning.time : tuning.campaignTime } : {}),
     district,
     rules,
-    p: { ...(rules >= 8 ? arrival(specs) : rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
+    p: { ...(hill ? mount : rules >= 8 ? arrival(specs) : rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
     entry,
-    boxes: rules >= 8 ? stationBoxes : fork ? forkBoxes : long ? battleBoxes : boxes,
+    boxes: drill && !long ? districtOf(specs) : hill ? castleBoxes : rules >= 9 ? industrialBoxes : rules >= 8 ? stationBoxes : fork ? forkBoxes : long ? battleBoxes : boxes,
     think,
     objectives,
-    enemies: (long ? specs.concat(rules >= 8 ? detail(specs) : rules >= 7 ? convoy(specs) : fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
+    enemies: (long ? specs.concat(hill ? watch(specs) : rules >= 8 ? detail(specs) : rules >= 7 ? convoy(specs) : fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
     a: false,
     b: false,
     core: 0,

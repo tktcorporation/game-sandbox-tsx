@@ -1,5 +1,6 @@
+import { industrial } from "../districts-geometry.js";
 import { locations, stageOf } from "../junctions.js";
-import { stationRoute } from "./lanes.mjs";
+import { stationRoute, ridgeRoute } from "./lanes.mjs";
 import { paths } from "./map.mjs";
 import { districts } from "../districts.js";
 import { raid } from "../raid.js";
@@ -10,7 +11,7 @@ import assert from "node:assert/strict";
 
 // Known lanes and 360-degree vision. Steering and fire decisions every 100ms.
 // A clear shot is tracked without aim error after a reaction delay.
-export function expedition(specs, reaction = 0.25, route = stationRoute(), rules = 8, finishRoute = null) {
+export function expedition(specs, reaction = 0.25, route = industrial(specs) ? stationRoute() : ridgeRoute(), rules = 9, finishRoute = null) {
   const g = raid(specs,0,false,rules);
   const {p} = g;
   const finish = finishRoute ?? [[3,13],[-23,13],...paths[1].slice(4,8),[22,-11],...paths[2]];
@@ -63,12 +64,12 @@ if (process.argv[1]?.endsWith("/expedition.mjs")) {
       assert.equal(g.end,"win");
       assert.equal(g.front,1);
       console.time("verify");
-      const copy=replay(specs,0,g.tape,{},false,8);
+      const copy=replay(specs,0,g.tape,{},false,9);
       console.timeEnd("verify");
       assert.deepEqual(copy.events,g.events);
       assert.deepEqual(copy.path,g.path);
       const tape = { ...g.tape, ticks:2400, frames:g.tape.frames.filter(([at])=>at<2400) };
-      const resumed=restore(specs,0,tape,{},8);
+      const resumed=restore(specs,0,tape,{},9);
       assert(resumed.t >= 19.99);
       assert.deepEqual(resumed.path,g.path.slice(0,resumed.path.length));
       assert.throws(()=>replay(specs,0,g.tape,{},false,3));

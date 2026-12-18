@@ -1,3 +1,4 @@
+import { spring } from "./move.js";
 import { locations, options, nearestPost } from "./junctions.js";
 import { advancing, holdTime } from "./front.js";
 import { currentLink, linkRules, linkSeconds } from "./link.js";
@@ -306,7 +307,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     const sealed = locked(game);
     const occupied = [];
     if (game.rules >= 3 && game.zone !== 2 && (t >= until || h >= 520)) {
-      const task = objectiveText(game);
+      const task = spring(p, boxes) ? "跳躍板　ジャンプで上段へ" : objectiveText(game);
       c.font = "700 14px sans-serif";
       const pad = 14 + c.measureText(task).width / 2;
       rect(X - pad, 55, pad * 2, 25, navy);

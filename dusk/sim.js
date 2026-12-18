@@ -48,9 +48,9 @@ export function tick(g, keys, emit = () => {}) {
   g.t += dt;
   if (g.path.length <= g.t * 2) g.path.push([+p.x.toFixed(1), +p.z.toFixed(1)]);
   p.ads += ((keys.Aim ? 1 : 0) - p.ads) * (1 - Math.exp(-17 * dt));
-  const dash = p.cool;
+  const dash = p.cool, vertical = p.vy;
   move(p, keys, dt, boxes);
-  if (!dash && p.cool) emit("dash", p);
+  if ((!dash && p.cool) || (vertical <= 8 && p.vy > 8)) emit("dash", p);
   p.hurt = Math.max(0, p.hurt - dt);
   if (p.hurt <= (p.shieldLead ?? 0) && p.shield < 75) {
     p.shield = Math.min(75, p.shield + dt * tuning.regen);

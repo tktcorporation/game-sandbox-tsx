@@ -6,7 +6,8 @@ import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { hands } from "./hands.js";
-import { stationBoxes, advancing } from "./front.js";
+import { castle, works } from "./districts-geometry.js";
+import { castleBoxes, industrialBoxes, stationBoxes, advancing } from "./front.js";
 import { junctions, locations, options } from "./junctions.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
@@ -290,7 +291,7 @@ export function view(renderer, settings) {
   function render(t, dt, g) {
     renderer.info.reset();
     const aspect = (cam.aspect = innerWidth / innerHeight);
-    showSouth?.(g?.rules >= 4 ? g.boxes : null);
+    showSouth?.(g?.rules >= 4 || g?.boxes === castle || g?.boxes === works ? g.boxes : null);
     guide(g);
     beacons.forEach((f) => f(t, g));
     // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame
@@ -340,6 +341,8 @@ export function view(renderer, settings) {
         clock.geometry.setDrawRange(0, 6 * Math.ceil((60 * (g.link.expires - t)) / linkRules.window));
     }
     cam.updateProjectionMatrix();
+    const terrain = g?.boxes;
+    sky.site(terrain === castle || terrain === castleBoxes ? 1 : terrain === works || terrain === industrialBoxes ? 2 : 0);
     sky(t, cam, flash);
     renderer.render(scene, cam);
     if (g) draw(renderer, g.p, t, aspect, settings);

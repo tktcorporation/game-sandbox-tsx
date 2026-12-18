@@ -1,3 +1,7 @@
+import { reactorArt } from "./reactor-art.js";
+import { shrineArt } from "./shrine-art.js";
+import { castle, works } from "./districts-geometry.js";
+import { castleBoxes, industrialBoxes } from "./front.js";
 import { stationArt } from "./station-art.js";
 import { forkBoxes, stationBoxes } from "./front.js";
 // Yūnagi's building kit. Only positions, normals and UVs survive construction.
@@ -14,6 +18,7 @@ export function town(scene, boxes, reuse = false) {
   if (reuse && streetMeshes.has(boxes)) {
     for (const source of streetMeshes.get(boxes)) {
       const mesh = source.clone();
+      mesh.visible = true;
       mesh.onBeforeRender = source.onBeforeRender;
       scene.add(mesh);
     }
@@ -659,7 +664,10 @@ export function town(scene, boxes, reuse = false) {
       }
     }
   }
+  const kit = {face, box, panel, sign, solid, lights, dark, iron, trim, lantern, white, quad, block, wood};
   function model(b) {
+    if (["pump","shield","gantry","girder","tank","turbine"].includes(b.kind)) return reactorArt(b,kit);
+    if (["rampart","pagoda","shrine","sanctum","screen","post","walk"].includes(b.kind)) return shrineArt(b,kit);
     if (["canopy","brace","depot"].includes(b.kind)) {
       face(b,0);
       const {w,d,h,kind}=b, top=b.b+h;
@@ -754,6 +762,23 @@ export function town(scene, boxes, reuse = false) {
     }
   }
   for (const b of boxes) if (b.z <= 40) model(b);
+  function springs(layout) {
+    if (!layout.springs) return;
+    const light = sign("", "#48f9ff", "#48f9ff", 2.5);
+    for (const pad of layout.springs) {
+      face(pad,layout === works ? -Math.PI/2 : pad.x < 0 ? Math.PI/2 : 0);
+      box(0,.012,0,3.1,.024,3.1,0x183348);
+      for(const side of [-1,1]) {
+        box(side*1.48,.032,0,.085,.025,3,white,light);
+        box(0,.032,side*1.48,3,.025,.085,white,light);
+        for (let j=0;j<3;j++) {
+          const z = j*.63-.96;
+          quad(light,white,[0,.04,z],[.91*side,.04,z+.46],[.91*side,.04,z+.68],[0,.04,z+.22]);
+        }
+      }
+    }
+  }
+  springs(boxes);
   // Public notices and backlit blades share a glyph atlas. All positions
   // anchor at a wall face; only hanging signs extend over the pavement.
   const district = surface(
@@ -886,6 +911,7 @@ export function town(scene, boxes, reuse = false) {
     for (let y = 0.75; y < 0.99; y += 0.043) box(0.59, y, 0.23, 0.267, 0.012, 0.133, iron);
     for (let i = 0; i < 7; i++) box(0.46 + i * 0.044, 0.865, 0.3, 0.009, 0.234, 0.013, iron);
   }
+  if (boxes !== castle && boxes !== works) {
   blade(5, 20.3, 0, -1);
   blade(-5, 5.85, 1);
   blade(5, 5.84, 2, -1);
@@ -912,6 +938,7 @@ export function town(scene, boxes, reuse = false) {
     for (let i = 0; i < 3; i++) notice(5 + i, i * 0.431 - 0.81, 1.23, 0.26, 0.38, 0.746);
     box(-0.38, 1.78, 0.242, 1.61, 0.072, 0.16, iron);
     for (let i = 0; i < 4; i++) plant(0.62 + 0.26 * i, 0.3, 0.31 + rand() * 0.35);
+  }
   }
   // Beyond the playable boundary. These lower-detail blocks use the same
   // material batches and appear in the reflection as well as the main pass.
@@ -1171,12 +1198,23 @@ export function town(scene, boxes, reuse = false) {
       Object.assign(group, { p: [], c: [], uv: [], i: [], boundaries: [0], closed: [] });
     }
   }
+  const original = [];
+  bake(original);
   for (const side of [0,1,3]) border(side);
   bake(meshes);
   border(2);
   bake(oldBoundary);
-  if (!reuse) streetMeshes.set(boxes.south ? coreBoxes : boxes, [...meshes, ...oldBoundary]);
+  if (!reuse) streetMeshes.set(boxes.south ? coreBoxes : boxes, [...original, ...meshes, ...oldBoundary]);
   if (!boxes.south) return;
+  const districts = new Map([[coreBoxes,original]]);
+  for (const terrain of [castle, works]) {
+    const batch = [];
+    for (const b of terrain) model(b);
+    springs(terrain);
+    bake(batch);
+    districts.set(terrain,batch);
+    streetMeshes.set(terrain,[...batch, ...meshes, ...oldBoundary]);
+  }
   border(2, boxes.south - 40);
   for (const side of [1,3]) border(side, (boxes.south + 40) / 2, boxes.south - 40);
   bake(south);
@@ -1185,7 +1223,7 @@ export function town(scene, boxes, reuse = false) {
   function buildStreets(layout) {
     const batch = [];
     for (const b of layout) if (b.z > 40) model(b);
-    avenues(layout, layout === forkBoxes);
+    if (layout !== castleBoxes) avenues(layout, layout === forkBoxes);
     bake(batch);
     versions.set(layout,batch);
   }
@@ -1194,8 +1232,12 @@ export function town(scene, boxes, reuse = false) {
   function showSouth(active) {
     if (active === open) return;
     open = active;
-    for (const mesh of oldBoundary) mesh.visible = !open;
-    for (const mesh of south) mesh.visible = !!open;
+    const base = active === castleBoxes || active === castle ? castle :
+      active === industrialBoxes || active === works ? works : coreBoxes;
+    for (const [terrain,batch] of districts) for (const mesh of batch) mesh.visible = terrain === base;
+    active = active === industrialBoxes ? stationBoxes : active?.south ? active : null;
+    for (const mesh of oldBoundary) mesh.visible = !active;
+    for (const mesh of south) mesh.visible = !!active;
     if (active && !versions.has(active)) buildStreets(active);
     for (const [layout,batch] of versions) for (const mesh of batch) mesh.visible = layout === active;
   }

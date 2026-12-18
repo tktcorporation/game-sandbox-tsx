@@ -1,10 +1,12 @@
 import { unit, fieldUnit } from "./ai.js";
 import { lineClear } from "./combat.js";
+import { districtOf } from "./districts-geometry.js";
 import { boxes } from "./map.js";
 
 // The archive only knows XZ samples. Hold pose, elevation and heading fixed
 // to make placement edits comparable without claiming to predict the fight.
 export function coverage(specs, path, visible, rules = 2) {
+  const terrain = rules >= 9 ? districtOf(specs) : boxes;
   const machines = specs.map(rules >= 5 ? fieldUnit : unit);
   let first = null,
     covered = 0, local = 0;
@@ -26,7 +28,7 @@ export function coverage(specs, path, visible, rules = 2) {
         dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw) <= d * Math.cos(e.cone)
       )
         return false;
-      return lineClear({ x: e.x, y: e.y + e.h * 0.78, z: e.z }, { x, y: 1.62, z }, boxes);
+      return lineClear({ x: e.x, y: e.y + e.h * 0.78, z: e.z }, { x, y: 1.62, z }, terrain);
     });
     if (visible) visible[i] = seen;
     if (seen) {

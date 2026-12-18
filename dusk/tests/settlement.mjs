@@ -1,4 +1,5 @@
-import { stationRoute } from "./lanes.mjs";
+import { industrial } from "../districts-geometry.js";
+import { stationRoute, ridgeRoute } from "./lanes.mjs";
 // node --import tsx tests/settlement.mjs
 // Local SQLite stands in for the D1 binding. Yield between operations so
 // simultaneous requests can interleave reads before their guarded updates.
@@ -147,7 +148,7 @@ try {
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
-  assert.equal(opened.rules, 8);
+  assert.equal(opened.rules, 9);
   assert.deepEqual(opened.training, {});
   await request(guest, "begin", pairing(7), 409);
   await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });
@@ -210,7 +211,7 @@ try {
   assert.deepEqual((await request(guest, "begin", rematch)).training, { dash: 1 });
   await deploy(guest, rematch.raid);
   // Moving the garrison east also changes which side the forward turret defends.
-  const revision = { ...submission, raid: rematch.raid, tape: winningTape(latest.specs, stationRoute("W")) };
+  const revision = { ...submission, raid: rematch.raid, tape: winningTape(latest.specs, industrial(latest.specs) ? stationRoute("W") : ridgeRoute("W")) };
   assert.notDeepEqual(revision.tape, tape);
   const again = await request(guest, "verify", revision);
   assert(again.record.win);
