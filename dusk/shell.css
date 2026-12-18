@@ -1,10 +1,26 @@
+/* tokens:start — written from dusk/ui/tokens.js by `npm run lint:dusk -- --write`; change a value there. */
 :root {
-  --orange: #ff562e;
-  --cyan: #69efff;
-  --navy: #08111e;
-  --ink: #fffaf0;
+  --d-act: #ff562e;
+  --d-ally: #69efff;
+  --d-prize: #ffd176;
+  --d-danger: #ff6038;
+  --d-ground: #08111e;
+  --d-panel: #152336;
+  --d-panel-hover: #314359;
+  --d-ink: #fffaf0;
+  --d-quiet: #b2c6d3;
+  --d-line: #a4cbe133;
+  --d-type-small: 12px;
+  --d-type-body: 14px;
+  --d-type-head: 18px;
+  --d-type-title: 24px;
+  --orange: var(--d-act);
+  --cyan: var(--d-ally);
+  --navy: var(--d-ground);
+  --ink: var(--d-ink);
   color-scheme: dark;
 }
+/* tokens:end */
 * {
   box-sizing: border-box;
 }
