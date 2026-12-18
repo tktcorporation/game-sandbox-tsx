@@ -1,4 +1,9 @@
 {
+  "dusk/basecamp.css": {
+    "colour": 0,
+    "font-size": 0,
+    "font-weight": 0
+  },
   "dusk/campaign.css": {
     "colour": 16,
     "font-size": 8,
@@ -20,13 +25,13 @@
     "font-weight": 0
   },
   "dusk/shell.css": {
-    "colour": 50,
-    "font-size": 35,
-    "font-weight": 1
+    "colour": 39,
+    "font-size": 23,
+    "font-weight": 0
   },
   "dusk/sortie.css": {
-    "colour": 13,
-    "font-size": 7,
+    "colour": 7,
+    "font-size": 3,
     "font-weight": 0
   },
   "dusk/tactical.css": {

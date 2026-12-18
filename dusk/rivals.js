@@ -1,4 +1,4 @@
-import { chosen, picks } from "./match.js";
+import { chosen, rotation } from "./match.js";
 import { board } from "./board.js";
 import { beaten, prize, trophy } from "./league.js";
 import "./campaign.css";
@@ -11,10 +11,9 @@ function notice(db, targets, list, seen, offline, former) {
   if (offline) messages.push("オフライン");
   else if (former && !players.some((t) => t.id === former) && !db.recent?.includes(former))
     messages.push("前の公開拠点は現在選べません");
-  else if (!players.length) return "";
-  else if (players.every((t) => db.recent?.includes(t.id))) messages.push("直近の対戦相手を除いています");
-  if (list.length < 3) messages.push("現在の候補は" + list.length + "件です");
-  else if (!messages.length && list.every((row) => !row.target.id)) messages.push("条件に合う公開拠点なし");
+  else if (!players.length) return "公開拠点なし";
+  else if (players.every((t) => t.practice)) messages.push("直近の対戦相手を除いています");
+  if (!messages.length && list.every((row) => !row.target.id)) messages.push("条件に合う公開拠点なし");
   if (list.length && list.every(({ target }) => beaten(db, target))) messages.push("全候補を突破済み");
   else if (list.length && list.every(({ target }) => seen.includes(id(target))))
     messages.push("候補が一巡しました");
@@ -49,19 +48,21 @@ export function rivals(
   seen = [],
 ) {
   const player = { ...db, attack: profile?.attack, battles: profile?.battles };
-  const list = picks(player, targets, seen);
+  const list = (session.queue ??= rotation(player, targets, seen, session.exclude));
   const preferred = seen.length ? null : session.preferred;
-  // A base opened directly from the league can lie outside the recommended three.
-  if (preferred && !list.some((r) => id(r.target) === id(preferred))) {
-    const district = chosen(player, preferred);
-    if (district) list.splice(2, 1, district);
+  if (preferred && !session.candidate) {
+    const selected = chosen(player, preferred);
+    if (selected) {
+      const prior = list.findIndex((row) => id(row.target) === id(preferred));
+      if (prior >= 0) list.splice(prior, 1);
+      list.unshift(selected);
+    }
   }
   const ids = list.map(({ target }) => id(target));
   let status = loading ? "公開拠点を確認中…" : notice(db, targets, list, seen, offline, session.player);
   let index = ids.indexOf(session.candidate);
   if (index < 0 && preferred) index = ids.indexOf(id(preferred));
-  if (index < 0 && !session.candidate)
-    index = list.findIndex((r) => r.target.id && !r.target.practice && id(r.target) !== session.exclude);
+
   if (index < 0 && session.exclude) index = ids.findIndex((key) => key !== session.exclude);
   if (index < 0) index = Math.min(session.slot || 0, list.length - 1);
   const current = () => list[index]?.target;
@@ -72,16 +73,17 @@ export function rivals(
     ${list.length ? '<div class="match-glance" aria-hidden="true"></div>' : ""}
     <header><button data-back>‹　戻る</button>${ladder ? "<button data-league>リーグ　›</button>" : ""}</header>
     <aside>
-      <div class="match-title"><h1>攻略先</h1><button data-refresh>候補を更新</button></div>
-      <div class="match-strip">${list
-        .map(
-          ({ target: t }, i) => `
-        <button class="match-row" data-select="${i}" ${t.id ? "data-raid-player" : ""}>
-          <span class="match-caption"><strong></strong></span>
-          <span class="match-prize">${reward(db, t, profile)}</span>
-        </button>`,
-        )
-        .join("")}</div>
+      <div class="match-title"><h1>グローバルマッチ</h1><button data-refresh>再検索</button></div>
+      <div class="match-strip">
+        <div class="match-caption"><strong data-name></strong><div class="match-prize"></div></div>
+        <div class="match-band"></div>
+        <div class="match-switch">${list
+          .slice(0, 3)
+          .map((_, i) => `<button data-select="${i}"></button>`)
+          .join("")}
+          ${list.length > 1 ? "<button data-next>次の相手　›</button>" : ""}
+        </div>
+      </div>
       <div class="match-meta"><span data-source></span><span class="match-status" role="status"></span></div>
       <footer>${list.length ? (train ? "<button data-school>個人強化</button>" : "") + "<button data-scout>出撃</button>" : "候補を更新してください"}</footer>
     </aside>
@@ -89,10 +91,6 @@ export function rivals(
   const root = ui.firstElementChild,
     $ = (selector) => root.querySelector(selector);
   const rows = [...root.querySelectorAll("[data-select]")];
-  rows.forEach((row, i) => {
-    row.dataset.target = ids[i];
-    row.querySelector("strong").textContent = list[i].target.name;
-  });
   $(".match-status").textContent = status;
   // Clash-style scouting: the whole base at a glance behind the list, nothing to inspect.
   const specs = [];
@@ -113,10 +111,34 @@ export function rivals(
       version: target.version,
       slot: index,
     });
+    const first = Math.floor(index / 3) * 3;
     rows.forEach((row, i) => {
-      row.setAttribute("aria-pressed", String(i === index));
-      row.querySelector("strong").toggleAttribute("data-name", i === index);
+      const n = first + i;
+      row.hidden = !list[n];
+      row.toggleAttribute("data-raid-player", !!list[n]?.target.id);
+      if (row.hidden) {
+        row.removeAttribute("aria-pressed");
+        row.removeAttribute("aria-label");
+        delete row.dataset.target;
+        row.textContent = "";
+        return;
+      }
+      row.dataset.target = ids[n];
+      row.setAttribute("aria-pressed", String(n === index));
+      row.textContent = String(n + 1).padStart(2, "0");
+      row.setAttribute("aria-label", n + 1 + "番　" + list[n].target.name);
     });
+    $("[data-name]").textContent = target.name;
+    $(".match-prize").innerHTML = reward(db, target, profile);
+    $(".match-band").textContent = target.id
+      ? target.practice
+        ? "練習"
+        : Number.isFinite(target.rating)
+          ? "防衛レート " +
+            target.rating +
+            (Number.isFinite(player.attack) ? "　/　自分 " + player.attack : "")
+          : "プレイヤーの拠点"
+      : "夕凪町　/　街区攻略";
     const launch = $("[data-scout]");
     root.dataset.target = launch.dataset.target = ids[index];
     launch.textContent = target.practice ? "出撃・練習（報酬なし）" : "出撃　›";
@@ -125,19 +147,19 @@ export function rivals(
       ? "練習・順位の変動なし"
       : target.id
         ? "公開拠点・公開 CR に反映"
-        : "夕凪町の街区・端末に記録";
+        : "端末に記録 ・ ランキング対象外";
     const school = $("[data-school]");
     if (school) school.setAttribute("aria-label", target.id ? "個人強化・公開 CR" : "個人強化・端末 CR");
   }
   display();
   function select(i, focus = false) {
-    if (!rows[i]) return;
+    if (!list[i]) return;
     if (index !== i) {
       session.revision = (session.revision || 0) + 1;
       index = i;
       display();
     }
-    if (focus) rows[i].focus({ preventScroll: true });
+    if (focus) rows[i % 3].focus({ preventScroll: true });
   }
   root.onclick = (event) => {
     const button = event.target.closest("button");
@@ -148,9 +170,10 @@ export function rivals(
     if ("school" in d) return train(current());
     if ("refresh" in d) {
       button.disabled = true;
-      return refresh([...seen, ...ids].slice(-6));
+      return refresh([...seen, ...ids.slice(0, index + 1)].slice(-6));
     }
-    if ("select" in d) return select(+d.select);
+    if ("select" in d) return select(Math.floor(index / 3) * 3 + Number(d.select));
+    if ("next" in d) return select((index + 1) % list.length);
     if ("scout" in d) {
       button.disabled = true;
       deploy(current());
@@ -205,8 +228,8 @@ export function rivals(
     removeEventListener("keydown", keys, true);
     removeEventListener("blur", cancel);
     removeEventListener("resize", cancel);
-    session.rivalFocus = ["select", "scout", "school", "refresh", "league"]
-      .map((k) => "[data-" + k + (k === "select" ? '="' + index + '"' : "") + "]")
+    session.rivalFocus = ["select", "next", "scout", "school", "refresh", "league"]
+      .map((k) => "[data-" + k + (k === "select" ? '="' + (index % 3) + '"' : "") + "]")
       .find((q) => $(q) === document.activeElement);
   };
 }

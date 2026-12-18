@@ -185,7 +185,7 @@ export function garage(scene, cam, edge, flash) {
       notice > 0 ? (reduced ? 1 : Math.sin((notice / 0.52) * Math.PI * 2) ** 2) : 0,
     );
     const clock = reduced ? 0 : t;
-    const homeX = narrow ? 0.82 : Math.min(1.52, cam.aspect * 0.77);
+    const homeX = narrow ? 0.82 : T.MathUtils.lerp(0.1, Math.min(1.52, cam.aspect * 0.77), close);
     const step = type === "Anchor" ? 0 : close * (type === "Hound" ? 0.22 : 0.13);
     pose.x = homeX - step * 0.38;
     pose.z = 31.36 + step;
@@ -231,17 +231,17 @@ export function garage(scene, cam, edge, flash) {
     const pitch = Math.atan2(targetY - 1.05, dolly) + Math.atan((sy * 2 - 1) * tan);
     cam.fov = fov;
     cam.position.set(
-      T.MathUtils.lerp(-0.44 + 0.1 * Math.sin(clock * 0.12), pose.x - dolly * Math.sin(0.5), close),
+      T.MathUtils.lerp((narrow ? -0.44 : -1.46) + 0.1 * Math.sin(clock * 0.12), pose.x - dolly * Math.sin(0.5), close),
       T.MathUtils.lerp(1.06 + 0.025 * Math.sin(clock * 0.21), 1.05, close),
       T.MathUtils.lerp(
-        34.55,
+        narrow ? 34.55 : 34.78,
         31.36 + (type === "Anchor" ? 0 : type === "Hound" ? 0.22 : 0.13) + dolly * Math.cos(0.5),
         close,
       ),
     );
     cam.rotation.set(
-      T.MathUtils.lerp(narrow ? -0.26 : 0.027, pitch, close),
-      T.MathUtils.lerp(narrow ? -0.311 : -0.15, yaw, close),
+      T.MathUtils.lerp(narrow ? -0.26 : -0.021, pitch, close),
+      T.MathUtils.lerp(narrow ? -0.311 : -0.4, yaw, close),
       0,
       "YXZ",
     );

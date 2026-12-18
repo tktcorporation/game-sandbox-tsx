@@ -1,4 +1,4 @@
-import { chosen } from "./match.js";
+import { chosen, picks } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
@@ -22,6 +22,7 @@ import { history, result } from "./history.js";
 import { sound } from "./sound.js";
 import { hud } from "./hud.js";
 import "./shell.css";
+import "./basecamp.css";
 
 const $ = (q) => document.querySelector(q),
   ui = $("#ui"),
@@ -105,11 +106,11 @@ async function purchase(key, level) {
     if (mode === "units" && ui.querySelector("[data-await-wallet]")) refreshStand?.();
   }
 }
-let loading = false;
+let loading = false, rosterTime;
 function refresh() {
   loading = true;
   const id = ++rosterRequest;
-  return opponents()
+  rosterReady = opponents()
     .then((rows) => {
       if (id !== rosterRequest) return;
       offline = false;
@@ -125,8 +126,12 @@ function refresh() {
       targets = bots;
     })
     .finally(() => {
-      if (id === rosterRequest) loading = false;
+      if (id === rosterRequest) {
+        loading = false;
+        rosterTime = Date.now();
+      }
     });
+  return rosterReady;
 }
 let returnToEditor;
 function logs(defense = false, session = {}, rows) {
@@ -184,7 +189,7 @@ function browse(session = {}, leave = home) {
         await Promise.all([refresh(), loadAccount()]);
         if (!root.isConnected) return;
         if (revision !== session.revision) {
-          status.textContent = offline ? "通信失敗・選択を維持しました" : "選択を維持しました。候補を更新できます";
+          status.textContent = offline ? "通信失敗・選択を維持しました" : "選択を維持しました。再検索できます";
           root.querySelector("[data-refresh]").disabled = false;
           return;
         }
@@ -202,7 +207,7 @@ function browse(session = {}, leave = home) {
         status.textContent = offline
           ? "通信失敗・端末の拠点を表示中"
           : targets.some((t) => t.id)
-            ? "公開拠点あり・候補を更新できます"
+            ? "公開拠点あり・再検索できます"
             : "";
     });
   }
@@ -520,9 +525,9 @@ async function store(specs) {
 }
 addEventListener("online", () => {
   sync();
-  rosterReady = refresh();
+  refresh();
   const status = ui.querySelector(".match-status");
-  if (status) status.textContent = "再接続・候補を更新できます";
+  if (status) status.textContent = "再接続・再検索できます";
 });
 function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
@@ -546,7 +551,7 @@ function show(next, goBack = home) {
   }
 }
 const paths = {
-  agency: "M3 5l9-3 9 3v12l-9 5-9-5z M8 7v10M16 7l-6 5 6 5",
+  globe: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20M4 6.5Q12 10 20 6.5M4 17.5Q12 14 20 17.5",
   attack: "M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M11 12h2",
   defense: "M12 2 3 6v5q1 7 9 11 8-4 9-11V6L12 2zM12 6v11",
   units: "M4 7h16v12H4zM9 3h6m-3 0v4M1 11v5m22-5v5M8 12h2m4 0h2m-7 4h6",
@@ -565,14 +570,6 @@ function icon(name) {
     '"/></svg>'
   );
 }
-const word = `<svg class="word" viewBox="0 0 372 88" role="img" aria-label="DUSK">
-  <g fill="currentColor" transform="translate(15 2) skewX(-9)">
-    <path fill-rule="evenodd" d="M0 0H62L80 18V66L62 84H0ZM24 20V64H49L56 57V27L49 20Z"/>
-    <path d="M89 0H113V58L119 64H138L144 58V0H168V68L152 84H105L89 68Z"/>
-    <path d="M193 0H256V19H205L201 23V31H242L256 45V69L241 84H177V65H228L232 61V53H191L177 39V16Z"/>
-    <path d="M265 0H289V32L319 0H349L309 41L348 84H316L289 52V84H265Z"/>
-  </g>
-</svg>`;
 const funds = () => '<span class="funds">' + icon("credit") + db.credits.toLocaleString() + " CR</span>";
 let refreshStand;
 let featured = "Sentinel",
@@ -591,20 +588,97 @@ function home() {
   show("home", null);
   world.portrait(featured);
   const progress = rank(db);
+  const formation = db.draft ?? db.specs;
   const btn = (id, title) => '<button id="' + id + '">' + icon(id) + title + "</button>";
-  ui.innerHTML = `<section class="lobby ${returning ? "returning" : ""}">
-    <header class="top"><span class="system">${icon("agency")}夕凪町 <i></i> 第 01 整備所</span>
-    <button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">${trophy}${progress.total}<span>${progress.league}　${progress.nextAt ? "次まで " + (progress.nextAt - progress.total) : "最高リーグ"}　›</span></button>
-    ${funds()}<button id="options" aria-label="設定">${icon("options")}</button></header>
-    <div class="rail">${word}
-    <div class="tag">非同期拠点攻略 FPS</div>
-    <button id="attack" class="primary">${icon("attack")}攻略へ${icon("arrow")}</button>
-    <nav>${btn("defense", "防衛配置")}${btn("units", "機体整備")}${btn("grow", "個人訓練")}${btn("history", "攻防記録")}</nav></div>
-    <button id="street" tabindex="-1" aria-label="街路から攻略へ"></button>
-    <button id="service" aria-label="${featured} を整備"><span><i></i>${featured} <b>整備　›</b></span></button>
+  ui.innerHTML = `<section class="lobby basecamp" aria-label="夕凪町の拠点">
+    <header>
+      <button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">
+        <span class="emblem">${trophy}</span>
+        <span class="division"><b>${progress.league} <em>${progress.total}</em></b>
+        <span class="gauge"><i style="width:${progress.nextAt ? 100 * progress.total / progress.nextAt : 100}%"></i></span>
+        <small>${progress.nextAt ? "昇格まで " + (progress.nextAt - progress.total) : "最高リーグ"}</small></span>
+      </button>
+      <button id="public-funds" class="balance" hidden><span>公開</span><span class="funds">${icon("credit")}<b></b></span></button>
+      <div class="balance"><span>端末</span>${funds()}</div>
+      <button id="options" aria-label="設定">${icon("options")}</button>
+    </header>
+    <div class="baseLine">
+      <button class="post"><span>${icon("defense")}夕凪町 <small>第 01 整備所</small></span>
+        <span class="status" role="status"></span>
+      </button>
+    </div>
     <button id="arrival" hidden></button>
-    <footer class="baseLine"><span class="status" role="status"></span><span class="location">18:42　 /　 雨上がり</span></footer>
-    </section>`;
+    <button id="street" tabindex="-1" aria-label="街路からグローバルマッチへ"></button>
+    <button id="service" aria-label="${featured} を整備"></button>
+    <div class="serial">
+      <button data-turn="-1" aria-label="前の機体">‹</button>
+      <button data-machine></button>
+      <button data-turn="1" aria-label="次の機体">›</button>
+    </div>
+    <nav>${btn("defense","防衛配置")}${btn("units","機体整備")}${btn("grow","個人訓練")}${btn("history","攻防記録")}</nav>
+    <div class="deploy">
+      <div class="rating" hidden></div>
+      <div class="signal" role="status">公開拠点を確認中…</div>
+      <button id="attack" class="primary">${icon("globe")}<span>グローバルマッチ</span>${icon("arrow")}</button>
+      <button data-local hidden>待たずに街区へ</button>
+    </div>
+  </section>`;
+  const lobby = ui.firstElementChild;
+  $("#public-funds").onclick = () => onlineSchool();
+  const attack = $("#attack");
+  const signalText = $(".signal");
+  let searching = false;
+  function reportPool() {
+    if (!lobby.isConnected || searching) return;
+    const publicMatch = picks({ ...db, attack: profile?.attack }, targets.filter(t => t.id && !t.practice)).length;
+    signalText.textContent = loading ? "公開拠点を確認中…" : offline ? "オフライン ・ 街区に出撃可能"
+      : publicMatch ? "公開拠点あり ・ 相手を探す"
+      : targets.some(t => t.id) ? "条件に合う相手なし ・ 街区に出撃可能" : "公開拠点なし ・ 街区に出撃可能";
+    const wallet = $("#public-funds");
+    wallet.hidden = !Number.isFinite(profile?.credits);
+    if (!wallet.hidden) wallet.querySelector("b").textContent = profile.credits.toLocaleString() + " CR";
+    const rating = $(".rating");
+    rating.hidden = !Number.isFinite(profile?.attack);
+    if (!rating.hidden) rating.textContent = "攻略レート " + profile.attack + "　防衛 " + profile.defense;
+  }
+  function stop() {
+    searching = false;
+    back = null;
+    lobby.classList.remove("finding");
+    attack.querySelector("span").textContent = "グローバルマッチ";
+    $("[data-local]").hidden = true;
+    reportPool();
+  }
+  async function find() {
+    if (searching) return stop();
+    if (rosterTime !== undefined && Date.now() - rosterTime < 60000) return browse();
+    searching = true;
+    back = stop;
+    lobby.classList.add("finding");
+    $(".rating").hidden = true;
+    attack.querySelector("span").textContent = "検索を中止";
+    signalText.textContent = "公開拠点を検索中…";
+    $("[data-local]").hidden = false;
+    if (!loading) {
+      loadAccount();
+      refresh();
+    }
+    while (lobby.isConnected && searching && loading) await rosterReady;
+    if (lobby.isConnected && searching) browse();
+  }
+  $("[data-local]").onclick = () => browse({targets: bots});
+  const machine = $("[data-machine]");
+  const identify = () => {
+    machine.innerHTML = `<small>${roles[featured][0]}　/　${serial(featured)}</small><b>${featured}</b>`;
+    $("#service").setAttribute("aria-label",featured + " を整備");
+  };
+  identify();
+  for (const b of lobby.querySelectorAll("[data-turn]")) b.onclick = () => {
+    featured = modelNames[(modelNames.indexOf(featured) + Number(b.dataset.turn) + modelNames.length) % modelNames.length];
+    world.portrait(featured);
+    identify();
+    repaint = true;
+  };
   if (returning) {
     const source = document.getElementById(originButton);
     (source && !source.hidden ? source : $("#attack")).focus({ preventScroll: true });
@@ -612,7 +686,7 @@ function home() {
   returning = true;
   $("#grow").onclick = () => grow();
   $("#leagues").onclick = () => ladder();
-  $("#street").onclick = $("#attack").onclick = () => browse();
+  $("#street").onclick = $("#attack").onclick = find;
   if (db.active) {
     const resume = document.createElement("button");
     resume.id = "pending";
@@ -641,9 +715,9 @@ function home() {
       world.react("notice");
     })
     .catch(() => {});
-  $("#defense").onclick = () => edit();
+  $(".post").onclick = $("#defense").onclick = () => edit();
   const service = $("#service");
-  for (const button of [service, $("#units")]) {
+  for (const button of [service, machine, $("#units")]) {
     button.onpointerenter = button.onfocus = () => world.react("focus");
     button.onpointerdown = () => world.react("press");
     button.onblur = button.onpointerleave = button.onpointercancel = () => world.react("cancel");
@@ -664,9 +738,13 @@ function home() {
             ? db.synced === db.version
               ? "防衛配置　公開中"
               : "防衛配置　公開待ち"
-            : "自分のコアを守り、相手のコアを奪え";
-  loadAccount();
-  rosterReady = refresh();
+            : "未公開 ・ " + formation.length + "機の防衛を設定　›";
+  loadAccount().then(reportPool);
+  refresh();
+  rosterReady.then(reportPool);
+  const network = () => rosterReady.then(reportPool);
+  addEventListener("online", network);
+  dispose = () => removeEventListener("online", network);
 }
 async function options(returnTo) {
   const from = ui.firstElementChild;
