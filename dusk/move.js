@@ -127,7 +127,12 @@ function steer(p, x, z, speed, dt) {
   }
 }
 
+export function spring(p, boxes) {
+  return p.y < 0.08 && boxes.springs?.find(b => Math.max(Math.abs(p.x-b.x), Math.abs(p.z-b.z)) <= 1.55);
+}
+
 function step(p, k, dt, boxes) {
+  const terrain = boxes;
   if (boxes.nearby) boxes = boxes.nearby[Math.floor((p.z + 40) / 8)];
   for (const key of ["cool", "slide", "dash", "buffer", "grace", "pendingSlide", "slideLock", "slideGrace"])
     p[key] = Math.max(0, p[key] - dt);
@@ -200,7 +205,7 @@ function step(p, k, dt, boxes) {
   }
   if (jump) {
     p.vaultLimit = p.y + 1.4;
-    p.vy = motion.jump;
+    p.vy = spring(p, terrain) ? 16 : motion.jump;
     p.buffer = p.grace = p.slide = p.slideGrace = 0;
     p.ground = false;
   }

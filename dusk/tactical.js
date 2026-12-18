@@ -1,3 +1,4 @@
+import { placeName } from "./districts-geometry.js";
 import { coverage } from "./coverage.js";
 import { beaten, prize, rank, trophy } from "./league.js";
 import { board } from "./board.js";
@@ -10,7 +11,7 @@ const roles = {
   Bastion: "味方をかばい前進。側面と背面が弱点。",
   Wisp: "視野290度。旋回しながら14m以内の味方を呼ぶ。",
   Hound: "16m先の走行音を追跡。突進は横へ回避。",
-  Anchor: "正面92度に速射。中継 B で停止。",
+  Anchor: "配置すると排水機場に変更。中継 B で停止。",
 };
 function observation(specs) {
   const count = [0, 0, 0];
@@ -225,6 +226,7 @@ export function tactical(
     });
   }
   function revision() {
+    find("h2").textContent = placeName(specs) + "・防衛配置";
     const pending = db.version && db.synced !== db.version;
     const status = db.hidden
       ? "公開停止中"
@@ -260,7 +262,7 @@ export function tactical(
 
     if (!path) return;
     const samples = [];
-    const after = coverage(layout.map(publicSpec), path, samples, 5);
+    const after = coverage(layout.map(publicSpec), path, samples, 9);
     view.setVisibility(samples);
     const sight = (r) => (r.first === null ? "なし" : r.first + "秒");
     const legend = record.rules >= 4 ? "金線＝本拠地内　点線＝見通し" : "金線＝侵入経路　点線＝見通し";

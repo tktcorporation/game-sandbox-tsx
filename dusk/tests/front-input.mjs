@@ -1,12 +1,11 @@
 // Drive the real input handlers through the known approach. No simulation writes.
 import assert from "node:assert/strict";
-import { stationRoute } from "./lanes.mjs";
-import { stationBoxes } from "../front.js";
+import { stationRoute, ridgeRoute, gantry, gallery } from "./lanes.mjs";
+import { industrialBoxes, castleBoxes } from "../front.js";
 import { lineClear } from "../combat.js";
 import { currentLink } from "../link.js";
 import { paths } from "./map.mjs";
 
-const geometry = stationBoxes;
 const finish = [[3, 13], [-23, 13], ...paths[1].slice(4, 8), [22, -11], ...paths[2]];
 
 export async function runApproach(
@@ -23,10 +22,16 @@ export async function runApproach(
     my = 0,
   } = {},
 ) {
-  const street = stationRoute(process.env.LANE ?? "E");
+  await page.waitForFunction(() => window.game?.rules === 9 && document.pointerLockElement !== null);
+  const hill = await page.evaluate(() => game.boxes.some(b => b.kind === "sanctum"));
+  const geometry = hill ? castleBoxes : industrialBoxes;
+  const street = (hill ? ridgeRoute : stationRoute)(process.env.LANE ?? "E");
   assert.deepEqual(street.at(-1), [0,35]);
-  const route = street.concat(full ? process.env.DIRECT ? paths[0] : finish : []).map(([x,z]) => ({x,z}));
-  await page.waitForFunction(() => window.game?.rules === 8 && document.pointerLockElement !== null);
+  const high = full && process.env.DIRECT && process.env.HIGH;
+  const vault = high && process.env.VAULT;
+  const upper = hill ? gallery : gantry;
+  const launchPath = hill ? [[0,10],[0,4],[-9,4],...gallery.slice(5)] : [[6,11],[12,11],...gantry.slice(5)];
+  const route = (high ? street.slice(0,-1).concat(vault ? [...(hill ? [] : [[3,16]]),...launchPath] : upper) : street.concat(full ? process.env.DIRECT ? paths[0] : finish : [])).map(([x,z]) => ({x,z}));
   console.log("start", target, await page.evaluate(() => [game.p.x, game.p.z]));
   const keys = new Set();
   async function set(key, down) {
@@ -78,6 +83,7 @@ export async function runApproach(
     }, links);
     spent[phase] += t - priorTime;
     priorTime = t;
+    if (high && !vault && p.z > 14 && p.z < 16) assert(p.y >= 3.95,"left upper level");
     if (front !== prevFront) {
       console.log("checkpoint", target, front, t.toFixed(1), p.hp, p.kills);
       prevFront = front;
@@ -151,9 +157,11 @@ export async function runApproach(
       await page.mouse.move((mx += Math.round(turn / sens)), (my += Math.round((p.pitch - pitch) / sens)));
     await set("w", move);
     await set("Shift", move);
-    const roof = process.env.LANE === "R";
+    const roof = !hill && process.env.LANE === "R";
     const launch = move && roof && ((p.z < 76.7 && p.z > 75.5) || (p.z < 56.3 && p.z > 55));
-    await set("Space", launch || stuck === 6);
+    const spring = vault && move && p.y < .1 && Math.hypot(p.x-launchPath[0][0],p.z-launchPath[0][1]) < .8;
+    await set("Space", spring || launch || stuck === 6);
+    if(vault && p.z < -2 && p.z > -5) assert(p.y>3.95,"missed gallery");
     if (roof && p.z < 49 && p.z > 46) assert(p.y > 3.8, "missed depot landing");
     await set("e", heal);
     await set("r", !enemy && !p.reload && p.ammo < 18);
@@ -163,7 +171,7 @@ export async function runApproach(
     if (shots) {
       const name =
         p.z > 47 && p.z < 50 ? "depot" : p.z > 76 && p.z < 83 ? "rail" : p.z > 97 && p.z < 100 ? "market" : p.z > 59 && p.z < 63 ? "garden" :
-        core > 0
+        p.z<14 && p.z>12 ? "pad" : p.y > 4.4 && p.z<10 ? "air" : p.z<2 && p.z>0 ? "gallery" : p.z < 35 && p.z > 30 ? "base" : p.z < 12 && p.z > 8 ? "inside" : p.z < -20 && p.z > -24 ? "siege" : core > 0
           ? "core"
           : enemy && p.ads > 0.9
             ? "fight-" + front

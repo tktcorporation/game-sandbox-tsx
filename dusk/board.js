@@ -1,7 +1,8 @@
 import { street, figure } from "./district-view.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { boxes } from "./map.js";
+import { districtOf } from "./districts-geometry.js";
+import { boxes as legacy } from "./map.js";
 import { sites } from "./raid.js";
 import { fieldUnit } from "./ai.js";
 import { lineClear } from "./combat.js";
@@ -26,6 +27,7 @@ export function board(
   el,
   specs,
   {
+    rules = 9,
     edit = false,
     change = () => {},
     path,
@@ -46,7 +48,8 @@ export function board(
   root.style.cssText =
     "position:absolute;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse,#19374b,#081420 80%)";
   el.append(root);
-  const { renderer, scene, focus: cutaway } = street();
+  const { renderer, scene, focus: cutaway, show } = street();
+  const terrain = () => rules >= 9 ? districtOf(specs) : legacy;
   const full = edit || compare;
   const quiet = () =>
     reducedMotion || !!root.closest(".still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -299,6 +302,7 @@ export function board(
     north.lastElementChild.style.transform = "rotate(" + controls.getAzimuthalAngle() + "rad)";
     session.camera = getCameraState();
     session.selected = selected;
+    show(terrain());
     renderer.render(scene, camera);
     renderPath?.();
     if (moving) placeHint(moving);
@@ -480,7 +484,7 @@ export function board(
       for (let j = 0; j < 8; j++) {
         const m = (r + max) / 2,
           b = to(m);
-        if (Math.max(Math.abs(b.x), Math.abs(b.z)) < 40 && lineClear(origin, b, boxes)) r = m;
+        if (Math.max(Math.abs(b.x), Math.abs(b.z)) < 40 && lineClear(origin, b, terrain())) r = m;
         else max = m;
       }
       points.push(to(r).setY(0.16));

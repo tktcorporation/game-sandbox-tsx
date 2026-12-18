@@ -105,12 +105,13 @@ export function atmosphere(scene, settings, south = 40) {
   floor.rotation.x = -Math.PI / 2;
   const mat = floor.material;
   Object.assign(mat.uniforms, uniforms, {
+    siteKind: { value: 0 },
     origin: { value: new T.Vector3() },
     flare: { value: new T.Color() },
     quality: { value: settings.quality },
   });
   mat.vertexShader = "varying vec2 world;" + mat.vertexShader.replace("vUv =", "world=position.xy; vUv =");
-  mat.fragmentShader = `uniform vec3 origin,flare; varying vec2 world; varying vec4 vUv;uniform float time,quality;uniform sampler2D tDiffuse;
+  mat.fragmentShader = `uniform vec3 origin,flare; varying vec2 world; varying vec4 vUv;uniform float time,quality,siteKind;uniform sampler2D tDiffuse;
  ${noise}
  void main(){
  vec2 uv=vUv.xy/vUv.w;
@@ -141,6 +142,19 @@ export function atmosphere(scene, settings, south = 40) {
  vec3 c=vec3(.044,.047,.069)*(.42+a*.76+rough*.44)+patchMask;
  c+=vec3(.42,.41,.36)*(line+lane)*paint*(.48+.54*a)+drain*.045;
  c*=1.-.55*drain*step(.92,fract(p.y*1.45));
+ if(siteKind>0.5 && (siteKind<1.5 || p.y>-40.)){
+   bool shrine=siteKind<1.5;
+   vec2 uvp=p/(shrine?vec2(1.4,.78):vec2(3.,3.));
+   if(shrine) uvp.x+=.5*mod(floor(uvp.y),2.);
+   vec2 seam=abs(fract(uvp)-.5);
+   float joint=1.-smoothstep(.47,.5,max(seam.x,seam.y));
+   float slab=n(floor(uvp)*9.72);
+   c=(shrine?vec3(.088,.074,.089):vec3(.043,.063,.086))*(.26+.45*a+.5*rough+.37*slab)*(.32+.68*joint);
+   if(!shrine) {
+     float stripe=1.-smoothstep(.09,.13,abs(abs(p.x)-3.8));
+     c+=stripe*vec3(.69,.36,.05)*paint*step(.35,fract(p.y*.25));
+   }
+ }
  c+=min(vec3(4.),ref)*(.065+.65*wet)*(1.-angle*.81)*(.6+.55*a);
  float lamps=abs(p.x)<13.?3.42:(p.x>0.?25.:24.7);
  float dz=mod(p.y+(p.x>0.?9.:13.),14.)-7.;
@@ -177,6 +191,8 @@ export function atmosphere(scene, settings, south = 40) {
     for (let j = 0; j < 6; j++)
       box(x + rand() * 3 - 1.5, 2 + Math.floor((rand() * (h - 1)) / 2) * 2, z + 3, 0.55, 0.45, 0.1, 0xffcf8a);
   }
+  const fixtures = new T.Group();
+  scene.add(fixtures);
   for (const x of [-4.42, 4.42, -25.7, 26]) {
     for (let i = 0; i < 6; i++) {
       const z = 34 - i * 14 + (x > 0 ? -4 : 0),
@@ -190,7 +206,7 @@ export function atmosphere(scene, settings, south = 40) {
       const side = Math.sign(x);
       box(x - 0.49 * side, 5.7, z, 1.1, 0.065, 0.08, 0x1e2030);
       box(x - side, 5.61, z, 0.62, 0.12, 0.29, 0xffefba);
-      glow(scene, x - side, 5.53, z, 3.4, 0xff9640, 0.87);
+      glow(fixtures, x - side, 5.53, z, 3.4, 0xff9640, 0.87);
       for (let j = 0; j < 8; j++) {
         const dx = ((j % 3) - 1) * 0.78,
           y = j < 3 ? h : j < 6 ? 8.4 : 6.94 - (j - 6) * 0.23;
@@ -219,12 +235,12 @@ export function atmosphere(scene, settings, south = 40) {
         ? new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(4) })
         : new T.MeshStandardMaterial({ color: c }),
     );
-    scene.add(mesh);
+    (c === 0x383449 || c === 0xffcf8a ? scene : fixtures).add(mesh);
     parts.forEach((g) => g.dispose());
   }
   const lights = [-1, 1].map(() => new T.PointLight(0xffa45e, 30, 9));
   scene.add(...lights);
-  return (t, cam, flash) => {
+  const frame = (t, cam, flash) => {
     uniforms.time.value = t;
     mat.uniforms.origin.value.copy(flash.position);
     mat.uniforms.flare.value.copy(flash.color).multiplyScalar(flash.intensity * 0.08);
@@ -241,4 +257,9 @@ export function atmosphere(scene, settings, south = 40) {
         (1 - T.MathUtils.smoothstep(Math.abs(cam.position.x - x), 6, 9));
     });
   };
+  frame.site = kind => {
+    fixtures.visible = kind === 0;
+    mat.uniforms.siteKind.value = kind;
+  };
+  return frame;
 }

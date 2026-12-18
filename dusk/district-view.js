@@ -4,6 +4,7 @@ import * as T from "three";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { town } from "./town.js";
+import { castle, works } from "./districts-geometry.js";
 import { boxes } from "./map.js";
 import { sites } from "./raid.js";
 
@@ -14,13 +15,26 @@ export function street() {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.26;
   const scene = new T.Scene();
-  atmosphere(scene, { quality: 0 });
+  const sky = atmosphere(scene, { quality: 0 });
   scene.fog = new T.Fog(0x9e829c, 49, 123);
   const rim = new T.DirectionalLight(0xc4deff, 1.25);
   rim.position.set(8, 12, 6);
   scene.add(rim);
   const houses = new T.Group();
-  town(houses, boxes, true);
+  const plans = new Map();
+  for (const terrain of [boxes, castle, works]) {
+    const start = houses.children.length;
+    town(houses, terrain, true);
+    plans.set(terrain,houses.children.slice(start));
+  }
+  let current;
+  function show(terrain) {
+    if (terrain === current) return;
+    current = terrain;
+    sky.site(terrain === castle ? 1 : terrain === works ? 2 : 0);
+    for (const [key,batch] of plans) for (const mesh of batch) mesh.visible = key === terrain;
+  }
+  show(boxes);
   scene.add(houses);
   // Dissolve only the material blocking the selected unit. Retain a low wall
   // and stipple the opening so an occluder can't be mistaken for a path.
@@ -86,7 +100,7 @@ export function street() {
     beacon.add(light, stone, cage, ring, shaft);
     glow(beacon, 0, stone.position.y, 0, core ? 10 : 6, 0x12ffff, 0.88);
   }
-  return (district = { scene, renderer, focus });
+  return (district = { scene, renderer, focus, show });
 }
 
 const bodies = new Map();

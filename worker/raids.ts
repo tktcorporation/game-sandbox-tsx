@@ -24,7 +24,7 @@ const day = 86400000;
 // battle has begun, ending it is a surrender and a loss
 // (https://clashofclans.fandom.com/wiki/Multiplayer_Battles, "Prior to Battle").
 // Raids begun under rules 1 (before deployment was recorded) keep their old free cancel.
-const RULES = 8;
+const RULES = 9;
 const surrender = { v: 1, ticks: 0, frames: [] };
 const response = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
