@@ -1,5 +1,4 @@
-# The quick guardrails, on every pull request: types, the screens' lint (docs/ringfall/ui.md,
-# and KEEP's parts library with its gate, docs/keep/ui/README.md),
+# The quick guardrails, on every pull request: types, the screens' lint (docs/ringfall/ui.md),
 # copy lint, D1 encoding (same as `npm run build` before cf), and the model rules
 # (docs/ringfall/models.md). The three gates that play the game (build, sim, shots) take
 # minutes to an hour and are run by hand before a change is put up (CLAUDE.md).
@@ -31,9 +30,6 @@ jobs:
       - run: npm ci
       - run: npx tsc -b
       - run: npm run lint:ringfall
-      - run: npm run lint:keep
-      - if: github.event_name == 'pull_request'
-        run: npx tsx scripts/keep-ui-gate.ts "origin/${{ github.base_ref }}"
       - run: npm run lint:ringfall-copy
       - run: npm run test:ringfall-encoding
       - run: npm run models:ringfall
@@ -42,4 +38,4 @@ jobs:
       - run: node --import tsx scripts/ringfall-real-raids.ts
       - run: node --import tsx scripts/ringfall-raiders.ts
       - run: node --import tsx scripts/ringfall-island-server.ts
-      - run: npm run check:keep
+      - run: npm run check:dusk

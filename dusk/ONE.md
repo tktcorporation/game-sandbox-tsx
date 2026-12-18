@@ -58,6 +58,6 @@
 
 ## 研究と試遊票
 
-[任天堂](https://www.nintendo.com/jp/switch/av5ja/)・[GT7](https://www.gran-turismo.com/jp/gt7/manual/)・[W3C](https://www.w3.org/WAI/WCAG22/quickref/)の外部資料はこの環境で取得できず未調査。他作品の操作時間を根拠にしていない。比較には上記KEEP録画のみ使用。
+[任天堂](https://www.nintendo.com/jp/switch/av5ja/)・[GT7](https://www.gran-turismo.com/jp/gt7/manual/)・[W3C](https://www.w3.org/WAI/WCAG22/quickref/)の外部資料はこの環境で取得できず未調査。他作品の操作時間を根拠にしていない。比較には上記DUSK録画のみ使用。
 
 人による試遊は未実施。同意を得て初見、FPS経験者、育成ゲーム経験者、片手タッチの各参加者で提示順を交替。初回と10回目に「前回と守り方の違う拠点を選んで理由を話してください」「強化するとどちらの残高がいくら減りますか」「西の守りを変え、まだ公開せず試してください」。正解の操作名は事前に教えず、本人の言葉、時間、戻り、誤選択、誤購入・公開、疲労と自分で決めた感覚を別々に記録する。
