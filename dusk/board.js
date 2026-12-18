@@ -3,7 +3,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { boxes } from "./map.js";
 import { sites } from "./raid.js";
-import { unit } from "./ai.js";
+import { fieldUnit } from "./ai.js";
 import { lineClear } from "./combat.js";
 import { problem } from "./base.js";
 
@@ -469,7 +469,7 @@ export function board(
     return problem(specs.map((s, n) => (n === i ? { ...s, ...loc } : s)));
   }
   function coverage(s, group = overlay, skip = selected) {
-    const e = unit(s),
+    const e = fieldUnit(s),
       origin = v(s.x, e.y + e.h * 0.78, s.z),
       points = [v(s.x, 0.16, s.z)];
     for (let i = -40; i <= 40; i++) {

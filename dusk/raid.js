@@ -1,7 +1,7 @@
 import { battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
 import { posts } from "./approach.js";
 import { openLink, commitLink } from "./link.js";
-import { unit, think, respond } from "./ai.js";
+import { fieldUnit, unit, think, respond } from "./ai.js";
 import { boxes, entries, valid } from "./map.js";
 import { init, tuning } from "./sim.js";
 export const sites = [
@@ -64,7 +64,7 @@ export function objectiveText(g) {
   return g.enemies.filter(e => e.post == null && e.hp > 0 && e.state !== "disabled").length >= left
     ? other + " または あと " + left + " 機撃破" : other;
 }
-export function raid(specs, entry = 0, district = false, rules = 2) {
+export function raid(specs, entry = 0, district = false, rules = 2, drill = false) {
   const long = rules >= 4;
   return init({
     ...(long ? { front: 0, limit: tuning.campaignTime } : {}),
@@ -75,7 +75,7 @@ export function raid(specs, entry = 0, district = false, rules = 2) {
     boxes: long ? battleBoxes : boxes,
     think,
     objectives,
-    enemies: (long ? specs.concat(patrols(specs)) : specs).map(unit),
+    enemies: (long ? specs.concat(patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
     a: false,
     b: false,
     core: 0,

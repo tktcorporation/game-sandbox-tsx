@@ -822,11 +822,11 @@ async function options(returnTo) {
   dispose = module.options(ui, db, returnTo, resize, motionSetting);
 }
 const roles = {
-  Sentinel: ["巡回警備", "街路を左右に巡回し、侵入者の進路を押さえる。"],
-  Bastion: ["重装防衛", "正面装甲で進路を守る。側面は味方で補おう。"],
-  Wisp: ["空中索敵", "侵入者の位置を周囲14mの味方に共有する。"],
-  Hound: ["高速追跡", "走行音を追い、近距離で飛びかかる。"],
-  Anchor: ["固定監視", "向けた方向を監視する。中継Bを守ろう。"],
+  Sentinel: ["巡回警備", "素早く撃ち、横に動きながら間合いを詰める。"],
+  Bastion: ["重装防衛", "正面装甲で味方をかばい、前進する。旋回は遅い。"],
+  Wisp: ["空中索敵", "視野290度。旋回しながら周囲14mの味方を呼ぶ。"],
+  Hound: ["高速追跡", "16m先の走行音を追い、近距離で飛びかかる。"],
+  Anchor: ["固定監視", "正面92度を監視。発見から最短0.46秒で発射。"],
 };
 function units(type = "Sentinel", online = false, leave = home, message = "") {
   const levels = online ? onlineLevels() : db.levels;
@@ -1020,10 +1020,10 @@ function launch(t, i, training, progress) {
   entry = i;
   target = structuredClone(t);
   // Older persisted online sessions predate explicit rules in begin.
-  const rules = target.id && !target.test ? (db.active.rules ?? 2) : (target.test && !target.practice ? (target.rules ?? 3) : 4);
+  const rules = target.id && !target.test ? (db.active.rules ?? 2) : (target.test && !target.practice ? (target.rules ?? 3) : 5);
   game = window.game = progress
     ? restore(target.specs, entry, progress, training, rules)
-    : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"), rules);
+    : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"), rules, target.test && !target.archive);
   equip(game.p, training);
   game.keys = controls.keys;
   game.p.shake = s.shake;

@@ -6,11 +6,11 @@ import { total, problem } from "./base.js";
 import "./tactical.css";
 
 const roles = {
-  Sentinel: "巡回警備。左右に動いて照準をずらす。",
-  Bastion: "重装警備。側面と背面が弱点。",
-  Wisp: "空中索敵。14m以内の味方と位置を共有。",
-  Hound: "高速追跡。攻撃の予兆が見えたら横へ回避。",
-  Anchor: "固定砲台。正面に長射程。中継 B で停止。",
+  Sentinel: "横移動で接近。被弾時は遮蔽を使う。",
+  Bastion: "味方をかばい前進。側面と背面が弱点。",
+  Wisp: "視野290度。旋回しながら14m以内の味方を呼ぶ。",
+  Hound: "16m先の走行音を追跡。突進は横へ回避。",
+  Anchor: "正面92度に速射。中継 B で停止。",
 };
 function observation(specs) {
   const count = [0, 0, 0];
@@ -111,7 +111,7 @@ export function tactical(
   if (edit) session.report = report ?? session.report;
   const record = edit && session.report;
   const path = record?.path?.some(([, z]) => z <= 40) ? record.path : undefined;
-  const old = path && coverage(record.specs, path);
+  const old = path && coverage(record.specs, path, undefined, record.rules);
   const specs = edit
     ? owned(session.local ?? (target?.test ? target.specs : db.draft || db.specs))
     : target.specs;
@@ -260,7 +260,7 @@ export function tactical(
 
     if (!path) return;
     const samples = [];
-    const after = coverage(layout.map(publicSpec), path, samples);
+    const after = coverage(layout.map(publicSpec), path, samples, 5);
     view.setVisibility(samples);
     const sight = (r) => (r.first === null ? "なし" : r.first + "秒");
     const legend = record.rules >= 4 ? "金線＝本拠地内　点線＝見通し" : "金線＝侵入経路　点線＝見通し";
