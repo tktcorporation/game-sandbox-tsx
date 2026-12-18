@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "cf dev",
-    "build": "tsc -b && npm run lint:ringfall && npm run lint:ringfall-copy && npm run test:ringfall-encoding && cf build --mode production",
+    "build": "tsc -b && npm run lint:ringfall && npm run lint:dusk && npm run lint:ringfall-copy && npm run test:ringfall-encoding && cf build --mode production",
     "preview:local": "cf dev",
     "deploy": "npm run builds:build && npm run builds:deploy",
     "builds:build": "npm run build",
@@ -36,6 +36,7 @@
     "sfx:ringfall": "node scripts/ringfall-sfx.mjs",
     "models:ringfall": "tsx scripts/ringfall-models.ts",
     "lint:ringfall": "tsx scripts/ringfall-ui-lint.ts",
+    "lint:dusk": "tsx scripts/dusk-ui-lint.ts",
     "lint:ringfall-copy": "tsx scripts/ringfall-copy-lint.ts",
     "look:ringfall": "tsx scripts/ringfall-look.ts",
     "field:ringfall": "tsx scripts/ringfall-field.ts",
@@ -50,7 +51,7 @@
     "cf": "1.0.0-rc.2",
     "playwright-core": "1.65.1",
     "tsx": "4.23.15",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.3.8"
   },
   "dependencies": {

@@ -8,7 +8,7 @@ import { raid, presets } from "../raid.js";
 import { tick } from "../sim.js";
 
 const sqlite = new DatabaseSync(":memory:");
-const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql"].map((name) => ({
+const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql", "0009_dusk_deploys.sql"].map((name) => ({
   name,
   sql: readFileSync(new URL(`../../migrations/${name}`, import.meta.url), "utf8"),
 }));

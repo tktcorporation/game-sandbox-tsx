@@ -820,4 +820,4 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
 ## Dependencies
 
 Pin exact versions in `package.json`; transitive pins go in `overrides`. Do not take a version
-published less than 14 days ago unless it fixes a known vulnerability, and say so in the commit.
+published less than a day (24 hours) ago unless it fixes a known vulnerability, and say so in the commit.

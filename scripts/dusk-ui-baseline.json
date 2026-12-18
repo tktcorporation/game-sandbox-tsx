@@ -1,0 +1,47 @@
+{
+  "dusk/campaign.css": {
+    "colour": 16,
+    "font-size": 8,
+    "font-weight": 0
+  },
+  "dusk/history.css": {
+    "colour": 73,
+    "font-size": 52,
+    "font-weight": 1
+  },
+  "dusk/hud.css": {
+    "colour": 16,
+    "font-size": 0,
+    "font-weight": 0
+  },
+  "dusk/options.css": {
+    "colour": 12,
+    "font-size": 10,
+    "font-weight": 0
+  },
+  "dusk/shell.css": {
+    "colour": 50,
+    "font-size": 35,
+    "font-weight": 1
+  },
+  "dusk/sortie.css": {
+    "colour": 13,
+    "font-size": 7,
+    "font-weight": 0
+  },
+  "dusk/tactical.css": {
+    "colour": 38,
+    "font-size": 37,
+    "font-weight": 5
+  },
+  "dusk/workshop.css": {
+    "colour": 18,
+    "font-size": 11,
+    "font-weight": 0
+  },
+  "dusk/index.html": {
+    "colour": 6,
+    "font-size": 3,
+    "font-weight": 0
+  }
+}

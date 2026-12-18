@@ -49,7 +49,6 @@ export function input(el, active, pause, settings) {
     const p = active();
     if (!p) return;
     const s = 0.002 * settings.sens * (1 - p.ads * (1 - settings.aim));
-    if (Math.hypot(dx, dy) * s > 0.012) p.manualLook = 0.1;
     p.yaw -= dx * s;
     p.pitch = Math.min(1.53, Math.max(-1.53, p.pitch - dy * s * (settings.invert ? -1 : 1)));
   }

@@ -10,7 +10,7 @@ import { raid } from "../raid.js";
 import { capture, checkpoint } from "../replay.js";
 import { tick } from "../sim.js";
 
-const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql"].map((name) => ({
+const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql", "0009_dusk_deploys.sql"].map((name) => ({
   name,
   sql: readFileSync(new URL("../../migrations/" + name, import.meta.url), "utf8"),
 }));
@@ -63,6 +63,7 @@ const owner = uuid(),
 const account = (who) => request(who, "account");
 const course = (skill, level = 1) => ({ raid: uuid(), skill, level });
 const retreat = (raid) => ({ raid, tape: { v: 1, ticks: 0, frames: [] }, retreat: true });
+const deploy = (who, raid, status) => request(who, "deploy", { raid }, status);
 const blank = {
   credits: 300,
   attack: 1000,
@@ -121,10 +122,16 @@ try {
   await request(guest, "train", course("dash"), 409);
   await request(guest, "train", course("dash", 2), 409);
 
-  now += 6 * 60000;
-  await request(uuid(), "begin", pairing(7), 409);
   const tape = winningTape(specs);
   const submission = { raid: first.raid, tape, retreat: false };
+  // No unit deployed, no battle: a report is refused.
+  assert.deepEqual(await request(guest, "verify", submission, 409), { error: "deploy" });
+  const { deployed } = await deploy(guest, first.raid);
+  assert.equal(deployed, now);
+  now += 1000;
+  assert.deepEqual(await deploy(guest, first.raid), { deployed });
+  now += 6 * 60000;
+  await request(uuid(), "begin", pairing(7), 409);
   const [win, duplicate] = await Promise.all([
     request(guest, "verify", submission),
     request(guest, "verify", submission),
@@ -159,6 +166,7 @@ try {
   assert.equal((await request(guest, "opponents"))[0].practice, false);
   const rematch = pairing(8);
   assert.deepEqual((await request(guest, "begin", rematch)).training, { dash: 1 });
+  await deploy(guest, rematch.raid);
   const again = await request(guest, "verify", { ...submission, raid: rematch.raid });
   assert(again.record.win);
   assert.equal(again.trophy, 0);
@@ -191,6 +199,7 @@ try {
     const player = uuid(),
       attempt = pairing(8);
     await request(player, "begin", attempt);
+    await deploy(player, attempt.raid);
     const loss = await request(player, "verify", retreat(attempt.raid));
     assert.equal(loss.record.win, false);
     assert.equal(loss.reward, 0);
@@ -205,6 +214,7 @@ try {
   await request(owner, "hide", { version: 8 });
   assert.deepEqual(await request(lastGuest, "opponents"), []);
   await request(uuid(), "begin", pairing(8), 409);
+  await deploy(lastGuest, open.raid);
   await request(lastGuest, "verify", retreat(open.raid));
   await request(owner, "publish", { version: 9, specs });
   assert.equal((await request(lastGuest, "opponents"))[0].version, 9);
@@ -214,8 +224,66 @@ try {
   assert.equal(await official(), 1);
   await request(owner, "publish", { version: 10, specs });
   assert.equal(await official(), 2);
+
+  // Clash of Clans: leaving before the first deployment is free, a cancel after it is a surrender.
+  const fort = uuid();
+  const { id: fortId } = await request(fort, "publish", { version: 1, specs });
+  const siege = () => ({ raid: uuid(), id: fortId, version: 1, entry: 0 });
+  const quitter = uuid();
+  const scouted = siege();
+  await request(quitter, "begin", scouted);
+  assert.deepEqual(await request(quitter, "cancel", { raid: scouted.raid }), { cancelled: true });
+  await deploy(quitter, scouted.raid, 409);
+  assert.deepEqual(await account(quitter), blank);
+  assert.deepEqual(await account(fort), blank);
+
+  const fled = siege();
+  await request(quitter, "begin", fled);
+  await deploy(quitter, fled.raid);
+  now += 20000;
+  const surrender = await request(quitter, "cancel", { raid: fled.raid });
+  assert.equal(surrender.record.win, false);
+  assert.equal(surrender.record.cause, "撤退");
+  assert.equal(surrender.reward, 0);
+  assert.equal(surrender.trophy, 0);
+  assert.equal(surrender.delta, -12);
+  assert.deepEqual(await request(quitter, "cancel", { raid: fled.raid }), surrender);
+  assert.deepEqual(await request(quitter, "verify", { ...submission, raid: fled.raid }), surrender);
+  assert.deepEqual(await account(quitter), { ...blank, battles: 1, attack: 988 });
+  assert.deepEqual(await account(fort), { ...blank, credits: 330, defenses: 1, defense: 1012 });
+  assert.deepEqual(
+    (await request(fort, "inbox")).map((r) => [r.id, r.win, r.cause]),
+    [[fled.raid, false, "撤退"]],
+  );
+  // The surrender is the day's rated battle against this base: only practice until tomorrow.
+  assert.equal((await request(quitter, "opponents")).find((o) => o.id === fortId).practice, true);
+  await request(quitter, "begin", siege(), 409);
+
+  // A deployed battle left open past a day does not lapse: the next begin settles it as a loss.
+  const vanisher = uuid();
+  const gone = siege();
+  await request(vanisher, "begin", gone);
+  await deploy(vanisher, gone.raid);
+  now += day + 1;
+  assert.equal(await request(vanisher, "active"), null);
+  await request(vanisher, "begin", siege(), 409);
+  const left = await account(vanisher);
+  assert.equal(left.battles, 1);
+  assert(left.attack < 1000);
+  assert.equal((await request(vanisher, "cancel", { raid: gone.raid })).record.win, false);
+
+  // And the same raid touched directly after a day is settled as a surrender, not expired.
+  const sleeper = uuid();
+  const dozed = siege();
+  await request(sleeper, "begin", dozed);
+  await deploy(sleeper, dozed.raid);
+  now += day + 1;
+  const late = await request(sleeper, "verify", { ...submission, raid: dozed.raid });
+  assert.equal(late.record.win, false);
+  assert.equal((await account(sleeper)).battles, 1);
+
   console.log(
-    "Verified 7→8 snapshot, duplicate settlement, training, 24h pairing, expiry, daily cap and guest accounts",
+    "Verified 7→8 snapshot, duplicate settlement, training, 24h pairing, expiry, daily cap, guest accounts, free cancel before deployment and surrender after it",
   );
 } finally {
   Date.now = realNow;

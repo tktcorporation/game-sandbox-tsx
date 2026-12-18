@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npx tsc -b
       - run: npm run lint:ringfall
+      - run: npm run lint:dusk
       - run: npm run lint:ringfall-copy
       - run: npm run test:ringfall-encoding
       - run: npm run models:ringfall

@@ -81,6 +81,17 @@ const loss = run([{ type: "Sentinel", x: 1, z: 20, yaw: Math.PI, patrol: 0 }], 0
 });
 assert(loss.p.hp <= 0);
 assert(loss.p.hits > 0);
+// Aim assist lets go of a target the player looks away from and takes hold
+// again once they look back. The server must reach both from the tape alone.
+const slipped = [];
+run([{ type: "Sentinel", x: 1, z: 20, yaw: Math.PI, patrol: 0 }], 0, 480, (p, i) => {
+  slipped.push(!!p.loose);
+  if (i >= 120 && i < 180) p.yaw += 0.004;
+  if (i >= 300 && i < 360) p.yaw -= 0.004;
+  return { Aim: true };
+});
+assert(slipped.slice(180, 300).every(Boolean));
+assert(!slipped.slice(360).some(Boolean));
 const timeout = run(presets[1], 1, 18001, () => ({}));
 assert.equal(timeout.end, "時間切れ");
 assert.equal(timeout.tape.frames.length, 1);

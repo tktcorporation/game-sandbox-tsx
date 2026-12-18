@@ -201,7 +201,7 @@ export async function handleDusk(request: Request, db: Db | undefined, migration
     }
     if (request.method !== "POST") return invalid();
     const body = await read(request, action === "verify" ? 2097152 : 32768);
-    if (object(body) && ["begin", "verify", "cancel", "train"].includes(action))
+    if (object(body) && ["begin", "deploy", "verify", "cancel", "train"].includes(action))
       return await raids(action, db, id, body);
     if (!object(body) || !integer(body.version, 1, Number.MAX_SAFE_INTEGER)) return invalid();
     const version = body.version;

@@ -98,4 +98,7 @@ export function tick(g, keys, emit = () => {}) {
     // Simultaneous blockers each earn the interval, never idle guard time.
     if (!g.end && g.zone === 2) for (const e of g.blockers) e.blocked += dt;
   }
+  // Aim assist reads the player's own look as the change from here.
+  p.viewYaw = p.yaw;
+  p.viewPitch = p.pitch;
 }

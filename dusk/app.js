@@ -1,9 +1,9 @@
-import { picks } from "./match.js";
+import { chosen } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
 import { unread } from "./history.js";
-import { begin, verify, inbox, account, trainOnline, cancel, hide, active } from "./net.js";
+import { begin, verify, inbox, account, trainOnline, cancel, deploy, hide, active } from "./net.js";
 import { districts as bots } from "./districts.js";
 import { campaign } from "./campaign.js";
 import { rank, recommend, trophy } from "./league.js";
@@ -31,6 +31,7 @@ const db = load(),
   audio = sound(s);
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 document.body.prepend(renderer.domElement);
+let glancing = false;
 let stillFrame,
   repaint = false;
 let scale = 1,
@@ -192,6 +193,8 @@ function browse(session = {}, leave = home) {
     },
     session.seen,
   );
+  // The base glance covers the garage, so the world needn't draw under it.
+  glancing = !!ui.querySelector(".match-glance");
   if (loading) {
     const status = ui.querySelector(".match-status");
     rosterReady.then(() => {
@@ -250,6 +253,8 @@ function pending() {
   if (db.pending) return submit(db.pending);
   const session = db.active;
   if (!session) return home();
+  // A session saved before deployments were recorded has no marker; one with progress resumes as before.
+  if (!session.deployed && !session.progress) return ready(session);
   notice("未完了の出撃があります。撤退すると防衛側に結果が届きます。", [
     ...(Date.now() - session.localStart < 900000
       ? [
@@ -303,11 +308,13 @@ async function submit(payload) {
     ];
     if (stale)
       choices.push([
-        "無効試合を閉じる",
+        session.deployed ? "降参する" : "無効試合を閉じる",
         async () => {
+          let closed;
           try {
-            await cancel(session.raid);
+            closed = await cancel(session.raid);
           } catch {}
+          if (closed?.record) return settled(session, closed, ui.firstElementChild);
           delete db.pending;
           delete db.active;
           save(db);
@@ -324,6 +331,10 @@ async function submit(payload) {
     );
   }
   verifying = null;
+  settled(session, receipt, waiting);
+}
+// A settled raid, by its own report or by a surrender: the receipt is the server's record.
+function settled(session, receipt, waiting) {
   const t = session.target,
     r = receipt.record;
   if (db.active?.raid !== session.raid) return;
@@ -421,21 +432,57 @@ async function prepare(t, i, restoreList) {
     await cancel(key).catch(() => {});
     return notice("端末に記録できません。空き容量をご確認ください。", [["ホーム", home]]);
   }
-  notice(t.name + "　出撃準備が整いました。", [
-    ["侵入開始", () => launch(t, i, session.training), "deploy"],
+  ready(db.active);
+}
+// Until a unit is deployed the raid can be called off for free; from deployment on, leaving is a loss.
+function ready(session) {
+  notice(session.target.name + "　出撃準備が整いました。", [
+    ["侵入開始", () => deployAndLaunch(session), "deploy"],
     [
       "戻る",
       async () => {
         notice("出撃を取り消しています…", []);
+        let closed;
         try {
-          await cancel(key);
-          delete db.active;
-          save(db);
+          closed = await cancel(session.raid);
+          if (!closed?.record) {
+            delete db.active;
+            save(db);
+          }
         } catch {}
+        if (closed?.record) return settled(session, closed, ui.firstElementChild);
         home();
       },
     ],
   ]);
+}
+async function deployAndLaunch(session) {
+  // The deployment waits on the server; ask for fullscreen while the tap still counts as a gesture.
+  if (!attemptedFullscreen && canExpand() && !document.fullscreenElement) expand();
+  notice(session.target.name + "　侵入中…", []);
+  const waiting = ui.firstElementChild;
+  let opened;
+  try {
+    opened = await deploy(session.raid);
+  } catch (err) {
+    if (!waiting.isConnected) return;
+    if (/\((404|409)\)/.test(err.message)) {
+      // Never deployed and no longer open on the server (expired or gone): nothing to record.
+      delete db.active;
+      save(db);
+      return notice("この出撃は期限切れです。", [["ホーム", home]]);
+    }
+    return notice("通信できません。", [
+      ["再試行", () => deployAndLaunch(session), "deploy"],
+      ["ホーム", home],
+    ]);
+  }
+  if (!waiting.isConnected || db.active?.raid !== session.raid) return;
+  if (opened.record) return settled(session, opened, waiting);
+  session.deployed = opened.deployed;
+  session.localStart = Date.now();
+  save(db);
+  launch(session.target, session.entry, session.training);
 }
 async function sync() {
   if (db.version && db.specs.length && db.synced !== db.version) {
@@ -481,6 +528,7 @@ function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
   if (["home", "candidates", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
   mode = next;
+  glancing = false;
   ui.dataset.mode = next;
   back = goBack;
   refreshStand = undefined;
@@ -756,7 +804,7 @@ function ladder() {
   campaign(ui, db, {
     home, workshop: grow, targets, profile,
     choose(preferred) {
-      if (!preferred || !picks(db, [preferred]).length)
+      if (!preferred || !chosen(db, preferred))
         return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
       browse({ preferred }, ladder);
     },
@@ -1133,6 +1181,7 @@ renderer.setAnimationLoop((now) => {
     repaint = false;
   } else if (
     ["home", "units", "candidates", "workshop", "onlineSchool"].includes(mode) &&
+    !(mode === "candidates" && glancing) &&
     (repaint || now - lastFrame > (ui.classList.contains("still") ? 250 : 32))
   ) {
     repaint = false;
