@@ -282,6 +282,53 @@ try {
   assert.equal(late.record.win, false);
   assert.equal((await account(sleeper)).battles, 1);
 
+  // Public search spans the whole population, with an attack rating other
+  // than 1000. Newer publications outnumber the response limit.
+  const hunter = uuid();
+  const { id: me } = await request(hunter, "publish", { version: 1, specs });
+  const seed = sqlite.prepare(
+    `INSERT INTO dusk_raids (raid,attacker,defender,version,entry,training,started,rules,state,received,delta)
+      VALUES (?,?,?,1,0,'{}',?,2,'done',?,?)`,
+  );
+  seed.run(uuid(), me, uuid(), now, now, 100);
+  async function publishAt(rating) {
+    now++;
+    const author = uuid();
+    const { id } = await request(author, "publish", { version: 1, specs });
+    seed.run(uuid(), uuid(), id, now, now, 1000 - rating);
+    return { author, id };
+  }
+  const peer = await publishAt(1100);
+  await request(peer.author, "publish", { version: 2, specs: [{ ...specs[0], x: 22 }] });
+  const stretch = await publishAt(1350);
+  const recovery = await publishAt(1050);
+  const hidden = await publishAt(1100);
+  await request(hidden.author, "hide", { version: 1 });
+  const recent = await publishAt(1100);
+  seed.run(uuid(), me, recent.id, now, now, 0);
+  for (let i = 0; i < 16; i++) await publishAt(1101);
+  for (let i = 0; i < 13; i++) await publishAt(1351);
+
+  // Force both tie orders rather than making rotation a probabilistic test.
+  let direction = 1, sequence = 0;
+  sqlite.function("random", () => direction * ++sequence);
+  const firstPool = await request(hunter, "opponents");
+  direction = -1;
+  const secondPool = await request(hunter, "opponents");
+  for (const pool of [firstPool, secondPool]) {
+    const ids = pool.map((r) => r.id);
+    assert.equal(pool.length, 12);
+    assert.equal(new Set(ids).size, 12);
+    assert.equal(ids[0], peer.id);
+    assert.equal(pool[0].version, 2);
+    assert.equal(pool[0].specs[0].x, 22);
+    assert(ids.includes(stretch.id) && ids.includes(recovery.id));
+    assert(!ids.includes(me) && !ids.includes(hidden.id) && !ids.includes(recent.id));
+    assert(pool.every((r) => !r.practice && r.rating <= 1350));
+  }
+  assert(secondPool.some((r) => !firstPool.some((p) => p.id === r.id)));
+  console.log("Global search, rating bands, older bases, exclusions and peer rotation passed");
+
   console.log(
     "Verified 7→8 snapshot, duplicate settlement, training, 24h pairing, expiry, daily cap, guest accounts, free cancel before deployment and surrender after it",
   );

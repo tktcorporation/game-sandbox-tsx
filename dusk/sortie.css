@@ -26,7 +26,7 @@
 .sortie header,
 .sortie .match-title,
 .sortie footer,
-.sortie .match-row {
+.sortie .match-caption {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,41 +39,30 @@
   margin: auto 0;
 }
 .sortie h1 {
-  font-size: clamp(32px, 3vw, 54px);
+  color: var(--d-ally);
+  font-size: var(--d-type-head);
   letter-spacing: 0.06em;
   margin: 0;
 }
 .sortie button {
+  min-width: 44px;
   min-height: 44px;
   justify-content: center;
   padding: 8px 14px;
 }
-.sortie header button,
-.sortie [data-refresh] {
-  background: #071526b8;
-}
 .sortie .match-strip {
-  display: grid;
-  gap: 6px;
-  margin-top: 16px;
+  margin-top: 2vh;
   touch-action: pan-y;
-}
-.sortie button.match-row {
-  width: 100%;
-  min-height: clamp(60px, 9vh, 86px);
-  background: #102134ed;
-  border-left: 5px solid #526479;
-  text-align: left;
+  text-shadow: 0 2px 5px var(--d-ground);
 }
 .sortie .match-caption {
-  font-size: clamp(17px, 1.35vw, 23px);
+  font-size: var(--d-type-title);
   overflow-wrap: anywhere;
 }
 .sortie .match-prize {
   flex: none;
-  color: #ffdb97;
-  font-size: 14px;
-  text-align: right;
+  color: var(--d-prize);
+  font-size: var(--d-type-body);
 }
 .match-prize span {
   display: flex;
@@ -84,13 +73,26 @@
   width: 18px;
   margin: 0 3px;
 }
-.sortie button.match-row[aria-pressed="true"] {
-  background: var(--ink);
-  color: #081421;
-  border-color: var(--orange);
+.match-band {
+  color: var(--d-quiet);
+  font-size: var(--d-type-body);
+  margin: 6px 0 3vh;
 }
-.sortie [aria-pressed="true"] .match-prize {
-  color: #754016;
+.match-switch {
+  display: flex;
+  gap: 6px;
+}
+.match-switch button {
+  border-bottom: 2px solid var(--d-line);
+  padding: 0 10px;
+}
+.match-switch [aria-pressed="true"] {
+  color: var(--d-ink);
+  border-color: var(--d-ally);
+  background: var(--d-panel-hover);
+}
+.match-switch [data-next] {
+  flex: 1;
 }
 .sortie .match-meta {
   display: flex;
@@ -102,7 +104,7 @@
   text-shadow: 0 1px 4px #000;
 }
 .sortie [data-source] {
-  flex: none;
+  flex-shrink: 0;
 }
 .sortie .match-status {
   color: #d5e4ef;
@@ -135,15 +137,14 @@
     padding: 4px 9px;
     gap: 6px;
   }
-  .sortie h1 {
-    font-size: 24px;
-  }
   .sortie .match-strip {
     margin-top: 4px;
-    gap: 4px;
   }
-  .sortie button.match-row {
-    min-height: clamp(44px, 13vh, 60px);
+  .match-band {
+    margin: 4px 0 8px;
+  }
+  .sortie .match-caption {
+    font-size: var(--d-type-head);
   }
   .sortie .match-meta {
     min-height: 38px;

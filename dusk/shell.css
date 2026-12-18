@@ -144,7 +144,6 @@ button.primary:hover {
   height: 22px;
   flex: none;
 }
-.top,
 .baseLine,
 .hangar .head {
   position: absolute;
@@ -156,7 +155,6 @@ button.primary:hover {
   top: max(3vh, env(safe-area-inset-top));
   z-index: 2;
 }
-.top .system,
 .funds,
 .baseLine .status,
 .tag {
@@ -164,7 +162,6 @@ button.primary:hover {
   align-items: center;
   gap: 10px;
 }
-.top .system,
 .funds,
 .baseLine {
   font-size: clamp(14px, 1.12vw, 18px);
@@ -172,25 +169,10 @@ button.primary:hover {
   letter-spacing: 0.08em;
   text-shadow: 0 1px 5px #000;
 }
-.top .system {
-  margin-right: auto;
-}
-.system i {
-  height: 14px;
-  width: 2px;
-  background: #ffffff65;
-  transform: skew(-23deg);
-}
-.top .system svg {
-  width: 32px;
-  height: 32px;
-  color: #ff653a;
-}
 .funds svg,
 .turn button {
   color: var(--cyan);
 }
-.top button,
 .hangar .head button,
 .turn button {
   background: #081421eb;
@@ -199,44 +181,18 @@ button.primary:hover {
   justify-content: center;
   padding: 8px 12px;
 }
-.top #leagues {
-  color: #ffd07a;
-  gap: 9px;
-  box-shadow: inset 0 -2px #ffd07a90;
-  font-size: 17px;
-}
-#leagues span {
-  font-size: 13px;
-}
 .baseLine {
   bottom: max(4vh, env(safe-area-inset-bottom));
   top: auto;
   justify-content: space-between;
   font-size: 14px;
 }
-.status:before,
-#service i {
+.status:before {
   content: "";
   background: var(--cyan);
   width: 7px;
   height: 7px;
   box-shadow: 0 0 10px #62f8ff;
-}
-.rail {
-  position: absolute;
-  left: var(--side);
-  top: 49%;
-  transform: translateY(-48%);
-  width: clamp(320px, min(33vw, 60vh), 530px);
-}
-.rail .word {
-  width: 100%;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 4px 10px #04101e66);
-}
-.returning .word {
-  width: 70%;
 }
 .tag {
   font-size: clamp(12px, 1vw, 16px);
@@ -251,32 +207,14 @@ button.primary:hover {
   height: 4px;
   background: var(--orange);
 }
-.rail button {
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  font-size: clamp(16px, 1.3vw, 22px);
-  min-height: 46px;
-}
-.rail > button,
 .bench #level {
   width: 100%;
   padding: 0 6%;
   border-left: 4px solid #ffb088;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
 }
-.rail > button:focus-visible,
 .bench #level:focus-visible {
   box-shadow: inset 0 0 0 3px white;
-}
-.rail #attack {
-  height: clamp(54px, 9.4vh, 92px);
-  font-size: clamp(22px, 2.1vw, 34px);
-  font-weight: 900;
-  gap: 16px;
-  background-image: repeating-linear-gradient(115deg, transparent 0 4px, #220b0010 4px 7px);
-  background-size: 22% 100%;
-  background-repeat: no-repeat;
-  background-position: right;
 }
 #attack svg {
   width: 1.12em;
@@ -285,45 +223,10 @@ button.primary:hover {
 #attack svg:last-child {
   margin-left: auto;
 }
-.rail small {
-  font-size: 14px;
-  letter-spacing: 0.04em;
-}
-.rail nav button:hover {
-  background: #263d54;
-}
-.rail nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 14px;
-}
-.rail nav button {
-  background: #08152394;
-  padding: 0 10px;
-  height: clamp(46px, 6.9vh, 72px);
-  border-top: 1px solid #dbf3ff5c;
-  text-shadow: 0 1px 4px #020914;
-}
-.rail nav button:hover {
-  transform: translateX(4px);
-}
 #history[data-count]:after {
   content: attr(data-count);
   color: #ffd07a;
 }
-#service,
-#service:hover {
-  position: absolute;
-  left: 61%;
-  width: 24%;
-  top: 22%;
-  height: 64%;
-  background: none;
-  padding: 0;
-  justify-content: center;
-  align-items: flex-end;
-}
-#service span,
 #arrival {
   padding: 10px 16px;
   background: #051421ed;
@@ -335,29 +238,6 @@ button.primary:hover {
   font-size: 15px;
   letter-spacing: 0.06em;
   transition: transform 0.1s;
-}
-#service span {
-  position: relative;
-  top: 8%;
-  min-height: 44px;
-}
-#service span:before {
-  content: "";
-  height: 24px;
-  width: 1px;
-  background: var(--cyan);
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-}
-#service b {
-  color: var(--cyan);
-  font-size: 14px;
-}
-#service:hover span,
-#service:focus-visible span {
-  transform: translateY(-4px);
-  background: #133550;
 }
 #arrival {
   position: absolute;
@@ -476,66 +356,11 @@ button.primary:hover {
   .hangar {
     background: linear-gradient(#040e1ebb, transparent 19% 42%, #040e1ef0 68%);
   }
-  .top .system {
-    font-size: 0;
-    gap: 0;
-  }
-  .top .system i,
-  #leagues span,
-  .location {
-    display: none;
-  }
-  .top {
-    gap: 9px;
-  }
-  .rail {
-    top: auto;
-    bottom: 10%;
-    transform: none;
-    width: 90%;
-  }
-  .rail .word,
-  .returning .word {
-    position: absolute;
-    width: 51%;
-    bottom: 70vh;
-  }
-  .rail .tag {
-    display: none;
-  }
-  .rail nav {
-    gap: 0 6px;
-  }
-  .rail nav button {
-    height: 6.5vh;
-    gap: 8px;
-    font-size: 15px;
-  }
-  .rail #attack {
-    height: 7vh;
-  }
-  .rail small {
-    font-size: 12px;
-  }
-  #service,
-  #service:hover {
-    width: 54%;
-    left: 40%;
-    top: 18%;
-    height: 35%;
-  }
-  #service span {
-    font-size: 14px;
-    top: 5%;
-  }
   #arrival {
     right: 5%;
     top: auto;
     bottom: 41%;
     font-size: 14px;
-  }
-  .lobby:has(#arrival:not([hidden])) #service span {
-    visibility: hidden;
   }
   .bench {
     margin: 49vh 5% 0;
@@ -580,36 +405,8 @@ button.primary:hover {
   }
 }
 @media (max-height: 610px) and (min-aspect-ratio: 1/1) {
-  .rail {
-    width: min(43vw, 340px);
-    top: 53%;
-  }
-  .rail .word {
-    width: min(66%, 48vh);
-  }
-  .rail .tag {
-    margin: 6px 0 12px;
-    font-size: 10px;
-  }
-  .top {
-    top: 2%;
-  }
-  .top .system,
-  .baseLine .location {
+.baseLine .location {
     display: none;
-  }
-  .top {
-    justify-content: flex-end;
-  }
-  .rail nav button {
-    font-size: 14px;
-    padding: 0 6px;
-    gap: 6px;
-  }
-  .rail #attack,
-  .rail nav button {
-    height: 44px;
-    min-height: 44px;
   }
   .baseLine {
     bottom: 2%;
@@ -662,28 +459,8 @@ button.primary:hover {
   color: var(--cyan);
   white-space: nowrap;
 }
-@media (min-aspect-ratio: 1/1) and (min-height: 611px) {
-  #service span {
-    right: clamp(138px, 13.5vw, 270px);
-    top: 0;
-  }
-  #service span:before {
-    height: 1px;
-    width: clamp(22px, 3vw, 62px);
-    left: 100%;
-    bottom: 50%;
-  }
-}
-@media (max-aspect-ratio: 1/1) {
-  .rail .word,
-  .returning .word {
-    width: min(46vw, 220px);
-    bottom: 69vh;
-  }
-  .returning .word {
-    width: min(37vw, 184px);
-  }
-}
+
+
 
 .turn > div:last-child {
   width: fit-content;
@@ -692,38 +469,11 @@ button.primary:hover {
 .bench output:empty {
   display: none;
 }
-.rail nav {
-  margin-top: 8px;
-}
-@media (min-height: 561px) and (min-width: 761px) {
-  .rail {
-    width: clamp(300px, min(30vw, 54vh), 500px);
-  }
-  .rail .tag {
-    margin-bottom: 4vh;
-  }
-}
-#street {
-  position: absolute;
-  left: 42%;
-  top: 49%;
-  width: 16%;
-  height: 26%;
-  padding: 0;
-  background: none;
-  border: 0;
-}
+
 .lobby:has(#street:hover) #attack {
   box-shadow: inset 0 -4px #ffdda0;
 }
-@media (max-width: 760px) and (orientation: portrait) {
-  #street {
-    left: 3%;
-    top: 36%;
-    width: 32%;
-    height: 23%;
-  }
-}
+
 
 .survey-camera {
   display:flex;

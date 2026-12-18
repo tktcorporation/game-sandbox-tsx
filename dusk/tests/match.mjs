@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { districts } from "../districts.js";
-import { chosen, picks } from "../match.js";
+import { chosen, picks, rotation } from "../match.js";
 import { prize } from "../league.js";
 
 const db = { records: [], recent: [], victories: {} };
@@ -184,3 +184,19 @@ const far = rated(west, 600);
 assert.equal(picks(account, [far]).length, 0);
 assert.equal(chosen(account, far)?.target, far);
 console.log("League choice outside the rating band passed");
+
+const live = people.map((p, i) => ({ ...p, rating: 1000 + i * 10, practice: false }));
+const ratedDB = { ...db, attack: 1000 };
+for (const n of [0, 1, 2, 3, 7, 12]) {
+  const queue = rotation(ratedDB, [...districts, ...live.slice(0, n)]);
+  assert.equal(queue.length, Math.max(n, 3));
+  assert.equal(new Set(ids(queue)).size, queue.length);
+  assert(queue.slice(0, n).every((r) => r.target.id && !r.target.practice));
+}
+const only = live[0];
+assert.equal(rotation({ ...recent, attack: 1000 }, [only])[0].target.id, only.id);
+assert.equal(rotation(db, [{ ...only, practice: true }]).length, 0);
+assert(!ids(rotation(db, live, [], only.id)).includes(only.id));
+assert.deepEqual(ids(rotation(db, [only, { ...only, version: 3, private: true }])), []);
+assert(!ids(rotation(ratedDB, [{ ...only, rating: 1251 }])).length);
+console.log("Global rotation, fallback, stale versions, repeat cooldown and expiry passed");

@@ -160,16 +160,43 @@ export async function handleDusk(request: Request, db: Db | undefined, migration
     if (request.method === "GET" && ["account", "active"].includes(action))
       return await raids(action, db, id, {});
     if (request.method === "GET" && action === "opponents") {
+      // Rank authors before loading layouts. A recent publishing burst must not
+      // bury old defenses. Keep a stretch and a recovery pick for match.js,
+      // reshuffling ties on refresh without changing any opponent's rating.
       const result = await db
         .prepare(
-          `SELECT guest, version, specs,
-          EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=b.guest AND received>?) AS practice,
-          1000-COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE defender=b.guest),0) AS rating
-          FROM dusk_bases AS b
-        WHERE guest != ? AND NOT EXISTS (SELECT 1 FROM dusk_hidden WHERE guest=b.guest AND through_version>=b.version) AND version = (SELECT MAX(version) FROM dusk_bases WHERE guest = b.guest)
-        ORDER BY published DESC LIMIT 12`,
+          `WITH latest AS (
+            SELECT guest, MAX(version) AS version FROM dusk_bases WHERE guest != ? GROUP BY guest
+          ), scores AS MATERIALIZED (
+            SELECT b.guest, b.version,
+              EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=b.guest AND received>?) AS practice,
+              1000-COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE defender=b.guest),0) AS rating,
+              1000+COALESCE((SELECT SUM(delta) FROM dusk_raids WHERE attacker=?),0) AS attack
+            FROM latest b
+            WHERE NOT EXISTS (SELECT 1 FROM dusk_hidden WHERE guest=b.guest AND through_version>=b.version)
+          ), bands AS (
+            SELECT *, rating-attack AS gap, CASE
+              WHEN practice THEN 'practice'
+              WHEN rating-attack BETWEEN 101 AND 250 THEN 'stretch'
+              WHEN rating-attack BETWEEN -150 AND -50 THEN 'recovery'
+              WHEN rating-attack BETWEEN -200 AND 100 THEN 'peer'
+              ELSE 'outside' END AS band
+            FROM scores
+          ), ranked AS (
+            SELECT *, ROW_NUMBER() OVER (PARTITION BY band ORDER BY ABS(gap), random()) AS pos FROM bands
+          ), pool AS (
+            SELECT * FROM ranked
+            ORDER BY CASE
+              WHEN band='outside' THEN 3
+              WHEN band='practice' THEN 2
+              WHEN pos=1 THEN 0 ELSE 1 END, ABS(gap), pos
+            LIMIT 12
+          )
+          SELECT p.guest, p.version, b.specs, p.practice, p.rating
+          FROM pool p JOIN dusk_bases b ON b.guest=p.guest AND b.version=p.version
+          ORDER BY p.practice, ABS(p.gap), p.pos`,
         )
-        .bind(id, Date.now() - 86400000, id)
+        .bind(id, id, Date.now() - 86400000, id)
         .all<Base & { practice: number; rating: number }>();
       return json(
         result.results.map((row) => ({

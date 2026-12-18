@@ -66,7 +66,8 @@ function candidates(db, targets) {
       t.public !== false &&
       t.published !== false &&
       !t.private &&
-      (!t.id || (t.id !== db.id && t.id !== db.publicId && !db.recent?.includes(t.id))) &&
+      (!t.id ||
+        (t.id !== db.id && t.id !== db.publicId && (!db.recent?.includes(t.id) || t.practice === false))) &&
       (t.mapVersion ?? t.terrainVersion ?? 1) === 1 &&
       available(db, t) &&
       valid(t.specs),
@@ -178,4 +179,31 @@ export function picks(db, targets, seen = []) {
   }
   if (!slots[2]) assign(2, choices.shift(), "別の拠点");
   return slots.filter(Boolean);
+}
+
+// One search yields an ordered, immutable set of opponents. Exhaust eligible
+// owners before offering districts. A practice rematch is always deliberate.
+export function rotation(db, targets, seen = [], exclude) {
+  const pool = candidates(db, targets).filter((t) => !t.practice && key(t) !== exclude);
+  const queue = [];
+  const used = new Set();
+  for (const publicBase of [true, false]) {
+    if (!publicBase && queue.length >= 3) break;
+    const group = pool.filter((t) => !!t.id === publicBase);
+    while (true) {
+      const batch = picks(
+        db,
+        group.filter((t) => !used.has(key(t))),
+        seen,
+      );
+      if (!batch.length) break;
+      for (const row of batch) {
+        if (!publicBase && queue.length === 3) break;
+        queue.push(row);
+        used.add(key(row.target));
+      }
+      if (!publicBase) break;
+    }
+  }
+  return queue;
 }
