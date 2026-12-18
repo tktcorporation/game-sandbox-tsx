@@ -17,6 +17,9 @@ export function prize(t) {
 }
 export function rank(db) {
   const total = Object.values(db.victories || {}).reduce((s, n) => s + n, 0);
+  return progression(total);
+}
+export function progression(total) {
   const tier = leagues.findLastIndex((l) => total >= l.at);
   const next = leagues[tier + 1];
   return {

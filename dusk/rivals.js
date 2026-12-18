@@ -1,3 +1,4 @@
+import { challenge, bounty } from "./challenge.js";
 import { crossing } from "./crossing.js";
 import { chosen, rotation } from "./match.js";
 import { board } from "./board.js";
@@ -31,9 +32,9 @@ function notice(db, targets, list, seen, offline, former) {
 
 function reward(db, t, profile) {
   if (t.practice) return "練習・報酬なし";
-  const won = beaten(db, t);
+  const won = t.won ?? beaten(db, t);
   const bonus = t.id && t.rating - profile?.attack >= 101;
-  const base = won ? (t.id ? "突破済み" : "再戦 CR 35%") : "初突破 " + trophy + "+" + prize(t);
+  const base = won ? (t.id ? "再勝利 " + trophy + "+3" : "再戦 CR 35%") : "初突破 " + trophy + "+" + prize(t);
   return `<span>${base}</span>` + (bonus ? "<span>勝利 +25 CR</span>" : "");
 }
 
@@ -81,7 +82,7 @@ export function rivals(
 
   ui.innerHTML = `<section class="match sortie" aria-label="グローバルマッチ">
     ${list.length ? '<div class="match-glance" aria-hidden="true"></div><div class="mist" aria-hidden="true"><i></i><i></i><b></b></div>' : ""}
-    <header><button data-back>‹　戻る</button>${ladder ? "<button data-league>リーグ　›</button>" : ""}</header>
+    <header><button data-back>‹　戻る</button>${ladder ? "<button data-league>世界順位　›</button>" : ""}</header>
     <aside>
       <div class="match-title"><h1>グローバルマッチ</h1><button data-refresh>再検索</button></div>
       <div class="match-strip">
@@ -90,6 +91,7 @@ export function rivals(
       </div>
       <div class="match-meta"><span data-source></span><span class="match-status" role="status"></span></div>
       ${list.length > 1 ? '<button data-next>次の相手へ <svg viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10h23M18 2l8 8-8 8M26 2l6 8-6 8"/></svg></button>' : ""}
+      ${list.length ? "<div class=mission>コア解放　中継1か所＋3機撃破、または中継2か所<strong></strong></div>" : ""}
       <footer>${list.length ? (train ? "<button data-school>個人強化</button>" : "") + "<button data-scout>出撃</button>" : "候補を更新してください"}</footer>
     </aside>
   </section>`;
@@ -122,6 +124,8 @@ export function rivals(
     root.toggleAttribute("data-raid-player", !!target.id && !target.cpu);
     $("[data-name]").dataset.target = ids[index];
     $("[data-name]").textContent = target.name;
+    $(".mission strong").textContent = target.id && !target.practice
+      ? "追加目標　" + challenge(target.specs).label + "　+" + bounty + " CR" : "";
     $(".match-prize").innerHTML = reward(db, target, profile);
     $(".match-band").textContent = target.id
       ? target.practice

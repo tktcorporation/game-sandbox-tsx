@@ -37,7 +37,7 @@ try {
     await p.screenshot({ path: process.env.SHOTS + "/" + name + ".jpg", quality: 90 });
   };
   await p.goto(base + "/dusk/");
-  await p.getByText("ランダムマッチ", { exact: false }).waitFor();
+  await p.locator("#public-funds").waitFor();
   await shot("lobby");
   await p.setViewportSize({ width: 844, height: 390 });
   await shot("mobile");
@@ -61,15 +61,27 @@ try {
   await press("[data-school]");
   await press("[data-action=go]");
   assert.equal(await p.locator("[data-scout]").getAttribute("data-target"), id);
+  // Hold begin in transit so Escape can still cancel before deployment.
+  let unblock;
+  const gate = new Promise((resolve) => { unblock = resolve; });
+  await p.route("**/api/dusk/begin", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const begin = p.waitForRequest((r) => r.url().endsWith("/begin"));
   await press("[data-scout]");
-  await p.locator("#deploy").waitFor({ state: "attached" });
+  await begin;
+  assert.equal(await p.locator("#deploy, .suspend").count(), 0);
   assert.deepEqual(
     requests.map((r) => r[0]),
     ["begin"],
   );
   assert.equal(requests[0][1].id, id);
-  await p.getByRole("button", { name: "戻る", exact: true }).press("Enter");
-  await p.locator("#attack").waitFor({ state: "attached" });
+  const closed = p.waitForResponse((r) => r.url().endsWith("/cancel"));
+  await p.keyboard.press("Escape");
+  unblock();
+  assert.ok((await closed).ok());
+  assert.equal(await p.locator("[data-scout]").getAttribute("data-target"), id);
   assert.deepEqual(
     requests.map((r) => r[0]),
     ["begin", "cancel"],

@@ -158,13 +158,13 @@ export async function handleDusk(request: Request, db: Db | undefined, migration
   const id = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
   try {
     await ensureSchema(db, migrations);
-    if (request.method === "GET" && ["account", "active"].includes(action))
+    if (request.method === "GET" && ["account", "active", "standings"].includes(action))
       return await raids(action, db, id, {});
     if (request.method === "GET" && action === "opponents") {
       const now = Date.now();
       const rows = await pool(db, id, now);
       const fill = request.headers.get("X-Dusk-Match") === "1" ? await reserves(db, id, now, rows) : [];
-      return json([
+      const opponents = [
         ...rows.map((row) => ({
           id: row.guest,
           practice: !!row.practice,
@@ -173,7 +173,19 @@ export async function handleDusk(request: Request, db: Db | undefined, migration
           specs: JSON.parse(row.specs),
         })),
         ...fill,
-      ]);
+      ];
+      if (!opponents.length) return json([]);
+      // A previous victory belongs to the author, even after a new publication.
+      // Check just these returned IDs (including system reserves).
+      const { results } = await db
+        .prepare(
+          `SELECT DISTINCT defender FROM dusk_raids WHERE attacker=? AND state='done' AND trophy>0
+           AND defender IN (${opponents.map(() => "?").join(",")})`,
+        )
+        .bind(id, ...opponents.map((t) => t.id))
+        .all<{ defender: string }>();
+      const won = new Set(results.map((r) => r.defender));
+      return json(opponents.map((t) => ({ ...t, won: won.has(t.id) })));
     }
     if (request.method === "GET" && action === "inbox") {
       const result = await db

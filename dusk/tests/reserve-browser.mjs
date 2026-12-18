@@ -20,9 +20,11 @@ try {
     assert(id.startsWith("cpu:") && !ids.has(id));
     ids.add(id);
     assert.match(await p.locator("[data-source]").innerText(), /運営拠点/);
+    assert.match(await p.locator(".mission").innerText(), /追加目標.*50 CR/);
     await press("[data-scout]");
-    await press("#deploy");
     await p.waitForFunction(() => !!window.game && !game.end);
+    assert.equal(await p.locator("#deploy").count(), 0);
+    assert.equal(await p.evaluate(() => game.rules), 3);
     const z = await p.evaluate(() => game.p.z);
     await p.keyboard.down("w");
     for (let n = 0; n < 4; n++) await p.clock.fastForward(170);
@@ -33,6 +35,7 @@ try {
     await press("#exit");
     const receipt = await (await done).json();
     assert.equal(receipt.record.win, false);
+    assert.equal(receipt.record.bonus, 0);
     assert(receipt.delta < 0);
     assert.match(
       await p.locator(".kr header small").first().innerText(),

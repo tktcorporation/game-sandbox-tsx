@@ -1,5 +1,5 @@
 import { openLink, commitLink } from "./link.js";
-import { unit, think } from "./ai.js";
+import { unit, think, respond } from "./ai.js";
 import { boxes, entries, valid } from "./map.js";
 import { init, tuning } from "./sim.js";
 export const sites = [
@@ -43,9 +43,22 @@ export const presets = [
     throw Error("blocked " + type);
   }),
 );
-export function raid(specs, entry = 0, district = false) {
+// The server stores this version on begin. Old tapes keep direct capture.
+export function locked(g) {
+  return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || (g.p.kills || 0) < 3);
+}
+export function objectiveText(g) {
+  if (!locked(g)) return "コアを奪取";
+  const left = Math.max(0, 3 - (g.p.kills || 0));
+  if (!g.a && !g.b) return "A か B を制圧";
+  const other = (g.a ? "B" : "A") + " を制圧";
+  return g.enemies.filter(e => e.hp > 0 && e.state !== "disabled").length >= left
+    ? other + " または あと " + left + " 機撃破" : other;
+}
+export function raid(specs, entry = 0, district = false, rules = 2) {
   return init({
     district,
+    rules,
     p: { ...entries[entry] },
     entry,
     boxes,
@@ -102,6 +115,14 @@ export function objectives(g, dt, emit) {
     if (!inside) {
       if (t - last[i] > 2) progress[i] = Math.max(0, progress[i] - dt * 0.09);
       continue;
+    }
+    if (i === 2 && locked(g)) continue;
+    if (g.rules >= 3 && i < 2 && last[i] < 0) {
+      const count = respond(g, site);
+      if (count) {
+        g.events.push([Math.floor(t), site.name + " 警報 " + count + "機出動"]);
+        emit("dispatch", { count });
+      }
     }
     g.zone = i;
     last[i] = t;

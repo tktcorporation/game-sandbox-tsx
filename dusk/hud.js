@@ -2,7 +2,7 @@ import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush, callDelay } from "./ai.js";
-import { sites } from "./raid.js";
+import { sites, locked, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
 
@@ -196,6 +196,11 @@ export function hud(el, game, controls, pause, settings = {}) {
           : "波動回避";
       until = game.t + 0.8;
     }
+    if (event === "dispatch") {
+      notice = event;
+      banner = "中継警報　" + data.count + " 機が接近";
+      until = game.t + 1.5;
+    }
     if (event === "breach") {
       notice = event;
       banner = data.alarm ? "コア到達" : "コア到達   /   波動停止";
@@ -283,7 +288,16 @@ export function hud(el, game, controls, pause, settings = {}) {
     label("A", X - 70, 39, 17, game.a ? cyan : white);
     label("B", X + 70, 39, 17, game.b ? cyan : white);
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
+    const sealed = locked(game);
     const occupied = [];
+    if (game.rules >= 3 && game.zone !== 2 && (t >= until || h >= 520)) {
+      const task = objectiveText(game);
+      c.font = "700 14px sans-serif";
+      const pad = 14 + c.measureText(task).width / 2;
+      rect(X - pad, 55, pad * 2, 25, navy);
+      label(task, X, 73, 14, sealed ? white : cyan);
+      occupied.push({x:X, y:73});
+    }
     const labelY = (x,y) => Math.abs(x - X) < 96 && Math.abs(y - Y) < 46 ? Y - 48 : y;
     for (const e of enemies) {
       if (
@@ -313,7 +327,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       const angle = Math.atan2(Math.sin(bearing(s)), Math.cos(bearing(s)));
       point.set(s.x, 3.3, s.z).project(cam);
       const behind = point.z > 1 || point.z < -1;
-      if (i !== 2 && behind) continue;
+      if (i !== 2 && behind && !sealed) continue;
       const x = clamp(behind ? (angle > 0 ? w : 0) : X * (1 + point.x), 62, w - 62);
       let y = clamp(behind ? Y : Y * (1 - point.y) - 24, 96, h - 118);
       // Reserve the reticle, both damage-number lanes, and the notification band.
@@ -331,11 +345,11 @@ export function hud(el, game, controls, pause, settings = {}) {
       const benefit = i !== 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
         ? i === 1 && !game.pulseUsed ? "波動停止" : relayBenefit(i, game)
         : "";
-      const tag = [s.name, benefit, dist + "m"].filter(Boolean).join("  ");
+      const tag = [i === 2 && sealed ? "封鎖" : s.name, benefit, dist + "m"].filter(Boolean).join("  ");
       occupied.push({ x, y });
       const half = benefit ? 84 : 45;
       rect(x - half, y - 17, half * 2, 23, navy);
-      label((x === 62 ? "‹ " : "") + tag + (x === w - 62 ? " ›" : ""), x, y, 14, i === 2 ? cyan : white);
+      label((x === 62 ? "‹ " : "") + tag + (x === w - 62 ? " ›" : ""), x, y, 14, i === 2 && !sealed ? cyan : white);
     }
     for (const e of enemies) {
       if (e.hp <= 0) continue;

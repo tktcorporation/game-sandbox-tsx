@@ -41,3 +41,4 @@ export const cancel = (raid) => api("cancel", { raid });
 export const deploy = (raid) => api("deploy", { raid });
 export const hide = (version) => api("hide", { version });
 export const active = () => api("active");
+export const standings = () => api("standings");

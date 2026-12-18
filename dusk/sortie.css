@@ -311,3 +311,36 @@
     overflow-y: auto;
   }
 }
+
+/* One continuous launch. No sheet, backdrop or second confirmation. */
+.departure {
+  position: absolute;
+  z-index: 2;
+  left: max(5vw, env(safe-area-inset-left));
+  bottom: max(6vh, env(safe-area-inset-bottom));
+}
+.departure > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.departure p {
+  margin: 0;
+  padding: 12px;
+  background: var(--d-ground);
+  border-inline-start: 3px solid var(--d-ally);
+}
+.sortie .mission {
+  font-size: var(--d-type-body);
+  color: var(--d-ink);
+  margin-bottom: 1vh;
+}
+.sortie .mission strong {
+  display: block;
+  color: var(--d-prize);
+}
+@media (max-height: 400px) {
+  .sortie aside { overflow-y: auto; }
+  .sortie .match-meta { min-height: 28px; }
+  .sortie .mission { margin-bottom: 3px; }
+}

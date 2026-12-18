@@ -105,8 +105,8 @@ function validate(tape) {
   }
 }
 
-export function replay(specs, entry, tape, training = {}, retreated = false) {
-  const g = simulate(specs, entry, tape, training);
+export function replay(specs, entry, tape, training = {}, retreated = false, rules = 2) {
+  const g = simulate(specs, entry, tape, training, rules);
   check(typeof retreated === "boolean" && retreated === !g.end);
   if (retreated) {
     releaseTrigger(g.p);
@@ -117,15 +117,15 @@ export function replay(specs, entry, tape, training = {}, retreated = false) {
 
 // Reconstruct state from input on reload. The next tick starts a fresh row
 // (including settings and key releases) in the original continuous recording.
-export function restore(specs, entry, tape, training = {}) {
-  const g = simulate(specs, entry, tape, training);
+export function restore(specs, entry, tape, training = {}, rules = 2) {
+  const g = simulate(specs, entry, tape, training, rules);
   check(!g.end);
   g.tape = tape;
   previous.set(g, { trigger: true });
   releaseTrigger(g.p);
   return g;
 }
-function simulate(specs, entry, tape, training) {
+function simulate(specs, entry, tape, training, rules) {
   check(integer(entry, 0, 2));
   check(Array.isArray(specs) && specs.length <= 10);
   for (const e of specs) {
@@ -138,7 +138,7 @@ function simulate(specs, entry, tape, training) {
     check(["dash", "med", "shield"].includes(name) && integer(level, 0, 2));
   validate(tape);
 
-  const g = raid(specs, entry);
+  const g = raid(specs, entry, false, rules);
   const p = g.p;
   equip(p, training);
   const keys = {};

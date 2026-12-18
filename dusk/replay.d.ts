@@ -28,6 +28,7 @@ export function replay(
   tape: unknown,
   training?: unknown,
   retreated?: boolean,
+  rules?: number,
 ): Raid;
 
-export function restore(specs: unknown, entry: unknown, tape: unknown, training?: unknown): Raid;
+export function restore(specs: unknown, entry: unknown, tape: unknown, training?: unknown, rules?: number): Raid;

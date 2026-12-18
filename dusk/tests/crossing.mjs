@@ -44,7 +44,7 @@ try {
   const press = (sel) => p.locator(sel).press("Enter");
   const target = () => p.locator("[data-scout]").getAttribute("data-target");
   await p.goto("http://127.0.0.1:" + (process.env.PORT || 3121) + "/dusk/");
-  await p.getByText("ランダムマッチ", { exact: false }).waitFor();
+  await p.locator("#public-funds").waitFor();
   await shot("home");
   await press("#attack");
   await p.clock.fastForward(160);
@@ -67,20 +67,32 @@ try {
   await shot("mobile", 750);
   await p.tap("[data-next]");
   assert.equal(await target(), first);
+  // Hold begin in transit so Escape can still cancel before deployment.
+  let unblock;
+  const gate = new Promise((resolve) => { unblock = resolve; });
+  await p.route("**/api/dusk/begin", async (route) => {
+    await gate;
+    await route.continue();
+  });
   const begin = p.waitForRequest((r) => r.url().endsWith("/begin"));
   await press("[data-scout]");
   assert.equal((await begin).postDataJSON().id, first);
-  await p.locator("#deploy").waitFor();
+  assert.equal(await p.locator("#deploy, .suspend").count(), 0);
   assert.equal(await p.locator(".match[inert] canvas").count(), 1);
   await p.waitForTimeout(580);
   await shot("ready");
   assert(
     await p.evaluate(
-      () => document.querySelector("#deploy").getBoundingClientRect().right < innerWidth * 0.56,
+      () => document.querySelector(".departure").getBoundingClientRect().right < innerWidth * 0.56,
     ),
   );
 
+  const closed = p.waitForResponse((r) => r.url().endsWith("/cancel"));
   await p.keyboard.press("Escape");
+  unblock();
+  assert.ok((await closed).ok());
+  assert.equal(await target(), first);
+  await press("[data-back]");
   await p.locator("#attack").waitFor();
   await p.emulateMedia({ reducedMotion: "reduce" });
   await press("#attack");

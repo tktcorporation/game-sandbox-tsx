@@ -1,13 +1,12 @@
-import { chosen } from "./match.js";
 import { rivals } from "./rivals.js";
 import { capture, checkpoint, restore } from "./replay.js";
 import { award, remember } from "./league.js";
 import { unread } from "./history.js";
-import { begin, verify, inbox, account, trainOnline, cancel, deploy, hide, active } from "./net.js";
+import { standings, begin, verify, inbox, account, trainOnline, cancel, deploy, hide, active } from "./net.js";
 import { districts as bots } from "./districts.js";
-import { campaign } from "./campaign.js";
-import { rank, recommend, trophy } from "./league.js";
-import { equip } from "./training.js";
+import { campaign, badge } from "./campaign.js";
+import { progression, recommend, trophy } from "./league.js";
+import { goal, equip } from "./training.js";
 import { workshop } from "./workshop.js";
 import { releaseTrigger } from "./combat.js";
 import * as T from "three";
@@ -178,7 +177,7 @@ function browse(session = {}, leave = home) {
       leave,
       session,
       play: (cue) => audio.play(cue),
-      ladder,
+      ladder: () => ladder(restoreList),
       offline: session.offline,
       loading,
       start: (t) => start(t, 0, restoreList),
@@ -355,7 +354,13 @@ function settled(session, receipt, waiting) {
   const t = session.target,
     r = receipt.record;
   if (db.active?.raid !== session.raid) return;
-  const journey = award(db, t, r.win);
+  award(db, t, r.win);
+  const gain = receipt.trophy;
+  const current = progression(receipt.trophies ?? gain);
+  const journey = Number.isFinite(receipt.trophies) ? {
+    ...current, gain, first: gain === 10, repeat: gain === 3,
+    unlocked: progression(current.total - gain).tier < current.tier ? current.league : null,
+  } : null;
   remember(db, t);
   db.recent = [t.id, ...(db.recent || []).filter((id) => id !== t.id)].slice(0, 3);
   const record = { ...r, journey, name: t.name, cpu: !!t.cpu, version: t.version, verified: true };
@@ -393,9 +398,15 @@ function settled(session, receipt, waiting) {
       workshop: async () => {
         const source = ui.firstElementChild;
         await wallet;
-        if (source.isConnected) onlineSchool(undefined, showReceipt);
+        if (source.isConnected) onlineSchool(goal(profile)?.key, showReceipt);
       },
       nextName: "別の守りを探す",
+    });
+    const train = ui.querySelector(".kr-workshop");
+    wallet.then(() => {
+      if (!train?.isConnected) return;
+      const next = goal(profile);
+      if (next) train.textContent = next.label + "　›";
     });
     ui.querySelector(".kr header small").textContent =
       "結果確定　攻略 " +
@@ -406,6 +417,23 @@ function settled(session, receipt, waiting) {
   };
   showReceipt();
 }
+// Capture the launch gesture before the first network round trip. The
+// camera stays inactive until the server accepts deployment.
+function depart(name, leave) {
+  notice(name + "　出撃中…", leave ? [["取り消す", leave]] : []);
+  const strip = ui.firstElementChild;
+  strip.className = "departure";
+  strip.querySelector("p").role = "status";
+  back = leave;
+  if (!attemptedFullscreen && canExpand() && !document.fullscreenElement) expand();
+  controls.lock(() => back?.());
+  return strip;
+}
+function releaseDeparture() {
+  controls.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
 async function prepare(t, i, restoreList) {
   if (db.active)
     return notice(
@@ -420,10 +448,10 @@ async function prepare(t, i, restoreList) {
   let abandoned = false;
   const leave = () => {
     abandoned = true;
+    releaseDeparture();
     restoreList();
   };
-  notice(t.name + "　出撃を準備中…", [["取り消す", leave]]);
-  back = leave;
+  const strip = depart(t.name, leave);
   let session;
   try {
     session = await begin(t, i, key);
@@ -431,7 +459,8 @@ async function prepare(t, i, restoreList) {
     try {
       if ((await active())?.raid === key) await cancel(key);
     } catch {}
-    if (abandoned) return;
+    if (abandoned || !strip.isConnected) return;
+    releaseDeparture();
     return notice("拠点の更新、再戦制限、または通信状態により出撃できません。", [
       [
         "候補を更新",
@@ -445,17 +474,23 @@ async function prepare(t, i, restoreList) {
       ["ホーム", home],
     ]);
   }
-  if (abandoned) {
+  if (abandoned || !strip.isConnected || document.hidden) {
+    if (!abandoned && strip.isConnected) leave();
     await cancel(key).catch(() => {});
     return;
   }
   db.active = { ...session, target: t, entry: i, localStart: Date.now() };
   if (!save(db)) {
     delete db.active;
+    releaseDeparture();
     await cancel(key).catch(() => {});
+    if (abandoned || !strip.isConnected) return;
     return notice("端末に記録できません。空き容量をご確認ください。", [["ホーム", home]]);
   }
-  ready(db.active);
+  // No second gesture or dialog between begin and deploy. Cancellation
+  // stops being free when the deployment request goes out.
+  strip.querySelector("button").remove();
+  await deployAndLaunch(db.active, strip);
 }
 // Until a unit is deployed the raid can be called off for free; from deployment on, leaving is a loss.
 function ready(session) {
@@ -472,22 +507,22 @@ function ready(session) {
     if (closed?.record) return settled(session, closed, ui.firstElementChild);
     home();
   };
-  notice(session.target.name + "　出撃準備が整いました。", [
+  notice(session.target.name + "　中断した出撃を再開しますか？", [
     ["侵入開始", () => deployAndLaunch(session), "deploy"],
     ["戻る", withdraw],
   ]);
   back = withdraw;
 }
-async function deployAndLaunch(session) {
-  // The deployment waits on the server; ask for fullscreen while the tap still counts as a gesture.
-  if (!attemptedFullscreen && canExpand() && !document.fullscreenElement) expand();
-  notice(session.target.name + "　侵入中…", []);
-  const waiting = ui.firstElementChild;
+async function deployAndLaunch(session, waiting = depart(session.target.name)) {
+  // Escape or lost focus after commitment pauses the raid at frame zero.
+  let pauseOnStart = false;
+  back = () => { pauseOnStart = true; };
   let opened;
   try {
     opened = await deploy(session.raid);
   } catch (err) {
     if (!waiting.isConnected) return;
+    releaseDeparture();
     if (/\((404|409)\)/.test(err.message)) {
       // Never deployed and no longer open on the server (expired or gone): nothing to record.
       delete db.active;
@@ -500,11 +535,15 @@ async function deployAndLaunch(session) {
     ]);
   }
   if (!waiting.isConnected || db.active?.raid !== session.raid) return;
-  if (opened.record) return settled(session, opened, waiting);
+  if (opened.record) {
+    releaseDeparture();
+    return settled(session, opened, waiting);
+  }
   session.deployed = opened.deployed;
   session.localStart = Date.now();
   save(db);
   launch(session.target, session.entry, session.training);
+  if (pauseOnStart || document.hidden || rotationGuide.open) pause();
 }
 async function sync() {
   if (db.version && db.specs.length && db.synced !== db.version) {
@@ -558,7 +597,7 @@ function show(next, goBack = home) {
   if (dispose) dispose();
   dispose = null;
   controls.clear();
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (next !== "start" && document.pointerLockElement) document.exitPointerLock();
   ui.hidden = false;
   ui.replaceChildren();
   overlay.hidden = true;
@@ -609,17 +648,15 @@ const serial = (type) => "0" + (modelNames.indexOf(type) + 1);
 function home() {
   show("home", null);
   world.portrait(featured);
-  const progress = rank(db);
+
   const formation = db.draft ?? db.specs;
   const btn = (id, title) => '<button id="' + id + '">' + icon(id) + title + "</button>";
   ui.innerHTML = `<section class="lobby basecamp" aria-label="夕凪町の拠点">
     <div class="street-mist" aria-hidden="true"></div>
     <header>
-      <button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">
+      <button id="leagues" aria-label="世界ランキング">
         <span class="emblem">${trophy}</span>
-        <span class="division"><b>${progress.league} <em>${progress.total}</em></b>
-        <span class="gauge"><i style="width:${progress.nextAt ? 100 * progress.total / progress.nextAt : 100}%"></i></span>
-        <small>${progress.nextAt ? "昇格まで " + (progress.nextAt - progress.total) : "最高リーグ"}</small></span>
+        <span class="division">${badge(profile?.trophies)}</span>
       </button>
       <button id="public-funds" class="balance" hidden><span>公開</span><span class="funds">${icon("credit")}<b></b></span></button>
       <div class="balance"><span>端末</span>${funds()}</div>
@@ -649,17 +686,21 @@ function home() {
   $("#public-funds").onclick = () => onlineSchool();
   const attack = $("#attack");
   const signalText = $(".signal");
-  let searching = false;
+  let searching = false, place;
   function reportPool() {
     if (!lobby.isConnected || searching) return;
     signalText.textContent = loading ? "対戦相手を検索中…" : offline ? "オフライン ・ 端末に記録"
       : "レートに近い相手とランダムマッチ";
+    $(".division").innerHTML = badge(profile?.trophies, place);
     const wallet = $("#public-funds");
     wallet.hidden = !Number.isFinite(profile?.credits);
     if (!wallet.hidden) wallet.querySelector("b").textContent = profile.credits.toLocaleString() + " CR";
     const rating = $(".rating");
     rating.hidden = !Number.isFinite(profile?.attack);
-    if (!rating.hidden) rating.textContent = "攻略レート " + profile.attack + "　防衛 " + profile.defense;
+    if (!rating.hidden) {
+      rating.textContent = "攻略レート " + profile.attack + "　防衛 " + profile.defense;
+      if (!loading && !offline && goal(profile)) signalText.textContent = goal(profile).label;
+    }
   }
   function stop() {
     searching = false;
@@ -703,7 +744,7 @@ function home() {
     (source && !source.hidden ? source : $("#attack")).focus({ preventScroll: true });
   }
   returning = true;
-  $("#grow").onclick = () => (profile && !offline ? onlineSchool() : grow());
+  $("#grow").onclick = () => (profile && !offline ? onlineSchool(goal(profile)?.key) : grow());
   $("#leagues").onclick = () => ladder();
   $("#street").onclick = $("#attack").onclick = find;
   if (db.active) {
@@ -758,7 +799,15 @@ function home() {
               ? "防衛配置　公開中"
               : "防衛配置　公開待ち"
             : "未公開 ・ " + formation.length + "機の防衛を設定　›";
-  loadAccount().then(reportPool);
+  loadAccount().then(async (account) => {
+    reportPool();
+    if (!account?.trophies || !lobby.isConnected) return;
+    const current = await standings().catch(() => null);
+    if (current?.trophies === account.trophies && profile === account) {
+      place = current.rank;
+      reportPool();
+    }
+  });
   refresh();
   rosterReady.then(reportPool);
   const network = () => rosterReady.then(reportPool);
@@ -896,15 +945,20 @@ function grow(courseKey, leave = home, go = () => browse()) {
     switchWallet: profile ? (key) => onlineSchool(key, leave, go) : null,
   });
 }
-function ladder() {
-  show("league");
-  campaign(ui, db, {
-    home, workshop: grow, targets: [...bots, ...targets.filter(t => t.id && !t.cpu)], profile,
-    choose(preferred) {
-      if (!preferred || !chosen(db, preferred))
-        return notice("この拠点は現在選べません。", [["リーグへ", ladder], ["ホーム", home]]);
-      browse({ preferred }, ladder);
+function ladder(leave = home) {
+  show("league", leave);
+  world.portrait(featured);
+  const restoreBoard = () => ladder(leave);
+  campaign(ui, {
+    leave, returning: leave !== home,
+    play: async () => {
+      const root = ui.firstElementChild;
+      await rosterReady;
+      if (root.isConnected) browse({}, restoreBoard);
     },
+    workshop: () => profile && !offline
+      ? onlineSchool(goal(profile)?.key, restoreBoard)
+      : grow(undefined, restoreBoard),
   });
 }
 function onlineLevels() {
@@ -965,9 +1019,11 @@ function launch(t, i, training, progress) {
   show("start");
   entry = i;
   target = structuredClone(t);
+  // Older persisted online sessions predate explicit rules in begin.
+  const rules = target.id && !target.test ? (db.active.rules ?? 2) : 3;
   game = window.game = progress
-    ? restore(target.specs, entry, progress, training)
-    : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"));
+    ? restore(target.specs, entry, progress, training, rules)
+    : raid(target.specs, entry, !target.id && !!target.key?.startsWith("ai-"), rules);
   equip(game.p, training);
   game.keys = controls.keys;
   game.p.shake = s.shake;
@@ -1277,13 +1333,13 @@ renderer.setAnimationLoop((now) => {
     world.render(stillFrame.t, 0, stillFrame);
     repaint = false;
   } else if (
-    ["home", "units", "candidates", "workshop", "onlineSchool"].includes(mode) &&
+    ["home", "units", "candidates", "workshop", "onlineSchool", "league"].includes(mode) &&
     !(mode === "candidates" && glancing) &&
     (repaint || now - lastFrame > (ui.classList.contains("still") ? 250 : 32))
   ) {
     repaint = false;
     world.stage(
-      mode === "workshop" || mode === "onlineSchool" ? "units" : mode,
+      mode === "workshop" || mode === "onlineSchool" ? "units" : mode === "league" ? "home" : mode,
       ui.classList.contains("still"),
     );
     world.render(now / 1000, Math.min(0.1, (now - lastFrame) / 1000), null);

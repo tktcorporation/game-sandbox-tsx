@@ -35,6 +35,8 @@ const won = async () => {
   await press("[data-scout]");
   assert.equal(await page.evaluate(() => game.entry), 0);
   await page.evaluate(() => {
+    game.a = game.b = true;
+    game.progress[0] = game.progress[1] = 1;
     game.p.z = -27;
     for (const e of game.enemies) e.hp = 0;
     game.progress[2] = 0.9999;
@@ -49,16 +51,21 @@ try {
     if (!localStorage.getItem("keep.dusk.1"))
       localStorage.setItem("keep.dusk.1", JSON.stringify({ specs, records: [], settings: { quality: 0 } }));
   }, presets[0]);
+  await page.route("**/api/dusk/standings", route=>route.fulfill({json:{
+    rank:2,total:2,trophies:10,above:13,top:[
+      {rank:1,id:"abcdef",trophies:13},{rank:2,id:"bbbbbb",trophies:10,me:true},
+    ],
+  }}));
   await page.goto(process.env.BASE || "http://localhost:3000/");
   await page.locator("#attack").waitFor({ state: "attached" });
   await step(100);
   await snap("lobby");
   await press("#leagues");
+  await page.getByText("世界 2 位 / 2 人").waitFor();
   await snap("league");
-  await press("[data-league='1']");
-  assert.equal(await page.locator("[data-base]:disabled").count(), 3);
-  await press("[data-league='0']");
-  await press("[data-base='ai-0']");
+  assert.equal(await page.locator("[data-base]").count(), 0);
+  assert.match(await page.locator(".standings strong").innerText(), /あと 3/);
+  await press("[data-match]");
   await step(80);
   await snap("first");
   await won();
@@ -88,7 +95,7 @@ try {
   await snap("mobile-upgrade");
   await page.reload();
   await page.locator("#leagues").waitFor({ state: "attached" });
-  assert.match(await page.locator("#leagues").innerText(), /20/);
+  assert.doesNotMatch(await page.locator("#leagues").innerText(), /20/);
   await press("#attack");
   assert.match(await page.locator(".match [data-name]").innerText(), /標準/);
   assert.equal((await state()).training.dash, 1);
