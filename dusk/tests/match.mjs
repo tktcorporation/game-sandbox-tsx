@@ -200,3 +200,12 @@ assert(!ids(rotation(db, live, [], only.id)).includes(only.id));
 assert.deepEqual(ids(rotation(db, [only, { ...only, version: 3, private: true }])), []);
 assert(!ids(rotation(ratedDB, [{ ...only, rating: 1251 }])).length);
 console.log("Global rotation, fallback, stale versions, repeat cooldown and expiry passed");
+
+const fill = [0, 1].map((i) => ({ ...districts[i], id: "cpu:ai-" + i, version: 1, cpu: true }));
+const mixed = [only, ...fill];
+const first = (random) => rotation(ratedDB, mixed, [], undefined, random)[0].target;
+assert.equal(first(() => 0).id, only.id);
+assert(first(() => 0.99).cpu);
+assert.equal(Array.from({ length: 600 }, (_, i) => first(() => i / 600)).filter((t) => !t.cpu).length, 400);
+assert(rotation(ratedDB, mixed, [only.id], undefined, () => 0)[0].target.cpu);
+console.log("Sparse weighted draw and refresh variety passed");

@@ -6,13 +6,21 @@ import "./sortie.css";
 
 const id = (t) => t.id || t.key;
 function notice(db, targets, list, seen, offline, former) {
-  const players = targets.filter((t) => t.id && t.public !== false && t.published !== false && !t.private);
+  const players = targets.filter(
+    (t) => t.id && !t.cpu && t.public !== false && t.published !== false && !t.private,
+  );
   const messages = [];
+  if (list.length && list.every((row) => row.target.practice)) return "再戦制限中 ・ 練習のみ";
   if (offline) messages.push("オフライン");
-  else if (former && !players.some((t) => t.id === former) && !db.recent?.includes(former))
+  else if (
+    former &&
+    !former.startsWith("cpu:") &&
+    !players.some((t) => t.id === former) &&
+    !db.recent?.includes(former)
+  )
     messages.push("前の公開拠点は現在選べません");
-  else if (!players.length) return "公開拠点なし";
-  else if (players.every((t) => t.practice)) messages.push("直近の対戦相手を除いています");
+  else if (!players.length && !list.length) return "現在対戦できる拠点がありません";
+  else if (players.length && players.every((t) => t.practice)) messages.push("直近の対戦相手を除いています");
   if (!messages.length && list.every((row) => !row.target.id)) messages.push("条件に合う公開拠点なし");
   if (list.length && list.every(({ target }) => beaten(db, target))) messages.push("全候補を突破済み");
   else if (list.length && list.every(({ target }) => seen.includes(id(target))))
@@ -59,7 +67,7 @@ export function rivals(
     }
   }
   const ids = list.map(({ target }) => id(target));
-  let status = loading ? "公開拠点を確認中…" : notice(db, targets, list, seen, offline, session.player);
+  let status = loading ? "対戦相手を確認中…" : notice(db, targets, list, seen, offline, session.player);
   let index = ids.indexOf(session.candidate);
   if (index < 0 && preferred) index = ids.indexOf(id(preferred));
 
@@ -115,7 +123,7 @@ export function rivals(
     rows.forEach((row, i) => {
       const n = first + i;
       row.hidden = !list[n];
-      row.toggleAttribute("data-raid-player", !!list[n]?.target.id);
+      row.toggleAttribute("data-raid-player", !!list[n]?.target.id && !list[n].target.cpu);
       if (row.hidden) {
         row.removeAttribute("aria-pressed");
         row.removeAttribute("aria-label");
@@ -146,7 +154,7 @@ export function rivals(
     $("[data-source]").textContent = target.practice
       ? "練習・順位の変動なし"
       : target.id
-        ? "公開拠点・公開 CR に反映"
+        ? (target.cpu ? "運営拠点" : "公開拠点") + " ・ 公開 CR・レート対象"
         : "端末に記録 ・ ランキング対象外";
     const school = $("[data-school]");
     if (school) school.setAttribute("aria-label", target.id ? "個人強化・公開 CR" : "個人強化・端末 CR");

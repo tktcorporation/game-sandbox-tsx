@@ -219,6 +219,7 @@ function showJourney(root, journey) {
 function nextStep(record, nextName) {
   const { first, repeat } = record.journey;
   const result = first ? "この拠点を初めて突破。" : repeat ? "同じ拠点を再び突破。" : "コアを奪取。";
+  if (record.cpu && record.verified) return '<span class="kr-source verified">運営拠点・検証済み</span>';
   if (record.verified) return result + "同じ拠点への再挑戦は練習になります。";
   return result + (nextName ? `次の候補は「${nextName}」。` : "個人強化で次の攻略に備えよう。");
 }
@@ -236,6 +237,7 @@ function eventTitle(record, label, index, defense) {
 
 function reportBadge(record, defense) {
   if (record.practice) return '<span class="kr-source training">練習・順位対象外</span>';
+  if (record.cpu && record.verified) return '<span class="kr-source verified">運営拠点・検証済み</span>';
   if (record.verified) return '<span class="kr-source verified">検証済み</span>';
   return defense ? '<span class="kr-source legacy">旧記録・未検証</span>' : "";
 }

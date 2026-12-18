@@ -46,9 +46,13 @@ try {
             resolve();
           };
         });
+      if (window.disconnect && url.endsWith("opponents")) throw Error("offline");
       return Response.json(
         url.endsWith("opponents")
-          ? [{ id: "1".repeat(64), version: 1, specs, rating: 1000 }]
+          ? [
+              { id: "1".repeat(64), version: 1, specs, rating: 1000 },
+              ...[0, 1].map((i) => ({ id: "cpu:ai-" + i, name: "区画 " + i, version: 1, specs, cpu: true })),
+            ]
           : url.endsWith("account")
             ? {
                 credits: 300,
@@ -77,13 +81,21 @@ try {
   await page.keyboard.press("Escape");
   assert.match(await page.locator("#attack").innerText(), /グローバルマッチ/);
   await press("#attack");
-  await press("[data-local]");
+  assert.equal(await page.locator("[data-local]").count(), 0);
+  await page.evaluate(() => {
+    window.disconnect = true;
+    window.finish();
+  });
   const original = await target();
   await press("[data-next]");
   assert.notEqual(await target(), original);
   await press('[data-select="0"]');
   assert.equal(await target(), original);
-  await page.evaluate(() => window.finish());
+  await page.evaluate(() => {
+    window.disconnect = false;
+    dispatchEvent(new Event("online"));
+    window.finish();
+  });
   await page.waitForTimeout(100);
   console.log(await page.locator(".match-status").innerText(), await target());
   assert.equal(await target(), original);
@@ -99,6 +111,8 @@ try {
   await page.evaluate(() => window.finish());
   await page.waitForTimeout(100);
   console.log(await page.locator(".match-status").innerText(), await target());
+  assert.equal(await page.locator("[data-raid-player]").count(), 1);
+  await press("[data-raid-player]");
   assert.equal(await target(), "1".repeat(64));
   console.log("Late arrival, interrupted refresh and explicit adoption OK", original, other);
   await page.evaluate(() => (window.normal = true));
