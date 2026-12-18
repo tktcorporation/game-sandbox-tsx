@@ -43,6 +43,8 @@ try {
   await shot("mobile");
   await press("#attack");
   await shot("opponent");
+  assert.equal(await p.locator("[data-select]").count(),0);
+  assert.equal(await p.locator("[data-name]").count(),1);
   const seen = new Set();
   let id;
   for (let n = 0; n < owners.size; n++) {
@@ -50,7 +52,7 @@ try {
     id = await p.locator("[data-scout]").getAttribute("data-target");
     assert(owners.has(id) && !seen.has(id));
     seen.add(id);
-    assert.equal(await p.locator("[data-select][aria-pressed=true]").getAttribute("data-target"), id);
+    assert.equal(await p.locator("[data-name]").getAttribute("data-target"), id);
     assert((await p.locator("[data-name]").innerText()).includes(id.slice(0, 6)));
     assert((await p.locator("[data-source]").innerText()).includes("公開"));
     assert.equal(await p.locator(".match-glance canvas").count(), 1);

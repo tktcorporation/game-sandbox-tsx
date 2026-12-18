@@ -163,6 +163,7 @@ async function run(name) {
       defenses: 2,
     },
     active: null,
+    deploy: { deployed: Date.now() },
   };
   await page.route("**/*", async (route) => {
     const req = route.request(),
@@ -192,6 +193,7 @@ async function run(name) {
           action,
           ...(action === "begin" ? { target: body.id, version: body.version, entry: body.entry } : {}),
         });
+        if (action === "opponents" && !json.length) throw Error("offline district fixture");
         return json === undefined ? new Response("", { status: 404 }) : Response.json(json);
       };
       for (const kind of ["keydown", "keyup", "pointerdown", "pointerup", "click", "change"])
@@ -288,19 +290,23 @@ async function run(name) {
     } else if (name === "players") {
       await click(old ? "#versus" : "#attack");
       await page.waitForSelector("[data-raid-player]", { state: "attached" });
-      assert.equal(await page.locator("[data-raid-player]").count(), 3);
+      assert.equal(await page.locator("[data-raid-player]").count(), old ? 3 : 1);
+      const cycle = [];
       for (const i of [1, 2, 1, 0]) {
-        await click('[data-select="' + i + '"]');
+        await click(old ? '[data-select="' + i + '"]' : "[data-next]");
         if (!old) {
-          const selected = await page.locator("[data-select][aria-pressed=true]").getAttribute("data-select");
-          assert.equal(selected, String(i));
           const ids = await page
-            .locator(".match,[data-select][aria-pressed=true],[data-scout]")
+            .locator(".match,[data-name],[data-scout]")
             .evaluateAll((nodes) => nodes.map((n) => n.dataset.target));
           assert.equal(ids.length, 3);
           assert.equal(new Set(ids).size, 1);
           assert(ids[0]);
+          cycle.push(ids[0]);
         }
+      }
+      if (!old) {
+        assert.equal(new Set(cycle.slice(0,3)).size,3);
+        assert.equal(cycle[0],cycle[3]);
       }
       const selected = await page.locator(".match").getAttribute("data-target");
       if (old) await click("[data-scout]");

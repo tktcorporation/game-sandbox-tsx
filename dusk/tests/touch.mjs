@@ -66,7 +66,7 @@ try {
     ]),
     ["none", "manipulation", 1, "", false],
   );
-  await page.locator('[data-select="1"]').tap();
+  await page.locator("[data-next]").tap();
   const selected = await page.locator("[data-scout]").getAttribute("data-target");
   await turn(true);
   await page.keyboard.press("Escape");

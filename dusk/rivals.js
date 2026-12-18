@@ -1,3 +1,4 @@
+import { crossing } from "./crossing.js";
 import { chosen, rotation } from "./match.js";
 import { board } from "./board.js";
 import { beaten, prize, trophy } from "./league.js";
@@ -46,6 +47,7 @@ export function rivals(
     leave = home,
     choose,
     start: deploy = choose,
+    play,
     train,
     ladder,
     refresh,
@@ -77,41 +79,39 @@ export function rivals(
   if (session.candidate === ids[index] && current()?.id && session.version !== current().version)
     status = "公開拠点が更新されました";
 
-  ui.innerHTML = `<section class="match sortie" aria-label="攻略先を選ぶ">
-    ${list.length ? '<div class="match-glance" aria-hidden="true"></div>' : ""}
+  ui.innerHTML = `<section class="match sortie" aria-label="グローバルマッチ">
+    ${list.length ? '<div class="match-glance" aria-hidden="true"></div><div class="mist" aria-hidden="true"><i></i><i></i><b></b></div>' : ""}
     <header><button data-back>‹　戻る</button>${ladder ? "<button data-league>リーグ　›</button>" : ""}</header>
     <aside>
       <div class="match-title"><h1>グローバルマッチ</h1><button data-refresh>再検索</button></div>
       <div class="match-strip">
-        <div class="match-caption"><strong data-name></strong><div class="match-prize"></div></div>
+        <div class="match-caption"><strong data-name aria-live="polite" aria-atomic="true"></strong><div class="match-prize"></div></div>
         <div class="match-band"></div>
-        <div class="match-switch">${list
-          .slice(0, 3)
-          .map((_, i) => `<button data-select="${i}"></button>`)
-          .join("")}
-          ${list.length > 1 ? "<button data-next>次の相手　›</button>" : ""}
-        </div>
       </div>
       <div class="match-meta"><span data-source></span><span class="match-status" role="status"></span></div>
+      ${list.length > 1 ? '<button data-next>次の相手へ <svg viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10h23M18 2l8 8-8 8M26 2l6 8-6 8"/></svg></button>' : ""}
       <footer>${list.length ? (train ? "<button data-school>個人強化</button>" : "") + "<button data-scout>出撃</button>" : "候補を更新してください"}</footer>
     </aside>
   </section>`;
   const root = ui.firstElementChild,
     $ = (selector) => root.querySelector(selector);
-  const rows = [...root.querySelectorAll("[data-select]")];
+
   $(".match-status").textContent = status;
-  // Clash-style scouting: the whole base at a glance behind the list, nothing to inspect.
+
   const specs = [];
   const host = $(".match-glance");
+  const travel = host && crossing(root, host, play);
   const view = host && board(host, specs, { glance: true });
   let shown;
   function display() {
     const target = current();
     if (!target) return;
     if (view && shown !== target) {
+      const first = !shown;
       shown = target;
       specs.splice(0, specs.length, ...(target.specs || []).map((s) => ({ ...s })));
       view.refresh({ roster: true });
+      travel.arrive(first && ui.dataset.from !== "candidates");
     }
     Object.assign(session, {
       candidate: ids[index],
@@ -119,23 +119,8 @@ export function rivals(
       version: target.version,
       slot: index,
     });
-    const first = Math.floor(index / 3) * 3;
-    rows.forEach((row, i) => {
-      const n = first + i;
-      row.hidden = !list[n];
-      row.toggleAttribute("data-raid-player", !!list[n]?.target.id && !list[n].target.cpu);
-      if (row.hidden) {
-        row.removeAttribute("aria-pressed");
-        row.removeAttribute("aria-label");
-        delete row.dataset.target;
-        row.textContent = "";
-        return;
-      }
-      row.dataset.target = ids[n];
-      row.setAttribute("aria-pressed", String(n === index));
-      row.textContent = String(n + 1).padStart(2, "0");
-      row.setAttribute("aria-label", n + 1 + "番　" + list[n].target.name);
-    });
+    root.toggleAttribute("data-raid-player", !!target.id && !target.cpu);
+    $("[data-name]").dataset.target = ids[index];
     $("[data-name]").textContent = target.name;
     $(".match-prize").innerHTML = reward(db, target, profile);
     $(".match-band").textContent = target.id
@@ -167,7 +152,7 @@ export function rivals(
       index = i;
       display();
     }
-    if (focus) rows[i % 3].focus({ preventScroll: true });
+    if (focus) $("[data-next]")?.focus({ preventScroll: true });
   }
   root.onclick = (event) => {
     const button = event.target.closest("button");
@@ -180,7 +165,6 @@ export function rivals(
       button.disabled = true;
       return refresh([...seen, ...ids.slice(0, index + 1)].slice(-6));
     }
-    if ("select" in d) return select(Math.floor(index / 3) * 3 + Number(d.select));
     if ("next" in d) return select((index + 1) % list.length);
     if ("scout" in d) {
       button.disabled = true;
@@ -188,16 +172,13 @@ export function rivals(
     }
   };
 
-  const step = (delta) => select((index + delta + list.length) % list.length, true);
+  const step = () => select((index + 1) % list.length, true);
   const keys = (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (!list.length) return;
-    if (
-      (e.target === document.body || e.target.closest?.("[data-select]")) &&
-      (e.key === "ArrowLeft" || e.key === "ArrowRight")
-    ) {
+    if (!list.length || root.inert) return;
+    if ((e.target === document.body || e.target.closest?.("[data-next]")) && e.key === "ArrowRight") {
       e.preventDefault();
-      step(e.key === "ArrowLeft" ? -1 : 1);
+      step();
     } else if ((e.key === "Enter" || e.key === " ") && e.repeat) e.preventDefault();
   };
   // Only the candidate strip owns horizontal swipes.
@@ -224,7 +205,7 @@ export function rivals(
     const released = document.elementFromPoint(e.clientX, e.clientY)?.closest("button");
     suppressTap = released !== start.button || Math.hypot(dx, dy) > 12;
     start = null;
-    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx > 0 ? -1 : 1);
+    if (dx < -42 && -dx > Math.abs(dy) * 1.4) step();
   };
   strip.onpointercancel = cancel;
   addEventListener("blur", cancel);
@@ -232,12 +213,13 @@ export function rivals(
   addEventListener("keydown", keys, true);
   if (session.rivalFocus) $(session.rivalFocus)?.focus({ preventScroll: true });
   return () => {
+    travel?.clear();
     view?.destroy();
     removeEventListener("keydown", keys, true);
     removeEventListener("blur", cancel);
     removeEventListener("resize", cancel);
-    session.rivalFocus = ["select", "next", "scout", "school", "refresh", "league"]
-      .map((k) => "[data-" + k + (k === "select" ? '="' + (index % 3) + '"' : "") + "]")
+    session.rivalFocus = ["next", "scout", "school", "refresh", "league"]
+      .map((k) => "[data-" + k + "]")
       .find((q) => $(q) === document.activeElement);
   };
 }

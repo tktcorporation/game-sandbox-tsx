@@ -177,6 +177,7 @@ function browse(session = {}, leave = home) {
       home,
       leave,
       session,
+      play: (cue) => audio.play(cue),
       ladder,
       offline: session.offline,
       loading,
@@ -188,7 +189,7 @@ function browse(session = {}, leave = home) {
         const status = root.querySelector(".match-status");
         status.textContent = "対戦相手を確認中…";
         await Promise.all([refresh(), loadAccount()]);
-        if (!root.isConnected) return;
+        if (!root.isConnected || root.inert) return;
         if (revision !== session.revision) {
           status.textContent = offline ? "通信失敗・選択を維持しました" : "選択を維持しました。再検索できます";
           root.querySelector("[data-refresh]").disabled = false;
@@ -204,7 +205,7 @@ function browse(session = {}, leave = home) {
   if (loading) {
     const status = ui.querySelector(".match-status");
     rosterReady.then(() => {
-      if (status?.isConnected && !loading)
+      if (status?.isConnected && !status.closest("[inert]") && !loading)
         status.textContent = offline
           ? "通信失敗・端末の拠点を表示中"
           : targets.some((t) => t.id)
@@ -241,8 +242,18 @@ function onlineSchool(courseKey, leave = home, go = () => browse()) {
   });
 }
 function notice(message, choices) {
-  show("notice", null);
-  ui.innerHTML = '<section class="suspend"><div><p></p></div></section>';
+  // Keep the exact district mounted from selection through begin/deploy.
+  // Only the new prompt owns focus. Replacing it invalidates stale replies.
+  const street = ui.querySelector(":scope > .match");
+  if (street) {
+    if (mode === "notice") ui.firstElementChild.remove();
+    street.inert = true;
+    for (const a of street.getAnimations({ subtree: true })) if (!a.animationName && !a.transitionProperty) a.cancel();
+    controls.clear();
+    back = null;
+    mode = ui.dataset.mode = "notice";
+  } else show("notice", null);
+  ui.insertAdjacentHTML("afterbegin", '<section class="suspend"><div><p></p></div></section>');
   ui.querySelector("p").textContent = message;
   for (const [text, fn, id] of choices) {
     const b = document.createElement("button");
@@ -448,25 +459,24 @@ async function prepare(t, i, restoreList) {
 }
 // Until a unit is deployed the raid can be called off for free; from deployment on, leaving is a loss.
 function ready(session) {
+  const withdraw = async () => {
+    notice("出撃を取り消しています…", []);
+    let closed;
+    try {
+      closed = await cancel(session.raid);
+      if (!closed?.record) {
+        delete db.active;
+        save(db);
+      }
+    } catch {}
+    if (closed?.record) return settled(session, closed, ui.firstElementChild);
+    home();
+  };
   notice(session.target.name + "　出撃準備が整いました。", [
     ["侵入開始", () => deployAndLaunch(session), "deploy"],
-    [
-      "戻る",
-      async () => {
-        notice("出撃を取り消しています…", []);
-        let closed;
-        try {
-          closed = await cancel(session.raid);
-          if (!closed?.record) {
-            delete db.active;
-            save(db);
-          }
-        } catch {}
-        if (closed?.record) return settled(session, closed, ui.firstElementChild);
-        home();
-      },
-    ],
+    ["戻る", withdraw],
   ]);
+  back = withdraw;
 }
 async function deployAndLaunch(session) {
   // The deployment waits on the server; ask for fullscreen while the tap still counts as a gesture.
@@ -539,6 +549,7 @@ addEventListener("online", () => {
 function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
   if (["home", "candidates", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
+  ui.dataset.from = mode;
   mode = next;
   glancing = false;
   ui.dataset.mode = next;
@@ -584,7 +595,11 @@ let featured = "Sentinel",
   originButton = "attack";
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 function motionSetting() {
-  ui.classList.toggle("still", !!s.reduced || motion.matches);
+  const still = !!s.reduced || motion.matches;
+  ui.classList.toggle("still", still);
+  if (still) {
+    for (const a of ui.querySelector(".match")?.getAnimations({ subtree: true }) || []) a.cancel();
+  }
   repaint = true;
 }
 motion.addEventListener("change", motionSetting);
@@ -598,6 +613,7 @@ function home() {
   const formation = db.draft ?? db.specs;
   const btn = (id, title) => '<button id="' + id + '">' + icon(id) + title + "</button>";
   ui.innerHTML = `<section class="lobby basecamp" aria-label="夕凪町の拠点">
+    <div class="street-mist" aria-hidden="true"></div>
     <header>
       <button id="leagues" aria-label="攻略リーグ　トロフィー${progress.total}">
         <span class="emblem">${trophy}</span>
@@ -658,6 +674,7 @@ function home() {
     searching = true;
     back = stop;
     lobby.classList.add("finding");
+    audio.play("search");
     $(".rating").hidden = true;
     attack.querySelector("span").textContent = "検索を中止";
     signalText.textContent = "対戦相手を検索中…";
@@ -1117,9 +1134,9 @@ document.addEventListener(
       return;
     }
     audio.start();
-    if (button && ui.contains(button))
+    if (button && ui.contains(button) && !button.matches("[data-next]"))
       audio.play(
-        button.matches("#home,[data-cmd=back],[data-cmd=home],[data-action=home]") ? "back" : "click",
+        button.matches("#home,[data-back],[data-cmd=back],[data-cmd=home],[data-action=home]") ? "back" : "click",
       );
   },
   true,

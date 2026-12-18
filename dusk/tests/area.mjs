@@ -65,7 +65,7 @@ try {
     const original = window.fetch;
     window.fetch = (url, opts) =>
       typeof url === "string" && url.startsWith("/api/dusk/")
-        ? Promise.resolve(
+        ? url.endsWith("opponents") ? Promise.reject(new Error("offline")) : Promise.resolve(
             Response.json(
               url.endsWith("account")
                 ? {
@@ -106,7 +106,7 @@ try {
     await esc();
     await press("#attack");
     await shot("scout");
-    await press('[data-select="1"]');
+    await press("[data-next]");
     await shot("alternate", "scout");
     await press("[data-scout]");
     await page.clock.fastForward(100);

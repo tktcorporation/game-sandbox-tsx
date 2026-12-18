@@ -5,7 +5,7 @@
   flex-direction: column;
   align-items: flex-start;
   padding: 3vh 0 3vh max(5vw, env(safe-area-inset-left));
-  overflow: auto;
+  overflow: clip;
   isolation: isolate;
 }
 /* The gradient sits over the base glance and under the list. */
@@ -37,6 +37,7 @@
 }
 .sortie aside {
   margin: auto 0;
+  z-index: 1;
 }
 .sortie h1 {
   color: var(--d-ally);
@@ -76,23 +77,29 @@
 .match-band {
   color: var(--d-quiet);
   font-size: var(--d-type-body);
-  margin: 6px 0 3vh;
+  margin: 6px 0 0;
 }
-.match-switch {
-  display: flex;
-  gap: 6px;
+.sortie [data-next] {
+  width: 100%;
+  min-height: 50px;
+  margin-bottom: 9px;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--d-panel) 88%, transparent);
+  border-inline-start: 3px solid var(--d-ally);
+  font-size: var(--d-type-head);
 }
-.match-switch button {
-  border-bottom: 2px solid var(--d-line);
-  padding: 0 10px;
-}
-.match-switch [aria-pressed="true"] {
-  color: var(--d-ink);
-  border-color: var(--d-ally);
+.sortie [data-next]:hover {
   background: var(--d-panel-hover);
 }
-.match-switch [data-next] {
-  flex: 1;
+.sortie [data-next] svg {
+  width: 31px;
+  fill: none;
+  stroke: var(--d-ally);
+  stroke-width: 2;
+  transition: transform 150ms;
+}
+.sortie [data-next]:hover svg {
+  transform: translateX(4px);
 }
 .sortie .match-meta {
   display: flex;
@@ -155,5 +162,152 @@
   }
   .sortie button[data-scout] {
     font-size: 17px;
+  }
+}
+
+/* Rain ceiling. Planes move separately from the actual street camera. */
+.match-glance {
+  transform-origin: var(--core-x, 65%) var(--core-y, 25%);
+}
+.mist,
+.street-mist {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+}
+.mist {
+  mask-image: linear-gradient(90deg, transparent, black 47%);
+}
+.mist i,
+.street-mist::before,
+.street-mist::after {
+  position: absolute;
+  inset: 0 -38%;
+  opacity: 0;
+  background: url("./mist.webp") center / 100% 100% no-repeat;
+}
+.street-mist::before {
+  rotate: 180deg;
+}
+/* Keep translation in screen space, independently of the cloud's orientation. */
+.mist i:first-child {
+  background: none;
+}
+.mist i:first-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./mist.webp") center / 100% 100% no-repeat;
+  transform: rotate(180deg);
+}
+.mist b {
+  position: absolute;
+  left: var(--core-x);
+  top: var(--core-y);
+  translate: -50% -50%;
+  width: clamp(64px, 12vh, 150px);
+  aspect-ratio: 1;
+  border: 2px solid var(--d-ally);
+  border-radius: 50%;
+  box-shadow:
+    0 0 15px var(--d-ally),
+    inset 0 0 8px var(--d-ally);
+  opacity: 0;
+}
+.street-mist::before,
+.street-mist::after {
+  content: "";
+}
+.finding .street-mist::before,
+.finding .street-mist::after {
+  animation:
+    seek-street 530ms ease-out both,
+    drift-street 6s ease-in-out infinite alternate;
+}
+@keyframes seek-street {
+  from {
+    opacity: 0;
+    transform: translateY(62%);
+  }
+  to {
+    opacity: 0.67;
+    transform: translateY(6%);
+  }
+}
+@keyframes drift-street {
+  from {
+    translate: -9% 0;
+  }
+  to {
+    translate: 9% 0;
+  }
+}
+#ui:is([data-from="notice"], [data-from="candidates"]) .basecamp .street-mist::after {
+  animation: leave-street 360ms ease-out both;
+}
+@keyframes leave-street {
+  from {
+    transform: translateY(-12%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(65%);
+    opacity: 0;
+  }
+}
+#ui[data-mode="notice"] .match[inert] :is(header, aside, .mist) {
+  visibility: hidden;
+}
+#ui[data-mode="notice"] .match[inert] .match-glance {
+  transform: scale(1.22);
+  transition: transform 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+#ui .suspend:has(+ .match) {
+  z-index: 2;
+  background: linear-gradient(90deg, var(--d-ground), transparent 68%);
+  justify-items: start;
+  padding-left: max(5vw, env(safe-area-inset-left));
+}
+#ui .suspend:has(+ .match) > div {
+  width: min(48vw, clamp(310px, 30vw, 450px));
+  background: transparent;
+  margin-inline: 0;
+  padding-inline: 0;
+  border-color: var(--d-ally);
+}
+#ui .suspend:has(+ .match) p {
+  font-size: var(--d-type-head);
+  text-shadow: 0 1px 4px var(--d-ground);
+}
+#ui .suspend:has(+ .match) button {
+  justify-content: center;
+}
+#ui .suspend:has(+ .match) #deploy {
+  font-size: var(--d-type-head);
+}
+#ui .suspend > div,
+.kw-bench,
+.hangar .bench,
+.tac aside,
+.career-inner,
+.basecamp .deploy {
+  animation: settle-in 210ms ease-out;
+}
+@keyframes settle-in {
+  from {
+    opacity: 0.35;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (max-height: 340px) {
+  .sortie {
+    overflow-y: auto;
   }
 }
