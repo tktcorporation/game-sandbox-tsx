@@ -193,7 +193,7 @@ function playback(panel, r, session = {}) {
 function showJourney(root, journey) {
   const panel = document.createElement("section");
   panel.className = "kr-journey";
-  panel.setAttribute("aria-label", "トロフィーとリーグ");
+  panel.setAttribute("aria-label", "トロフィーとランク");
   panel.innerHTML = `<svg viewBox="0 0 40 44" aria-hidden="true">
     <path fill="none" stroke="currentColor" stroke-width="3" d="M11 7H3v4q0 10 13 11M29 7h8v4q0 10-13 11"/>
     <path fill="currentColor" d="M8 3h24l-1 10q-1 11-9 14v6l6 3H12l6-3v-6Q10 24 9 13ZM10 38h20v3H10Z"/>
@@ -208,10 +208,10 @@ function showJourney(root, journey) {
   panel.querySelector("span").textContent = "合計 " + total;
   panel.querySelector("i").style.width = pending ? Math.max(0, (100 * total) / nextAt) + "%" : "100%";
   panel.querySelector(".kr-league small").textContent = unlocked
-    ? unlocked + "リーグ解放"
+    ? unlocked + "に昇格"
     : pending
       ? nextLeague + "まであと " + (nextAt - total)
-      : "最高リーグ到達";
+      : "最高ランク到達";
   if (unlocked) panel.classList.add("kr-unlocked");
   root.querySelector("header").append(panel);
 }
@@ -219,7 +219,6 @@ function showJourney(root, journey) {
 function nextStep(record, nextName) {
   const { first, repeat } = record.journey;
   const result = first ? "この拠点を初めて突破。" : repeat ? "同じ拠点を再び突破。" : "コアを奪取。";
-  if (record.cpu && record.verified) return '<span class="kr-source verified">運営拠点・検証済み</span>';
   if (record.verified) return result + "同じ拠点への再挑戦は練習になります。";
   return result + (nextName ? `次の候補は「${nextName}」。` : "個人強化で次の攻略に備えよう。");
 }
@@ -371,6 +370,7 @@ export function result(
       panel.innerHTML = `<div class="kr-data kr-brief">
       <small>${escapeText(record.name)}${!simulation && !hasNext ? "　／　別の候補なし" : ""}</small>
       <strong>${escapeText(insight)}</strong>
+      ${record.bonus ? "<b>追加目標達成　+" + Number(record.bonus) + " CR（獲得額に含む）</b>" : ""}
       ${verified && !test && !practice ? "" : `<b>${escapeText(funds)}</b>`}
       </div>`;
       return;

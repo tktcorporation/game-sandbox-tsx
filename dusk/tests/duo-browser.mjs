@@ -74,7 +74,7 @@ async function takeCore(b) {
   };
   await b.setViewportSize({ width: 560, height: 340 });
   await run();
-  for (const [x, z] of [[0, 28], ...paths[1]]) {
+  for (const [x, z] of [[0, 28], ...paths[1].slice(0, 8), [0, -11], [22, -11], ...paths[2]]) {
     for (let i = 0; ; i++) {
       const current = await b.evaluate(
         ([x, z]) => {
@@ -94,7 +94,7 @@ async function takeCore(b) {
     if (z === 0) {
       await stop();
       for (let i = 0; i < 14; i++) await step(b, 250);
-      assert.ok(await b.evaluate(() => game.a));
+      assert.ok(await b.evaluate((x) => (x < 0 ? game.a : game.b), x));
       await run();
     }
   }
@@ -135,13 +135,13 @@ try {
   await snap(b, "candidates");
   assert.equal(await b.locator("[data-preview], [data-roster], .match-map").count(), 0);
   assert.equal(await selected(), first.id);
-  await request(b, "begin", () => enter(b, "[data-scout]"));
-  // The raid opens only once the server has recorded the deployment.
-  await request(b, "deploy", () => enter(b, "#deploy"));
+  // One user gesture must produce both receipts without a confirmation.
+  await request(b, "deploy", () => request(b, "begin", () => enter(b, "[data-scout]")));
+  assert.equal(await b.locator("#deploy").count(), 0);
   await b.waitForFunction(() => !!window.game);
   if (win) {
     const receipt = await request(b, "verify", () => takeCore(b));
-    assert.ok(receipt.record.win && receipt.record.a && receipt.record.entry === 0);
+    assert.ok(receipt.record.win && receipt.record.a && receipt.record.b && receipt.record.entry === 0);
     console.log("Verified win", receipt.reward, receipt.record.time, receipt.delta);
     await wait(b, ".kr-workshop");
     await snap(b, "win");

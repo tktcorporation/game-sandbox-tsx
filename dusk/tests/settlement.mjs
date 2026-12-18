@@ -81,10 +81,9 @@ const blank = {
   training: {},
 };
 
-// Capture a full successful raid with real movement around the two barriers.
-// A lone distant defense leaves the central route uncontested.
+// Capture both relays before approaching the core from the west.
 function winningTape(specs, fight = false) {
-  const g = raid(specs);
+  const g = raid(specs, 0, false, 3);
   const step = (keys) => {
     if (fight) {
       const p = g.p;
@@ -105,19 +104,29 @@ function winningTape(specs, fight = false) {
     tick(g, keys);
     checkpoint(g);
   };
-  for (const [x, z] of [
-    [3, 14],
-    [3, 6],
-    [-0.5, 3],
-    [-0.5, -12],
-    [3, -15],
-    [3, -22],
+  for (const [x, z, relay] of [
+    [0, 28.3],
+    [22, 28.3],
+    [22, 0, "b"],
+    [22, -11],
+    [-22, -11],
+    [-22, 0, "a"],
+    [-22, -11],
+    [-19, -15],
+    [-19, -23],
+    [-21, -29],
+    [-13, -27],
+    [-6, -26],
     [0, -30],
   ]) {
     while (Math.hypot(g.p.x - x, g.p.z - z) > 0.35) {
-      assert(!g.end && g.t < 30, "route blocked");
+      assert(!g.end && g.t < 60, `route blocked at ${g.p.x}, ${g.p.z} toward ${x}, ${z}`);
       g.p.yaw = Math.atan2(g.p.x - x, g.p.z - z);
       step({ KeyW: true, ShiftLeft: true });
+    }
+    if (relay) {
+      for (let i = 0; i < 3 * 120 && !g.end; i++) step({});
+      assert(g[relay], `relay ${relay} not captured`);
     }
   }
   while (!g.end) step({});
@@ -186,6 +195,7 @@ try {
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
+  assert.equal(opened.rules, 3);
   assert.deepEqual(opened.training, {});
   await request(guest, "begin", pairing(7), 409);
   await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });
@@ -215,8 +225,11 @@ try {
   assert.deepEqual(duplicate, win);
   assert.deepEqual(await request(guest, "verify", submission), win);
   assert.equal(win.record.win, true);
+  assert(win.record.a && win.record.b);
   assert.deepEqual(win.record.specs, specs);
   assert.equal(win.trophy, 10);
+  assert.equal(win.trophies, 10);
+  assert.equal(win.record.bonus, 50);
   assert.equal(win.delta, 12);
   assert(win.reward > 100);
   assert.deepEqual(await account(guest), {
@@ -235,6 +248,7 @@ try {
   const [latest] = await request(guest, "opponents");
   assert.equal(latest.version, 8);
   assert.equal(latest.practice, true);
+  assert.equal(latest.won, true);
 
   now += day - 1;
   await request(guest, "begin", pairing(8), 409);
@@ -245,8 +259,10 @@ try {
   await deploy(guest, rematch.raid);
   const again = await request(guest, "verify", { ...submission, raid: rematch.raid });
   assert(again.record.win);
-  assert.equal(again.trophy, 0);
-  assert.equal((await account(guest)).trophies, 10);
+  assert.equal(again.trophy, 3);
+  assert.equal(again.trophies, 13);
+  assert.deepEqual(await request(guest, "verify", { ...submission, raid: rematch.raid }), again);
+  assert.equal((await account(guest)).trophies, 13);
   const upgraded = await request(guest, "train", course("dash", 2));
   assert.equal(upgraded.training.dash, 2);
   assert.equal(upgraded.credits, 150 + win.reward + again.reward - 350);

@@ -44,3 +44,17 @@ export function equip(p, training) {
   p.treatmentRate = tuning.healTime / timings.med[level(training, "med")];
   p.shieldLead = timings.shield[0] - timings.shield[level(training, "shield")];
 }
+
+// Choose the nearest attainable upgrade in this wallet only.
+export function goal(wallet) {
+  if (!Number.isFinite(wallet?.credits)) return;
+  const choices = courses.map(c => {
+    const n = level(wallet.training, c.key);
+    const price = c.prices[n];
+    if (!price) return;
+    const left = price - wallet.credits;
+    return {key:c.key, price, label:c.name + " Lv." + (n+1) +
+      (left > 0 ? " まであと " + left + " CR" : " に強化可能")};
+  });
+  return choices.filter(Boolean).sort((a,b) => a.price-b.price)[0];
+}

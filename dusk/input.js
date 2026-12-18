@@ -17,9 +17,10 @@ export function input(el, active, pause, settings) {
     for (const code of pending) if (!held.has(code)) keys[code] = false;
     pending.clear();
   }
-  let acquired = false;
+  let acquired = false, onCancel;
   function clear() {
     acquired = false;
+    onCancel = undefined;
     held.clear();
     pending.clear();
     for (const k in keys) delete keys[k];
@@ -32,6 +33,7 @@ export function input(el, active, pause, settings) {
   });
   addEventListener("keyup", (e) => release(map(e)));
   addEventListener("blur", () => {
+    onCancel?.();
     clear();
     if (active()) pause();
   });
@@ -59,11 +61,21 @@ export function input(el, active, pause, settings) {
     // An unlock queued by the previous pause may arrive after resume.
     // Only lose a lock that this run actually acquired.
     const lost = acquired && !document.pointerLockElement;
-    acquired = document.pointerLockElement === el && !!active();
+    acquired = document.pointerLockElement === el;
+    // A delayed lock may arrive after the network request was cancelled.
+    if (acquired && !active() && !onCancel) document.exitPointerLock();
     if (lost && active()) pause();
+    else if (lost) onCancel?.();
   });
-  function lock() {
-    if (!matchMedia("(pointer:coarse)").matches) el.requestPointerLock?.()?.catch(() => {});
+  function lock(cancel) {
+    onCancel = cancel;
+    acquired = document.pointerLockElement === el;
+    if (acquired || matchMedia("(pointer:coarse)").matches) return;
+    // Pointer lock may be disallowed in embedded previews. Drag-look and
+    // a fresh click remain available in that case.
+    try {
+      el.requestPointerLock?.()?.catch(() => {});
+    } catch {}
   }
   return { keys, lock, clear, look, consumed, press, release };
 }

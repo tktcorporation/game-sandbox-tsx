@@ -44,9 +44,15 @@ async function set(code, on) {
 async function run(id, route) {
   const path = routes[route];
   assert(path);
-  await press("#leagues");
-  await press('[data-league="' + Math.floor(id / 3) + '"]');
-  await press('[data-base="ai-' + id + '"]');
+  await page.evaluate((id) => {
+    const save = JSON.parse(localStorage.getItem("keep.dusk.1"));
+    save.victories = Object.fromEntries(Array.from({length:12},(_,i)=>["ai-"+i,10]));
+    delete save.victories["ai-"+id];
+    delete save.lastTarget;
+    localStorage.setItem("keep.dusk.1", JSON.stringify(save));
+  },id);
+  await page.reload();
+  await press("#attack");
   assert.equal(await page.locator("[data-scout]").getAttribute("data-target"), "ai-" + id);
   await press("[data-scout]");
   await page.waitForFunction(() => !!document.pointerLockElement, null, { polling: 50 });
@@ -180,7 +186,7 @@ try {
       const victories = Object.fromEntries(
         [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["ai-" + i, i < 3 ? 10 : i < 6 ? 15 : 20]),
       );
-      localStorage.setItem(
+      if (!localStorage.getItem("keep.dusk.1")) localStorage.setItem(
         "keep.dusk.1",
         JSON.stringify({ specs, victories, records: [], settings: { quality: 0 } }),
       );

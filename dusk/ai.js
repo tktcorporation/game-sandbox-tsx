@@ -155,6 +155,18 @@ function remember(e, pos, time) {
   e.last = { x: pos.x, z: pos.z };
   e.seen = time;
 }
+// A relay reports its own location once, never the attacker's live position.
+// Leave heavy core guards on post. A feint at the other relay can split patrols.
+export function respond(g, site) {
+  const patrol = g.enemies.filter(e =>
+    e.hp > 0 && e.speed >= 2 && !e.visible && !e.warn && distance(e,site) < 32
+  ).sort((a,b) => distance(a,site) - distance(b,site)).slice(0,2);
+  for (const e of patrol) {
+    remember(e, site, g.t);
+    e.dispatchUntil = g.t + 9;
+  }
+  return patrol.length;
+}
 // Authored districts only. Published defenses retain their recorded rules.
 export const callDelay = 1.4;
 const callRange = 22;
@@ -426,7 +438,8 @@ function guard(g, e, dt, emit) {
   let goal = base,
     face = base.yaw,
     pace = 0.65;
-  if (age < memorySeconds) {
+  const responding = e.dispatchUntil > t;
+  if (age < memorySeconds || responding) {
     face = angle(e, e.last);
     if (visible && d <= e.reach && (!dog || canRush(e, boxes))) {
       e.state = "engage";
@@ -459,11 +472,11 @@ function guard(g, e, dt, emit) {
     } else {
       goal = e.last;
       e.state = visible ? "pursue" : age < 0.35 ? "alert" : age < 1 ? "lost" : "investigate";
-      pace = visible ? 1 : 0.72;
+      pace = visible || responding ? 1 : 0.72;
       if (distance(e, goal) < 0.5) face = e.yaw + 0.4;
     }
     if (
-      distance(base, goal) > (e.type === "Hound" ? 30 : 12) &&
+      !responding && distance(base, goal) > (e.type === "Hound" ? 30 : 12) &&
       distance(e, base) >= (e.type === "Hound" ? 29 : 11)
     )
       goal = e;

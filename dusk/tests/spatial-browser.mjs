@@ -184,7 +184,7 @@ async function run(name) {
         const body = JSON.parse(init.body || "{}");
         const json =
           action === "begin"
-            ? { raid: body.raid, training: {}, started: Date.now() }
+            ? { raid: body.raid, training: {}, started: Date.now(), rules: 3 }
             : action === "publish"
               ? { id: "a".repeat(64), version: body.version }
               : endpoints[action];
@@ -319,8 +319,9 @@ async function run(name) {
         assert.equal(opened.length, 1);
         assert.equal(opened[0].target, selected);
         assert.equal(opened[0].entry, 0);
-      }
-      await click("#deploy", 0);
+        assert.equal(await page.locator("#deploy").count(), 0);
+        assert.equal(await page.evaluate(() => window.inputs.filter((e) => e.action === "deploy").length), 1);
+      } else await click("#deploy", 0);
       await move();
       assert.equal(await page.evaluate(() => game.entry), 0);
     } else if (name === "results") {
@@ -347,6 +348,8 @@ async function run(name) {
         game.p.x = 0;
         game.p.z = -27;
         for (const e of game.enemies) e.hp = 0;
+        game.a = game.b = true;
+        game.progress[0] = game.progress[1] = 1;
         game.progress[2] = 0.9999;
       });
       await click(".kr-workshop");

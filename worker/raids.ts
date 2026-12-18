@@ -1,3 +1,4 @@
+import { challenge, bounty } from "../dusk/challenge.js";
 import { pool, reserves } from "./dusk-match";
 import type { Db } from "./api";
 import { replay } from "../dusk/replay.js";
@@ -23,7 +24,7 @@ const day = 86400000;
 // battle has begun, ending it is a surrender and a loss
 // (https://clashofclans.fandom.com/wiki/Multiplayer_Battles, "Prior to Battle").
 // Raids begun under rules 1 (before deployment was recorded) keep their old free cancel.
-const RULES = 2;
+const RULES = 3;
 const surrender = { v: 1, ticks: 0, frames: [] };
 const response = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -56,6 +57,43 @@ async function account(db: Db, id: string) {
   ).results[0];
   return response({ ...summary, training: await training(db, id) });
 }
+// One read gives the same snapshot for the top ten and a guest outside it.
+// Rank ties by score alone. The public ID only breaks ties for display order.
+async function standings(db: Db, id: string) {
+  type Standing = {
+    attacker: string | null;
+    place: number;
+    score: number;
+    rank: number | null;
+    total: number;
+    trophies: number;
+    above: number | null;
+  };
+  const { results } = await db
+    .prepare(
+      `WITH scores AS (
+         SELECT attacker, SUM(trophy) AS score FROM dusk_raids
+         WHERE state='done' AND trophy>0 GROUP BY attacker
+       ), ranked AS (
+         SELECT attacker, score, RANK() OVER (ORDER BY score DESC) AS place FROM scores
+       ), mine AS (
+         SELECT MAX(place) AS rank, COALESCE(MAX(score),0) AS trophies FROM ranked WHERE attacker=?
+       ), leaders AS (
+         SELECT * FROM ranked ORDER BY score DESC, attacker LIMIT 10
+       )
+       SELECT mine.*, (SELECT COUNT(*) FROM scores) AS total,
+         (SELECT MIN(score) FROM scores WHERE score>mine.trophies) AS above, leaders.*
+       FROM mine LEFT JOIN leaders ON 1 ORDER BY leaders.score DESC, leaders.attacker`,
+    )
+    .bind(id)
+    .all<Standing>();
+  const { rank, total, trophies, above } = results[0];
+  const top = results.flatMap(({ attacker, place, score }) =>
+    attacker ? [{ rank: place, id: attacker, trophies: score, me: attacker === id }] : [],
+  );
+  return response({ rank, total, trophies, above, top });
+}
+
 export async function raids(action: string, db: Db, id: string, b: Row) {
   const now = Date.now();
   if (action === "active") {
@@ -68,6 +106,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     return response(current || null);
   }
   if (action === "account") return account(db, id);
+  if (action === "standings") return standings(db, id);
   const key = b.raid;
   if (typeof key !== "string" || !/^([a-f0-9-]{36})$/.test(key)) return invalid("id", 400);
   if (action === "train") {
@@ -102,8 +141,10 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
         .bind(id, key)
         .all<Session>()
     ).results[0];
-  const receipt = (r: Session) =>
-    response({ record: JSON.parse(r.record!), delta: r.delta, trophy: r.trophy, reward: r.reward });
+  const receipt = async (r: Session) => {
+    const { results } = await db.prepare("SELECT COALESCE(SUM(trophy),0) AS trophies FROM dusk_raids WHERE attacker=? AND state='done'").bind(id).all<{ trophies: number }>();
+    return response({ trophies: results[0].trophies, record: JSON.parse(r.record!), delta: r.delta, trophy: r.trophy, reward: r.reward });
+  };
   // Settles an open raid from its tape, once: a duplicate finds the record the first one wrote.
   async function settle(row: Session, tape: unknown, retreated: boolean) {
     const specs = JSON.parse(
@@ -116,7 +157,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     );
     let g;
     try {
-      g = replay(specs, row.entry, tape, JSON.parse(row.training), retreated);
+      g = replay(specs, row.entry, tape, JSON.parse(row.training), retreated, row.rules);
     } catch {
       return invalid("replay", 422);
     }
@@ -126,7 +167,9 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     const diff = row.gap;
     const cpu = row.defender.startsWith("cpu:");
     const delta = Math.round(24 * (Number(win) - 1 / (1 + 10 ** (diff / 400))));
+    const bonus = win && row.rules >= 3 && challenge(specs).met(g) ? bounty : 0;
     const reward = Math.round(
+      bonus +
       (win ? 100 + Math.max(0, 150 - g.t) * 0.5 + (diff >= 101 ? 25 : 0) : 0) +
         20 * (Number(g.a) + Number(g.b)) +
         10 * Math.min(4, p.kills || 0) +
@@ -140,6 +183,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
       kills: p.kills || 0,
       accuracy: Math.round((100 * (p.hits || 0)) / (p.shots || 1)),
       reward,
+      bonus,
       path: g.path,
       events: g.events,
       units: g.enemies.map((e) => ({
@@ -160,7 +204,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     await db
       .prepare(
         `UPDATE dusk_raids SET state='done',record=?,received=?,reward=?,delta=?,
- trophy=CASE WHEN NOT EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=? AND trophy>0) THEN ? ELSE 0 END,
+ trophy=CASE WHEN NOT EXISTS(SELECT 1 FROM dusk_raids WHERE attacker=? AND defender=? AND state='done' AND trophy>0) THEN ? ELSE ? END,
  defense=CASE WHEN (SELECT COALESCE(SUM(defense),0) FROM dusk_raids WHERE defender=? AND received>=?)<90 THEN ? ELSE 0 END
  WHERE raid=? AND attacker=? AND state='active'`,
       )
@@ -172,6 +216,7 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
         id,
         row.defender,
         win ? 10 : 0,
+        win ? 3 : 0,
         row.defender,
         now - (now % day),
         win || cpu ? 0 : 30,
@@ -272,17 +317,17 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
       row.entry !== entry
     )
       return invalid("refresh");
-    return response({ raid: key, training: JSON.parse(row.training), started: row.started });
+    return response({ raid: key, training: JSON.parse(row.training), started: row.started, rules: row.rules });
   }
   const row = await load();
   if (!row) return invalid("missing", 404);
   if (row.record) return receipt(row);
-  if (row.state !== "active" || (row.rules !== 1 && row.rules !== RULES)) return invalid("expired");
-  const deployed = row.rules === RULES && row.deployed != null;
+  if (row.state !== "active" || row.rules < 1 || row.rules > RULES) return invalid("expired");
+  const deployed = row.rules >= 2 && row.deployed != null;
   if (row.started < now - day) return deployed ? settle(row, surrender, true) : invalid("expired");
   if (action === "deploy") {
     // Raids begun before deployments were recorded keep their old rules: nothing to record.
-    if (row.rules !== RULES) return response({ deployed: now });
+    if (row.rules < 2) return response({ deployed: now });
     await db
       .prepare(
         `INSERT OR IGNORE INTO dusk_deploys(raid,deployed) SELECT ?,? WHERE EXISTS(
@@ -310,6 +355,6 @@ export async function raids(action: string, db: Db, id: string, b: Row) {
     return response({ cancelled: true });
   }
   // Only a battle can be won: a report needs a deployment, which makes a later cancel a loss.
-  if (row.rules === RULES && !deployed) return invalid("deploy");
+  if (row.rules >= 2 && !deployed) return invalid("deploy");
   return settle(row, b.tape, b.retreat === true);
 }
