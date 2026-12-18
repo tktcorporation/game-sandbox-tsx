@@ -6,8 +6,8 @@ import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { hands } from "./hands.js";
-import { battleBoxes, advancing } from "./front.js";
-import { posts } from "./approach.js";
+import { forkBoxes, advancing } from "./front.js";
+import { junctions, locations, options } from "./junctions.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
@@ -21,8 +21,8 @@ export function view(renderer, settings) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false;
-  const sky = atmosphere(scene, settings, battleBoxes.south);
-  const showSouth = town(scene, battleBoxes);
+  const sky = atmosphere(scene, settings, forkBoxes.south);
+  const showSouth = town(scene, forkBoxes);
   const guide = guidance(scene);
   const draw = hands();
   let actors = [],
@@ -36,9 +36,9 @@ export function view(renderer, settings) {
   scene.add(flash, edge);
   const bay = garage(scene, cam, edge, flash);
   const showroom = new Map();
-  const beacons = [...sites, ...posts].map(({ x, z }, i) => {
+  const beacons = [...sites, ...junctions].map((site, i) => {
     const group = new T.Group();
-    group.position.set(x, 0, z);
+    group.position.set(site.x, 0, site.z);
     const mat = new T.MeshBasicMaterial({ color: new T.Color(0.08, 2.7, 3.5) });
     const r = i >= 2 ? 4 : 3;
     const ring = new T.Mesh(new T.RingGeometry(r - 0.085, r, 84), mat);
@@ -92,14 +92,17 @@ export function view(renderer, settings) {
     group.add(wave);
     scene.add(group);
     return (t, g) => {
+      group.visible = !!g && (advancing(g) ? options(g).includes(i-3) : i < 3) && g.progress[i] < 1;
+      if (!group.visible) return;
+      const {x,z} = i < 3 ? site : locations(g)[i-3];
+      group.position.set(x, 0, z);
       const fade = g ? T.MathUtils.smoothstep(Math.hypot(g.p.x - x, g.p.z - z), 1.6, 7) : 1;
       crystal.material.opacity = 0.055 + 0.87 * fade;
       halo.material.opacity = 0.03 + 0.57 * fade;
       beam.material.opacity = 0.02 + 0.26 * fade;
       frame.material.transparent = true;
       frame.material.opacity = 0.11 + 0.82 * fade;
-      group.visible = !!g && (advancing(g) ? i === 3 + g.front : i < 3) && g.progress[i] < 1;
-      if (!group.visible) return;
+
       const phase = g.progress[i],
         alert = i === 2 && g.pulseAt > t;
       arc.geometry.setDrawRange(0, Math.floor(phase * 96) * 6);
@@ -287,7 +290,7 @@ export function view(renderer, settings) {
   function render(t, dt, g) {
     renderer.info.reset();
     const aspect = (cam.aspect = innerWidth / innerHeight);
-    showSouth?.(g?.rules >= 4);
+    showSouth?.(g?.rules >= 4 ? g.boxes : null);
     guide(g);
     beacons.forEach((f) => f(t, g));
     // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame

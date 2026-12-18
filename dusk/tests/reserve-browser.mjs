@@ -24,7 +24,7 @@ try {
     await press("[data-scout]");
     await p.waitForFunction(() => !!window.game && !game.end);
     assert.equal(await p.locator("#deploy").count(), 0);
-    assert.equal(await p.evaluate(() => game.rules), 5);
+    assert.equal(await p.evaluate(() => game.rules), 6);
     const z = await p.evaluate(() => game.p.z);
     await p.keyboard.down("w");
     for (let n = 0; n < 4; n++) await p.clock.fastForward(170);

@@ -1,5 +1,5 @@
-import { posts } from "./approach.js";
-import { advancing, seconds as durations } from "./front.js";
+import { locations, options, nearestPost } from "./junctions.js";
+import { advancing, holdTime } from "./front.js";
 import { currentLink, linkRules, linkSeconds } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
@@ -214,7 +214,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       banner =
         event === "capture"
           ? data.post != null
-            ? data.name + (data.post === 4 ? " 突破　敵拠点へ" : data.post % 2 ? " 制圧　回復キット＋1" : " 制圧　シールド回復")
+            ? data.name + (data.effect === "通信遮断" ? " 制圧　次は応援なし・制圧7秒" : data.post === 4 ? " 突破　敵拠点へ" : data.post % 2 ? " 制圧　回復キット＋1" : " 制圧　シールド回復")
             : { A: "A 制圧   /   全回復・補給", B: "B 制圧   /   " + relayBenefit(1, game), CORE: "コア奪取" }[data.name]
           : event === "kill"
             ? data.enemy.type.toUpperCase() + "  撃破"
@@ -293,7 +293,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     if (outer) {
       label("前線", X - 70, 39, 15, cyan);
       label((game.front+1) + "/5", X + 70, 39, 16);
-      rect(X - 95, 50, 190 * (game.front + game.progress[3+game.front])/5, 3, cyan);
+      rect(X - 95, 50, 190 * (game.front + game.progress[3+nearestPost(game)])/5, 3, cyan);
     } else {
     label("A", X - 70, 39, 17, game.a ? cyan : white);
     label("B", X + 70, 39, 17, game.b ? cyan : white);
@@ -331,15 +331,16 @@ export function hud(el, game, controls, pause, settings = {}) {
         if (e.callAt > t || e.sentUntil > t) occupied.push({ x, y: y - 36 });
       }
     }
-    for (const i of outer ? [game.front+3] : [2, 0, 1]) {
+    for (const i of outer ? options(game).map(n=>n+3) : [2, 0, 1]) {
       if (game.zone === i || game.progress[i] >= 1) continue;
-      const s = outer ? posts[game.front] : sites[i],
+      const s = outer ? locations(game)[i-3] : sites[i],
         dist = Math.round(Math.hypot(p.x - s.x, p.z - s.z));
       const angle = Math.atan2(Math.sin(bearing(s)), Math.cos(bearing(s)));
       point.set(s.x, 3.3, s.z).project(cam);
       const behind = point.z > 1 || point.z < -1;
       if (i !== 2 && behind && !sealed) continue;
-      const x = clamp(behind ? (angle > 0 ? w : 0) : X * (1 + point.x), 62, w - 62);
+      const margin = s.effect && !p.ads ? 100 : 62;
+      const x = clamp(behind ? (angle > 0 ? w : 0) : X * (1 + point.x), margin, w - margin);
       let y = clamp(behind ? Y : Y * (1 - point.y) - 24, 96, h - 118);
       // Reserve the reticle, both damage-number lanes, and the notification band.
       if (Math.abs(x - X) < 136 && Math.abs(y - Y) < 82) y = Y - 86;
@@ -353,14 +354,15 @@ export function hud(el, game, controls, pause, settings = {}) {
         y = start;
         while (blocked(y) && y < h - 116) y += 30;
       }
-      const benefit = i < 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
+      const benefit = outer && s.effect && !p.ads ? s.effect : i < 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
         ? i === 1 && !game.pulseUsed ? "波動停止" : relayBenefit(i, game)
         : "";
       const tag = [i === 2 && sealed ? "封鎖" : s.name, benefit, dist + "m"].filter(Boolean).join("  ");
       occupied.push({ x, y });
-      const half = benefit ? 84 : outer ? 61 : 45;
+      c.font = "bold 14px sans-serif";
+      const half = Math.max(45, Math.ceil(c.measureText(tag).width/2)+15);
       rect(x - half, y - 17, half * 2, 23, navy);
-      label((x === 62 ? "‹ " : "") + tag + (x === w - 62 ? " ›" : ""), x, y, 14, outer || (i === 2 && !sealed) ? cyan : white);
+      label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, outer || (i === 2 && !sealed) ? cyan : white);
     }
     for (const e of enemies) {
       if (e.hp <= 0) continue;
@@ -459,7 +461,7 @@ export function hud(el, game, controls, pause, settings = {}) {
         : z >= 0
           ? stuck
             ? "制圧停止  /  " + game.blockers[0].type
-            : z >= 3 ? posts[z - 3].name + " 制圧まで"
+            : z >= 3 ? locations(game)[z - 3].name + " 制圧まで"
             : z === 2
               ? "コア奪取まで"
               : sites[z].name + "  " + relayBenefit(z, game)
@@ -487,7 +489,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       }
       rect(X - 106, y - 20, 212, 36, navy);
       const remaining = z >= 2 && !healing && !stuck
-        ? (Math.ceil((1 - progress) * (z >= 3 ? durations[z - 3] : tuning.capture[+game.a + +game.b]) * 10) / 10).toFixed(1) + "秒"
+        ? (Math.ceil((1 - progress) * (z >= 3 ? holdTime(game) : tuning.capture[+game.a + +game.b]) * 10) / 10).toFixed(1) + "秒"
         : Math.floor(progress * 100) + "%";
       label(txt + "   " + remaining, X, y, 15, stuck ? danger : white);
       rect(X - 95, y + 8, 190, 5, navy);

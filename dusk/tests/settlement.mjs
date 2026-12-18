@@ -1,3 +1,4 @@
+import { lane } from "./lanes.mjs";
 // node --import tsx tests/settlement.mjs
 // Local SQLite stands in for the D1 binding. Yield between operations so
 // simultaneous requests can interleave reads before their guarded updates.
@@ -78,8 +79,8 @@ const blank = {
   training: {},
 };
 
-function winningTape(specs) {
-  const {g} = expedition(specs);
+function winningTape(specs, route) {
+  const {g} = expedition(specs, 0.25, route);
   assert.equal(g.front,5);
   assert.equal(g.end,"win");
   return g.tape;
@@ -146,7 +147,7 @@ try {
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
-  assert.equal(opened.rules, 5);
+  assert.equal(opened.rules, 6);
   assert.deepEqual(opened.training, {});
   await request(guest, "begin", pairing(7), 409);
   await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });
@@ -208,11 +209,14 @@ try {
   const rematch = pairing(8);
   assert.deepEqual((await request(guest, "begin", rematch)).training, { dash: 1 });
   await deploy(guest, rematch.raid);
-  const again = await request(guest, "verify", { ...submission, raid: rematch.raid });
+  // Moving the garrison east also changes which side the forward turret defends.
+  const revision = { ...submission, raid: rematch.raid, tape: winningTape(latest.specs, lane("WE")) };
+  assert.notDeepEqual(revision.tape, tape);
+  const again = await request(guest, "verify", revision);
   assert(again.record.win);
   assert.equal(again.trophy, 3);
   assert.equal(again.trophies, 13);
-  assert.deepEqual(await request(guest, "verify", { ...submission, raid: rematch.raid }), again);
+  assert.deepEqual(await request(guest, "verify", revision), again);
   assert.equal((await account(guest)).trophies, 13);
   const upgraded = await request(guest, "train", course("dash", 2));
   assert.equal(upgraded.training.dash, 2);

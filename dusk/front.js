@@ -1,16 +1,23 @@
 import { additions, posts, sentries } from "./approach.js";
+import { streets, nearestPost, options, locations } from "./junctions.js";
 import { boxes } from "./map.js";
 import { openLink, commitLink } from "./link.js";
 import { respond } from "./ai.js";
 
-export const battleBoxes = Object.assign([...boxes, ...additions], { south: 220 });
-// Conservative strips keep the collision pass local. Two metres of margin
-// covers one fixed step, the body radius and corner separation together.
-battleBoxes.nearby = Array.from({length:33}, (_,i) =>
-  Object.assign(battleBoxes.filter(b => Math.abs(b.z - (i*8-36)) <= b.d/2+6), { south:220 }));
+function build(terrain) {
+  const battleBoxes = Object.assign([...boxes, ...terrain], { south: 220 });
+  // Conservative strips keep the collision pass local. Two metres of margin
+  // covers one fixed step, the body radius and corner separation together.
+  battleBoxes.nearby = Array.from({length:33}, (_,i) =>
+    Object.assign(battleBoxes.filter(b => Math.abs(b.z - (i*8-36)) <= b.d/2+6), { south:220 }));
+  return battleBoxes;
+}
+export const battleBoxes = build(additions);
+export const forkBoxes = build(streets);
 export const streetStart = { x: 0, z: 215 };
 export const advancing = g => g.rules >= 4 && g.front < posts.length;
 export const seconds = [7, 9, 10, 9, 11];
+export const holdTime = g => g.silentStage === g.front ? 7 : seconds[g.front];
 
 // Every published unit remains in its owner's district. Outer patrols inherit
 // the garrison's specialty; only the server-pinned layout affects the lineup.
@@ -36,7 +43,15 @@ export function patrols(specs) {
 
 export function advance(g, dt, emit) {
   const { p, front, progress, last, t } = g;
-  const i = front + 3, site = posts[front];
+  const post = nearestPost(g);
+  const i = post + 3, site = locations(g)[post];
+  if (g.rules >= 6) {
+    for (const other of options(g)) {
+      const k = other + 3;
+      if (k !== i && t - last[k] > 4) progress[k] = Math.max(0, progress[k] - 0.045 * dt);
+    }
+    if (g.link && g.link.site !== site) g.link = null;
+  }
   const hit = g.pendingLink;
   g.pendingLink = null;
   g.zone = -1;
@@ -45,8 +60,8 @@ export function advance(g, dt, emit) {
     if (t - last[i] > 4) progress[i] = Math.max(0, progress[i] - 0.045 * dt);
     return;
   }
-  if (last[i] < 0) {
-    const reserve = g.enemies.find(e => e.reserve && e.post === front && e.hp > 0);
+  if (last[i] < 0 && g.silentStage !== front) {
+    const reserve = g.enemies.find(e => e.reserve && e.post === post && e.hp > 0);
     const count = respond(g, site, reserve);
     if (count) emit("dispatch", {count,enemy:reserve});
   }
@@ -56,13 +71,16 @@ export function advance(g, dt, emit) {
     && Math.hypot(e.x-site.x, e.z-site.z) < 4);
   if (g.blockers.length) return;
   openLink(g,site);
-  progress[i] = Math.min(1, progress[i] + (dt + (hit ? commitLink(g,hit,emit) : 0))/seconds[front]);
+  progress[i] = Math.min(1, progress[i] + (dt + (hit ? commitLink(g,hit,emit) : 0))/holdTime(g));
   if (progress[i] < 1) return;
   g.front++;
   g.link = null;
   g.zone = -1;
   g.events.push([Math.floor(t),site.name + " 制圧"]);
   p.shield = 75;
-  if (front === 1 || front === 3) p.med++;
+  if (front === 1 || front === 3) {
+    if (g.rules >= 6 && post < 5) g.silentStage = g.front;
+    else p.med++;
+  }
   emit("capture", {...site, post:front});
 }

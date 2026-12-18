@@ -1,12 +1,13 @@
 // Drive the real input handlers through the known approach. No simulation writes.
 import assert from "node:assert/strict";
-import { additions, path, posts } from "../approach.js";
-import { boxes } from "../map.js";
+import { junctions, stageOf } from "../junctions.js";
+import { lane } from "./lanes.mjs";
+import { forkBoxes } from "../front.js";
 import { lineClear } from "../combat.js";
 import { currentLink } from "../link.js";
 import { paths } from "./map.mjs";
 
-const geometry = [...boxes, ...additions];
+const geometry = forkBoxes;
 const finish = [[3, 13], [-23, 13], ...paths[1].slice(4, 8), [22, -11], ...paths[2]];
 
 export async function runApproach(
@@ -23,16 +24,16 @@ export async function runApproach(
     my = 0,
   } = {},
 ) {
-  const route = path.concat(full ? finish : []).map(([x, z]) => ({
+  const route = lane(process.env.LANE ?? "WE").concat(full ? finish : []).map(([x, z]) => ({
     x,
     z,
-    post: posts.findIndex((s) => s.x === x && s.z === z),
+    post: stageOf(junctions.findIndex((s) => s.x === x && s.z === z)),
   }));
   assert.deepEqual(
     route.filter((r) => r.post >= 0).map((r) => r.post),
-    posts.map((_, i) => i),
+    [0,1,2,3,4],
   );
-  await page.waitForFunction(() => window.game?.rules === 5 && document.pointerLockElement !== null);
+  await page.waitForFunction(() => window.game?.rules === 6 && document.pointerLockElement !== null);
   console.log("start", target, await page.evaluate(() => [game.p.x, game.p.z]));
   const keys = new Set();
   async function set(key, down) {
@@ -113,7 +114,7 @@ export async function runApproach(
     }
     if (!full && i === route.length - 1 && Math.hypot(p.x, p.z - 35) < 0.7) {
       for (const key of [...keys]) await set(key, false);
-      assert.equal(front, posts.length);
+      assert.equal(front, 5);
       return { mx, my, front, time: t };
     }
     assert(lock, "lost pointer lock");

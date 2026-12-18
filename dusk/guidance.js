@@ -1,5 +1,5 @@
 import * as T from "three";
-import { posts } from "./approach.js";
+import { locations, nearestPost } from "./junctions.js";
 import { advancing, battleBoxes } from "./front.js";
 import { motion } from "./move.js";
 
@@ -12,12 +12,12 @@ const east = i => (i % width) * 0.5 - 39.75;
 const south = i => Math.floor(i / width) * 0.5 - 39.75;
 const steps = [1, -1, width, -width];
 const blocked = -10;
-function pavement() {
+function pavement(boxes) {
   const y = new Float32Array(size);
   y.fill(blocked, 0, width);
   y.fill(blocked, size - width);
   for (let i = 0; i < size; i += width) y[i] = y[i + width - 1] = blocked;
-  for (const b of battleBoxes) {
+  for (const b of boxes) {
     const floor = b.kind === "step" || b.kind === "deck";
     const w = b.w / 2 + (floor ? 0 : motion.radius + 0.18);
     const d = b.d / 2 + (floor ? 0 : motion.radius + 0.18);
@@ -94,17 +94,23 @@ export function guidance(scene) {
   });
   const marks = [new T.Mesh(shape, material), new T.Mesh(shape, material)];
   scene.add(...marks);
-  const fields = [];
-  let y;
+  let fields, source, y;
   return (g) => {
     for (const mark of marks) mark.visible = false;
     if (!g || !advancing(g)) return;
-    const site = posts[g.front], p = g.p;
+    const id = nearestPost(g);
+    const site = locations(g)[id], p = g.p;
+    // Do not suggest either branch until the player has moved into its lane.
+    if (g.rules>=6 && g.front%2 && Math.abs(p.x)<8) return;
     if (Math.hypot(p.x-site.x, p.z-site.z) <= 4) return;
-    y ??= pavement();
+    if (source !== g.boxes) {
+      source = g.boxes;
+      fields = [];
+      y = pavement(source);
+    }
     let i = cell(p.x,p.z);
     if (y[i] < 0 || clear(i,site.x,site.z,y)) return;
-    const distance = fields[g.front] ??= flood(y,site);
+    const distance = fields[id] ??= flood(y,site);
     // Sample at fixed distances from the objective so the paint stays on
     // the street as the camera moves. Never project onto a riser or over a lip.
     let used = 0;
