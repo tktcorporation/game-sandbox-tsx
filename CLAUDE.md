@@ -819,5 +819,7 @@ npm run shots:ringfall   # gate 3: the build played in Chromium (a reservoir rai
 
 ## Dependencies
 
-Pin exact versions in `package.json`; transitive pins go in `overrides`. Do not take a version
-published less than 14 days ago unless it fixes a known vulnerability, and say so in the commit.
+Pin exact versions in `package.json`; transitive pins go in `overrides`. npm itself keeps out a
+version published less than a day ago (`min-release-age` in `.npmrc`, read by npm 11.10 and later;
+an older npm is replaced by a pinned npm 11 for Claude Code's shell commands, `scripts/npm-age-session.mjs`). A fix for a known
+vulnerability that cannot wait is named in `min-release-age-exclude`, and the commit says so.

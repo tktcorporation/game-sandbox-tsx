@@ -1,0 +1,352 @@
+{
+  "layout": "C",
+  "name": "results",
+  "errors": [],
+  "events": [
+    {
+      "ms": 2144,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 2145,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 2145,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 2145,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 12190,
+      "intent": "#attack",
+      "frame": 15
+    },
+    {
+      "ms": 15018,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 148,
+      "frame": 19
+    },
+    {
+      "ms": 15018,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 148,
+      "frame": 19
+    },
+    {
+      "ms": 15717,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "ホーム\n      拠点偵察\n      夕凪町",
+      "raf": 4,
+      "frame": 20
+    },
+    {
+      "ms": 16096,
+      "intent": "[data-cmd=play]",
+      "frame": 21
+    },
+    {
+      "ms": 16112,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 705,
+      "frame": 21
+    },
+    {
+      "ms": 16112,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 705,
+      "frame": 21
+    },
+    {
+      "ms": 18249,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 18,
+      "frame": 21
+    },
+    {
+      "ms": 20805,
+      "intent": ".kr-review",
+      "frame": 25
+    },
+    {
+      "ms": 20825,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "戦闘を振り返る",
+      "raf": 10,
+      "frame": 25
+    },
+    {
+      "ms": 20825,
+      "kind": "click",
+      "control": "戦闘を振り返る",
+      "x": 0,
+      "y": 0,
+      "raf": 10,
+      "frame": 25
+    },
+    {
+      "ms": 21064,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戦果に戻る",
+      "raf": 1,
+      "frame": 27
+    },
+    {
+      "ms": 22147,
+      "intent": ".kr-review",
+      "frame": 30
+    },
+    {
+      "ms": 22163,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "戦果に戻る",
+      "raf": 10,
+      "frame": 30
+    },
+    {
+      "ms": 22163,
+      "kind": "click",
+      "control": "戦果に戻る",
+      "x": 0,
+      "y": 0,
+      "raf": 10,
+      "frame": 30
+    },
+    {
+      "ms": 22175,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戦闘を振り返る",
+      "raf": 16,
+      "frame": 30
+    },
+    {
+      "ms": 22538,
+      "intent": ".kr-next",
+      "frame": 33
+    },
+    {
+      "ms": 22551,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "次の相手初級　藍染横丁",
+      "raf": 13,
+      "frame": 33
+    },
+    {
+      "ms": 22551,
+      "kind": "click",
+      "control": "次の相手初級　藍染横丁",
+      "x": 0,
+      "y": 0,
+      "raf": 13,
+      "frame": 33
+    },
+    {
+      "ms": 22563,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "ホーム\n      拠点偵察\n      夕凪町",
+      "raf": 1,
+      "frame": 33
+    },
+    {
+      "ms": 23214,
+      "intent": "[data-cmd=play]",
+      "frame": 35
+    },
+    {
+      "ms": 23237,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 24,
+      "frame": 35
+    },
+    {
+      "ms": 23237,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 24,
+      "frame": 35
+    },
+    {
+      "ms": 23246,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 15,
+      "frame": 35
+    },
+    {
+      "ms": 25205,
+      "intent": ".kr-workshop",
+      "frame": 36
+    },
+    {
+      "ms": 26685,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "個人強化",
+      "raf": 125,
+      "frame": 37
+    },
+    {
+      "ms": 26685,
+      "kind": "click",
+      "control": "個人強化",
+      "x": 0,
+      "y": 0,
+      "raf": 125,
+      "frame": 37
+    },
+    {
+      "ms": 27656,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "‹　ホーム\n    端末 CR　500\n    ",
+      "raf": 17,
+      "frame": 40
+    },
+    {
+      "ms": 28033,
+      "intent": "[data-train=dash]",
+      "frame": 41
+    },
+    {
+      "ms": 30293,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "150 CR で強化　›",
+      "raf": 7,
+      "frame": 44
+    },
+    {
+      "ms": 30293,
+      "kind": "click",
+      "control": "150 CR で強化　›",
+      "x": 0,
+      "y": 0,
+      "raf": 7,
+      "frame": 44
+    },
+    {
+      "ms": 30914,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "350 CR で強化　›",
+      "raf": 10,
+      "frame": 45
+    },
+    {
+      "ms": 31947,
+      "intent": "[data-action=go]",
+      "frame": 47
+    },
+    {
+      "ms": 34803,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 9,
+      "frame": 51
+    },
+    {
+      "ms": 34803,
+      "kind": "click",
+      "control": "攻略へ　›",
+      "x": 0,
+      "y": 0,
+      "raf": 9,
+      "frame": 51
+    },
+    {
+      "ms": 34967,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "ホーム\n      拠点偵察\n      夕凪町",
+      "raf": 1,
+      "frame": 52
+    }
+  ],
+  "timeline": [
+    86,
+    176,
+    305,
+    5180,
+    5840,
+    6533,
+    7113,
+    7685,
+    8265,
+    8904,
+    9456,
+    10103,
+    10754,
+    11341,
+    11920,
+    12517,
+    13089,
+    13709,
+    14315,
+    15032,
+    15741,
+    18261,
+    19150,
+    19976,
+    20793,
+    20873,
+    20960,
+    21088,
+    21172,
+    21258,
+    22192,
+    22274,
+    22357,
+    22564,
+    22864,
+    24361,
+    25213,
+    26692,
+    26779,
+    26906,
+    27665,
+    28420,
+    29017,
+    29647,
+    30302,
+    30945,
+    31601,
+    32202,
+    32834,
+    33422,
+    34165,
+    34818,
+    35012
+  ]
+}

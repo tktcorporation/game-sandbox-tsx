@@ -1,0 +1,480 @@
+{
+  "name": "units",
+  "errors": [],
+  "events": [
+    {
+      "ms": 1576,
+      "action": "inbox",
+      "frame": 2
+    },
+    {
+      "ms": 1579,
+      "action": "account",
+      "frame": 2
+    },
+    {
+      "ms": 1580,
+      "action": "opponents",
+      "frame": 2
+    },
+    {
+      "ms": 1581,
+      "action": "publish",
+      "frame": 2
+    },
+    {
+      "ms": 8688,
+      "intent": "#units",
+      "frame": 12
+    },
+    {
+      "ms": 11875,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "units",
+      "raf": 118,
+      "frame": 16
+    },
+    {
+      "ms": 11876,
+      "kind": "click",
+      "control": "units",
+      "x": 0,
+      "y": 0,
+      "raf": 117,
+      "frame": 16
+    },
+    {
+      "ms": 12708,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 47,
+      "frame": 17
+    },
+    {
+      "ms": 13952,
+      "intent": "[data-k=Bastion]",
+      "frame": 22
+    },
+    {
+      "ms": 17626,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "BastionLv. 1",
+      "raf": 121,
+      "frame": 26
+    },
+    {
+      "ms": 17627,
+      "kind": "click",
+      "control": "BastionLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 120,
+      "frame": 26
+    },
+    {
+      "ms": 18570,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 4,
+      "frame": 27
+    },
+    {
+      "ms": 19770,
+      "intent": "[data-k=Wisp]",
+      "frame": 32
+    },
+    {
+      "ms": 22715,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "WispLv. 1",
+      "raf": 17,
+      "frame": 36
+    },
+    {
+      "ms": 22715,
+      "kind": "click",
+      "control": "WispLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 17,
+      "frame": 36
+    },
+    {
+      "ms": 23272,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 4,
+      "frame": 37
+    },
+    {
+      "ms": 24104,
+      "intent": "[data-k=Hound]",
+      "frame": 42
+    },
+    {
+      "ms": 26673,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "HoundLv. 1",
+      "raf": 36,
+      "frame": 46
+    },
+    {
+      "ms": 26674,
+      "kind": "click",
+      "control": "HoundLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 35,
+      "frame": 46
+    },
+    {
+      "ms": 27279,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 4,
+      "frame": 47
+    },
+    {
+      "ms": 28115,
+      "intent": "[data-k=Anchor]",
+      "frame": 52
+    },
+    {
+      "ms": 31306,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "AnchorLv. 1",
+      "raf": 19,
+      "frame": 56
+    },
+    {
+      "ms": 31307,
+      "kind": "click",
+      "control": "AnchorLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 18,
+      "frame": 56
+    },
+    {
+      "ms": 31857,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 4,
+      "frame": 57
+    },
+    {
+      "ms": 32684,
+      "intent": "[data-k=Sentinel]",
+      "frame": 62
+    },
+    {
+      "ms": 35243,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "SentinelLv. 1",
+      "raf": 9,
+      "frame": 66
+    },
+    {
+      "ms": 35243,
+      "kind": "click",
+      "control": "SentinelLv. 1",
+      "x": 0,
+      "y": 0,
+      "raf": 9,
+      "frame": 66
+    },
+    {
+      "ms": 35858,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム300 CRユニッ",
+      "raf": 3,
+      "frame": 67
+    },
+    {
+      "ms": 36752,
+      "intent": "#level",
+      "frame": 72
+    },
+    {
+      "ms": 39988,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "level",
+      "raf": 15,
+      "frame": 76
+    },
+    {
+      "ms": 39989,
+      "kind": "click",
+      "control": "level",
+      "x": 0,
+      "y": 0,
+      "raf": 14,
+      "frame": 76
+    },
+    {
+      "ms": 40686,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム200 CRユニッ",
+      "raf": 3,
+      "frame": 77
+    },
+    {
+      "ms": 41773,
+      "intent": "#home",
+      "frame": 81
+    },
+    {
+      "ms": 44627,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "home",
+      "raf": 36,
+      "frame": 85
+    },
+    {
+      "ms": 44630,
+      "kind": "click",
+      "control": "home",
+      "x": 0,
+      "y": 0,
+      "raf": 33,
+      "frame": 85
+    },
+    {
+      "ms": 44661,
+      "action": "inbox",
+      "frame": 86
+    },
+    {
+      "ms": 44665,
+      "action": "account",
+      "frame": 86
+    },
+    {
+      "ms": 44669,
+      "action": "opponents",
+      "frame": 86
+    },
+    {
+      "ms": 45565,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n     YUNAGI  /  01",
+      "raf": 10,
+      "frame": 86
+    },
+    {
+      "ms": 46995,
+      "intent": "#grow",
+      "frame": 90
+    },
+    {
+      "ms": 52194,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "grow",
+      "raf": 7,
+      "frame": 94
+    },
+    {
+      "ms": 52194,
+      "kind": "click",
+      "control": "grow",
+      "x": 0,
+      "y": 0,
+      "raf": 7,
+      "frame": 94
+    },
+    {
+      "ms": 52237,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      ‹　",
+      "raf": 0,
+      "frame": 95
+    },
+    {
+      "ms": 52612,
+      "intent": "[data-train=dash]",
+      "frame": 98
+    },
+    {
+      "ms": 52624,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n      強化する −150 CR\n    ",
+      "raf": 7,
+      "frame": 98
+    },
+    {
+      "ms": 52625,
+      "kind": "click",
+      "control": "\n      強化する −150 CR\n    ",
+      "x": 0,
+      "y": 0,
+      "raf": 6,
+      "frame": 98
+    },
+    {
+      "ms": 52637,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 17,
+      "frame": 98
+    },
+    {
+      "ms": 53005,
+      "intent": "[data-action=units]",
+      "frame": 103
+    },
+    {
+      "ms": 53037,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "防衛ユニットを強化",
+      "raf": 16,
+      "frame": 103
+    },
+    {
+      "ms": 53037,
+      "kind": "click",
+      "control": "防衛ユニットを強化",
+      "x": 0,
+      "y": 0,
+      "raf": 16,
+      "frame": 103
+    },
+    {
+      "ms": 53923,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　ホーム50 CRユニット",
+      "raf": 6,
+      "frame": 103
+    }
+  ],
+  "timeline": [
+    25,
+    142,
+    4128,
+    4209,
+    4310,
+    4400,
+    4958,
+    5933,
+    6605,
+    7262,
+    7858,
+    8438,
+    9096,
+    9898,
+    10636,
+    11336,
+    11888,
+    12744,
+    12840,
+    12924,
+    13018,
+    13591,
+    14464,
+    15179,
+    15993,
+    16901,
+    17676,
+    18601,
+    18684,
+    18780,
+    18862,
+    19684,
+    20327,
+    20924,
+    21517,
+    22158,
+    22726,
+    23295,
+    23381,
+    23479,
+    23561,
+    23951,
+    24505,
+    25084,
+    25589,
+    26161,
+    26684,
+    27301,
+    27402,
+    27489,
+    27585,
+    27954,
+    28761,
+    29506,
+    30113,
+    30769,
+    31318,
+    31884,
+    31971,
+    32057,
+    32168,
+    32522,
+    33081,
+    33594,
+    34132,
+    34704,
+    35273,
+    35889,
+    35982,
+    36075,
+    36159,
+    36617,
+    37230,
+    37834,
+    38497,
+    39222,
+    40018,
+    40717,
+    40808,
+    40899,
+    41417,
+    42161,
+    42714,
+    43290,
+    43906,
+    44658,
+    45647,
+    45736,
+    45854,
+    46669,
+    47858,
+    48977,
+    49792,
+    50858,
+    52216,
+    52300,
+    52389,
+    52474,
+    52654,
+    52735,
+    52816,
+    52897,
+    52986,
+    53956,
+    54057,
+    54160,
+    55362
+  ]
+}

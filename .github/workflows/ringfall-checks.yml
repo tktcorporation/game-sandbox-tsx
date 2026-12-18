@@ -9,19 +9,29 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A new push to a pull request makes the run on its older head useless, so that run is
+# cancelled. A push to main gets a group of its own commit, so every merged commit is still
+# checked: a shared group would let a newer push replace a run still waiting to start.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - run: npm run test:npm-age
       - run: npx tsc -b
       - run: npm run lint:ringfall
+      - run: npm run lint:dusk
       - run: npm run lint:ringfall-copy
       - run: npm run test:ringfall-encoding
       - run: npm run models:ringfall
@@ -30,4 +40,4 @@ jobs:
       - run: node --import tsx scripts/ringfall-real-raids.ts
       - run: node --import tsx scripts/ringfall-raiders.ts
       - run: node --import tsx scripts/ringfall-island-server.ts
-      - run: npm run check:keep
+      - run: npm run check:dusk

@@ -1,0 +1,755 @@
+.tac {
+  --ice: #66ebee;
+  --warm: #ffd07a;
+  --paper: #f5f2e9;
+  --line: #a4cbe133;
+  --quiet: #b2c6d3;
+  --signal: #ff6038;
+  --space: clamp(10px, 1vw, 18px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(282px, 24vw, 414px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #081421;
+  color: var(--paper);
+  font-size: clamp(14px, 0.9vw, 18px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.tac * {
+  box-sizing: border-box;
+}
+.tac :where(b, strong) {
+  font-weight: 750;
+}
+.tac button,
+.tac select {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: inherit;
+  min-height: 44px;
+  padding: 8px 14px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  background: #183041;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background 0.14s,
+    transform 0.1s,
+    color 0.14s;
+}
+.tac button[hidden],
+.tac [hidden] {
+  display: none;
+}
+.tac button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tac button:not(:disabled):hover {
+  background: #24465a;
+}
+.tac button:focus-visible,
+.tac select:focus-visible,
+.tac summary:focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: -2px;
+}
+.tac button:not(:disabled):active {
+  transform: translateY(2px);
+}
+.tac button[aria-pressed="true"] {
+  background: #1a414d;
+  color: var(--ice);
+  border-color: var(--ice);
+}
+.tac header,
+.tac footer {
+  display: flex;
+  align-items: center;
+  grid-column: 2;
+  gap: 5px;
+  padding: 6px 10px;
+  background: #0b1927;
+}
+.tac header {
+  grid-row: 1;
+  border-bottom: 1px solid var(--line);
+}
+.tac header button {
+  background: none;
+  padding: 6px;
+  white-space: nowrap;
+}
+.tac [data-cmd="home"] {
+  border: 1px solid var(--line);
+  color: var(--quiet);
+}
+.tac header h2 {
+  margin: 0;
+  font-size: clamp(16px, 1vw, 20px);
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.tac-version,
+.tac [data-cmd="league"] {
+  text-align: right;
+  line-height: 1.3;
+  margin-left: auto;
+  color: var(--ice);
+  font-size: 0.92em;
+}
+.tac [data-cmd="league"] {
+  color: var(--warm);
+}
+.tac .cup {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.tac-field {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  grid-area: 1/1/-1/2;
+}
+.tac-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tac-compare {
+  white-space: pre-line;
+  max-height: 6.5em;
+  overflow: auto;
+}
+.tac-compare,
+.tac-msg:not(:empty) {
+  background: #261f17;
+  color: var(--warm);
+  padding: 6px 8px;
+  font-size: 14px;
+  text-align: center;
+}
+.tac-msg {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 94%;
+  pointer-events: none;
+  z-index: 5;
+}
+.tac-msg:not(:empty) {
+  background: #09121cf5;
+  border-left: 3px solid var(--warm);
+  box-shadow: 0 5px 22px #02080f66;
+}
+.tac aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  grid-area: 2/2;
+  border-left: 1px solid var(--line);
+  background: #0d1e2c;
+}
+.tac-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: var(--space);
+  scrollbar-width: thin;
+  scrollbar-color: #395465 transparent;
+  overscroll-behavior: contain;
+}
+.tac-bar,
+.tac-caption,
+.tac-match,
+.tac-prize,
+.tac-roster button,
+.tac-revisions,
+.tac-tools,
+.tac-actions,
+.tac-final,
+.tac dialog > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tac-bar,
+.tac-caption,
+.tac-match {
+  justify-content: space-between;
+}
+.tac-bar b,
+.tac-match b {
+  font-size: 1.15em;
+}
+.tac-bar strong {
+  font: 800 1.4em/1 Arial;
+  color: var(--ice);
+}
+.tac-limit,
+.tac-meta,
+.tac-hint,
+.tac-tip,
+.tac-caption span,
+.tac-unit,
+.tac-level,
+.tac-match span {
+  color: var(--quiet);
+  font-size: 0.92em;
+}
+.tac-types {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 16px 0;
+}
+.tac-types button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 0 6px;
+  font-size: 0.9em;
+}
+.tac-mark {
+  display: block;
+  width: 1.55em;
+  height: 1.55em;
+  color: var(--ice);
+  flex-shrink: 0;
+}
+.tac-types b {
+  color: var(--ice);
+  font-weight: 600;
+}
+.tac-caption {
+  font-weight: 700;
+  margin: 18px 0 7px;
+}
+.tac-caption span {
+  font-weight: 400;
+}
+.tac-roster {
+  border-block: 1px solid var(--line);
+}
+.tac-roster button {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  justify-content: start;
+  gap: 12px;
+  padding: 5px 8px;
+}
+.tac-roster button + button {
+  border-top: 1px solid #a4cbe11a;
+}
+.tac-roster button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--warm);
+  background: #35312b;
+  color: var(--warm);
+}
+.tac-roster small {
+  font-family: monospace;
+  color: var(--quiet);
+  font-weight: 400;
+}
+.tac-roster span {
+  margin-left: auto;
+  color: var(--quiet);
+  font-weight: 400;
+  font-size: 0.88em;
+}
+.tac-unit {
+  padding: 14px 0 6px;
+}
+.tac-unit b {
+  display: block;
+  font-size: 1.16em;
+  color: var(--warm);
+  margin-bottom: 5px;
+}
+.tac-unit .tac-level {
+  margin-top: 7px;
+}
+.tac-actions {
+  margin-top: 12px;
+  gap: 5px;
+}
+.tac-actions button,
+.tac-tools button,
+.tac-revisions button {
+  padding: 8px 6px;
+  flex: 1;
+  white-space: nowrap;
+}
+.tac [data-cmd="remove"],
+.tac [data-cmd="hide"] {
+  color: #ff997f;
+}
+.tac-tools button {
+  font-size: 0.9em;
+  background: none;
+  border-color: var(--line);
+}
+.tac-revisions {
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  background: #102636;
+}
+.tac [data-cmd="draft"] {
+  color: var(--ice);
+  border-color: #66ebee66;
+}
+.tac aside details {
+  font-size: 0.92em;
+  color: var(--quiet);
+  margin: 5px 0 10px;
+}
+.tac summary {
+  cursor: pointer;
+  line-height: 44px;
+  color: var(--paper);
+  font-weight: 600;
+}
+.tac p {
+  margin: 12px 0;
+}
+.tac-match b {
+  color: var(--ice);
+}
+.tac select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 6px;
+  margin: 8px 0 12px;
+  font-size: 1.16em;
+  background: #183041;
+}
+.tac-prize {
+  color: var(--warm);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.tac-goal b,
+.tac aside details b {
+  color: var(--ice);
+}
+.tac.is-scout .tac-roster .tac-mark {
+  color: #ff947b;
+}
+.tac footer {
+  grid-row: -2/-1;
+  border-top: 1px solid var(--line);
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.tac-final {
+  gap: 10px;
+  width: 100%;
+}
+.tac-final button {
+  flex: 1;
+  min-height: 48px;
+  padding: 6px;
+  white-space: nowrap;
+  font-size: 1.12em;
+}
+.tac-final [data-cmd="play"],
+.tac [data-cmd="confirm"] {
+  background: var(--signal);
+  color: #140f09;
+  font-weight: 900;
+}
+.tac-final [data-cmd="play"]:not(:disabled):hover,
+.tac [data-cmd="confirm"]:hover {
+  background: #ff8656;
+}
+.tac.is-scout [data-cmd="play"] {
+  font-size: 1.36em;
+}
+.tac dialog {
+  position: fixed;
+  max-width: min(480px, 92vw);
+  padding: clamp(20px, 3vw, 40px);
+  background: #102535;
+  color: var(--paper);
+  border: none;
+  border-top: 3px solid var(--signal);
+  box-shadow: 0 8px 50px #030709;
+}
+.tac dialog::backdrop {
+  background: #020813af;
+}
+.tac dialog h3 {
+  font-size: 1.5em;
+  margin: 0;
+}
+.tac dialog p {
+  white-space: pre-line;
+  color: #d1e2ea;
+  margin: 18px 0 28px;
+}
+.tac dialog > div {
+  justify-content: end;
+  gap: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tac button {
+    transition: none;
+  }
+}
+
+/* Keep prices, the selected machine and its actions visible on laptop displays. */
+@media (max-height: 800px) and (min-width: 761px) {
+  .tac-roster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tac-roster button {
+    padding: 4px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .tac-roster .tac-mark {
+    width: 17px;
+    height: 17px;
+  }
+  .tac-types,
+  .tac-caption {
+    margin: 8px 0;
+  }
+  .tac-scroll {
+    padding: 12px;
+  }
+  .tac-types button {
+    padding: 5px 0;
+    gap: 1px;
+  }
+  .tac-unit {
+    padding-top: 10px;
+  }
+}
+/* A single column keeps the map visible from the top edge to the bottom. */
+.tac header:has([data-cmd="back"]) h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.tac header button {
+  flex-shrink: 0;
+}
+.tac-actions, .tac-tools {
+  flex-wrap: wrap;
+}
+.tac .tac-roster button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 1300px) {
+  .tac-roster .tac-mark {
+    display: none;
+  }
+}
+@media (max-width: 980px), (max-height: 560px) {
+  .tac {
+    --space: 9px;
+  }
+  .tac header, .tac footer {
+    padding-block: 2px;
+  }
+  .tac footer {
+    padding-bottom: max(2px, env(safe-area-inset-bottom));
+  }
+  .tac-final button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .tac-revisions {
+    padding-block: 2px;
+  }
+  .tac-compare {
+    padding: 4px;
+    font-size: 13px;
+  }
+  .tac-types {
+    margin: 8px 0;
+  }
+  .tac-types button {
+    padding: 4px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .tac {
+    grid-template-columns: minmax(0, 1fr) min(36vw, 282px);
+  }
+  .tac-version {
+    font-size: 12px;
+  }
+  .tac-scroll {
+    padding: 8px;
+  }
+  .tac-types {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .tac {
+    grid-template-columns: 100%;
+    grid-template-rows: auto min(58%, calc(100% - 315px)) minmax(0, 1fr) auto;
+  }
+  .tac header, .tac footer {
+    grid-column: 1;
+  }
+  .tac-field {
+    grid-area: 2/1;
+  }
+  .tac aside {
+    grid-area: 3/1;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .tac-roster {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tac-roster button {
+    padding: 4px;
+    gap: 5px;
+  }
+}
+
+/* The editor sits on the street. Keep controls clear of the camera tools. */
+.tac.is-edit {
+  --edge: 16px;
+  --dock: clamp(272px, 22vw, 320px);
+  --surface: linear-gradient(115deg, #102436fa, #081421fa);
+}
+.is-edit .tac-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  border: none;
+  gap: 3px;
+}
+.is-edit .tac-roster button {
+  padding: 5px;
+  gap: 6px;
+  font-size: 14px;
+  border: 0;
+  background: #d0e7ff0b;
+}
+.is-edit .tac-roster small {
+  font: 700 13px monospace;
+}
+.is-edit .tac-roster .tac-mark {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.is-edit .tac-roster button[aria-pressed=true] {
+  background: #1f4854;
+  color: var(--ice);
+  box-shadow: inset 3px 0 var(--ice);
+}
+.is-edit .tac-roster button[aria-pressed=true] small {
+  color: inherit;
+}
+.is-edit .tac-unit {
+  padding: 0 0 14px;
+  font-size: 14px;
+}
+.is-edit .tac-unit b {
+  display: flex;
+  align-items: center;
+  color: var(--paper);
+  gap: 8px;
+  font-size: clamp(20px, 1.6vw, 26px);
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+.is-edit .tac-unit b small {
+  color: var(--ice);
+}
+.is-edit .tac-unit b span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--quiet);
+  margin-left: auto;
+}
+.is-edit .tac-level {
+  font-size: 14px;
+}
+.is-edit .tac-actions button {
+  background: #213e54;
+  padding: 6px;
+  flex: 1 1 auto;
+}
+.is-edit .tac-actions [data-cmd=remove] {
+  background: none;
+}
+.is-edit .tac-types {
+  margin: 0;
+}
+.is-edit .tac-types button {
+  background: #173042;
+  font-size: 14px;
+  line-height: 1.3;
+  padding: 6px 0;
+}
+.is-edit .tac-caption {
+  font-size: 14px;
+  margin: 15px 0 6px;
+}
+.is-edit .tac-bar {
+  padding: 11px var(--space);
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  gap: 7px;
+}
+.is-edit .tac-bar b {
+  font-size: 14px;
+}
+.is-edit .tac-bar strong {
+  font-size: 18px;
+}
+.is-edit .tac-limit {
+  margin-left: auto;
+  font-size: 13px;
+}
+.is-edit .tac-revisions {
+  border: none;
+  background: transparent;
+  padding: 0 10px 4px;
+}
+.is-edit .tac-revisions button {
+  border: 1px solid var(--line);
+  background: none;
+}
+.is-edit .tac-tools button {
+  padding: 2px;
+  font-size: 14px;
+}
+.is-edit .tac-tools:has(button:disabled):not(:has(button:not([hidden]):enabled)) {
+  display: none;
+}
+.is-edit aside .tac-tip {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.is-edit .tac-tip summary {
+  color: var(--quiet);
+}
+.is-edit .tac-final button {
+  font-size: 15px;
+  padding: 5px;
+}
+@media (orientation: landscape), (min-width: 761px) {
+  .tac.is-edit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dock) max(var(--edge), env(safe-area-inset-right));
+    grid-template-rows: max(var(--edge), env(safe-area-inset-top)) minmax(0,1fr) auto max(var(--edge), env(safe-area-inset-bottom));
+  }
+  .is-edit .tac-field {
+    grid-area: 1 / 1 / -1 / -1;
+    isolation: isolate;
+  }
+  .tac.is-edit header {
+    grid-area: 2 / 1;
+    align-self: start;
+    justify-self: start;
+    max-width: 94%;
+    z-index: 1;
+    margin-left: max(var(--edge),env(safe-area-inset-left));
+    border: none;
+    background: linear-gradient(90deg,#091622ee 60%,#091622aa);
+    gap: 12px;
+    padding: 0 16px 0 0;
+  }
+  .is-edit header button {
+    padding: 6px 12px;
+  }
+  .is-edit header h2 {
+    font-size: 19px;
+  }
+  .is-edit .tac-version {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .tac.is-edit aside {
+    align-self: end;
+    max-height: 100%;
+    z-index: 1;
+    border-left: 0;
+    border-top: 2px solid var(--ice);
+    background: var(--surface);
+    box-shadow: 0 12px 32px #0004;
+  }
+  .tac.is-edit footer {
+    grid-row: 3;
+    z-index: 1;
+    background: var(--surface);
+    padding: 6px 10px 10px;
+    border: 0;
+  }
+  .is-edit .tac-msg {
+    left: calc((100% - var(--dock)) / 2);
+    bottom: 78px;
+    max-width: calc(90% - var(--dock));
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .tac.is-edit {
+    --dock: 260px;
+    --edge: 8px;
+  }
+  .is-edit .tac-roster button {
+    gap: 4px;
+  }
+  .is-edit .tac-bar {
+    padding-block: 5px;
+  }
+  .is-edit .tac-unit {
+    padding-bottom: 7px;
+  }
+  .is-edit .tac-caption {
+    margin-top: 6px;
+  }
+  .is-edit .tac-actions {
+    margin-top: 5px;
+  }
+  .tac.is-edit footer {
+    padding-block: 0 6px;
+  }
+  .is-edit .tac-final button {
+    font-size: 14px;
+  }
+  .tac.is-edit header {
+    gap: 7px;
+    padding-right: 8px;
+  }
+  .is-edit header h2 {
+    font-size: 16px;
+  }
+  .is-edit header button {
+    padding: 6px;
+  }
+}
+@media (max-width: 790px) and (orientation: landscape) {
+  .tac.is-edit {
+    --dock: 232px;
+    --space: 6px;
+  }
+  .is-edit .tac-types { gap: 1px; margin-inline: -2px; }
+  .is-edit .tac-roster button { padding-inline: 1px; }
+  .is-edit .tac-bar { gap: 4px; }
+  .is-edit .tac-unit b { gap: 4px; }
+  .is-edit .tac-final button { padding-inline: 1px; }
+  .is-edit .tac-revisions { padding-inline: 5px; }
+  .is-edit .tac-revisions button { padding-inline: 3px; }
+}

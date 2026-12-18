@@ -1,0 +1,375 @@
+{
+  "layout": "C",
+  "name": "players",
+  "errors": [],
+  "events": [
+    {
+      "ms": 1598,
+      "action": "inbox",
+      "frame": 2
+    },
+    {
+      "ms": 1598,
+      "action": "account",
+      "frame": 2
+    },
+    {
+      "ms": 1598,
+      "action": "opponents",
+      "frame": 2
+    },
+    {
+      "ms": 1599,
+      "action": "publish",
+      "frame": 2
+    },
+    {
+      "ms": 12970,
+      "intent": "#versus",
+      "frame": 13
+    },
+    {
+      "ms": 16614,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "versus",
+      "raf": 26,
+      "frame": 17
+    },
+    {
+      "ms": 16615,
+      "kind": "click",
+      "control": "versus",
+      "x": 0,
+      "y": 0,
+      "raf": 25,
+      "frame": 17
+    },
+    {
+      "ms": 16638,
+      "action": "opponents",
+      "frame": 18
+    },
+    {
+      "ms": 16638,
+      "action": "account",
+      "frame": 18
+    },
+    {
+      "ms": 16644,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "公開拠点を確認中… AI戦へホーム",
+      "raf": 0,
+      "frame": 18
+    },
+    {
+      "ms": 17655,
+      "intent": "[data-select=\"1\"]",
+      "frame": 19
+    },
+    {
+      "ms": 17665,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "02\n            挑戦　対人 ・ 6",
+      "raf": 15,
+      "frame": 19
+    },
+    {
+      "ms": 17679,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "02\n            挑戦　対人 ・ 6",
+      "raf": 12,
+      "frame": 20
+    },
+    {
+      "ms": 18242,
+      "intent": "[data-select=\"2\"]",
+      "frame": 23
+    },
+    {
+      "ms": 18269,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "03\n            別の拠点　対人 ・",
+      "raf": 12,
+      "frame": 23
+    },
+    {
+      "ms": 18277,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "03\n            別の拠点　対人 ・",
+      "raf": 14,
+      "frame": 23
+    },
+    {
+      "ms": 18640,
+      "intent": "[data-select=\"1\"]",
+      "frame": 23
+    },
+    {
+      "ms": 18661,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "02\n            挑戦　対人 ・ 6",
+      "raf": 53,
+      "frame": 23
+    },
+    {
+      "ms": 18672,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "02\n            挑戦　対人 ・ 6",
+      "raf": 59,
+      "frame": 23
+    },
+    {
+      "ms": 19036,
+      "intent": "[data-select=\"0\"]",
+      "frame": 25
+    },
+    {
+      "ms": 19079,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "01\n            同格　対人 ・ 4",
+      "raf": 4,
+      "frame": 25
+    },
+    {
+      "ms": 19246,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "01\n            同格　対人 ・ 4",
+      "raf": 2,
+      "frame": 26
+    },
+    {
+      "ms": 19786,
+      "intent": "[data-scout]",
+      "frame": 29
+    },
+    {
+      "ms": 19808,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "入口を偵察→",
+      "raf": 14,
+      "frame": 29
+    },
+    {
+      "ms": 19808,
+      "kind": "click",
+      "control": "入口を偵察→",
+      "x": 0,
+      "y": 0,
+      "raf": 14,
+      "frame": 29
+    },
+    {
+      "ms": 19999,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "‹　戻る\n      ホーム\n      拠点偵",
+      "raf": 1,
+      "frame": 29
+    },
+    {
+      "ms": 20367,
+      "intent": "[data-cmd=look]",
+      "frame": 30
+    },
+    {
+      "ms": 20449,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "現地を見る",
+      "raf": 10,
+      "frame": 31
+    },
+    {
+      "ms": 20450,
+      "kind": "click",
+      "control": "現地を見る",
+      "x": 0,
+      "y": 0,
+      "raf": 9,
+      "frame": 31
+    },
+    {
+      "ms": 21189,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "‹　偵察へ戻る出撃",
+      "raf": 3,
+      "frame": 31
+    },
+    {
+      "ms": 23090,
+      "intent": "#peek button",
+      "frame": 34
+    },
+    {
+      "ms": 26049,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "‹　偵察へ戻る",
+      "raf": 27,
+      "frame": 39
+    },
+    {
+      "ms": 26050,
+      "kind": "click",
+      "control": "‹　偵察へ戻る",
+      "x": 0,
+      "y": 0,
+      "raf": 26,
+      "frame": 39
+    },
+    {
+      "ms": 26231,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "現地を見る",
+      "raf": 0,
+      "frame": 40
+    },
+    {
+      "ms": 26599,
+      "intent": "[data-cmd=play]",
+      "frame": 41
+    },
+    {
+      "ms": 26608,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 7,
+      "frame": 41
+    },
+    {
+      "ms": 26609,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 6,
+      "frame": 41
+    },
+    {
+      "ms": 26612,
+      "action": "begin",
+      "frame": 41
+    },
+    {
+      "ms": 26615,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "区画 111111　南口の配置を確認中…取り消す",
+      "raf": 0,
+      "frame": 41
+    },
+    {
+      "ms": 26980,
+      "intent": "#deploy",
+      "frame": 42
+    },
+    {
+      "ms": 26990,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "deploy",
+      "raf": 611,
+      "frame": 42
+    },
+    {
+      "ms": 26990,
+      "kind": "click",
+      "control": "deploy",
+      "x": 0,
+      "y": 0,
+      "raf": 611,
+      "frame": 42
+    },
+    {
+      "ms": 29214,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "",
+      "raf": 15,
+      "frame": 42
+    },
+    {
+      "ms": 31907,
+      "kind": "keydown",
+      "key": "w",
+      "control": "",
+      "raf": 12,
+      "frame": 45
+    },
+    {
+      "ms": 34282,
+      "kind": "keyup",
+      "key": "w",
+      "control": "",
+      "raf": 12,
+      "frame": 48
+    }
+  ],
+  "timeline": [
+    44,
+    197,
+    4469,
+    5126,
+    5718,
+    6430,
+    7223,
+    7900,
+    8974,
+    9846,
+    10799,
+    12134,
+    12804,
+    13426,
+    14202,
+    15266,
+    15983,
+    16627,
+    17297,
+    17678,
+    17914,
+    18137,
+    18240,
+    18708,
+    18983,
+    19083,
+    19257,
+    19443,
+    19540,
+    20017,
+    20394,
+    21218,
+    21942,
+    22495,
+    23102,
+    23669,
+    24302,
+    24906,
+    25481,
+    26072,
+    26244,
+    26629,
+    29238,
+    30055,
+    30903,
+    31942,
+    32789,
+    33510,
+    34307,
+    35419,
+    36140
+  ]
+}

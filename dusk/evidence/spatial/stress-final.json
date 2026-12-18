@@ -1,0 +1,115 @@
+{
+  "fixture": "Chromium local opponents and menus, low DPR. Cycle quantiles include interrupted mounts. Counters are net WebGL creates minus deletes after GC, not GPU memory.",
+  "deviceScaleFactor": 0.25,
+  "touchViewports": [
+    [
+      390,
+      844
+    ],
+    [
+      844,
+      390
+    ]
+  ],
+  "plannedIntervalMs": 100,
+  "burst": {
+    "times": [
+      4.5,
+      4.100000001490116,
+      8.699999995529652,
+      4.799999997019768,
+      3.3000000044703484,
+      7.199999995529652,
+      7,
+      3.600000001490116,
+      4.399999998509884,
+      5.899999998509884
+    ],
+    "elapsed": 1494.1000000014901,
+    "id": "abc123"
+  },
+  "interruptedCycles": 45,
+  "samples": [
+    {
+      "cycles": 0,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    },
+    {
+      "cycles": 10,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    },
+    {
+      "cycles": 20,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    },
+    {
+      "cycles": 30,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    },
+    {
+      "cycles": 40,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    },
+    {
+      "cycles": 50,
+      "documents": 1,
+      "nodes": 235,
+      "jsEventListeners": 64,
+      "contexts": 1,
+      "Program": 6,
+      "Texture": 5,
+      "Buffer": 184,
+      "VertexArray": 69,
+      "Framebuffer": 3,
+      "canvas": 1
+    }
+  ],
+  "cycleP50Ms": 21.100000001490116,
+  "cycleP95Ms": 173.5,
+  "errors": []
+}

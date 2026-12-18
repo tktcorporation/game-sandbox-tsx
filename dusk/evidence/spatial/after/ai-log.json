@@ -1,0 +1,163 @@
+{
+  "name": "ai",
+  "errors": [],
+  "events": [
+    {
+      "ms": 8206,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 8206,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 8209,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 8209,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 32594,
+      "intent": "#attack",
+      "frame": 10
+    },
+    {
+      "ms": 47840,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 258,
+      "frame": 15
+    },
+    {
+      "ms": 47841,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 257,
+      "frame": 15
+    },
+    {
+      "ms": 51428,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      \n ",
+      "raf": 2,
+      "frame": 16
+    },
+    {
+      "ms": 51824,
+      "intent": "[data-entry=\"1\"]",
+      "frame": 17
+    },
+    {
+      "ms": 51939,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "西口裏路地",
+      "raf": 32,
+      "frame": 17
+    },
+    {
+      "ms": 51939,
+      "kind": "click",
+      "control": "西口裏路地",
+      "x": 0,
+      "y": 0,
+      "raf": 32,
+      "frame": 17
+    },
+    {
+      "ms": 52851,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "西口裏路地",
+      "raf": 0,
+      "frame": 17
+    },
+    {
+      "ms": 53227,
+      "intent": "[data-cmd=play]",
+      "frame": 20
+    },
+    {
+      "ms": 53261,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 2835,
+      "frame": 20
+    },
+    {
+      "ms": 53261,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 2835,
+      "frame": 20
+    },
+    {
+      "ms": 61360,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 80,
+      "frame": 20
+    },
+    {
+      "ms": 72794,
+      "kind": "keydown",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 10,
+      "frame": 23
+    },
+    {
+      "ms": 81532,
+      "kind": "keyup",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 16,
+      "frame": 26
+    }
+  ],
+  "timeline": [
+    189,
+    380,
+    597,
+    17959,
+    20268,
+    22287,
+    24469,
+    26852,
+    29409,
+    31686,
+    34446,
+    38362,
+    40593,
+    43839,
+    45707,
+    47869,
+    51473,
+    52884,
+    52983,
+    53066,
+    61457,
+    65833,
+    69405,
+    72945,
+    76357,
+    78956,
+    81571,
+    84934,
+    87504
+  ]
+}

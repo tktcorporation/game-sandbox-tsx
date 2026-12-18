@@ -1,0 +1,126 @@
+.keep-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.keep-touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.keep-touch span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 1px solid #edfcff96;
+  color: white;
+  background: #0b172b70;
+  font: 700 12px sans-serif;
+  transform: translate(50%, 50%);
+}
+.keep-touch span.on {
+  background: #37e5f980;
+  border-color: #53faff;
+}
+.keep-touch .fire {
+  width: calc(1.4 * var(--size));
+  height: calc(1.4 * var(--size));
+  background: #f9512977;
+}
+.keep-touch .pad {
+  width: calc(2 * var(--size));
+  height: calc(2 * var(--size));
+  pointer-events: none;
+}
+.keep-touch .pad i {
+  width: 50%;
+  height: 50%;
+  background: #ffffff60;
+  border-radius: 50%;
+}
+.keep-touch span {
+  transition:
+    background-color 90ms,
+    border-color 90ms,
+    box-shadow 90ms;
+}
+.keep-touch .fire.on {
+  border-color: #ffaf80;
+  background: #ff603db0;
+  box-shadow: 0 0 15px #ff67375e;
+}
+
+/* Keep the view and aim surface edge-to-edge, moving only the thumb controls. */
+.keep-touch {
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+.keep-touch span {
+  margin-right: var(--safe-right);
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+.keep-touch .pad {
+  margin-right: calc(-1 * var(--safe-left));
+}
+.keep-touch [data-code="pause"] {
+  margin-bottom: calc(-1 * env(safe-area-inset-top, 0px));
+}
+
+/* Symbols on the thumb buttons; a cooldown or a heal in progress sweeps round the button's edge. */
+.keep-touch span svg {
+  width: 52%;
+  height: 52%;
+  pointer-events: none;
+}
+.keep-touch .fire svg {
+  width: 46%;
+  height: 46%;
+}
+.keep-touch [data-code="pause"] svg {
+  width: 44%;
+  height: 44%;
+}
+.keep-touch [data-code="KeyQ"],
+.keep-touch [data-code="KeyE"] {
+  --sweep: 0;
+}
+.keep-touch [data-code="KeyQ"]::before,
+.keep-touch [data-code="KeyE"]::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(#53faff calc(var(--sweep) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  pointer-events: none;
+}
+.keep-touch span.wait svg {
+  opacity: 0.38;
+}
+.keep-touch span b {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #fffdf4;
+  color: #051125;
+  font: 800 11px/18px sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.keep-touch span.wait b {
+  background: #ff6146;
+  color: #fffdf4;
+}

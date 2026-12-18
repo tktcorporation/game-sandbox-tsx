@@ -1,0 +1,348 @@
+{
+  "name": "results",
+  "errors": [],
+  "events": [
+    {
+      "ms": 8178,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 8179,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 8179,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 8179,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 26255,
+      "intent": "#attack",
+      "frame": 9
+    },
+    {
+      "ms": 38179,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 382,
+      "frame": 14
+    },
+    {
+      "ms": 38180,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 381,
+      "frame": 14
+    },
+    {
+      "ms": 39962,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      \n ",
+      "raf": 1,
+      "frame": 15
+    },
+    {
+      "ms": 40359,
+      "intent": "[data-cmd=play]",
+      "frame": 16
+    },
+    {
+      "ms": 40503,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 2133,
+      "frame": 16
+    },
+    {
+      "ms": 40503,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 2133,
+      "frame": 16
+    },
+    {
+      "ms": 48908,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 31,
+      "frame": 17
+    },
+    {
+      "ms": 54120,
+      "intent": ".kr-review",
+      "frame": 21
+    },
+    {
+      "ms": 54168,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "戦闘を振り返る",
+      "raf": 98,
+      "frame": 22
+    },
+    {
+      "ms": 54168,
+      "kind": "click",
+      "control": "戦闘を振り返る",
+      "x": 0,
+      "y": 0,
+      "raf": 98,
+      "frame": 22
+    },
+    {
+      "ms": 54619,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "戦果に戻る",
+      "raf": 0,
+      "frame": 23
+    },
+    {
+      "ms": 55760,
+      "intent": ".kr-scout",
+      "frame": 27
+    },
+    {
+      "ms": 55808,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "侵入口を変える",
+      "raf": 72,
+      "frame": 27
+    },
+    {
+      "ms": 55808,
+      "kind": "click",
+      "control": "侵入口を変える",
+      "x": 0,
+      "y": 0,
+      "raf": 72,
+      "frame": 27
+    },
+    {
+      "ms": 55878,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      \n ",
+      "raf": 2,
+      "frame": 28
+    },
+    {
+      "ms": 57284,
+      "intent": "[data-entry=\"2\"]",
+      "frame": 29
+    },
+    {
+      "ms": 57313,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "東口駐車場",
+      "raf": 19,
+      "frame": 29
+    },
+    {
+      "ms": 57313,
+      "kind": "click",
+      "control": "東口駐車場",
+      "x": 0,
+      "y": 0,
+      "raf": 19,
+      "frame": 29
+    },
+    {
+      "ms": 58278,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "東口駐車場",
+      "raf": 2,
+      "frame": 29
+    },
+    {
+      "ms": 58654,
+      "intent": "[data-cmd=play]",
+      "frame": 30
+    },
+    {
+      "ms": 58725,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 77,
+      "frame": 30
+    },
+    {
+      "ms": 58725,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 77,
+      "frame": 30
+    },
+    {
+      "ms": 61259,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 25,
+      "frame": 31
+    },
+    {
+      "ms": 66279,
+      "intent": ".kr-workshop",
+      "frame": 33
+    },
+    {
+      "ms": 66374,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "個人強化",
+      "raf": 51,
+      "frame": 34
+    },
+    {
+      "ms": 66374,
+      "kind": "click",
+      "control": "個人強化",
+      "x": 0,
+      "y": 0,
+      "raf": 51,
+      "frame": 34
+    },
+    {
+      "ms": 66405,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    ‹　ホーム\n   ",
+      "raf": 20,
+      "frame": 35
+    },
+    {
+      "ms": 69066,
+      "intent": "[data-train=dash]",
+      "frame": 38
+    },
+    {
+      "ms": 78288,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "150 CR で強化　›",
+      "raf": 18,
+      "frame": 41
+    },
+    {
+      "ms": 78295,
+      "kind": "click",
+      "control": "150 CR で強化　›",
+      "x": 0,
+      "y": 0,
+      "raf": 11,
+      "frame": 42
+    },
+    {
+      "ms": 80708,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "350 CR で強化　›",
+      "raf": 11,
+      "frame": 42
+    },
+    {
+      "ms": 83277,
+      "intent": "[data-action=go]",
+      "frame": 44
+    },
+    {
+      "ms": 92626,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 35,
+      "frame": 48
+    },
+    {
+      "ms": 92626,
+      "kind": "click",
+      "control": "攻略へ　›",
+      "x": 0,
+      "y": 0,
+      "raf": 35,
+      "frame": 48
+    },
+    {
+      "ms": 93361,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      \n ",
+      "raf": 1,
+      "frame": 49
+    }
+  ],
+  "timeline": [
+    188,
+    384,
+    588,
+    16603,
+    17929,
+    19530,
+    21588,
+    23896,
+    25468,
+    27526,
+    29818,
+    32374,
+    34399,
+    36514,
+    38213,
+    40074,
+    40523,
+    49061,
+    51118,
+    53916,
+    54057,
+    54156,
+    54237,
+    54700,
+    54800,
+    54888,
+    54972,
+    55871,
+    56932,
+    58415,
+    58757,
+    61276,
+    63532,
+    66299,
+    66403,
+    66537,
+    66660,
+    68726,
+    70870,
+    72571,
+    75455,
+    78290,
+    80903,
+    82863,
+    85522,
+    87582,
+    89076,
+    90930,
+    92672,
+    93398
+  ]
+}

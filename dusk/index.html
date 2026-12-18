@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><link rel="icon" href="data:," /><title>DUSK | 夕凪町</title>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    /* Menus still scroll and allow deliberate pinch zoom. */
+    :where(body, body *) {
+      touch-action: manipulation;
+    }
+    body, body * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea, [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+    body {
+      margin: 0;
+      background: #101926;
+      color: white;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+    body > canvas {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    body > canvas,
+    #ui,
+    #hud {
+      position: fixed;
+      inset: 0;
+    }
+    #hud {
+      pointer-events: none;
+    }
+    #dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    #play {
+      padding: 2em;
+    }
+    #rotate {
+      outline: none;
+      border: 0;
+      padding: 0;
+      max-width: 92vw;
+      background: transparent;
+      color: #fffaf0;
+      text-align: center;
+      font-family: "Noto Sans JP", "Yu Gothic", sans-serif;
+    }
+    #rotate::backdrop {
+      background: radial-gradient(ellipse at 50% 38%, #163248, #08111e 74%);
+    }
+    #rotate svg { display: block; margin: 0 auto 30px; width: min(34vw, 144px); }
+    #rotate h1 { font-size: clamp(18px, 5.7vw, 26px); margin: 0; }
+    #rotate p { color: #bed2df; font-size: 15px; line-height: 1.8; }
+    #rotate b { color: #ff714b; letter-spacing: .18em; font-size: 14px; }
+  </style>
+  <body>
+    <dialog id="rotate" aria-labelledby="rotate-title" aria-describedby="rotate-help">
+      <svg viewBox="0 0 144 122" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="9" y="6" width="54" height="103" rx="9" stroke="#7293a8" stroke-dasharray="6 8"/>
+        <path d="M82 8Q113 10 123 41M108 34l16 9 6-17" stroke="#ff714b"/>
+        <rect x="28" y="59" width="108" height="56" rx="9" fill="#102336" stroke="#fffaf0"/>
+        <path d="M126 82v10" stroke="#fffaf0"/>
+        <path d="m68 88 11-11 11 11-11 11z" stroke="#69efff"/>
+      </svg>
+      <h1 id="rotate-title">スマホを横向きにしてください</h1>
+      <p id="rotate-help">画面が切り替わらない場合は<br>画面の回転ロックを解除してください。</p>
+      <b>DUSK</b>
+    </dialog>
+    <div id="hud"></div>
+    <main id="ui">
+      <span style="position: absolute; top: 50%; left: 44%; letter-spacing: 0.3em">DUSK</span>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

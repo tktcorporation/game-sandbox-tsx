@@ -1,0 +1,122 @@
+/tmp/log-menus
+Settings, rebinding, result callback, offline history and narrow layout OK
+/tmp/log-tactical
+/tmp/log-career-browser
+lobby
+league
+first
+upgrade
+promotion
+mobile-promotion
+mobile-league
+mobile-upgrade
+Retreat, same-configuration retry and consecutive districts [ 'ai-3', 'ai-4', 'ai-5' ]
+Success: unlock, training, next target, persistence
+/tmp/log-garage-browser
+arrival
+training
+inbox
+edit-1366
+edit-390
+edit-844
+edit-1920
+Interruption, receipt recovery, entry, overlay and archive restoration passed
+/tmp/log-assist-browser
+{ x: 1.3017462208149586, yaw: 0, assist: 0, hits: 0, shots: 9 }
+{
+  x: 1.3017462208149586,
+  yaw: 0.08711816285597186,
+  assist: 2,
+  hits: 8,
+  shots: 9
+}
+/tmp/log-candidate-stress
+10 changes, synchronous JS (ms) {
+  times: [
+    0.8000000044703484,
+    0.10000000149011612,
+    0.20000000298023224,
+    0.10000000149011612,
+    0.20000000298023224,
+    0.09999999403953552,
+    0.3999999985098839,
+    0.09999999403953552,
+    0.10000000149011612,
+    0.29999999701976776
+  ],
+  elapsed: 903,
+  id: 'ai-0'
+}
+0 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+10 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+20 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+30 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+40 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+50 {
+  documents: 1,
+  nodes: 230,
+  jsEventListeners: 65,
+  contexts: 1,
+  Program: 5,
+  Texture: 5,
+  Buffer: 181,
+  VertexArray: 66,
+  Framebuffer: 3,
+  canvas: 1
+}
+Cycle p50/p95 ms (including interruptions) 20.899999998509884 189.60000000149012

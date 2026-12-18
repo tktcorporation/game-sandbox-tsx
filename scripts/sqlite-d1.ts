@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { Db, DbStatement } from "../worker/api";
 
-/* D1 stood in by node:sqlite for the server checks (scripts/ringfall-server.ts, scripts/keep-versus.ts) and the shots. */
+/* D1 stood in by node:sqlite for the server checks (scripts/ringfall-server.ts) and the shots. */
 
 /** D1's statement over node:sqlite: bind, then run / first / all. */
 export class Statement implements DbStatement {

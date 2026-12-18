@@ -1,0 +1,364 @@
+{
+  "name": "players",
+  "errors": [],
+  "events": [
+    {
+      "ms": 9170,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 9170,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 9170,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 9171,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 39956,
+      "intent": "#attack",
+      "frame": 11
+    },
+    {
+      "ms": 57456,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 139,
+      "frame": 16
+    },
+    {
+      "ms": 57457,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 138,
+      "frame": 16
+    },
+    {
+      "ms": 57577,
+      "action": "opponents",
+      "frame": 17
+    },
+    {
+      "ms": 57577,
+      "action": "account",
+      "frame": 17
+    },
+    {
+      "ms": 57608,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    公開拠点を確認中… AI戦へ",
+      "raf": 26,
+      "frame": 17
+    },
+    {
+      "ms": 58102,
+      "intent": "[data-pick=\"0\"]",
+      "frame": 21
+    },
+    {
+      "ms": 58173,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n \n \n \n \n \n PLAYER　/　4 機",
+      "raf": 233,
+      "frame": 21
+    },
+    {
+      "ms": 58173,
+      "kind": "click",
+      "control": "\n \n \n \n \n \n PLAYER　/　4 機",
+      "x": 0,
+      "y": 0,
+      "raf": 233,
+      "frame": 21
+    },
+    {
+      "ms": 60102,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 1,
+      "frame": 23
+    },
+    {
+      "ms": 60768,
+      "kind": "change",
+      "control": "AI　初級　灯通りAI　初級　藍染横丁AI　初級",
+      "raf": 282,
+      "frame": 26
+    },
+    {
+      "ms": 62538,
+      "kind": "change",
+      "control": "AI　初級　灯通りAI　初級　藍染横丁AI　初級",
+      "raf": 227,
+      "frame": 27
+    },
+    {
+      "ms": 63962,
+      "kind": "change",
+      "control": "AI　初級　灯通りAI　初級　藍染横丁AI　初級",
+      "raf": 146,
+      "frame": 30
+    },
+    {
+      "ms": 64979,
+      "kind": "change",
+      "control": "AI　初級　灯通りAI　初級　藍染横丁AI　初級",
+      "raf": 55,
+      "frame": 32
+    },
+    {
+      "ms": 65402,
+      "intent": "[data-cmd=look]",
+      "frame": 35
+    },
+    {
+      "ms": 66053,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "現地を見る",
+      "raf": 39,
+      "frame": 38
+    },
+    {
+      "ms": 66053,
+      "kind": "click",
+      "control": "現地を見る",
+      "x": 0,
+      "y": 0,
+      "raf": 39,
+      "frame": 38
+    },
+    {
+      "ms": 66082,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    ‹　偵察へ戻る出撃\n  \n\n",
+      "raf": 10,
+      "frame": 38
+    },
+    {
+      "ms": 68362,
+      "intent": "#peek button",
+      "frame": 42
+    },
+    {
+      "ms": 80143,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "‹　偵察へ戻る",
+      "raf": 115,
+      "frame": 46
+    },
+    {
+      "ms": 80143,
+      "kind": "click",
+      "control": "‹　偵察へ戻る",
+      "x": 0,
+      "y": 0,
+      "raf": 115,
+      "frame": 46
+    },
+    {
+      "ms": 81785,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 0,
+      "frame": 47
+    },
+    {
+      "ms": 82202,
+      "intent": "[data-entry=\"2\"]",
+      "frame": 49
+    },
+    {
+      "ms": 82435,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "東　駐車場",
+      "raf": 571,
+      "frame": 50
+    },
+    {
+      "ms": 82435,
+      "kind": "click",
+      "control": "東　駐車場",
+      "x": 0,
+      "y": 0,
+      "raf": 571,
+      "frame": 50
+    },
+    {
+      "ms": 83839,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 2,
+      "frame": 50
+    },
+    {
+      "ms": 84242,
+      "intent": "[data-cmd=play]",
+      "frame": 54
+    },
+    {
+      "ms": 84269,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 70,
+      "frame": 54
+    },
+    {
+      "ms": 84269,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 70,
+      "frame": 54
+    },
+    {
+      "ms": 84307,
+      "action": "begin",
+      "frame": 55
+    },
+    {
+      "ms": 84339,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    出撃する配置を固定しています",
+      "raf": 0,
+      "frame": 55
+    },
+    {
+      "ms": 84750,
+      "intent": "#deploy",
+      "frame": 58
+    },
+    {
+      "ms": 84788,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "deploy",
+      "raf": 4314,
+      "frame": 58
+    },
+    {
+      "ms": 84788,
+      "kind": "click",
+      "control": "deploy",
+      "x": 0,
+      "y": 0,
+      "raf": 4314,
+      "frame": 58
+    },
+    {
+      "ms": 93060,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 25,
+      "frame": 60
+    },
+    {
+      "ms": 101137,
+      "kind": "keydown",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 27,
+      "frame": 62
+    },
+    {
+      "ms": 107461,
+      "kind": "keyup",
+      "key": "w",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 31,
+      "frame": 64
+    }
+  ],
+  "timeline": [
+    69,
+    1001,
+    1176,
+    23800,
+    23904,
+    23996,
+    24187,
+    27472,
+    32795,
+    32889,
+    35939,
+    40010,
+    42759,
+    46536,
+    51146,
+    54649,
+    57507,
+    57634,
+    57851,
+    57954,
+    58079,
+    58193,
+    58274,
+    60263,
+    60477,
+    60687,
+    60834,
+    62551,
+    62795,
+    63859,
+    63995,
+    64155,
+    64988,
+    65134,
+    65242,
+    65450,
+    65563,
+    65991,
+    66087,
+    66173,
+    66287,
+    66472,
+    68401,
+    70988,
+    73755,
+    77336,
+    80205,
+    81974,
+    82075,
+    82260,
+    83912,
+    83997,
+    84107,
+    84206,
+    84290,
+    84381,
+    84573,
+    84740,
+    84935,
+    85211,
+    93110,
+    97478,
+    101158,
+    104292,
+    107495,
+    112711,
+    117594
+  ]
+}

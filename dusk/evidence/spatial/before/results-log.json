@@ -1,0 +1,322 @@
+{
+  "name": "results",
+  "errors": [],
+  "events": [
+    {
+      "ms": 4345,
+      "action": "inbox",
+      "frame": 3
+    },
+    {
+      "ms": 4346,
+      "action": "account",
+      "frame": 3
+    },
+    {
+      "ms": 4346,
+      "action": "opponents",
+      "frame": 3
+    },
+    {
+      "ms": 4346,
+      "action": "publish",
+      "frame": 3
+    },
+    {
+      "ms": 28108,
+      "intent": "#attack",
+      "frame": 11
+    },
+    {
+      "ms": 41549,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "attack",
+      "raf": 539,
+      "frame": 15
+    },
+    {
+      "ms": 41558,
+      "kind": "click",
+      "control": "attack",
+      "x": 0,
+      "y": 0,
+      "raf": 530,
+      "frame": 15
+    },
+    {
+      "ms": 43037,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 1,
+      "frame": 17
+    },
+    {
+      "ms": 43499,
+      "intent": "[data-cmd=play]",
+      "frame": 21
+    },
+    {
+      "ms": 43859,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 3283,
+      "frame": 21
+    },
+    {
+      "ms": 43860,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 3282,
+      "frame": 21
+    },
+    {
+      "ms": 52294,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 38,
+      "frame": 22
+    },
+    {
+      "ms": 59210,
+      "intent": ".kr-scout",
+      "frame": 28
+    },
+    {
+      "ms": 59234,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "侵入口を変える",
+      "raf": 124,
+      "frame": 28
+    },
+    {
+      "ms": 59234,
+      "kind": "click",
+      "control": "侵入口を変える",
+      "x": 0,
+      "y": 0,
+      "raf": 124,
+      "frame": 28
+    },
+    {
+      "ms": 60093,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 1,
+      "frame": 28
+    },
+    {
+      "ms": 60485,
+      "intent": "[data-entry=\"2\"]",
+      "frame": 32
+    },
+    {
+      "ms": 60517,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "東　駐車場",
+      "raf": 88,
+      "frame": 32
+    },
+    {
+      "ms": 60518,
+      "kind": "click",
+      "control": "東　駐車場",
+      "x": 0,
+      "y": 0,
+      "raf": 87,
+      "frame": 32
+    },
+    {
+      "ms": 61100,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 1,
+      "frame": 32
+    },
+    {
+      "ms": 61478,
+      "intent": "[data-cmd=play]",
+      "frame": 36
+    },
+    {
+      "ms": 61501,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "出撃　›",
+      "raf": 52,
+      "frame": 36
+    },
+    {
+      "ms": 61502,
+      "kind": "click",
+      "control": "出撃　›",
+      "x": 0,
+      "y": 0,
+      "raf": 51,
+      "frame": 36
+    },
+    {
+      "ms": 64415,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  \n\n",
+      "raf": 39,
+      "frame": 36
+    },
+    {
+      "ms": 71286,
+      "intent": ".kr-workshop",
+      "frame": 38
+    },
+    {
+      "ms": 72635,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "個人強化",
+      "raf": 56,
+      "frame": 40
+    },
+    {
+      "ms": 72635,
+      "kind": "click",
+      "control": "個人強化",
+      "x": 0,
+      "y": 0,
+      "raf": 56,
+      "frame": 40
+    },
+    {
+      "ms": 72858,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n    \n      ‹　",
+      "raf": 36,
+      "frame": 41
+    },
+    {
+      "ms": 73304,
+      "intent": "[data-train=dash]",
+      "frame": 44
+    },
+    {
+      "ms": 73345,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "\n      強化する −150 CR\n    ",
+      "raf": 40,
+      "frame": 45
+    },
+    {
+      "ms": 73346,
+      "kind": "click",
+      "control": "\n      強化する −150 CR\n    ",
+      "x": 0,
+      "y": 0,
+      "raf": 39,
+      "frame": 45
+    },
+    {
+      "ms": 73394,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n      強化する −350 CR\n    ",
+      "raf": 3,
+      "frame": 45
+    },
+    {
+      "ms": 73789,
+      "intent": "[data-action=go]",
+      "frame": 49
+    },
+    {
+      "ms": 73831,
+      "kind": "keydown",
+      "key": "Enter",
+      "control": "攻略へ　›",
+      "raf": 100,
+      "frame": 50
+    },
+    {
+      "ms": 73832,
+      "kind": "click",
+      "control": "攻略へ　›",
+      "x": 0,
+      "y": 0,
+      "raf": 99,
+      "frame": 50
+    },
+    {
+      "ms": 75328,
+      "kind": "keyup",
+      "key": "Enter",
+      "control": "\n    \n    \n  ABCORE南 ▼西 ",
+      "raf": 1,
+      "frame": 51
+    }
+  ],
+  "timeline": [
+    253,
+    548,
+    861,
+    11995,
+    12188,
+    15118,
+    17193,
+    19859,
+    21941,
+    24642,
+    27332,
+    30256,
+    33416,
+    36252,
+    38905,
+    41605,
+    41697,
+    43096,
+    43199,
+    43324,
+    43433,
+    43939,
+    52319,
+    54997,
+    57843,
+    58518,
+    58605,
+    58717,
+    60127,
+    60218,
+    60315,
+    60400,
+    61137,
+    61229,
+    61342,
+    61428,
+    64439,
+    67696,
+    71419,
+    72629,
+    72807,
+    72916,
+    73087,
+    73202,
+    73326,
+    73444,
+    73554,
+    73645,
+    73741,
+    73829,
+    73927,
+    75403,
+    75524,
+    75610
+  ]
+}
