@@ -73,3 +73,54 @@
 .keep-touch [data-code="pause"] {
   margin-bottom: calc(-1 * env(safe-area-inset-top, 0px));
 }
+
+/* Symbols on the thumb buttons; a cooldown or a heal in progress sweeps round the button's edge. */
+.keep-touch span svg {
+  width: 52%;
+  height: 52%;
+  pointer-events: none;
+}
+.keep-touch .fire svg {
+  width: 46%;
+  height: 46%;
+}
+.keep-touch [data-code="pause"] svg {
+  width: 44%;
+  height: 44%;
+}
+.keep-touch [data-code="KeyQ"],
+.keep-touch [data-code="KeyE"] {
+  --sweep: 0;
+}
+.keep-touch [data-code="KeyQ"]::before,
+.keep-touch [data-code="KeyE"]::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(#53faff calc(var(--sweep) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  pointer-events: none;
+}
+.keep-touch span.wait svg {
+  opacity: 0.38;
+}
+.keep-touch span b {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #fffdf4;
+  color: #051125;
+  font: 800 11px/18px sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.keep-touch span.wait b {
+  background: #ff6146;
+  color: #fffdf4;
+}

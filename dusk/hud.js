@@ -6,12 +6,30 @@ import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
 
+// Thumb buttons show what they do as a symbol (Apple HIG, Game controls: "Use symbols that communicate
+// the actions they perform"; frequent controls at least 44 pt). The name stays as the button's label.
+const glyph = (d) =>
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+  d +
+  "</svg>";
+const icons = {
+  Fire: glyph('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>'),
+  Aim: glyph('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>'),
+  Space: glyph('<path d="M6 13l6-6 6 6M12 7v12"/>'),
+  KeyR: glyph('<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4.5V9h-4.5"/>'),
+  KeyQ: glyph('<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>'),
+  KeyC: glyph('<path d="M5 5v7a4 4 0 0 0 4 4h10"/><path d="M15.5 12.5L19 16l-3.5 3.5"/>'),
+  KeyE: glyph('<path d="M12 5v14M5 12h14"/>'),
+  switch: glyph('<path d="M4 8h15M15.5 4.5L19 8l-3.5 3.5M20 16H5M8.5 12.5L5 16l3.5 3.5"/>'),
+  pause: glyph('<path d="M9 6v12M15 6v12"/>'),
+};
+
 function touch(root, { keys, look, press, release }, pause) {
   const area = document.createElement("div");
   area.className = "keep-touch";
   root.append(area);
   const pointers = new Map();
-  const size = CSS.supports("height", "1dvh") ? "clamp(36px, min(11vw, 10dvh), 57px)" : "clamp(36px, min(11vw, 10vh), 57px)";
+  const size = CSS.supports("height", "1dvh") ? "clamp(44px, min(11vw, 10dvh), 57px)" : "clamp(44px, min(11vw, 10vh), 57px)";
   area.style.setProperty("--size", size);
   for (const [code, text, x, y] of [
     ["Fire", "射撃", 1.25, 2.6],
@@ -22,12 +40,15 @@ function touch(root, { keys, look, press, release }, pause) {
     ["KeyC", "滑", 4.45, 1.07],
     ["KeyE", "回復", 1, 4.25],
     ["switch", "切替", 2.25, 4.15],
-    ["pause", "II", 0.8, -0.8],
+    ["pause", "一時停止", 0.8, -0.8],
     ["pad", "", -1.8, 2.55],
   ]) {
     const btn = document.createElement("span");
     btn.dataset.code = code;
-    btn.textContent = text;
+    if (icons[code]) {
+      btn.innerHTML = icons[code];
+      btn.setAttribute("aria-label", text);
+    }
     if (code === "Fire") btn.className = "fire";
     if (code === "pad") {
       btn.className = "pad";
@@ -50,7 +71,7 @@ function touch(root, { keys, look, press, release }, pause) {
   };
   area.onpointerdown = (e) => {
     e.preventDefault();
-    const btn = e.target;
+    const btn = e.target.closest("[data-code]") || e.target;
     let code = btn.dataset.code;
     if (code === "pause") {
       pointers.clear();
@@ -97,7 +118,22 @@ function touch(root, { keys, look, press, release }, pause) {
         }
         pointers.delete(e.pointerId);
       };
-  return () => aim.classList.toggle("on", !!keys.Aim);
+  const dash = area.querySelector('[data-code="KeyQ"]');
+  const heal = area.querySelector('[data-code="KeyE"]');
+  heal.append(document.createElement("b"));
+  let cool = 0,
+    full = 1;
+  // The dash's cooldown and the heals left sit on their own buttons, not in a line of text.
+  return (p, healTime) => {
+    aim.classList.toggle("on", !!keys.Aim);
+    if (p.cool > cool) full = p.cool;
+    cool = p.cool || 0;
+    dash.style.setProperty("--sweep", cool ? cool / full : 0);
+    dash.classList.toggle("wait", cool > 0);
+    heal.style.setProperty("--sweep", p.heal ? 1 - p.heal / healTime : 0);
+    heal.classList.toggle("wait", !p.med);
+    heal.lastChild.textContent = p.med;
+  };
 }
 
 // Show the tradeoff on the street, without revealing the enemy roster.
@@ -245,7 +281,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       g = gear[slot];
     if (mobile) {
       el.dataset.slot = slot;
-      syncTouch();
+      syncTouch(p, tuning.healTime);
     }
     const elapsed = t - impact;
     if (elapsed < 0.55) {
@@ -560,19 +596,15 @@ export function hud(el, game, controls, pause, settings = {}) {
     rect(34, y - 8, (188 * p.shield) / 75, 7, cyan);
     rect(34, y + 4, 188, 10, "#506479");
     rect(34, y + 4, (188 * p.hp) / 100, 10, white);
-    label(
-      prompt("KeyQ") +
-        (p.cool ? p.cool.toFixed(1) + "s" : "加速") +
-        "     " +
-        prompt("KeyE") +
-        "治療 ×" +
-        p.med,
-      32,
-      mobile ? y + 46 : y - 51,
-      15,
-      white,
-      "left",
-    );
+    if (!mobile)
+      label(
+        prompt("KeyQ") + (p.cool ? p.cool.toFixed(1) + "s" : "加速") + "     " + prompt("KeyE") + "治療 ×" + p.med,
+        32,
+        y - 51,
+        15,
+        white,
+        "left",
+      );
     rect(w - 185, y - 40, 163, 64, navy);
     label(slot === 1 ? "01   PULSE" : "02   FLUX", w - 173, y - 14, 15, cyan, "left");
     label(" / " + g.capacity, w - 36, y + 10, 15, white, "right");
