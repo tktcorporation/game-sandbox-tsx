@@ -31,6 +31,7 @@ const db = load(),
   audio = sound(s);
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 document.body.prepend(renderer.domElement);
+let glancing = false;
 let stillFrame,
   repaint = false;
 let scale = 1,
@@ -192,6 +193,8 @@ function browse(session = {}, leave = home) {
     },
     session.seen,
   );
+  // The base glance covers the garage, so the world needn't draw under it.
+  glancing = !!ui.querySelector(".match-glance");
   if (loading) {
     const status = ui.querySelector(".match-status");
     rosterReady.then(() => {
@@ -525,6 +528,7 @@ function show(next, goBack = home) {
   if (mode === "home" && next !== "home") originButton = document.activeElement.id || "attack";
   if (["home", "candidates", "workshop", "onlineSchool", "units"].includes(next)) stillFrame = undefined;
   mode = next;
+  glancing = false;
   ui.dataset.mode = next;
   back = goBack;
   refreshStand = undefined;
@@ -1171,6 +1175,7 @@ renderer.setAnimationLoop((now) => {
     repaint = false;
   } else if (
     ["home", "units", "candidates", "workshop", "onlineSchool"].includes(mode) &&
+    !(mode === "candidates" && glancing) &&
     (repaint || now - lastFrame > (ui.classList.contains("still") ? 250 : 32))
   ) {
     repaint = false;

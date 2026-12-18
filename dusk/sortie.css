@@ -6,7 +6,22 @@
   align-items: flex-start;
   padding: 3vh 0 3vh max(5vw, env(safe-area-inset-left));
   overflow: auto;
+  isolation: isolate;
+}
+/* The gradient sits over the base glance and under the list. */
+.sortie::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: linear-gradient(90deg, #04101ef7, rgba(6, 16, 29, 0.84) 25%, transparent 60%);
+}
+.match-glance {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
 }
 .sortie header,
 .sortie .match-title,

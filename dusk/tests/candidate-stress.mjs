@@ -103,7 +103,10 @@ try {
         qa("[data-select][aria-pressed=true]").dataset.target !== candidate
       )
         throw Error("mismatched selection");
-      if (qa(".match canvas, [data-rival-unit], [data-pin], [data-preview], [data-compare], [data-roster], .match-hint"))
+      // The base is shown whole behind the list (a glance), never as something to inspect.
+      if (!qa(".match-glance canvas") || qa(".match-glance [tabindex], .match-glance button"))
+        throw Error("missing or interactive base glance");
+      if (qa("[data-rival-unit], [data-pin], [data-preview], [data-compare], [data-roster], .match-hint"))
         throw Error("unexpected scouting controls");
       if (!qa("[data-source]").textContent.includes(target.id ? "公開" : "端末"))
         throw Error("wrong account");
