@@ -80,7 +80,7 @@ async function run(id) {
     : await page.evaluate(() => JSON.parse(localStorage.getItem("keep.dusk.1")).records[0]);
   assert.equal(record.win, stats.end === "win");
   assert.equal(record.time, Math.round(stats.time));
-  if (record.win) assert(stats.a && stats.b && stats.core === 1);
+  if (record.win) assert((process.env.DIRECT ? !stats.a && !stats.b : stats.a && stats.b) && stats.core === 1);
   console.log(JSON.stringify({ events: record.events }));
   assert.deepEqual(errors, []);
   await page.close();

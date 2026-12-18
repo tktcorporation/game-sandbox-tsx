@@ -15,7 +15,7 @@ function build(terrain) {
 export const battleBoxes = build(additions);
 export const forkBoxes = build(streets);
 export const streetStart = { x: 0, z: 215 };
-export const advancing = g => g.rules >= 4 && g.front < posts.length;
+export const advancing = g => g.rules >= 4 && g.rules < 7 && g.front < posts.length;
 export const seconds = [7, 9, 10, 9, 11];
 export const holdTime = g => g.silentStage === g.front ? 7 : seconds[g.front];
 

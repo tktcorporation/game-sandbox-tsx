@@ -175,6 +175,10 @@ function remember(e, pos, time) {
   e.last = { x: pos.x, z: pos.z };
   e.seen = time;
 }
+export function dispatch(e, site, time) {
+  remember(e, site, time);
+  e.dispatchUntil = time + 9;
+}
 // A relay reports its own location once, never the attacker's live position.
 // Leave heavy core guards on post. A feint at the other relay can split patrols.
 export function respond(g, site, reserve) {
@@ -182,8 +186,7 @@ export function respond(g, site, reserve) {
     e.hp > 0 && (!e.reserve || e === reserve) && e.speed >= 2 && !e.visible && !e.warn && distance(e,site) < 32
   ).sort((a,b) => Number(b === reserve) - Number(a === reserve) || distance(a,site) - distance(b,site)).slice(0,2);
   for (const e of patrol) {
-    remember(e, site, g.t);
-    e.dispatchUntil = g.t + 9;
+    dispatch(e, site, g.t);
   }
   return patrol.length;
 }

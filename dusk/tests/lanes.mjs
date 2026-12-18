@@ -1,3 +1,7 @@
+export function approach(side = "E") {
+  const route = lane("E" + side);
+  return route.slice(route.findIndex(([x,z]) => x === 2 && z === 150));
+}
 // Known waypoint inputs only, never used by the game.
 export function lane(code = "EE") {
   const start = [[-4,206],[-7,201],[-22,201],[-22,191],[-20,181]];

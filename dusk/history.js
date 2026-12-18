@@ -13,13 +13,16 @@ const escapeText = (value) =>
 const clock = (seconds) =>
   [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
 const route = (r) => r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
-const front = (r) => "南街区 " + r.front + "/" + posts.length;
+const stoleKey = r => r.events.some(([,title]) => title === "鍵を奪取");
+const front = (r) => r.rules >= 7
+  ? stoleKey(r) ? "鍵を奪取" : r.a || r.b ? "中継で解錠" : "未解錠"
+  : "南街区 " + r.front + "/" + posts.length;
 const onBase = (r) => r.path.some(([, z]) => z <= 40);
 const lossEvent = (r, event) => !!r.units[event[2]] && event[1].endsWith(" 撃破");
 // Put the actual capture times beside the local 3D board. An uncaptured
 // district has no timestamp, so it cannot become a playback shortcut.
 function checkpoints(r) {
-  if (!(r.rules >= 4)) return "";
+  if (!(r.rules >= 4) || r.rules >= 7) return "";
   const milestones = posts.map((_,front) => {
     const row = { rules:r.rules, front };
     for (const id of options(row)) {
@@ -96,7 +99,7 @@ function advice(r, def, first) {
     }
     return damage + `${route(r)}から${r.time}秒の侵入。経路に近い位置へ巡回範囲を寄せてみよう。`;
   }
-  if (r.rules >= 4 && r.front < posts.length)
+  if (r.rules >= 4 && r.rules < 7 && r.front < posts.length)
     return `${front(r)}を制圧。次の目標は${nextPost(r)}です。`;
   if (r.cause === "コア波動" && !r.b) return "コア波動で作戦終了。中継Bを制圧すると波動が停止します。";
   if (r.cause === "時間切れ") return `${r.time}秒で時間切れ。コア制圧 ${Math.round(100 * r.core)}%。`;
@@ -386,7 +389,7 @@ export function result(
   const reason = cause && !["時間切れ", "撤退", "機能停止"].includes(cause) ? cause + "　／　" : "";
   const insight = win
     ? "残り " + clock(Math.max(0, (record.limit ?? tuning.time) - record.time)) + (journey?.first ? "　初突破" : "")
-    : record.rules >= 4 && record.front < posts.length
+    : record.rules >= 4 && record.rules < 7 && record.front < posts.length
       ? reason + front(record) + "　次は" + nextPost(record)
       : reason + (reached ? "コア制圧 " + Math.round(100 * record.core) + "%" : "経過 " + clock(record.time));
   const funds = test || practice ? "報酬なし" : (verified ? "サーバー" : "端末") + " CR　+" + record.reward;
@@ -475,9 +478,10 @@ function receipt(rows, seenIds) {
   const prefix = fresh.length ? "新しい攻撃" : "直近の攻撃";
   const total = (entry) => shown.filter((row) => row.entry === entry).length;
   const extended = shown.filter(r => r.rules >= 4);
+  const heist = extended.some(r => r.rules >= 7);
   if (extended.length) return `<section class="kr-inbox" aria-label="防衛受信箱">
     <div><small>${prefix}</small><strong>${shown.length}件</strong></div>
-    <div><small>南街区制圧</small><strong>${extended.filter(r => r.front === posts.length).length}件</strong></div>
+    <div><small>${heist ? "鍵を奪取" : "南街区制圧"}</small><strong>${heist ? extended.filter(stoleKey).length : extended.filter(r => r.front === posts.length).length}件</strong></div>
     <div><small>本拠地到達</small><strong>${shown.filter(onBase).length}件</strong></div>
     <div><small>コア奪取</small><strong>${shown.filter(r => r.win).length}件</strong></div>
   </section>`;
@@ -543,7 +547,7 @@ function defenseReview(r, rows, currentVersion) {
   const nearest = rows.slice(0, 5);
   const same = nearest.filter((item) => route(item) === route(r));
   const summary = r.rules >= 4
-    ? [front(r) + "を制圧。" + (onBase(r) ? "本拠地へ到達。" : "本拠地への到達記録なし。")]
+    ? [front(r) + (r.rules >= 7 ? "。" : "を制圧。") + (onBase(r) ? "本拠地へ到達。" : "本拠地への到達記録なし。")]
     : [`直近${nearest.length}件中、${route(r)}から${same.length}件。`];
   if (r.a || r.b) summary.push(`中継${[r.a ? "A" : "", r.b ? "B" : ""].filter(Boolean).join("・")}を奪取。`);
   if (inactive.length) {
