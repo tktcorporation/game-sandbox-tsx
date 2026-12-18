@@ -29,7 +29,7 @@ try {
     const fn = window.fetch;
     window.fetch = (url, o) =>
       typeof url === "string" && url.startsWith("/api/dusk/")
-        ? Promise.resolve(Response.json(url.endsWith("account") ? { training: {}, credits: 300 } : []))
+        ? url.endsWith("opponents") ? Promise.reject(new Error("offline")) : Promise.resolve(Response.json(url.endsWith("account") ? { training: {}, credits: 300 } : []))
         : fn(url, o);
   }, presets[0]);
   await p.clock.install({ time: new Date("2026-04-01T00:00:00Z") });
@@ -69,15 +69,16 @@ try {
   await shot("targets-small");
   await p.setViewportSize({ width: 1366, height: 768 });
   await shot("targets");
+  assert.equal(await p.locator(".match-glance canvas").count(), 1);
   const first = await p.locator("[data-scout]").getAttribute("data-target");
-  await press('[data-select="1"]');
+  await press("[data-next]");
   const other = await p.locator("[data-scout]").getAttribute("data-target");
   assert.notEqual(first, other);
-  assert.equal(await p.locator("[data-select][aria-pressed=true]").getAttribute("data-target"), other);
+  assert.equal(await p.locator("[data-name]").getAttribute("data-target"), other);
   await shot("change");
   assert.equal(
     await p
-      .locator(".match canvas,.match-map,[data-preview],[data-pin],[data-compare],[data-rival-unit]")
+      .locator(".match-map,[data-preview],[data-pin],[data-compare],[data-rival-unit]")
       .count(),
     0,
   );

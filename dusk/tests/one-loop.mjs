@@ -89,7 +89,8 @@ try {
   const original = await target();
   await press("[data-next]");
   assert.notEqual(await target(), original);
-  await press('[data-select="0"]');
+  await press("[data-next]");
+  await press("[data-next]");
   assert.equal(await target(), original);
   await page.evaluate(() => {
     window.disconnect = false;
@@ -100,7 +101,7 @@ try {
   console.log(await page.locator(".match-status").innerText(), await target());
   assert.equal(await target(), original);
   await press("[data-refresh]");
-  await press('[data-select="1"]');
+  await press("[data-next]");
   const other = await target();
   assert.notEqual(other, original);
   await page.evaluate(() => window.finish());
@@ -111,8 +112,9 @@ try {
   await page.evaluate(() => window.finish());
   await page.waitForTimeout(100);
   console.log(await page.locator(".match-status").innerText(), await target());
+  for (let i = 0; i < 2 && !(await page.locator("[data-raid-player]").count()); i++)
+    await press("[data-next]");
   assert.equal(await page.locator("[data-raid-player]").count(), 1);
-  await press("[data-raid-player]");
   assert.equal(await target(), "1".repeat(64));
   console.log("Late arrival, interrupted refresh and explicit adoption OK", original, other);
   await page.evaluate(() => (window.normal = true));
@@ -121,8 +123,8 @@ try {
     await page.evaluate(() => {
       for (const sel of [
         "#attack",
-        '[data-select="1"]',
-        '[data-select="0"]',
+        "[data-next]",
+        "[data-next]",
         ".match [data-back]",
         "#grow",
         "[data-action=home]",

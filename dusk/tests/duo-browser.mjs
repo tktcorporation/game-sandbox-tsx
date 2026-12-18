@@ -126,8 +126,9 @@ try {
   assert.ok(opponents.some((t) => t.id === first.id && t.version === first.version));
   assert.equal(await b.locator("#versus").count(), 0);
   await enter(b, "#attack");
-  await wait(b, "[data-raid-player]");
-  await enter(b, "[data-raid-player]");
+  await wait(b, "[data-scout]");
+  for (let i = 0; i < 2 && !(await b.locator("[data-raid-player]").count()); i++)
+    await enter(b, "[data-next]");
   const selected = () => b.locator("[data-scout]").getAttribute("data-target");
   assert.equal(await selected(), first.id);
   assert.equal(await b.locator("[data-entry]").count(), 0);

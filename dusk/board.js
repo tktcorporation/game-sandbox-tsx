@@ -396,6 +396,12 @@ export function board(
     camera.setViewOffset(width, height, (side * inset) / 2, 0, width, height);
     north.style.right = inset + 32 + "px";
     camera.updateProjectionMatrix();
+    if (glance) {
+      const core = sites[2];
+      const point = v(core.x, 3, core.z).project(camera);
+      el.parentElement.style.setProperty("--core-x", (point.x + 1) * 50 + "%");
+      el.parentElement.style.setProperty("--core-y", (1 - point.y) * 50 + "%");
+    }
     draw();
   });
   resize.observe(root);
@@ -598,7 +604,7 @@ export function board(
     if (roster) {
       session.selected = -1;
       // Input updates labels/identity now. Render only the last roster before paint.
-      animation = requestAnimationFrame(() => land(-1));
+      animation = requestAnimationFrame(() => glance ? draw() : land(-1));
     } else draw();
   }
   function checkpoint() {

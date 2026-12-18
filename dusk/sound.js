@@ -149,7 +149,7 @@ export function sound(settings) {
       equipment = { gate: target, kind };
     }
     const note = voice(
-      ["hover", "click", "level", "publish", "back", "press", "land"].includes(kind) ? "ui" : "sfx",
+      ["rise", "pass", "search", "hover", "click", "level", "publish", "back", "press", "land"].includes(kind) ? "ui" : "sfx",
       pan,
       gain,
       blocked,
@@ -290,6 +290,20 @@ export function sound(settings) {
       case "dash":
         dust(4700, 170, 0.45, 0.42);
         note(79, 320, 0.24, 0.15);
+        break;
+      case "search":
+        note(127, 205, 0.28, 0.085, "sine", 0, 0.06);
+        dust(470, 1650, 0.32, 0.1, 0);
+        break;
+      case "rise":
+        note(360, 1800, 0.45, 0.18, "noise", 0, 0.12);
+        note(82, 164, 0.36, 0.12, "sine", 0, 0.08);
+        note(990, 985, 0.2, 0.034, "sine", 0.19);
+        break;
+      case "pass":
+        voice("ui", 0.39)(650, 1600, 0.17, 0.15, "noise", 0, 0.035);
+        voice("ui", -0.39)(1500, 340, 0.23, 0.15, "noise", 0.045, 0.045);
+        note(158, 81, 0.19, 0.11);
         break;
       case "press":
         dust(940, 320, 0.046, 0.1);

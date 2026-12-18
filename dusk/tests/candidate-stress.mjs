@@ -100,7 +100,7 @@ try {
         !qa(".match [data-name]").textContent.includes(target.name) ||
         qa("[data-scout]").dataset.target !== candidate ||
         qa(".match").dataset.target !== candidate ||
-        qa("[data-select][aria-pressed=true]").dataset.target !== candidate
+        qa("[data-name]").dataset.target !== candidate
       )
         throw Error("mismatched selection");
       // The base is shown whole behind the list (a glance), never as something to inspect.
@@ -142,14 +142,15 @@ try {
           .evaluateAll((ns) => ns.map((n) => [n.className, n.getBoundingClientRect().toJSON()])),
       );
     assert(fits, "visible opponents with street visible " + width);
-    await page.tap('[data-select="0"]');
+    assert.equal(await page.locator("[data-select]").count(),0);
     const first = await page.evaluate(() => check());
-    await page.tap('[data-select="1"]');
+    await page.tap("[data-next]");
     const second = await page.evaluate(() => check());
-    assert.notEqual(second, first);
-    await page.tap('[data-select="0"]');
+    await page.tap("[data-next]");
+    const third = await page.evaluate(() => check());
+    assert.equal(new Set([first,second,third]).size,3);
+    await page.tap("[data-next]");
     assert.equal(await page.evaluate(() => check()), first);
-    await page.tap('[data-select="0"]');
   }
   const result = await page.evaluate(async () => {
     // Calibrate input burst to a single second. Actual dispatch span is reported
@@ -175,13 +176,22 @@ try {
   console.log("10 changes, synchronous JS (ms)", result);
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.chosen), undefined, "selection alone cannot deploy");
+  const afterEnter = await page.evaluate(() => check());
+  assert.notEqual(afterEnter, result.id);
   await page.locator("[data-scout]").press("Enter");
-  assert.equal(await page.evaluate(() => window.chosen), result.id);
+  assert.equal(await page.evaluate(() => window.chosen), afterEnter);
   await page.locator("[data-cmd=back]").press("Enter");
-  assert.equal(await page.evaluate(() => check()), result.id);
+  assert.equal(await page.evaluate(() => check()), afterEnter);
   const cdp = await page.context().newCDPSession(page);
   const samples = [];
   async function sample(i) {
+    // Each layout owns a different number of meshes. Compare like for like.
+    await page.evaluate(async () => {
+      for(let i=0; i<2 && check()!=="abc123"; i++) document.querySelector("[data-next]").click();
+      if (check()!=="abc123") throw Error("missing public layout");
+      await frame();
+      await frame();
+    });
     await cdp.send("HeapProfiler.collectGarbage");
     const memory = await cdp.send("Memory.getDOMCounters");
     const gpu = await page.evaluate(() => ({ ...count, canvas: document.querySelectorAll("canvas").length }));
@@ -199,7 +209,7 @@ try {
         for (let i = 0; i < n; i++) {
           const begin = performance.now();
           const paint = full || i === n - 1;
-          click('[data-select="' + (i % 3) + '"]');
+          click("[data-next]");
           const selected = check();
           if (paint) await frame();
           click("[data-scout]");
