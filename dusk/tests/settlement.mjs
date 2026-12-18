@@ -6,10 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 import { handleDusk } from "../../worker/dusk.ts";
-import { lineClear } from "../combat.js";
-import { raid } from "../raid.js";
-import { capture, checkpoint } from "../replay.js";
-import { tick } from "../sim.js";
+import { expedition } from "./expedition.mjs";
 
 const migrations = ["0007_dusk.sql", "0008_dusk_raids.sql", "0009_dusk_deploys.sql"].map((name) => ({
   name,
@@ -81,56 +78,10 @@ const blank = {
   training: {},
 };
 
-// Capture both relays before approaching the core from the west.
-function winningTape(specs, fight = false) {
-  const g = raid(specs, 0, false, 3);
-  const step = (keys) => {
-    if (fight) {
-      const p = g.p;
-      const eye = { x: p.x, y: p.y + p.eye, z: p.z };
-      p.pitch = 0;
-      for (const e of g.enemies) {
-        if (e.hp <= 0) continue;
-        const y = e.y + e.h * 0.63;
-        const distance = Math.hypot(p.x - e.x, p.z - e.z);
-        if (distance > 24 || !lineClear(eye, { x: e.x, y, z: e.z }, g.boxes)) continue;
-        p.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-        p.pitch = Math.atan2(y - eye.y, distance);
-        keys = { Aim: true, Fire: true };
-        break;
-      }
-    }
-    capture(g, keys);
-    tick(g, keys);
-    checkpoint(g);
-  };
-  for (const [x, z, relay] of [
-    [0, 28.3],
-    [22, 28.3],
-    [22, 0, "b"],
-    [22, -11],
-    [-22, -11],
-    [-22, 0, "a"],
-    [-22, -11],
-    [-19, -15],
-    [-19, -23],
-    [-21, -29],
-    [-13, -27],
-    [-6, -26],
-    [0, -30],
-  ]) {
-    while (Math.hypot(g.p.x - x, g.p.z - z) > 0.35) {
-      assert(!g.end && g.t < 60, `route blocked at ${g.p.x}, ${g.p.z} toward ${x}, ${z}`);
-      g.p.yaw = Math.atan2(g.p.x - x, g.p.z - z);
-      step({ KeyW: true, ShiftLeft: true });
-    }
-    if (relay) {
-      for (let i = 0; i < 3 * 120 && !g.end; i++) step({});
-      assert(g[relay], `relay ${relay} not captured`);
-    }
-  }
-  while (!g.end) step({});
-  assert.equal(g.end, "win");
+function winningTape(specs) {
+  const {g} = expedition(specs);
+  assert.equal(g.front,5);
+  assert.equal(g.end,"win");
   return g.tape;
 }
 
@@ -163,7 +114,7 @@ try {
   await deploy(raider, attack.raid);
   const victory = await request(raider, "verify", {
     raid: attack.raid,
-    tape: winningTape(street.specs, true),
+    tape: winningTape(street.specs),
     retreat: false,
   });
   assert(victory.record.win && victory.reward > 0);
@@ -195,7 +146,7 @@ try {
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
-  assert.equal(opened.rules, 3);
+  assert.equal(opened.rules, 4);
   assert.deepEqual(opened.training, {});
   await request(guest, "begin", pairing(7), 409);
   await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });

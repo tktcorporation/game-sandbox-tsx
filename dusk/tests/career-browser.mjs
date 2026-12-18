@@ -35,7 +35,7 @@ const won = async () => {
   await press("[data-scout]");
   assert.equal(await page.evaluate(() => game.entry), 0);
   await page.evaluate(() => {
-    game.a = game.b = true;
+    game.front = 5; game.a = game.b = true;
     game.progress[0] = game.progress[1] = 1;
     game.p.z = -27;
     for (const e of game.enemies) e.hp = 0;

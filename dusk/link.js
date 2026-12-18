@@ -28,7 +28,7 @@ export function openLink(g, site) {
 }
 export function currentLink(g) {
   const l = g.link;
-  if (!l || g.zone !== 2 || g.blockers.length || g.t < l.ready || g.t > l.expires) return null;
+  if (!l || g.zone < 2 || g.blockers.length || g.t < l.ready || g.t > l.expires) return null;
   if (g.p.y >= 2 || Math.hypot(g.p.x - l.site.x, g.p.z - l.site.z) >= 4) return null;
   const node = l.points[l.index];
   if (!node) return null;
@@ -61,7 +61,11 @@ export function commitLink(g, point, emit) {
   l.ready = g.t + linkRules.beat;
   l.expires = g.t + linkRules.window;
   g.events.push([Math.floor(g.t), linkEvents[index]]);
-  const seconds = linkRules.seconds[index];
+  const seconds = linkSeconds(g, index);
   emit("link", { ...point, index, seconds });
   return seconds;
+}
+
+export function linkSeconds(g, index) {
+  return g.zone >= 3 ? (index ? 3 : 2) : linkRules.seconds[index];
 }

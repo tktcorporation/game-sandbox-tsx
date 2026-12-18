@@ -1,3 +1,4 @@
+import { runApproach } from "./front-input.mjs";
 import { westCrossing } from "./street-point.mjs";
 // Start duo-server.mjs with an empty local database. Two independent browser
 // profiles share only the service. The defender has no open tab during the raid.
@@ -73,6 +74,18 @@ async function takeCore(b) {
     await b.keyboard.up("Shift");
   };
   await b.setViewportSize({ width: 560, height: 340 });
+  if (process.env.FAST) await b.evaluate(() => {
+    for (const key of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+      const draw = WebGL2RenderingContext.prototype[key];
+      WebGL2RenderingContext.prototype[key] = function (...args) {
+        if (!window.skipApproachDraw) return draw.apply(this, args);
+      };
+    }
+    window.skipApproachDraw = true;
+  });
+  const reached = await runApproach(b, step);
+  if (process.env.FAST) await b.evaluate(() => { window.skipApproachDraw = false; });
+  assert(!reached.end, JSON.stringify(reached));
   await run();
   for (const [x, z] of [[0, 28], ...paths[1].slice(0, 8), [0, -11], [22, -11], ...paths[2]]) {
     for (let i = 0; ; i++) {
@@ -206,7 +219,11 @@ try {
     await westCrossing(back);
   } else await enter(back, "[data-cmd=rotate]");
   await enter(back, "[data-cmd=draft]");
-  await wait(back, ".tac-compare");
+  if (win) await wait(back, ".tac-compare");
+  else {
+    assert.ok(reports[0].path.every(([,z]) => z > 40));
+    assert.equal(await back.locator(".tac-compare").count(), 0, "no invented base sightlines for an outer retreat");
+  }
   await snap(back, "compare");
   if (win) {
     const comparison = await back.locator(".tac-compare").textContent();

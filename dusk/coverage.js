@@ -7,8 +7,15 @@ import { boxes } from "./map.js";
 export function coverage(specs, path, visible) {
   const machines = specs.map(unit);
   let first = null,
-    covered = 0;
+    covered = 0, local = 0;
   for (const [i, [x, z]] of path.entries()) {
+    // Do not count the southern approach as a blind spot on every layout.
+    // Keep the original sample index for both time and the dashed overlay.
+    if (z > 40) {
+      if (visible) visible[i] = false;
+      continue;
+    }
+    local++;
     const seen = machines.some((e) => {
       const dx = e.x - x,
         dz = e.z - z,
@@ -27,5 +34,5 @@ export function coverage(specs, path, visible) {
       covered++;
     }
   }
-  return { first, share: Math.round((100 * covered) / path.length) };
+  return { first, share: local ? Math.round((100 * covered) / local) : 0 };
 }

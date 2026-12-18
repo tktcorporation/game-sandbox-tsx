@@ -1,3 +1,4 @@
+import { guidance } from "./guidance.js";
 import { garage } from "./garage.js";
 import { currentLink, linkRules } from "./link.js";
 import * as T from "three";
@@ -5,7 +6,8 @@ import { town } from "./town.js";
 import { atmosphere, glow } from "./atmosphere.js";
 import { robot } from "./robot.js";
 import { hands } from "./hands.js";
-import { boxes } from "./map.js";
+import { battleBoxes, advancing } from "./front.js";
+import { posts } from "./approach.js";
 import { sites } from "./raid.js";
 import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
@@ -19,8 +21,9 @@ export function view(renderer, settings) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false;
-  const sky = atmosphere(scene, settings);
-  town(scene, boxes);
+  const sky = atmosphere(scene, settings, battleBoxes.south);
+  const showSouth = town(scene, battleBoxes);
+  const guide = guidance(scene);
   const draw = hands();
   let actors = [],
     fx = [],
@@ -33,11 +36,11 @@ export function view(renderer, settings) {
   scene.add(flash, edge);
   const bay = garage(scene, cam, edge, flash);
   const showroom = new Map();
-  const beacons = sites.map(({ x, z }, i) => {
+  const beacons = [...sites, ...posts].map(({ x, z }, i) => {
     const group = new T.Group();
     group.position.set(x, 0, z);
     const mat = new T.MeshBasicMaterial({ color: new T.Color(0.08, 2.7, 3.5) });
-    const r = i === 2 ? 4 : 3;
+    const r = i >= 2 ? 4 : 3;
     const ring = new T.Mesh(new T.RingGeometry(r - 0.085, r, 84), mat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.03;
@@ -95,7 +98,7 @@ export function view(renderer, settings) {
       beam.material.opacity = 0.02 + 0.26 * fade;
       frame.material.transparent = true;
       frame.material.opacity = 0.11 + 0.82 * fade;
-      group.visible = !!g && g.progress[i] < 1;
+      group.visible = !!g && (advancing(g) ? i === 3 + g.front : i < 3) && g.progress[i] < 1;
       if (!group.visible) return;
       const phase = g.progress[i],
         alert = i === 2 && g.pulseAt > t;
@@ -183,7 +186,7 @@ export function view(renderer, settings) {
     opacity: 0.58,
     depthWrite: false,
   });
-  function trackingBeam(e, i) {
+  function trackingBeam(e, i, boxes) {
     if (paths[i]) paths[i].visible = false;
     let beam = aimLines[i];
     if (beam) beam.visible = false;
@@ -284,6 +287,8 @@ export function view(renderer, settings) {
   function render(t, dt, g) {
     renderer.info.reset();
     const aspect = (cam.aspect = innerWidth / innerHeight);
+    showSouth?.(g?.rules >= 4);
+    guide(g);
     beacons.forEach((f) => f(t, g));
     // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame
     // shown again (pause, result) puts the raid back as it was.
@@ -291,8 +296,10 @@ export function view(renderer, settings) {
     if (g) {
       const p = g.p;
       actors.forEach((a, i) => {
-        a.update(g.enemies[i], t);
-        trackingBeam(g.enemies[i], i);
+        const enemy = g.enemies[i];
+        if (Math.abs(enemy.z - p.z) > 60) a.visible = false;
+        else a.update(enemy, t);
+        trackingBeam(enemy, i, g.boxes);
       });
       run = T.MathUtils.damp(run, p.sprint ? 1 : 0, 9, dt);
       cam.position.set(p.x, p.y + p.eye, p.z);

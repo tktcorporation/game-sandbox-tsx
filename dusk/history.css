@@ -1032,3 +1032,25 @@
 .kr-restored .kr-journey * {
   animation: none;
 }
+
+.kr-posts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.kr-posts > :is(button, span) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 2px 0;
+  font-size: var(--d-type-small);
+  color: var(--d-quiet);
+}
+.kr-posts > button { color: var(--d-ink); }
+.kr-posts time { margin: 0; color: inherit; }
+.kr-posts button:not(.kr-future) time { color: var(--d-prize); }
+.kr-posts button[aria-current="true"] { box-shadow: inset 0 -3px var(--d-prize); }

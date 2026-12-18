@@ -1,3 +1,5 @@
+import { battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
+import { posts } from "./approach.js";
 import { openLink, commitLink } from "./link.js";
 import { unit, think, respond } from "./ai.js";
 import { boxes, entries, valid } from "./map.js";
@@ -44,36 +46,46 @@ export const presets = [
   }),
 );
 // The server stores this version on begin. Old tapes keep direct capture.
+const baseKills = g => (g.p.kills || 0) - (g.p.streetKills || 0);
 export function locked(g) {
-  return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || (g.p.kills || 0) < 3);
+  if (advancing(g)) return true;
+  return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || baseKills(g) < 3);
 }
 export function objectiveText(g) {
+  if (advancing(g)) return posts[g.front].name + " を制圧";
   if (!locked(g)) return "コアを奪取";
-  const left = Math.max(0, 3 - (g.p.kills || 0));
-  if (!g.a && !g.b) return "A か B を制圧";
+  const left = Math.max(0, 3 - baseKills(g));
+  if (!g.a && !g.b) {
+    if (g.rules >= 4) return g.enemies.filter(e => e.post == null).length < 3
+      ? "本拠地　A と B を制圧" : "中継1つ＋本拠地3機撃破 または 両中継";
+    return "A か B を制圧";
+  }
   const other = (g.a ? "B" : "A") + " を制圧";
-  return g.enemies.filter(e => e.hp > 0 && e.state !== "disabled").length >= left
+  return g.enemies.filter(e => e.post == null && e.hp > 0 && e.state !== "disabled").length >= left
     ? other + " または あと " + left + " 機撃破" : other;
 }
 export function raid(specs, entry = 0, district = false, rules = 2) {
+  const long = rules >= 4;
   return init({
+    ...(long ? { front: 0, limit: tuning.campaignTime } : {}),
     district,
     rules,
-    p: { ...entries[entry] },
+    p: { ...(long ? streetStart : entries[entry]) },
     entry,
-    boxes,
+    boxes: long ? battleBoxes : boxes,
     think,
     objectives,
-    enemies: specs.map(unit),
+    enemies: (long ? specs.concat(patrols(specs)) : specs).map(unit),
     a: false,
     b: false,
     core: 0,
     reached: false,
-    progress: [0, 0, 0],
-    last: [-10, -10, -10],
+    progress: Array(long ? 3 + posts.length : 3).fill(0),
+    last: Array(long ? 3 + posts.length : 3).fill(-10),
   });
 }
 export function objectives(g, dt, emit) {
+  if (advancing(g)) return advance(g,dt,emit);
   const { p, progress, last, t } = g;
   // A single ground pulse per raid. Leaving the ring is also a safe option.
   if (g.pulseAt && t >= g.pulseAt) {

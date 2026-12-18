@@ -1,6 +1,8 @@
 // Yūnagi's building kit. Only positions, normals and UVs survive construction.
 // Face coordinates: +X is right along a facade, +Z points into the street.
 import * as T from "three";
+import { boxes as coreBoxes } from "./map.js";
+import { posts } from "./approach.js";
 
 // The street survey uses a second renderer. Reuse the built facades and
 // their view-dependent triangle culling instead of baking both towns.
@@ -14,7 +16,7 @@ export function town(scene, boxes, reuse = false) {
     }
     return;
   }
-  const meshes = [];
+  const meshes = [], oldBoundary = [], south = [];
   let seed = 523;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const pick = (a) => a[Math.floor(rand() * a.length)];
@@ -651,7 +653,7 @@ export function town(scene, boxes, reuse = false) {
       }
     }
   }
-  for (const b of boxes) {
+  function model(b) {
     if (["house", "shop"].includes(b.kind)) {
       face(b, 0);
       contact(b.w / 2 + 1, b.d / 2 + 1);
@@ -666,6 +668,7 @@ export function town(scene, boxes, reuse = false) {
       if (b.kind === "step") box(0, h - 0.023, 0.23, w, 0.055, 0.05, 0xffb34b);
     }
   }
+  for (const b of boxes) if (b.z <= 40) model(b);
   // Public notices and backlit blades share a glyph atlas. All positions
   // anchor at a wall face; only hanging signs extend over the pavement.
   const district = surface(
@@ -827,12 +830,13 @@ export function town(scene, boxes, reuse = false) {
   }
   // Beyond the playable boundary. These lower-detail blocks use the same
   // material batches and appear in the reflection as well as the main pass.
-  for (let side = 0; side < 4; side++) {
+  function border(side, center = 0, length = 82) {
     const yaw = (side * Math.PI) / 2;
-    face({ x: 0, z: 0 }, yaw);
-    box(0, 0.59, -40.62, 82, 1.18, 0.48, 0xacaab0, block, 31, 1);
-    box(0, 1.19, -40.62, 82, 0.09, 0.54, trim);
-    for (let j = -5; j <= 5; j++) {
+    face({ x: 0, z: center }, yaw);
+    box(0, 0.59, -40.62, length, 1.18, 0.48, 0xacaab0, block, length * 0.38, 1);
+    box(0, 1.19, -40.62, length, 0.09, 0.54, trim);
+    const count = center && side !== 2 ? Math.floor(length / 19.2) : 5;
+    for (let j = -count; j <= count; j++) {
       const x = j * 9.6;
       const z = -44 - rand() * 3;
       const h = 5.6 + rand() * 2.4;
@@ -863,6 +867,99 @@ export function town(scene, boxes, reuse = false) {
         );
     }
   }
+  // Suspended street names mark the five neighbourhoods. The support lines
+  // cross the street above the fight; all uprights are outside the play area.
+  function avenues() {
+    const districts = [
+      ["#ae251d", "#ffeba3", 0xca3520],
+      ["#134272", "#c0f5ff", 0x288ab5],
+      ["#35513a", "#edf5b4", 0xa6ba4b],
+      ["#f5d591", "#491f1c", 0xffca75],
+      ["#60311b", "#ffe4a0", 0xf18d43],
+    ];
+    const paint = (x, z, w, d, col = 0xbfc1b2, y = 0.014) =>
+      quad(solid, col, [x-w/2,y,z+d/2], [x+w/2,y,z+d/2], [x+w/2,y,z-d/2], [x-w/2,y,z-d/2]);
+    const cable = (a, b, low) => {
+      const point = (t) => a.map((v, i) => v + (b[i] - v) * t - (i === 1 ? low * t * (1-t) * 4 : 0));
+      const edge = ([x,y,z]) => [x,y+0.038,z+0.014];
+      for (let j = 0; j < 12; j++) {
+        const u = point(j/12), v = point((j+1)/12);
+        quad(solid, 0x151528, u, v, edge(v), edge(u));
+      }
+    };
+    face({x:0,z:0}, 0);
+    for (const side of [-1,1]) {
+      const x = side * 40.65;
+      for (let z = 42; z <= 222; z += 18) {
+        box(x, 5.5, z, 0.26, 11, 0.26, 0x676476);
+        box(x, 10.5, z, 2.3, 0.12, 0.15, dark);
+        for (let j = -1; j <= 1; j++) {
+          const y = 10.7 - Math.abs(j) * 0.1;
+          if (z < 222) cable([x+j,y,z], [x+j,y,z+18], 1.23);
+          if (side > 0) cable([-x,y,z+j*0.7], [x,y,z+j*0.7], 2.5+j*0.39);
+        }
+      }
+    }
+    for (const [i, { x, z, name }] of posts.entries()) {
+      const [bg, fg, trimColor] = districts[i];
+      const plate = sign("夕凪町　" + name, bg, fg, 1.45);
+      // A light rail spans the two building fronts behind each intersection.
+      face({x, z:z-3.3}, 0);
+      const start = -41-x, stop = 41-x;
+      for (const a of [start, stop]) {
+        box(a,4.1,0,0.24,8.2,0.24,iron);
+        for (const q of [-1,1]) cable([a,8.1,0],[q*2.3,6,0],0.5);
+      }
+      box(-x,5.97,0,82,0.12,0.12,trim);
+      for (const q of [-1,1]) box(q*2.3,5.58,0,0.065,0.89,0.08,iron);
+      box(0,5.04,0,5.9,1.36,0.22,dark);
+      panel(plate,0,5.04,0.12,5.72,1.21);
+      panel(plate,0,5.04,-0.12,-5.72,1.21);
+      box(0,4.35,0,5.9,0.056,0.24,trimColor);
+      // The market and arcade have rows of festival lamps over the road.
+      if (i === 0 || i === 3) {
+        for (let j=-14; j<=14; j++) {
+          if (Math.abs(j) <= 3) continue;
+          const x = j * 0.93;
+          const y = 5.4 - 0.18 * Math.cos(j);
+          box(x,5.63,0,0.033,0.64,0.033,dark);
+          box(x,y,0,0.43,0.54,0.43,white,i===0 && j%2 ? lights : lantern);
+          for (const k of [-1,1]) box(x,y+k*0.27,0,0.34,0.067,0.34,dark);
+        }
+      }
+      for (const s of [-1,1]) {
+        paint(s*3.32,8.82,0.108,9.6);
+        for (let j=0; j<5; j++) paint(s*(j+0.5)*0.61,10.12,0.35,2);
+      }
+    }
+    // A small diversion notice on the barricade faces the spawn. It points
+    // into the market alley, visible even with the objective HUD switched off.
+    const barricade = boxes.find(b => b.kind === "wall" && b.z === 205 && b.x === 1);
+    if (barricade) {
+      face(barricade, 0);
+      const z = barricade.d / 2;
+      box(-0.64,1.25,z+0.036,2.78,0.76,0.055,dark);
+      panel(sign("←　朝 市 入 口", "#194361", "#fff3d7", 1.1),-0.64,1.25,z+0.067,2.7,0.68);
+      for (let i=0; i<3; i++) notice(5+i,0.99+i*0.39,1.25,z+0.009,0.36,0.61);
+    }
+    // Parking bays, deck edges and landing bars read in the peripheral view.
+    face({x:0,z:0},0);
+    for (let j=0; j<=4; j++) paint(24.55,149.8+3.4*j,5.3,0.087);
+    for (const b of boxes) if (b.kind === "deck" && b.z > 40) {
+      for (const side of [-1,1]) {
+        paint(b.x+side*(b.w/2-0.14),b.z,0.092,b.d,0xffc05c,b.h+0.012);
+        paint(b.x,b.z+side*(b.d/2-0.18),b.w-0.6,0.21,0xffc05c,b.h+0.012);
+      }
+    }
+    // Vending machines sit flush on the walls. The street plates reuse the
+    // backlit atlas, so these details don't allocate another material batch.
+    for (const [x,z,id] of [[-6,212,0],[5,193,1],[9,161,4],[-5,141,2],[9,90,3],[9,58,1]]) {
+      const side = -Math.sign(x);
+      blade(x,z+1.5,id,side);
+      dispenser(x,z,side*Math.PI/2);
+      if (z !== 212) bicycle(x,z-1.83,side*Math.PI/2,pick([0x946b3e,0xa13c23,0x799499]));
+    }
+  }
   // Keep the existing material batches. Each run of at most 32 adjacent
   // quads belongs to a single facade or prop and has its own world bounds.
   const frustum = new T.Frustum();
@@ -878,6 +975,19 @@ export function town(scene, boxes, reuse = false) {
     // Everything else (including foliage and railings) stays double-sided.
     const axis = new Int8Array(positions.count / 4);
     const coordinate = new Float32Array(axis.length);
+    // Omit subpixel trim and other fine detail on remote facades. Preserve
+    // the opaque shells and long silhouette edges in both reflection passes.
+    const fine = new Uint8Array(axis.length);
+    for (let q = 0; q < fine.length; q++) {
+      const i = q * 12;
+      let long = 0, short = 0;
+      for (let n = 0; n < 3; n++) {
+        const a = positions.array[i+n];
+        long += (positions.array[i+n+3] - a) ** 2;
+        short += (positions.array[i+n+9] - a) ** 2;
+      }
+      fine[q] = Math.min(long, short) < 0.009 || long * short < 0.0225;
+    }
     const n = geometry.attributes.normal;
     for (const first of closed) {
       for (let q = first; q < first + 6; q++) {
@@ -909,8 +1019,13 @@ export function town(scene, boxes, reuse = false) {
       const dst = index.array;
       let count = 0;
       for (const chunk of chunks) {
-        if (!frustum.intersectsBox(chunk.bounds)) continue;
+        // Fog has reached 90% opacity near 110 m. Cull entire runs before
+        // testing individual faces, especially in the planar reflection.
+        if (chunk.bounds.max.z < eyes[3] - 110 || chunk.bounds.min.z > eyes[3] + 110 ||
+            !frustum.intersectsBox(chunk.bounds)) continue;
+        const distant = chunk.bounds.max.z < eyes[3] - 55 || chunk.bounds.min.z > eyes[3] + 55;
         for (let q = chunk.from; q < chunk.end; q++) {
+          if (distant && fine[q]) continue;
           const a = axis[q];
           if (a && (eyes[Math.abs(a)] - coordinate[q]) * Math.sign(a) < -0.05) continue;
           const j = q * 6;
@@ -930,22 +1045,44 @@ export function town(scene, boxes, reuse = false) {
       }
     };
   }
-  for (const { p, c, uv, i, mat, boundaries, closed } of groups) {
-    if (!p.length) continue;
-    const geo = new T.BufferGeometry();
-    for (const [key, values, size] of [
-      ["position", p, 3],
-      ["color", c, 3],
-      ["uv", uv, 2],
-    ])
-      geo.setAttribute(key, new T.Float32BufferAttribute(values, size));
-    geo.setIndex(i);
-    geo.computeVertexNormals();
-    const mesh = new T.Mesh(geo, mat);
-    installCulling(mesh, boundaries, closed);
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
-    meshes.push(mesh);
+  // The compact board shares the original materials and geometry, including
+  // the old southern horizon. Extended battles exchange only that horizon.
+  function bake(output) {
+    for (const group of groups) {
+      const { p, c, uv, i, mat, boundaries, closed } = group;
+      if (!p.length) continue;
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+      geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+      geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      geo.setIndex(i);
+      geo.computeVertexNormals();
+      const mesh = new T.Mesh(geo, mat);
+      installCulling(mesh, boundaries, closed);
+      mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+      output.push(mesh);
+      Object.assign(group, { p: [], c: [], uv: [], i: [], boundaries: [0], closed: [] });
+    }
   }
-  if (!reuse) streetMeshes.set(boxes,meshes);
+  for (const side of [0,1,3]) border(side);
+  bake(meshes);
+  border(2);
+  bake(oldBoundary);
+  if (!reuse) streetMeshes.set(boxes.south ? coreBoxes : boxes, [...meshes, ...oldBoundary]);
+  if (!boxes.south) return;
+  border(2, boxes.south - 40);
+  for (const side of [1,3]) border(side, (boxes.south + 40) / 2, boxes.south - 40);
+  for (const b of boxes) if (b.z > 40) model(b);
+  avenues();
+  bake(south);
+  let open;
+  function showSouth(active) {
+    if (active === open) return;
+    open = active;
+    for (const mesh of oldBoundary) mesh.visible = !open;
+    for (const mesh of south) mesh.visible = open;
+  }
+  showSouth(false);
+  return showSouth;
 }

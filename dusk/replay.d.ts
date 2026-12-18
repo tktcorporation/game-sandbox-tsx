@@ -1,13 +1,15 @@
 export type Tape = { v: 1; ticks: number; frames: number[][] };
 type Raid = {
   t: number;
+  front?: number;
+  limit?: number;
   entry: number;
   end: string;
   a: boolean;
   b: boolean;
   reached: boolean;
   core: number;
-  p: { kills?: number; hits?: number; shots?: number; taken: number; hp: number };
+  p: { streetKills?: number; kills?: number; hits?: number; shots?: number; taken: number; hp: number };
   enemies: {
     type: string;
     hp: number;

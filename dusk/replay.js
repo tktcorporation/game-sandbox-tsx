@@ -84,8 +84,8 @@ function check(ok) {
   if (!ok) throw new Error("Invalid raid replay");
 }
 
-function validate(tape) {
-  check(tape?.v === 1 && integer(tape.ticks, 0, 18001));
+function validate(tape, rules) {
+  check(tape?.v === 1 && integer(tape.ticks, 0, rules >= 4 ? 28801 : 18001));
   const rows = tape.frames;
   check(Array.isArray(rows) && rows.length <= tape.ticks && (!tape.ticks || rows.length));
   let prev = -1;
@@ -136,7 +136,7 @@ function simulate(specs, entry, tape, training, rules) {
   check(training && typeof training === "object" && !Array.isArray(training));
   for (const [name, level] of Object.entries(training))
     check(["dash", "med", "shield"].includes(name) && integer(level, 0, 2));
-  validate(tape);
+  validate(tape, rules);
 
   const g = raid(specs, entry, false, rules);
   const p = g.p;
