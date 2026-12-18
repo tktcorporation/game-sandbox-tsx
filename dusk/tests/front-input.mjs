@@ -1,7 +1,6 @@
 // Drive the real input handlers through the known approach. No simulation writes.
 import assert from "node:assert/strict";
-import { junctions, stageOf } from "../junctions.js";
-import { lane } from "./lanes.mjs";
+import { approach } from "./lanes.mjs";
 import { forkBoxes } from "../front.js";
 import { lineClear } from "../combat.js";
 import { currentLink } from "../link.js";
@@ -24,16 +23,10 @@ export async function runApproach(
     my = 0,
   } = {},
 ) {
-  const route = lane(process.env.LANE ?? "WE").concat(full ? finish : []).map(([x, z]) => ({
-    x,
-    z,
-    post: stageOf(junctions.findIndex((s) => s.x === x && s.z === z)),
-  }));
-  assert.deepEqual(
-    route.filter((r) => r.post >= 0).map((r) => r.post),
-    [0,1,2,3,4],
-  );
-  await page.waitForFunction(() => window.game?.rules === 6 && document.pointerLockElement !== null);
+  const street = approach(process.env.LANE ?? "E");
+  assert.deepEqual(street.at(-1), [0,35]);
+  const route = street.concat(full ? process.env.DIRECT ? paths[0] : finish : []).map(([x,z]) => ({x,z}));
+  await page.waitForFunction(() => window.game?.rules === 7 && document.pointerLockElement !== null);
   console.log("start", target, await page.evaluate(() => [game.p.x, game.p.z]));
   const keys = new Set();
   async function set(key, down) {
@@ -95,7 +88,7 @@ export async function runApproach(
       return {
         target,
         end,
-        time: +t.toFixed(2),
+        time: t,
         reaction,
         spent: stats,
         links,
@@ -114,7 +107,7 @@ export async function runApproach(
     }
     if (!full && i === route.length - 1 && Math.hypot(p.x, p.z - 35) < 0.7) {
       for (const key of [...keys]) await set(key, false);
-      assert.equal(front, 5);
+      assert.equal(front, 1);
       return { mx, my, front, time: t };
     }
     assert(lock, "lost pointer lock");
@@ -137,7 +130,7 @@ export async function runApproach(
     if (node) range = d(node);
     let wp = route[i];
     const near = d(wp) < (full && i === route.length - 1 ? 2 : 0.68);
-    const holding = wp.post >= front || (wp.z === 0 && !(wp.x < 0 ? a : b)) || i === route.length - 1;
+    const holding = (wp.z === 0 && !(wp.x < 0 ? a : b)) || i === route.length - 1;
     if (near && !holding) {
       wp = route[++i];
       stuck = 0;

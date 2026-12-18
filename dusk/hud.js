@@ -4,7 +4,7 @@ import { currentLink, linkRules, linkSeconds } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush, callDelay } from "./ai.js";
-import { sites, locked, objectiveText } from "./raid.js";
+import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
 
@@ -215,7 +215,7 @@ export function hud(el, game, controls, pause, settings = {}) {
         event === "capture"
           ? data.post != null
             ? data.name + (data.effect === "通信遮断" ? " 制圧　次は応援なし・制圧7秒" : data.post === 4 ? " 突破　敵拠点へ" : data.post % 2 ? " 制圧　回復キット＋1" : " 制圧　シールド回復")
-            : { A: "A 制圧   /   全回復・補給", B: "B 制圧   /   " + relayBenefit(1, game), CORE: "コア奪取" }[data.name]
+            : { 鍵: data.alarm ? "鍵を奪取　シールド回復・追跡機出動" : "鍵を奪取　シールド全回復", A: "A 制圧   /   全回復・補給", B: "B 制圧   /   " + relayBenefit(1, game), CORE: "コア奪取" }[data.name]
           : event === "kill"
             ? data.enemy.type.toUpperCase() + "  撃破"
             : event === "break"
@@ -290,7 +290,11 @@ export function hud(el, game, controls, pause, settings = {}) {
       seconds <= 30 ? danger : white,
     );
     const outer = advancing(game);
-    if (outer) {
+    if (game.rules >= 7) {
+      label(locked(game) ? "解錠" : "解錠済", X - 70, 39, 15, locked(game) ? white : cyan);
+      label("コア", X + 70, 39, 15, locked(game) ? white : cyan);
+      rect(X - 95, 50, 95 * ((locked(game) ? 0 : 1) + (game.core || 0)), 3, cyan);
+    } else if (outer) {
       label("前線", X - 70, 39, 15, cyan);
       label((game.front+1) + "/5", X + 70, 39, 16);
       rect(X - 95, 50, 190 * (game.front + game.progress[3+nearestPost(game)])/5, 3, cyan);
@@ -331,9 +335,12 @@ export function hud(el, game, controls, pause, settings = {}) {
         if (e.callAt > t || e.sentUntil > t) occupied.push({ x, y: y - 36 });
       }
     }
-    for (const i of outer ? options(game).map(n=>n+3) : [2, 0, 1]) {
+    const targets = game.rules >= 7
+      ? hunt(game) ? [-2] : sealed ? [0, 1] : p.z > 32 ? [2] : [2, 0, 1]
+      : outer ? options(game).map(n=>n+3) : [2, 0, 1];
+    for (const i of targets) {
       if (game.zone === i || game.progress[i] >= 1) continue;
-      const s = outer ? locations(game)[i-3] : sites[i],
+      const s = i === -2 ? { ...enemies.find(e=>e.carrier), name:"◆ 鍵の敵" } : outer ? locations(game)[i-3] : sites[i],
         dist = Math.round(Math.hypot(p.x - s.x, p.z - s.z));
       const angle = Math.atan2(Math.sin(bearing(s)), Math.cos(bearing(s)));
       point.set(s.x, 3.3, s.z).project(cam);
@@ -354,7 +361,7 @@ export function hud(el, game, controls, pause, settings = {}) {
         y = start;
         while (blocked(y) && y < h - 116) y += 30;
       }
-      const benefit = outer && s.effect && !p.ads ? s.effect : i < 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
+      const benefit = outer && s.effect && !p.ads ? s.effect : i >= 0 && i < 2 && dist <= 30 && !p.ads && !p.hurt && x >= 90 && x <= w - 90
         ? i === 1 && !game.pulseUsed ? "波動停止" : relayBenefit(i, game)
         : "";
       const tag = [i === 2 && sealed ? "封鎖" : s.name, benefit, dist + "m"].filter(Boolean).join("  ");
@@ -362,7 +369,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       c.font = "bold 14px sans-serif";
       const half = Math.max(45, Math.ceil(c.measureText(tag).width/2)+15);
       rect(x - half, y - 17, half * 2, 23, navy);
-      label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, outer || (i === 2 && !sealed) ? cyan : white);
+      label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, i === -2 ? "#ffd07a" : outer || (i === 2 && !sealed) ? cyan : white);
     }
     for (const e of enemies) {
       if (e.hp <= 0) continue;

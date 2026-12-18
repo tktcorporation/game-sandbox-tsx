@@ -91,7 +91,7 @@ export function rivals(
       </div>
       <div class="match-meta"><span data-source></span><span class="match-status" role="status"></span></div>
       ${list.length > 1 ? '<button data-next>次の相手へ <svg viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10h23M18 2l8 8-8 8M26 2l6 8-6 8"/></svg></button>' : ""}
-      ${list.length ? "<div class=mission>前線5区画 → コア奪取　制限 4分<strong></strong></div>" : ""}
+      ${list.length ? "<div class=mission>鍵を奪うか中継1つ → コア奪取　2分30秒<strong></strong></div>" : ""}
       <footer>${list.length ? (train ? "<button data-school>個人強化</button>" : "") + "<button data-scout>出撃</button>" : "候補を更新してください"}</footer>
     </aside>
   </section>`;
@@ -125,7 +125,7 @@ export function rivals(
     $("[data-name]").dataset.target = ids[index];
     $("[data-name]").textContent = target.name;
     $(".mission strong").textContent = target.id && !target.practice
-      ? "追加目標　" + challenge(target.specs, 4).label + "　+" + bounty + " CR" : "";
+      ? "追加目標　" + challenge(target.specs, 7).label + "　+" + bounty + " CR" : "";
     $(".match-prize").innerHTML = reward(db, target, profile);
     $(".match-band").textContent = target.id
       ? target.practice

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { locations, nearestPost } from "./junctions.js";
 import { advancing, battleBoxes } from "./front.js";
+import { sites, locked, hunt } from "./raid.js";
 import { motion } from "./move.js";
 
 // Half-metre cells align with each stair tread. A blocked outer ring lets
@@ -97,11 +98,14 @@ export function guidance(scene) {
   let fields, source, y;
   return (g) => {
     for (const mark of marks) mark.visible = false;
-    if (!g || !advancing(g)) return;
-    const id = nearestPost(g);
-    const site = locations(g)[id], p = g.p;
+    if (!g || (!advancing(g) && !(g.rules >= 7))) return;
+    const p = g.p;
+    const site = g.rules >= 7
+      ? hunt(g) ? g.enemies.find(e => e.carrier).home : sites[locked(g) ? +(p.x >= 0) : 2]
+      : locations(g)[nearestPost(g)];
+    const id = site.x + "," + site.z;
     // Do not suggest either branch until the player has moved into its lane.
-    if (g.rules>=6 && g.front%2 && Math.abs(p.x)<8) return;
+    if (g.rules===6 && g.front%2 && Math.abs(p.x)<8) return;
     if (Math.hypot(p.x-site.x, p.z-site.z) <= 4) return;
     if (source !== g.boxes) {
       source = g.boxes;

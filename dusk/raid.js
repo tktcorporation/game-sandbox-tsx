@@ -2,7 +2,7 @@ import { junctions, sentryLine, nextPost } from "./junctions.js";
 import { forkBoxes, battleBoxes, streetStart, patrols, advancing, advance } from "./front.js";
 import { posts } from "./approach.js";
 import { openLink, commitLink } from "./link.js";
-import { fieldUnit, unit, think, respond } from "./ai.js";
+import { fieldUnit, unit, think, respond, dispatch } from "./ai.js";
 import { boxes, entries, valid } from "./map.js";
 import { init, tuning } from "./sim.js";
 export const sites = [
@@ -48,11 +48,41 @@ export const presets = [
 );
 // The server stores this version on begin. Old tapes keep direct capture.
 const baseKills = g => (g.p.kills || 0) - (g.p.streetKills || 0);
+// One rolling encounter. The side with more defense gets the key and its escort.
+function convoy(specs) {
+  const west = specs.reduce((sum, u) => sum + Math.sign(u.x), 0) < 0;
+  return sentryLine(specs).filter(u => {
+    if (u.reserve) {
+      if (u.post !== 4) return false;
+      Object.assign(u, { type: "Sentinel", yaw: Math.PI, reserve: false });
+      return true;
+    }
+    if (u.post === 2) return u.type !== "Bastion";
+    if (u.post === 4 && u.type === "Sentinel") {
+      Object.assign(u, { type: "Hound", x: -4, z: 65, patrol: 0, intercept: true });
+      return true;
+    }
+    if (u.post !== 3 && u.post !== 6) return false;
+    u.carrier = west ? u.type === "Bastion" : u.post === 3 && u.type === "Sentinel";
+    return u.carrier || u.type === "Sentinel" || (!west && u.type === "Anchor");
+  });
+}
 export function locked(g) {
+  if (g.rules >= 7) return !(g.key || g.a || g.b);
   if (advancing(g)) return true;
   return g.rules >= 3 && !(g.a && g.b) && (!(g.a || g.b) || baseKills(g) < 3);
 }
+export function hunt(g) {
+  if (!locked(g) || g.p.z <= 86) return false;
+  // Once committed to the opposite alley, keep guidance pointing forward.
+  const side = Math.sign(g.enemies.find(e => e.carrier).home.x);
+  return g.p.z > 114 || g.p.x * side > -9;
+}
 export function objectiveText(g) {
+  if (g.rules >= 7) {
+    if (!locked(g)) return "最終目標　コアを奪取";
+    return hunt(g) ? "鍵の敵を撃破　または奥の中継を1つ制圧" : "中継 A か B を制圧して解錠";
+  }
   if (advancing(g)) {
     if (g.rules >= 6 && g.front % 2) return "西：治療＋1　東：次の応援を遮断・制圧7秒";
     return nextPost(g) + " を制圧" + (g.silentStage === g.front ? "　応援なし" : "");
@@ -72,15 +102,15 @@ export function raid(specs, entry = 0, district = false, rules = 2, drill = fals
   const long = rules >= 4, fork = rules >= 6;
   const count = long ? 3 + (fork ? junctions : posts).length : 3;
   return init({
-    ...(long ? { front: 0, limit: tuning.campaignTime } : {}),
+    ...(long ? { front: 0, limit: rules >= 7 ? tuning.time : tuning.campaignTime } : {}),
     district,
     rules,
-    p: { ...(long ? streetStart : entries[entry]) },
+    p: { ...(rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
     entry,
     boxes: fork ? forkBoxes : long ? battleBoxes : boxes,
     think,
     objectives,
-    enemies: (long ? specs.concat(fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
+    enemies: (long ? specs.concat(rules >= 7 ? convoy(specs) : fork ? sentryLine(specs) : patrols(specs)) : specs).map(rules >= 5 || drill ? fieldUnit : unit),
     a: false,
     b: false,
     core: 0,
@@ -92,6 +122,25 @@ export function raid(specs, entry = 0, district = false, rules = 2, drill = fals
 export function objectives(g, dt, emit) {
   if (advancing(g)) return advance(g,dt,emit);
   const { p, progress, last, t } = g;
+  if (g.rules >= 7) {
+    if (!g.front && p.z <= 40) {
+      g.front = 1;
+      g.events.push([Math.floor(t), "本拠地突入"]);
+    }
+    const carrier = !g.key && g.enemies.find(e => e.carrier);
+    if (carrier && carrier.hp <= 0) {
+      g.key = true;
+      p.shield = 75;
+      g.events.push([Math.floor(t), "鍵を奪取"]);
+      const guard = g.enemies.find(e => e.intercept && e.hp > 0 && !e.visible && !e.warn);
+      if (guard) {
+        // Investigate the last signal only. The attacker may already be elsewhere.
+        dispatch(guard, carrier, t);
+        g.events.push([Math.floor(t), "Hound 出動"]);
+      }
+      emit("capture", { x: carrier.x, z: carrier.z, name: "鍵", alarm: !!guard });
+    }
+  }
   // A single ground pulse per raid. Leaving the ring is also a safe option.
   if (g.pulseAt && t >= g.pulseAt) {
     g.pulseAt = 0;
