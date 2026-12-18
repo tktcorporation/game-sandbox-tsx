@@ -9,8 +9,8 @@ import assert from "node:assert/strict";
 
 // Known lanes and 360-degree vision. Steering and fire decisions every 100ms.
 // A clear shot is tracked without aim error after a reaction delay.
-export function expedition(specs, reaction = 0.25, route = path) {
-  const g = raid(specs,0,false,4);
+export function expedition(specs, reaction = 0.25, route = path, rules = 5) {
+  const g = raid(specs,0,false,rules);
   const {p} = g;
   const finish = [[3,13],[-23,13],...paths[1].slice(4,8),[22,-11],...paths[2]];
   let last,ready=0;
@@ -62,12 +62,12 @@ if (process.argv[1]?.endsWith("/expedition.mjs")) {
       assert.equal(g.end,"win");
       assert.equal(g.front,5);
       console.time("verify");
-      const copy=replay(specs,0,g.tape,{},false,4);
+      const copy=replay(specs,0,g.tape,{},false,5);
       console.timeEnd("verify");
       assert.deepEqual(copy.events,g.events);
       assert.deepEqual(copy.path,g.path);
       const tape = { ...g.tape, ticks:12000, frames:g.tape.frames.filter(([at])=>at<12000) };
-      const resumed=restore(specs,0,tape,{},4);
+      const resumed=restore(specs,0,tape,{},5);
       assert(resumed.front>0);
       assert.deepEqual(resumed.path,g.path.slice(0,resumed.path.length));
       assert.throws(()=>replay(specs,0,g.tape,{},false,3));

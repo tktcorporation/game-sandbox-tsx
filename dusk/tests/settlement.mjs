@@ -146,7 +146,7 @@ try {
   const pairing = (version) => ({ raid: uuid(), id, version, entry: 0 });
   const first = pairing(7);
   const opened = await request(guest, "begin", first);
-  assert.equal(opened.rules, 4);
+  assert.equal(opened.rules, 5);
   assert.deepEqual(opened.training, {});
   await request(guest, "begin", pairing(7), 409);
   await request(owner, "publish", { version: 8, specs: [{ ...specs[0], x: 22 }] });

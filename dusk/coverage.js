@@ -1,11 +1,11 @@
-import { unit } from "./ai.js";
+import { unit, fieldUnit } from "./ai.js";
 import { lineClear } from "./combat.js";
 import { boxes } from "./map.js";
 
 // The archive only knows XZ samples. Hold pose, elevation and heading fixed
 // to make placement edits comparable without claiming to predict the fight.
-export function coverage(specs, path, visible) {
-  const machines = specs.map(unit);
+export function coverage(specs, path, visible, rules = 2) {
+  const machines = specs.map(rules >= 5 ? fieldUnit : unit);
   let first = null,
     covered = 0, local = 0;
   for (const [i, [x, z]] of path.entries()) {

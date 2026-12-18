@@ -8,6 +8,26 @@ export const profiles = {
   Hound: [85, 5, 1.1, 0.47, 6.3, 27, 165, 4.5, 0.65, 0.78, 25],
   Anchor: [120, 20, 1.75, 0.64, 0, 31, 92, 31, 1.04, 0.95, 36],
 };
+// Deployment rules 5. Keep the original chassis and damage for old tapes.
+// A fast first shot still has the full precision-interrupt and sidestep window.
+const tactics = {
+  Sentinel: { speed: 3.25, sight: 31, arc: 150, turn: 5, leash: 19, windup: 0.52 },
+  Bastion:  { speed: 1.9, sight: 27, arc: 140, turn: 1.12, leash: 8, windup: 0.9 },
+  Wisp:     { speed: 4.8, sight: 38, arc: 290, turn: 6, leash: 21, windup: 0.75 },
+  Hound:    { speed: 8.25, sight: 29, arc: 185, turn: 7, leash: 40, windup: 0.65 },
+  Anchor:   { speed: 0, sight: 31, arc: 92, turn: 0, leash: 0, windup: 0.46 },
+};
+export function fieldUnit(spec) {
+  const e = unit(spec);
+  const role = tactics[e.type];
+  e.tactics = role;
+  e.sight = role.sight + e.level - 1;
+  e.cone = role.arc * Math.PI / 360;
+  e.speed = role.speed * (1 + 0.04 * (e.level - 1));
+  e.windup = role.windup;
+  if (e.type === "Anchor") e.recovery = 1.53;
+  return e;
+}
 const memorySeconds = 4.6;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const at = (a, h) => ({ x: a.x, y: a.y + h, z: a.z });
@@ -125,7 +145,7 @@ function travel(g, e, target, dt, pace = 1) {
   if (!direct(e, target, m)) {
     if (!e.path || g.t >= e.repath) {
       e.path = route(e, target, m);
-      e.repath = g.t + 0.85;
+      e.repath = g.t + (e.tactics && e.type === "Hound" ? 0.36 : 0.85);
     }
     while (e.path.length > 1 && direct(e, e.path.at(-2), m)) e.path.pop();
     dest = e.path.at(-1);
@@ -167,7 +187,7 @@ export function respond(g, site, reserve) {
   }
   return patrol.length;
 }
-// Authored districts only. Published defenses retain their recorded rules.
+// Legacy published scouts shared instantly. New scouts must finish an interruptible call.
 export const callDelay = 1.4;
 const callRange = 22;
 function relay(g, e, emit) {
@@ -199,11 +219,12 @@ function sense(g, e, d, emit) {
     d < e.sight &&
     (Math.abs(delta(angle(e, p) - e.yaw)) < e.cone || (!anchor && d < 3)) &&
     lineClear(eye(e), at(p, p.eye), boxes);
-  if ((g.district || e.post != null) && e.type === "Wisp") relay(g, e, emit);
+  const calls = e.tactics || g.district || e.post != null;
+  if (calls && e.type === "Wisp") relay(g, e, emit);
   if (e.visible) {
     remember(e, p, t);
     e.last.y = p.y + p.eye;
-    if (!g.district && e.post == null && e.type === "Wisp") {
+    if (!calls && e.type === "Wisp") {
       for (const u of enemies) {
         if (u === e || distance(e, u) >= 14 || u.visible) continue;
         // Count newly alerted recipients, not each 80 ms position refresh.
@@ -212,7 +233,7 @@ function sense(g, e, d, emit) {
         remember(u, p, t);
       }
     }
-  } else if (!anchor && (e.flash > 0 || !e.reserve && d < (p.noise ? 19 : p.sprint ? 10 : 0))) {
+  } else if (!anchor && (e.flash > 0 || !e.reserve && d < (p.noise ? 19 : p.sprint ? (e.tactics && e.type === "Hound" ? 16 : 10) : 0))) {
     remember(e, { x: Math.round(p.x / 2) * 2, z: Math.round(p.z / 2) * 2 }, t);
   }
   e.sense = 0.08;
@@ -402,6 +423,36 @@ function protect(g, e) {
   }
   return goal;
 }
+// Keep a consistent passing side. If the lane ends, turn away from the wall
+// rather than waiting for a timer. The last sighting is the only target input.
+function maneuver(g, e, face, d) {
+  const scout = e.type === "Wisp";
+  const tank = e.type === "Bastion";
+  if (tank && d < 4.5) return e;
+  if (!scout && !tank && g.t >= (e.switchAt || 0)) {
+    e.side *= -1;
+    e.switchAt = g.t + 1.45;
+  }
+  const toward = tank ? 1 : clamp((d - (scout ? 13 : 8)) / 6, 1);
+  const lateral = tank ? 0 : scout ? 1 : 0.8;
+  const sin = Math.sin(face), cos = Math.cos(face);
+  const m = terrain(e, g.boxes);
+  function step(side, forward) {
+    const q = { x: e.x + cos * side - sin * forward, z: e.z - sin * side - cos * forward };
+    return m.clear(q.x, q.z) && distance(q, e.home) <= Math.max(e.tactics.leash, distance(e, e.home))
+      ? q : null;
+  }
+  if (tank) return step(0, 1) || e;
+  for (const side of [e.side, -e.side]) {
+    const q = step(side * lateral, toward) || step(side * lateral, 0);
+    if (q) {
+      if (side !== e.side) e.switchAt = g.t + 1.45;
+      e.side = side;
+      return q;
+    }
+  }
+  return step(0, toward || 1) || e;
+}
 function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
   e.clock = t;
@@ -421,6 +472,12 @@ function guard(g, e, dt, emit) {
   if (e.sense <= 0) sense(g, e, d, emit);
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
+    // Commit the firing position for the entire final locked-ray window.
+    if (e.tactics && e.visible && !dog && e.speed && e.warn > counter.window) {
+      const face = angle(e, e.last);
+      e.yaw += clamp(delta(face - e.yaw), e.tactics.turn * dt);
+      travel(g, e, maneuver(g, e, face, d), dt, 0.7);
+    }
     if (e.visible && e.warn > (dog ? rush.lock : counter.window) && lineClear(eye(e), at(p, p.eye), boxes))
       e.aim = at(p, p.eye * 0.86);
     if (!e.warn) {
@@ -433,13 +490,13 @@ function guard(g, e, dt, emit) {
   const age = t - e.seen,
     base = e.home;
   const stationary = e.type === "Anchor";
-  const turn = e.type === "Bastion" ? 1.12 : 4;
+  const turn = e.tactics?.turn ?? (e.type === "Bastion" ? 1.12 : 4);
   const visible = e.visible && age < 0.12;
   let goal = base,
     face = base.yaw,
     pace = 0.65;
   const responding = e.dispatchUntil > t;
-  if (age < memorySeconds || responding) {
+  if (age < (dog && e.tactics ? 7 : memorySeconds) || responding) {
     face = angle(e, e.last);
     if (visible && d <= e.reach && (!dog || canRush(e, boxes))) {
       e.state = "engage";
@@ -459,7 +516,10 @@ function guard(g, e, dt, emit) {
         emit("warn", { ...e.aim, enemy: e, damage: e.damage });
         return;
       }
-      if (e.type === "Sentinel" || e.type === "Wisp") {
+      if (e.tactics && !intercept && !dog && !stationary) {
+        goal = maneuver(g, e, face, d);
+        pace = 1;
+      } else if (e.type === "Sentinel" || e.type === "Wisp") {
         const side = Math.sin(t * 1.6 + base.z) > 0 ? 1 : -1;
         goal = { x: e.x + Math.cos(face) * side, z: e.z - Math.sin(face) * side };
         pace = 0.85;
@@ -472,13 +532,11 @@ function guard(g, e, dt, emit) {
     } else {
       goal = e.last;
       e.state = visible ? "pursue" : age < 0.35 ? "alert" : age < 1 ? "lost" : "investigate";
-      pace = visible || responding ? 1 : 0.72;
+      pace = visible || responding || (dog && e.tactics) ? 1 : 0.72;
       if (distance(e, goal) < 0.5) face = e.yaw + 0.4;
     }
-    if (
-      !responding && distance(base, goal) > (e.type === "Hound" ? 30 : 12) &&
-      distance(e, base) >= (e.type === "Hound" ? 29 : 11)
-    )
+    const leash = e.tactics?.leash ?? (dog ? 30 : 12);
+    if (!responding && distance(base, goal) > leash && distance(e, base) >= leash - 1)
       goal = e;
   } else if (distance(base, e) > e.patrol + 0.3) {
     e.state = "return";
@@ -498,7 +556,7 @@ function guard(g, e, dt, emit) {
   } else e.state = "idle";
   if (!stationary) {
     e.yaw += clamp(delta(face - e.yaw), turn * dt);
-    if (!(e.callAt > t)) travel(g, e, goal, dt, pace);
+    if (e.tactics || !(e.callAt > t)) travel(g, e, goal, dt, pace);
   }
 }
 export function think(game, dt, emit = () => {}) {

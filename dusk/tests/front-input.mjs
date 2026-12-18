@@ -32,7 +32,7 @@ export async function runApproach(
     route.filter((r) => r.post >= 0).map((r) => r.post),
     posts.map((_, i) => i),
   );
-  await page.waitForFunction(() => window.game?.rules === 4 && document.pointerLockElement !== null);
+  await page.waitForFunction(() => window.game?.rules === 5 && document.pointerLockElement !== null);
   console.log("start", target, await page.evaluate(() => [game.p.x, game.p.z]));
   const keys = new Set();
   async function set(key, down) {
