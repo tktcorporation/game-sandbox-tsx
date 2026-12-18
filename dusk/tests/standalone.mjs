@@ -51,6 +51,7 @@ try {
     },[x,z]);
     await snap(name);
     assert.match(await p.evaluate(()=>labels.join("|")),expected);
+    if (name !== "approach") assert.doesNotMatch(await p.evaluate(()=>labels.join("|")), /照準が追います/);
     console.log(name,"OK");
   }
   assert.deepEqual(errors,[]);
