@@ -91,6 +91,8 @@ function pause() {
   stand();
   card();
 }
+// The rotation guide covers the controls, so the bout must not run on behind it.
+addEventListener("duskportrait", pause);
 function emit(kind, data) {
   world.emit(kind, data);
   meter.emit(kind, data);
