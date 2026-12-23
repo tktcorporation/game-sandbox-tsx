@@ -41,9 +41,9 @@ export function shapes(e) {
 
 // What each loss does to the fight.
 const effects = {
-  // No gun: it runs at the player and swings.
+  // No gun: it runs at the player and swings from an arm away, so it stays in full view.
   gun(e) {
-    Object.assign(e, { charge: true, reach: 5.5, rushSpeed: 11, windup: 0.6, recovery: 1, damage: 30 });
+    Object.assign(e, { charge: true, reach: 5.5, contact: 1.9, rushSpeed: 11, windup: 0.6, recovery: 1, damage: 30 });
     e.speed = lost(e, "legs") ? e.speed : 5.4;
     e.tactics = { ...e.tactics, leash: 80 };
   },

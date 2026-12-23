@@ -214,7 +214,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       banner = data.alarm ? "コア到達" : "コア到達   /   波動停止";
       until = game.t + 1.2;
     }
-    if (["break", "kill", "capture", "regen"].includes(event)) {
+    if (["break", "kill", "capture", "regen"].includes(event) && !(game.drill && event === "break")) {
       notice = event;
       until = game.t + (event === "capture" ? 2 : 0.96);
       banner =

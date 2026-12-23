@@ -363,7 +363,7 @@ function lunge(g, e, dt, emit) {
     e.rushLeft -= travel;
   }
   const gap = distance(e, p);
-  const touch = gap <= rush.contact && p.y - e.y < rush.jump && lineClear(eye(e), at(p, 0.5), boxes);
+  const touch = gap <= (e.contact ?? rush.contact) && p.y - e.y < rush.jump && lineClear(eye(e), at(p, 0.5), boxes);
   const data = { ...e.aim, enemy: e, damage: 0 };
   if (t - p.lastEvasive <= dodge.grace && gap < 4.4 && lineClear(e.rushOrigin, at(p, p.eye), boxes))
     e.rushDodge = true;

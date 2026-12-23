@@ -62,6 +62,10 @@
   color: var(--d-ground);
   font-size: var(--d-type-head);
 }
+.bc-side .bc-go:hover {
+  background: color-mix(in srgb, var(--d-act) 84%, var(--d-ink));
+  color: var(--d-ground);
+}
 .bout-card.down .bc-side strong {
   color: var(--d-danger);
 }
