@@ -14,6 +14,7 @@ import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
 import { sparks } from "./sparks.js";
 import { unit, rush } from "./ai.js";
+import { shapes, limbs } from "./parts.js";
 
 const V = T.Vector3;
 export function view(renderer, settings) {
@@ -28,6 +29,7 @@ export function view(renderer, settings) {
   const draw = hands();
   let actors = [],
     fx = [],
+    scrap = [],
     run = 0,
     hero,
     pose;
@@ -194,10 +196,10 @@ export function view(renderer, settings) {
     if (paths[i]) paths[i].visible = false;
     let beam = aimLines[i];
     if (beam) beam.visible = false;
-    if (!(e.hp > 0 && e.warn > 0 && e.warn <= (e.type === "Hound" ? rush.lock : 0.35) && e.aim)) return;
-    const start = new V(e.x, e.y + e.h * 0.78, e.z);
+    if (!(e.hp > 0 && e.warn > 0 && e.warn <= (e.type === "Hound" || e.charge ? rush.lock : 0.35) && e.aim)) return;
+    const start = muzzle(e);
     if (!lineClear(start, e.aim, boxes)) return;
-    if (e.type === "Hound") return rushLane(e, i);
+    if (e.type === "Hound" || e.charge) return rushLane(e, i);
     if (!beam) {
       beam = aimLines[i] = new T.Mesh(trail, warningMaterial);
       scene.add(beam);
@@ -218,6 +220,8 @@ export function view(renderer, settings) {
     });
     actors.forEach((a) => scene.remove(a));
     for (const f of fx) scene.remove(f);
+    for (const s of scrap) scene.remove(s);
+    scrap = [];
     actors = [];
     fx = [];
     hero = null;
@@ -232,10 +236,16 @@ export function view(renderer, settings) {
     actors.push(hero);
     scene.add(hero);
   }
+  // A volley leaves the gun arm, so losing it reads as losing the shot.
+  function muzzle(e) {
+    const gun = e.parts && shapes(e).find((v) => v.part === "gun");
+    return gun ? new V(gun.x, gun.y + gun.h * 0.6, gun.z) : new V(e.x, e.y + e.h * 0.78, e.z);
+  }
   function raid(g) {
+    game = g;
     clear();
     actors = g.enemies.map((e) => {
-      const a = robot(e.type);
+      const a = robot(e.type, false, !!e.parts);
       scene.add(a);
       return a;
     });
@@ -247,6 +257,49 @@ export function view(renderer, settings) {
     (c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(3) }),
   );
   const sweepGeo = new T.RingGeometry(0.87, 1, 72);
+  // Limbs and plates that came off: they fly, bounce once or twice and stay where they fell.
+  function shed(e, part, from, force = 1) {
+    const actor = actors[game?.enemies.indexOf(e)];
+    const loose = actor?.shed?.(part);
+    if (!loose) return;
+    const away = new V(e.x - from.x, 0, e.z - from.z).normalize();
+    const side = new V(-away.z, 0, away.x).multiplyScalar(part === "gun" ? -1.6 : Math.random() * 2 - 1);
+    loose.velocity = away.multiplyScalar(1.6 * force).add(side);
+    loose.velocity.y = (part === "legs" ? 1.8 : 3.6) * force;
+    loose.spin = new V().randomDirection().multiplyScalar(7);
+    scene.add(loose);
+    scrap.push(loose);
+  }
+  function tumble(dt) {
+    for (const s of scrap) {
+      if (!s.velocity) continue;
+      s.velocity.y -= 15 * dt;
+      s.position.addScaledVector(s.velocity, dt);
+      s.rotation.x += s.spin.x * dt;
+      s.rotation.y += s.spin.y * dt;
+      s.rotation.z += s.spin.z * dt;
+      if (s.position.y > 0.13) continue;
+      s.position.y = 0.13;
+      debris.burst(s.position, "shot", true);
+      if (Math.abs(s.velocity.y) < 1.4) s.velocity = null;
+      else {
+        s.velocity.y *= -0.38;
+        s.velocity.x *= 0.5;
+        s.velocity.z *= 0.5;
+        s.spin.multiplyScalar(0.45);
+      }
+    }
+  }
+  let game,
+    spit = 0;
+  const joint = new V();
+  function sputter(g, t) {
+    if (t < spit && t > spit - 1) return;
+    spit = t + 0.09 + Math.random() * 0.2;
+    g.enemies.forEach((e, i) => {
+      if (e.hp > 0) for (const part of e.lost || []) debris.burst(actors[i].joint(part, joint), "shot", false);
+    });
+  }
   function emit(kind, data) {
     if (kind === "pulse" || kind === "capture") {
       const sweep = new T.Mesh(sweepGeo, mats[kind === "capture" || data.bonus ? 1 : 0]);
@@ -266,7 +319,7 @@ export function view(renderer, settings) {
         return;
       }
       const start = enemy
-        ? new V(e.x, e.y + e.h * 0.78, e.z)
+        ? muzzle(e)
         : new V(0.16 * (1 - data.ads), -0.11 + 0.065 * data.ads, -0.63)
             .applyEuler(new T.Euler(data.pitch, data.yaw, 0, "YXZ"))
             .add(data.origin);
@@ -283,6 +336,19 @@ export function view(renderer, settings) {
       flash.color.set(enemy ? 0xff3b15 : data.slot === 2 ? 0xff9d36 : 0x44ffff);
       flash.intensity = data.slot === 2 ? 26 * data.power : 12;
     }
+    if (kind === "sever") {
+      const at = new V(data.x, data.y, data.z);
+      debris.burst(at, "kill", false);
+      debris.burst(at, "break", false);
+      shed(data.enemy, data.severed, data.origin);
+      shed(data.enemy, "plate", data.origin, 0.8);
+      flash.position.copy(at);
+      flash.color.set(0xffb347);
+      flash.intensity = 34;
+      fresh = true;
+    }
+    if (kind === "kill" && data.enemy.parts)
+      for (const part of [...limbs, "plate"]) shed(data.enemy, part, data.origin, 1.35);
     if (kind === "link" || kind === "counter") debris.burst(hit, "break", false);
     if (["shot", "kill", "break"].includes(kind)) {
       debris.burst(hit, kind, data.slot === 2);
@@ -318,6 +384,8 @@ export function view(renderer, settings) {
           ),
       );
       debris.update(dt);
+      tumble(dt);
+      if (dt) sputter(g, t);
       for (const a of fx) {
         if (a.shown) a.life -= dt;
         a.shown = true;

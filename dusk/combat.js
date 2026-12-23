@@ -1,3 +1,5 @@
+import { shapes, wound } from "./parts.js";
+
 // Units in metres and seconds. Slots are one-based to match the HUD.
 export const gear = {
   1: { capacity: 30, interval: 0.1, refill: 1.45, damage: 15, range: 38 },
@@ -62,7 +64,7 @@ const optics = {
   Anchor: [0, 1.25, 0.4, 0.22],
 };
 export function counterTarget(e, from, boxes) {
-  if (!(e.hp > 0 && e.warn > 0 && e.warn <= counter.window) || e.counterLocked || !optics[e.type])
+  if (!(e.hp > 0 && e.warn > 0 && e.warn <= counter.window) || e.counterLocked || e.blind || !optics[e.type])
     return null;
   const [right, up, forward, r] = optics[e.type];
   const s = Math.sin(e.yaw),
@@ -91,13 +93,17 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   let dist = wall(a, dx, dy, dz, boxes, g.range);
   if (dy < 0) dist = Math.min(dist, -a.y / dy);
   const limit = dist;
-  let enemy = null;
+  let enemy = null,
+    part;
   for (const e of enemies) {
     if (e.hp <= 0) continue;
-    const t = contact(a, dx, dy, dz, e);
-    if (t < dist) {
-      dist = t;
-      enemy = e;
+    for (const volume of e.parts ? shapes(e) : [e]) {
+      const t = contact(a, dx, dy, dz, volume);
+      if (t < dist) {
+        dist = t;
+        enemy = e;
+        part = volume.part;
+      }
     }
   }
   const data = {
@@ -137,15 +143,22 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
   const damage = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1));
   const shield = enemy.shield ?? 0;
-  data.damage = Math.min(shield + enemy.hp, damage);
-  enemy.shield = Math.max(0, shield - damage);
-  enemy.hp = Math.max(0, enemy.hp - Math.max(0, damage - shield));
+  if (enemy.parts) Object.assign(data, { part }, wound(enemy, part, damage, front < 0));
+  else {
+    data.damage = Math.min(shield + enemy.hp, damage);
+    enemy.shield = Math.max(0, shield - damage);
+    enemy.hp = Math.max(0, enemy.hp - Math.max(0, damage - shield));
+  }
   enemy.flash = 0.1;
   emit("hit", data);
   if (shield && !enemy.shield) emit("break", data);
   if (!enemy.hp) {
     p.kills++;
     emit("kill", data);
+    return;
+  }
+  if (data.severed) {
+    emit("sever", data);
     return;
   }
   // Test only the first hull hit. The optic can sit behind its cylinder surface.

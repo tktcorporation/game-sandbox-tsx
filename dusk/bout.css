@@ -1,0 +1,71 @@
+.bout-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: clamp(20px, 6vw, 72px);
+  color: var(--d-ink);
+  background: color-mix(in srgb, var(--d-ground) 62%, transparent);
+}
+.bout-card svg {
+  height: min(56vh, 380px);
+}
+.bout-card .bc-core {
+  stroke: var(--d-prize);
+}
+.bout-card .bc-limb {
+  color: var(--d-prize);
+}
+.bout-card .bc-lead {
+  stroke: var(--d-line);
+}
+.bout-card .bc-limb text {
+  fill: currentColor;
+  stroke: none;
+  text-anchor: middle;
+  font-weight: 800;
+}
+.bout-card .gone {
+  stroke: var(--d-danger);
+  stroke-dasharray: 3 5;
+}
+.bout-card .bc-limb.off {
+  color: var(--d-danger);
+}
+.bc-side {
+  display: grid;
+  gap: 12px;
+  min-width: 220px;
+}
+.bc-side strong {
+  font-size: var(--d-type-title);
+  font-weight: 800;
+}
+.bc-side small {
+  font-size: var(--d-type-body);
+}
+.bc-side p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--d-quiet);
+}
+.bc-side i {
+  color: var(--d-ally);
+  font-style: normal;
+}
+.bc-side .bc-go {
+  background: var(--d-act);
+  color: var(--d-ground);
+  font-size: var(--d-type-head);
+}
+.bout-card.down .bc-side strong {
+  color: var(--d-danger);
+}
+#ui[hidden],
+#hud[hidden] {
+  display: none;
+}

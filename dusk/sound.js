@@ -208,7 +208,19 @@ export function sound(settings) {
         note(1790, 370, 0.22, 0.23, "triangle");
         note(880, 1320, 0.18, 0.17, "sine", 0.07);
         break;
+      case "sever":
+        dust(4200, 260, 0.34, 0.42);
+        note(196, 41, 0.38, 0.4);
+        note(1320, 210, 0.42, 0.17, "sawtooth", 0.03);
+        note(1760, 1760, 0.22, 0.13, "sine", 0.05);
+        break;
       case "hit":
+        // A shot on the closed chest plate rings dull instead of biting.
+        if (data?.plated) {
+          dust(1900, 700, 0.05, 0.2);
+          note(410, 300, 0.09, 0.14, "triangle");
+          break;
+        }
         dust(7500, 3200, 0.062, 0.28);
         note(1490, 910, 0.07, 0.15);
         break;

@@ -219,6 +219,7 @@ function sense(g, e, d, emit) {
   const { p, t, boxes, enemies } = g;
   const anchor = e.type === "Anchor";
   e.visible =
+    !e.blind &&
     d < e.sight &&
     (Math.abs(delta(angle(e, p) - e.yaw)) < e.cone || (!anchor && d < 3)) &&
     lineClear(eye(e), at(p, p.eye), boxes);
@@ -237,12 +238,30 @@ function sense(g, e, d, emit) {
       }
     }
   } else if (!anchor && (e.flash > 0 || !e.reserve && d < (p.noise ? 19 : p.sprint ? (e.tactics && e.type === "Hound" ? 16 : 10) : 0))) {
-    remember(e, { x: Math.round(p.x / 2) * 2, z: Math.round(p.z / 2) * 2 }, t);
+    // A blind robot listens closer: it still hits a player who stands and shoots.
+    const grid = e.blind ? 1 : 2;
+    remember(e, { x: Math.round(p.x / grid) * grid, z: Math.round(p.z / grid) * grid }, t);
   }
   e.sense = 0.08;
 }
 // Award one close dodge per second. Ordinary movement can still avoid a hit.
 export const dodge = { refund: 2, shield: 10, grace: 0.16, interval: 1 };
+// Volleys: the first bolt goes where the player is, the rest where their run
+// would take them, so holding one direction is no longer a way out.
+function mark(e, p) {
+  const lead = e.volley && e.round ? Math.min(e.warn || e.volley.gap, counter.window) : 0;
+  return { x: p.x + (p.vx || 0) * lead, y: p.y + p.eye * 0.86, z: p.z + (p.vz || 0) * lead };
+}
+function follow(e, p) {
+  e.round = (e.round || 0) + 1;
+  if (!e.volley || e.charge || e.round >= e.volley.shots) {
+    e.round = 0;
+    return;
+  }
+  e.warn = e.volley.gap;
+  e.state = "warn";
+  if (!e.blind) e.aim = mark(e, p);
+}
 function discharge(g, e, emit) {
   // A precision interrupt cannot cancel the following attack, even if it misses.
   e.counterLocked = false;
@@ -330,7 +349,7 @@ function launch(e, emit) {
 }
 function lunge(g, e, dt, emit) {
   const { p, boxes, t } = g;
-  const travel = Math.min(dt * rush.speed, e.rushLeft);
+  const travel = Math.min(dt * (e.rushSpeed ?? rush.speed), e.rushLeft);
   const x = e.x - Math.sin(e.yaw) * travel,
     z = e.z - Math.cos(e.yaw) * travel;
   const clear =
@@ -382,7 +401,7 @@ function findCover(g, e) {
       }
 }
 function reposition(g, e, dt) {
-  if (e.type !== "Sentinel" || e.home.y > 0) return false;
+  if (e.type !== "Sentinel" || e.home.y > 0 || e.lost?.length) return false;
   if (!e.retreat && g.t < (e.pressuredUntil || 0) && g.t >= (e.tryCover || 0) && e.visible) {
     e.retreat = findCover(g, e);
     e.tryCover = g.t + (e.retreat ? 4 : 0.4);
@@ -466,7 +485,8 @@ function guard(g, e, dt, emit) {
     e.warn = 0;
     return;
   }
-  const dog = e.type === "Hound";
+  // A robot that lost its gun fights as a Hound does: run up, commit, strike.
+  const dog = e.type === "Hound" || e.charge;
   if (e.state === "lunge") return lunge(g, e, dt, emit);
   if ((e.state === "recover" || e.state === "interrupted") && t < e.ready) return;
   if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
@@ -482,10 +502,13 @@ function guard(g, e, dt, emit) {
       travel(g, e, maneuver(g, e, face, d), dt, 0.7);
     }
     if (e.visible && e.warn > (dog ? rush.lock : counter.window) && lineClear(eye(e), at(p, p.eye), boxes))
-      e.aim = at(p, p.eye * 0.86);
+      e.aim = mark(e, p);
     if (!e.warn) {
       if (dog) launch(e, emit);
-      else discharge(g, e, emit);
+      else {
+        discharge(g, e, emit);
+        follow(e, p);
+      }
     }
     return;
   }
@@ -494,7 +517,8 @@ function guard(g, e, dt, emit) {
     base = e.home;
   const stationary = e.type === "Anchor";
   const turn = e.tactics?.turn ?? (e.type === "Bastion" ? 1.12 : 4);
-  const visible = e.visible && age < 0.12;
+  // A blind robot fires at the last place it heard, never at the player's own position.
+  const visible = e.blind ? age < 0.6 : e.visible && age < 0.12;
   let goal = base,
     face = base.yaw,
     pace = 0.65;
@@ -515,7 +539,8 @@ function guard(g, e, dt, emit) {
         g.nextWarning = t + 0.42;
         e.warn = e.windup;
         e.state = "warn";
-        e.aim = at(p, p.eye * 0.86);
+        e.round = 0;
+        e.aim = e.blind ? { x: e.last.x, z: e.last.z, y: e.y + 1.39 } : mark(e, p);
         emit("warn", { ...e.aim, enemy: e, damage: e.damage });
         return;
       }

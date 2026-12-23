@@ -5,6 +5,7 @@ import { currentLink, linkRules, linkSeconds } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush, callDelay } from "./ai.js";
+import { plan } from "./parts.js";
 import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
@@ -147,7 +148,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     }
     if (event === "hit") {
       marker = game.t;
-      color = data.enemy.shield ? cyan : white;
+      color = data.plated ? "#93a5b2" : data.enemy.shield ? cyan : data.enemy.lost?.length ? "#ffae42" : white;
       // Accumulate a burst on one target; avoid a stack of duplicate floating labels.
       const prior = pop.at(-1);
       if (prior?.enemy === data.enemy && game.t - prior.time < 0.25) {
@@ -162,6 +163,10 @@ export function hud(el, game, controls, pause, settings = {}) {
     if (event === "break") {
       color = cyan;
       fracture = game.t;
+    }
+    if (event === "sever") {
+      color = "#ffae42";
+      kill = marker = game.t;
     }
     if (event === "kill") {
       color = danger;
@@ -224,6 +229,44 @@ export function hud(el, game, controls, pause, settings = {}) {
               : "回復完了";
     }
   }
+  // The robot's own shape beside its health: a limb pales as it wears and is gone once it is off.
+  function figure(e, x, y) {
+    const wear = (part) => {
+      if (e.lost.includes(part)) return null;
+      const left = e.parts[part] / plan[part].hp;
+      return left > 0.99 ? white : left > 0.5 ? "#ffdf78" : "#ff9a3d";
+    };
+    const draw = (part, trace) => {
+      const colour = wear(part);
+      c.beginPath();
+      trace();
+      c.strokeStyle = navy;
+      c.lineWidth = 6;
+      c.stroke();
+      c.strokeStyle = colour || danger;
+      c.lineWidth = colour ? 3 : 1;
+      c.setLineDash(colour ? [] : [2, 2]);
+      c.stroke();
+      c.setLineDash([]);
+    };
+    c.save();
+    c.translate(x, y);
+    c.lineCap = "round";
+    rect(-4, -7, 8, 12, e.lost.length ? "#ffae42" : "#93a5b2");
+    draw("head", () => c.arc(0, -13, 3, 0, 2 * Math.PI));
+    // Its gun is on its right: the left of the figure when it faces the player.
+    draw("gun", () => {
+      c.moveTo(-9, -6);
+      c.lineTo(-10, 5);
+    });
+    draw("legs", () => {
+      c.moveTo(-3, 9);
+      c.lineTo(-4, 18);
+      c.moveTo(3, 9);
+      c.lineTo(4, 18);
+    });
+    c.restore();
+  }
   function label(str, x, y, size, col = white, align = "center") {
     c.textAlign = align;
     c.fillStyle = col;
@@ -281,6 +324,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       c.stroke();
       c.restore();
     }
+    if (!game.drill) {
     const seconds = Math.ceil(Math.max(0, (game.limit ?? tuning.time) - t));
     rect(X - 95, 14, 190, 38, navy);
     label(
@@ -290,12 +334,11 @@ export function hud(el, game, controls, pause, settings = {}) {
       24,
       seconds <= 30 ? danger : white,
     );
-    const outer = advancing(game);
     if (game.rules >= 7) {
       label(locked(game) ? "解錠" : "解錠済", X - 70, 39, 15, locked(game) ? white : cyan);
       label("コア", X + 70, 39, 15, locked(game) ? white : cyan);
       rect(X - 95, 50, 95 * ((locked(game) ? 0 : 1) + (game.core || 0)), 3, cyan);
-    } else if (outer) {
+    } else if (advancing(game)) {
       label("前線", X - 70, 39, 15, cyan);
       label((game.front+1) + "/5", X + 70, 39, 16);
       rect(X - 95, 50, 190 * (game.front + game.progress[3+nearestPost(game)])/5, 3, cyan);
@@ -304,6 +347,8 @@ export function hud(el, game, controls, pause, settings = {}) {
     label("B", X + 70, 39, 17, game.b ? cyan : white);
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     }
+    }
+    const outer = advancing(game);
     const sealed = locked(game);
     const occupied = [];
     if (game.rules >= 3 && game.zone !== 2 && (t >= until || h >= 520)) {
@@ -429,7 +474,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       } else if (e.sentUntil > t) label("位置を送信", x, y - 26, 14, danger);
       if (e.callAt > t || e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
         label(
-          (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
+          (e.warn > 0 && (e.type === "Hound" || e.charge) && e.warn <= rush.lock
             ? "突進  "
             : block
               ? "妨害  "
@@ -446,9 +491,10 @@ export function hud(el, game, controls, pause, settings = {}) {
           e.warn || block ? danger : e.state === "recover" || e.state === "interrupted" ? cyan : white,
         );
         rect(x - 31, y - 3, 62, 5, navy);
-        if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / profiles[e.type][1], 2, cyan);
-        rect(x - 30, y - 2, (60 * e.hp) / (profiles[e.type][0] + 4 * ((e.level || 1) - 1)), 3, danger);
+        if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / (e.shieldFull || profiles[e.type][1]), 2, cyan);
+        rect(x - 30, y - 2, (60 * e.hp) / (e.full || profiles[e.type][0] + 4 * ((e.level || 1) - 1)), 3, danger);
       }
+      if (e.parts) figure(e, x + 52, y - 6);
     }
     const z = game.zone,
       healing = p.heal > 0,
