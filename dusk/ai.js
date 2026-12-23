@@ -349,7 +349,9 @@ function launch(e, emit) {
 }
 function lunge(g, e, dt, emit) {
   const { p, boxes, t } = g;
-  const travel = Math.min(dt * (e.rushSpeed ?? rush.speed), e.rushLeft);
+  // One that is already at arm's length strikes from where it stands.
+  const near = e.contact && distance(e, p) <= e.contact;
+  const travel = near ? 0 : Math.min(dt * (e.rushSpeed ?? rush.speed), e.rushLeft);
   const x = e.x - Math.sin(e.yaw) * travel,
     z = e.z - Math.cos(e.yaw) * travel;
   const clear =
@@ -558,7 +560,7 @@ function guard(g, e, dt, emit) {
         e.state = "guard";
       } else goal = e;
     } else {
-      goal = e.last;
+      goal = e.contact && distance(e, e.last) <= e.contact ? e : e.last;
       e.state = visible ? "pursue" : age < 0.35 ? "alert" : age < 1 ? "lost" : "investigate";
       pace = visible || responding || (dog && e.tactics) ? 1 : 0.72;
       if (distance(e, goal) < 0.5) face = e.yaw + 0.4;

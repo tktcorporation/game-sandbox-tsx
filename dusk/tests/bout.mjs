@@ -92,7 +92,7 @@ function after(cuts, quiet = false) {
 }
 const whole = after([]);
 const gun = after(["gun"]);
-assert(gun.near < 2.5 && gun.kinds.length && gun.kinds.every((k) => k === "lunge"), "without its gun it runs in");
+assert(gun.near > 1.6 && gun.near < 2.5 && gun.kinds.length && gun.kinds.every((k) => k === "lunge"), "without its gun it runs in");
 assert(after(["legs"]).walked < 0.6 * whole.walked, "without its legs it crawls");
 assert.equal(after(["head"], true).kinds.length, 0, "without its head it cannot find a silent player");
 assert(after(["head"]).kinds.length, "but fires at what it hears");
