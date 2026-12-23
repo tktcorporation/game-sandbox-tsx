@@ -1,4 +1,4 @@
-// A run (/dusk/?run): the four fights of the waves, but each fight won opens two gates. A gate says
+// The first run with gates (/dusk/?run=old, kept to compare; dusk/journey.js is the one now): the four fights of the waves, but each fight won opens two gates. A gate says
 // where the next fight is, who stands in it and which gun part it gives; walking through it takes all
 // three. So the place, the mix and the gun are one choice, and no two runs ask it the same way.
 // Nothing here saves, pays or reaches the server, and losing ends the run and its parts.
@@ -28,14 +28,14 @@ export const places = {
   },
 };
 export const threshold = 1.25;
-const calm = 0.7;
+export const calm = 0.7;
 // Robots that lost the player come for them: ground with more walls must not turn into a search.
-const patience = 2.5;
+export const patience = 2.5;
 // Each fight won makes the gun stronger, so the hulls grow with it and the rest between gives less.
 export const climb = { hull: 0.2, patch: 25 };
 const last = ["Bastion", "Sentinel", "Sentinel", "Hound", "Wisp"];
 
-function random(seed) {
+export function random(seed) {
   let s = (seed * 2654435761) >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -44,7 +44,7 @@ function random(seed) {
     return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
   };
 }
-const shuffle = (list, roll) => {
+export const shuffle = (list, roll) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(roll() * (i + 1));

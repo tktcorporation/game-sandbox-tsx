@@ -1,3 +1,4 @@
+import { fire, worth as formed } from "./forms.js";
 import { follow, worth } from "./mods.js";
 import { shapes, wound } from "./parts.js";
 
@@ -9,7 +10,7 @@ export const gear = {
 
 // Intersect the closed solid against a parametric ray. Handle parallel
 // components explicitly so an axis-aligned view does not produce 0 * Infinity.
-function wall(a, dx, dy, dz, boxes, limit) {
+export function wall(a, dx, dy, dz, boxes, limit) {
   let first = limit;
   for (const box of boxes) {
     const x = box.x - a.x,
@@ -39,7 +40,7 @@ export function lineClear(a, b, boxes) {
   return wall(a, b.x - a.x, b.y - a.y, b.z - a.z, boxes, 1) === 1;
 }
 
-function contact(a, dx, dy, dz, e) {
+export function contact(a, dx, dy, dz, e) {
   const x = e.x - a.x,
     z = e.z - a.z,
     y = e.y - a.y;
@@ -90,8 +91,13 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   trace(p, g, boxes, enemies, emit, power);
   const shot = p.fired;
   p.fired = null;
-  if (shot) follow(p, shot, enemies, shot.reach, emit);
+  if (!shot) return;
+  if (p.forms) fire(p, shot, boxes, enemies, emit);
+  else follow(p, shot, enemies, shot.reach, emit);
 }
+const fade = (p, g, dist) => Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
+// What a shot is worth to the other robots a part of the run brings it to.
+const worthOf = (p, g, power, dist) => formed(p, {}, g.damage * power * fade(p, g, dist));
 function trace(p, g, boxes, enemies, emit, power) {
   const a = { x: p.x, y: p.y + p.eye, z: p.z };
   const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
@@ -139,8 +145,11 @@ function trace(p, g, boxes, enemies, emit, power) {
   // A short impulse settles, while sustained bursts still require manual correction.
   p.settlePitch += (nextPitch - p.pitch) * (p.slot === 1 ? 0.62 : 0.81);
   p.pitch = nextPitch;
+  // A part of the run may send the shot on past what it met, or past nothing at all.
+  const onward = p.forms && { a, d: { x: dx, y: dy, z: dz }, limit, range: g.range, data };
   if (!enemy) {
     if (data.linkHit) p.hits++;
+    if (onward) p.fired = Object.assign(onward, { damage: worthOf(p, g, power, limit) });
     return;
   }
   p.hits++;
@@ -163,9 +172,9 @@ function trace(p, g, boxes, enemies, emit, power) {
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
     !enemy.parts && enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
-  const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
+  const falloff = fade(p, g, dist);
   const plain = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1)),
-    damage = p.mods ? worth(p, enemy, plain) : plain,
+    damage = p.forms ? formed(p, enemy, plain) : p.mods ? worth(p, enemy, plain) : plain,
     behind = front < 0;
   const shield = enemy.shield ?? 0;
   if (enemy.parts) Object.assign(data, { part }, wound(enemy, part, damage, behind));
@@ -176,7 +185,8 @@ function trace(p, g, boxes, enemies, emit, power) {
   }
   enemy.flash = 0.1;
   emit("hit", data);
-  if (p.mods && enemy.parts) p.fired = { data, damage, behind, reach: beyond };
+  if (onward) p.fired = Object.assign(onward, { damage: worthOf(p, g, power, dist) });
+  else if (p.mods && enemy.parts) p.fired = { data, damage, behind, reach: beyond };
   if (shield && !enemy.shield) emit("break", data);
   if (!enemy.hp) {
     p.kills++;

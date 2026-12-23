@@ -27,6 +27,21 @@ export const parts = {
   // From a step down onto one.
   high: [["M2 12h10v18M18 24h9v6h-9z"], ["M9 5l12 13M21 11v7h-7", "act"]],
 };
+// The parts of the run now (dusk/forms.js).
+Object.assign(parts, {
+  // One muzzle, three ways out.
+  split: [["M2 12h7v8H2z"], ["M12 13L29 5M12 16h18M12 19l17 8", "act"]],
+  // One line through two bodies.
+  lance: [["M9 7h5v18H9zM20 7h5v18h-5z"], ["M1 16h29M26 12l4 4-4 4", "act"]],
+  // From the one hit, a bolt to another.
+  arc: [["M2 17h8v11H2zM22 17h8v11h-8z"], ["M6 13l6-9 2 7 5-7 2 6 5 3", "act"]],
+  // A body with bombs on it.
+  blast: [["M10 8h12v18H10z"], ["M10 13a3 3 0 1 0 .1 0M21 11a3 3 0 1 0 .1 0M17 20a3 3 0 1 0 .1 0M4 6l3 3M28 6l-3 3M4 28l3-3M28 28l-3-3", "act"]],
+  // A crystal.
+  frost: [["M16 2v28M4 9l24 14M28 9L4 23"], ["M12 4l4 4 4-4M12 28l4-4 4 4M4 14l5-2-1-5M28 18l-5 2 1 5", "act"]],
+  // An arm over the shoulder, shooting along.
+  thief: [["M4 30v-8h10v8M6 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0"], ["M16 5h9v5h-9zM25 7.5h5M13 12l3-2", "act"]],
+});
 export const grounds = {
   // Low roofs side by side.
   town: [["M2 17l7-6 7 6v11H4V16M16 17l7-6 7 6M28 16v12H16M8 28v-6h4v6"]],

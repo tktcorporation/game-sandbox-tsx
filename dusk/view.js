@@ -15,6 +15,8 @@ import { lineClear } from "./combat.js";
 import { sparks } from "./sparks.js";
 import { unit, rush } from "./ai.js";
 import { shapes } from "./parts.js";
+import { crew, dress, effects, gate } from "./effects.js";
+import { forms } from "./forms.js";
 
 const V = T.Vector3;
 export function view(renderer, settings) {
@@ -214,6 +216,7 @@ export function view(renderer, settings) {
   function clear() {
     bay.hide();
     debris.clear();
+    shown.clear();
     paths.forEach((p) => (p.visible = false));
     aimLines.forEach((beam) => {
       beam.visible = false;
@@ -333,6 +336,49 @@ export function view(renderer, settings) {
     }
   }
   const debris = sparks(scene);
+  const shown = effects(scene, debris),
+    stolen = crew(scene),
+    choices = [gate(scene, shown), gate(scene, shown)];
+  const vec = (q) => new V(q.x, q.y, q.z);
+  // Where the player's shots leave the gun on the screen, for a shot's data.
+  const nozzle = (data) =>
+    new V(0.16 * (1 - data.ads), -0.11 + 0.065 * data.ads, -0.63)
+      .applyEuler(new T.Euler(data.pitch, data.yaw, 0, "YXZ"))
+      .add(data.origin);
+  // The parts of the run at work (dusk/forms.js).
+  function formed(kind, data) {
+    if (kind === "ray") shown.beam(data.lance ? "lance" : "split", nozzle(data), vec(data.to), data.lance ? 0.03 : 0.013, 0.1);
+    if (kind === "lance") {
+      shown.beam("lance", nozzle(data), vec(data.to), 0.036, 0.17);
+      debris.burst(vec(data.to), "break", false);
+    }
+    if (kind === "through") debris.burst(vec(data), "break", true);
+    if (kind === "arc") {
+      shown.bolt("arc", vec(data.from), vec(data.to));
+      debris.burst(vec(data.to), "break", false);
+    }
+    if (kind === "blast") {
+      shown.boom("blast", vec(data), 2.3, data.enemy.y);
+      for (const e of data.to) shown.beam("blast", vec(data), new V(e.x, e.y + e.h * 0.55, e.z), 0.05, 0.2);
+      flash.position.copy(vec(data));
+      flash.color.set(forms.blast.colour);
+      flash.intensity = 90;
+      fresh = true;
+    }
+    if (kind === "freeze") shown.boom("frost", vec(data), 1.25, data.enemy.y);
+    if (kind === "steal") {
+      // The limb that flew off is the one that comes to the player.
+      const i = scrap.findLastIndex((s) => s.host === data.enemy && s.part === data.part);
+      if (i >= 0) scene.remove(scrap.splice(i, 1)[0]);
+      coming = vec(data);
+      shown.beam("thief", coming, nozzle({ ads: 0, pitch: game.p.pitch, yaw: game.p.yaw, origin: { x: game.p.x, y: game.p.y + game.p.eye, z: game.p.z } }), 0.02, 0.3);
+    }
+    if (kind === "crew") {
+      stolen.shoot(data.i);
+      shown.beam("thief", stolen.seat(data.i)?.clone() ?? vec(data.from), vec(data.to), 0.012, 0.09);
+    }
+  }
+  let coming = null;
   let fresh = false;
   const trail = new T.CylinderGeometry(0.012, 0.007, 1, 5);
   const mats = [0xff5028, 0x48ffff, 0xffc235].map(
@@ -348,6 +394,8 @@ export function view(renderer, settings) {
     const side = new V(-away.z, 0, away.x).multiplyScalar(part === "gun" ? -1.6 : Math.random() * 2 - 1);
     loose.velocity = away.multiplyScalar(1.6 * force).add(side);
     loose.velocity.y = (part === "legs" ? 1.8 : 3.6) * force;
+    loose.host = e;
+    loose.part = part;
     loose.spin = new V().randomDirection().multiplyScalar(7);
     scene.add(loose);
     scrap.push(loose);
@@ -393,6 +441,8 @@ export function view(renderer, settings) {
       fx.push(sweep);
     }
     if (kind === "spark") return reach(data);
+    if (["ray", "lance", "through", "arc", "blast", "freeze", "steal", "crew"].includes(kind)) return formed(kind, data);
+    if (kind === "stick" || kind === "chill") return;
     // Through a gate: another place, with none of the last one's wrecks.
     if (kind === "enter") return raid(game);
     const hit = new V(data.x, data.y, data.z);
@@ -405,9 +455,17 @@ export function view(renderer, settings) {
       }
       const start = enemy
         ? muzzle(e)
-        : new V(0.16 * (1 - data.ads), -0.11 + 0.065 * data.ads, -0.63)
-            .applyEuler(new T.Euler(data.pitch, data.yaw, 0, "YXZ"))
-            .add(data.origin);
+        : nozzle(data);
+      // With a part of the run the shot itself is its colour; the newest part gives it.
+      const look = !enemy && game?.p.forms?.at(-1);
+      if (look) {
+        if (!game.p.forms.includes("lance")) shown.beam(look, start, hit, (data.slot === 2 ? 0.03 : 0.012) * (look === "blast" ? 1.5 : 1), 0.09);
+        flash.position.copy(start);
+        flash.color.set(forms[look].colour);
+        flash.intensity = data.slot === 2 ? 26 * data.power : 14;
+        fresh = true;
+        return debris.burst(hit, kind, data.slot === 2);
+      }
       const line = new T.Mesh(trail, mats[enemy ? 0 : data.slot === 2 ? 2 : 1]);
       line.position.lerpVectors(start, hit, 0.5);
       line.scale.y = start.distanceTo(hit);
@@ -453,13 +511,16 @@ export function view(renderer, settings) {
     // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame
     // shown again (pause, result) puts the raid back as it was.
     if (g && (hero || bay.shown)) raid(g);
-    gates(g, t);
+    const chosen = g?.p.forms;
+    gates(chosen ? null : g, t);
+    choices.forEach((draw, i) => draw(chosen && g.gates?.[i], g?.opened, t, dt, debris.burst));
     if (g) {
       const p = g.p;
       actors.forEach((a, i) => {
         const enemy = g.enemies[i];
         if (Math.abs(enemy.z - p.z) > 60) a.visible = false;
-        else a.update(enemy, t);
+        else a.update(enemy, enemy.frozen > t ? enemy.frozenAt : t);
+        dress(a, enemy, t);
         trackingBeam(enemy, i, g.boxes);
         mendLine(enemy, i);
       });
@@ -476,6 +537,9 @@ export function view(renderer, settings) {
           ),
       );
       debris.update(dt);
+      shown.update(dt);
+      stolen.update(p, t, dt, coming);
+      if (dt) coming = null;
       tumble(dt);
       if (dt) sputter(g, t);
       for (const a of fx) {

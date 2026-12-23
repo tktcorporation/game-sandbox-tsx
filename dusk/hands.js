@@ -2,6 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { gear } from "./combat.js";
+import { forms } from "./forms.js";
 
 const ink = 0x151c29,
   rubber = 0x080e19,
@@ -263,6 +264,50 @@ function model(slot, mats, screen) {
   return { rig, body, left, end, cell, rotor };
 }
 
+// The run's parts on the gun (dusk/forms.js): each its own piece in its own colour, so that the gun
+// shows what was picked and grows with every gate.
+const pieces = {
+  split({ rod, box }) {
+    for (const x of [-7.2, 7.2]) {
+      rod(ink, [x, 0.6, -14], [x * 0.9, 0.6, -35], 1.7, 1.35);
+      rod(light, [x * 0.9, 0.6, -34.6], [x * 0.89, 0.6, -36.4], 1.5);
+      box(light, x * 1.16, 1.6, -21, 0.5, 0.7, 9);
+      box(steel, x * 0.72, 0.6, -17, 4, 1.4, 3);
+    }
+  },
+  lance({ rod, ring, box }) {
+    rod(light, [0, 0, -34], [0, 0, -58], 0.95, 0.5);
+    for (let i = 0; i < 4; i++) ring(steel, 0, 0, -38 - i * 5, 2.5 - i * 0.4, 0.45);
+    for (const x of [-2.6, 2.6]) box(ink, x, 0, -44, 0.7, 1.5, 20);
+  },
+  arc({ ring, rod }) {
+    for (const z of [-19, -24, -29]) {
+      ring(ink, 0, 0, z, 7.4, 0.95);
+      ring(light, 0, 0, z + 0.9, 7.4, 0.5);
+    }
+    for (const x of [-7.4, 7.4]) rod(light, [x, 0, -18], [x, 0, -30], 0.42);
+  },
+  blast({ rod, ring, box }) {
+    rod(ink, [-8.6, -4.6, -9], [-8.6, -4.6, 3], 4.3);
+    for (const z of [-7.5, -3, 1.5]) ring(light, -8.6, -4.6, z, 4.35, 0.6);
+    for (let i = 0; i < 6; i++) box(light, -8.6 + 2.6 * Math.cos(i * 1.05), -4.6 + 2.6 * Math.sin(i * 1.05), 3.3, 1.5, 1.5, 0.6);
+  },
+  frost({ rod, box }) {
+    for (const [x, y] of [[-6.6, 5.6], [-6.6, 2.2]]) {
+      rod(light, [x, y, -11], [x, y, 4], 1.35);
+      for (const z of [-11, -3.5, 4]) rod(steel, [x, y, z - 0.7], [x, y, z + 0.7], 1.65);
+    }
+    box(bone, -5.4, 3.9, -3.5, 1.2, 5, 3);
+  },
+  thief({ rod, ring, box }) {
+    rod(steel, [-3.4, 5, 6], [-6.4, 12, 7], 0.5);
+    ring(light, -6.6, 13.2, 7, 2.3, 0.5);
+    box(light, -6.6, 13.2, 7, 1.2, 1.2, 1.2);
+    rod(ink, [-3.4, 4.6, 4.5], [-3.4, 4.6, 8], 1.3);
+  },
+};
+const install = 0.75;
+
 export function hands() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(61, 1, 0.1, 160);
@@ -279,6 +324,30 @@ export function hands() {
   map.colorSpace = T.SRGBColorSpace;
   const screen = new T.MeshBasicMaterial({ map, toneMapped: false });
   const models = [null, model(1, mats, screen), model(2, mats, screen)];
+  const fitted = {};
+  // Pieces are made when first picked, and hang from the gun in the hand.
+  function fit(p, t, body) {
+    const on = p.forms ?? [];
+    for (const k in fitted) fitted[k].visible = on.includes(k);
+    on.forEach((k, i) => {
+      const piece = (fitted[k] ??= (() => {
+        const g = new T.Group();
+        const colour = new T.MeshBasicMaterial({ color: new T.Color(forms[k].colour).multiplyScalar(1.25), toneMapped: false });
+        const made = batch(g, [mats[0], colour, mats[2]]);
+        pieces[k](made);
+        made.flush();
+        return g;
+      })());
+      if (piece.parent !== body) body.add(piece);
+      const age = i === on.length - 1 ? t - (p.fitted ?? -9) : 9;
+      const u = Math.min(1, Math.max(0, age / install));
+      // It slams home from the front, bright, then settles.
+      piece.position.z = -26 * (1 - Math.min(1, u * 1.8)) ** 2;
+      piece.scale.setScalar(1 + 0.5 * (1 - u) ** 2);
+    });
+    const age = (t - (p.fitted ?? -9)) / install;
+    return on.length && age < 1.35 ? Math.sin(Math.PI * Math.min(1, Math.max(0, age / 1.35))) : 0;
+  }
   const rim = new T.DirectionalLight(0xffb591, 3),
     sun = new T.DirectionalLight(0xc8dcff, 2.3);
   rim.position.set(-4, 2, -4);
@@ -327,6 +396,8 @@ export function hands() {
         ctx.fillRect(18 + i * 15, 151, 11, 14);
       map.needsUpdate = true;
     }
+    const show = p.forms ? fit(p, t, body) : 0;
+    if (!p.forms) for (const k in fitted) fitted[k].visible = false;
     const dt = Math.min(0.1, Math.max(0, t - prev)),
       blend = 1 - Math.exp(-14 * dt);
     prev = t;
@@ -388,6 +459,14 @@ export function hands() {
       hip * (-0.06 - 0.2 * run + 0.28 * slide) - reload * 0.65 - lagX * shake * 0.021,
     );
     body.rotation.x = kick * 0.037 * hip;
+    // A new part: the gun is turned to the eye for a moment.
+    if (show) {
+      rig.position.x -= 7 * show;
+      rig.position.y += 5 * show;
+      rig.position.z -= 6 * show;
+      rig.rotation.y += 0.42 * show;
+      rig.rotation.z += 0.22 * show;
+    }
     left.position.set(-reach * 6 - pull * 7, reach * 3 - pull * 15, reach * 10 + pull * 5);
     left.rotation.z = reach * 0.58;
     cell.position.set(-4.4 - pull * 7, -1.7 - pull * 15, -9.6 + pull * 5);
@@ -401,8 +480,8 @@ export function hands() {
     glow.position.copy(rig.position);
     glow.position.z -= 9;
     glow.position.y += 6;
-    glow.color.setHex(charge > 0 ? 0xff7434 : 0x29edff);
-    glow.intensity = 35 + impulse * 220 + charge * (210 + 42 * Math.sin(charge * 31));
+    glow.color.setHex(charge > 0 ? 0xff7434 : p.forms?.length ? forms[p.forms.at(-1)].colour : 0x29edff);
+    glow.intensity = 260 * show + 35 + impulse * 220 + charge * (210 + 42 * Math.sin(charge * 31));
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     const clear = renderer.autoClear;

@@ -1,4 +1,4 @@
-// The practice page (/dusk/?run, ?waves, ?duel) run whole without a browser: the real scene, overlay,
+// The practice page (/dusk/?run, ?run=old, ?waves, ?duel) run whole without a browser: the real scene, overlay,
 // cards and loop on a renderer that draws nothing. It says nothing of how the page looks; it catches
 // the page that never leaves its loading screen because a frame threw.
 import assert from "node:assert/strict";
@@ -91,7 +91,8 @@ define("location", { search: "?" + (process.argv[2] || "run"), href: "" });
 
 await import("../duel.js");
 const ui = page.querySelector("#ui"),
-  mode = process.argv[2] || "run";
+  query = process.argv[2] || "run",
+  mode = query.split("=")[0];
 let now = performance.now();
 const roll = (seconds, each = () => {}) => {
   for (let t = 0; t < seconds; t += 1 / 30) {
@@ -132,10 +133,23 @@ for (let fight = 0; fight < 4 && !g.end; fight++) {
     // Seen ahead, then behind, then walked into.
     g.p.yaw += Math.PI;
     roll(0.3);
-    const place = g.gates[fight % 2].place;
+    const { place, form } = g.gates[fight % 2];
+    // Long enough for what plays inside the gates to go round once.
+    if (form) (g.p.yaw -= Math.PI), roll(3.2);
     Object.assign(g.p, { x: g.gates[fight % 2].x, y: 0, z: g.gates[fight % 2].z });
     roll(0.6);
-    assert(g.place === place && !g.gates && g.p.mods.length === fight + 1, "through a gate to its place");
+    if (form) assert(!g.gates && g.p.forms.length === fight + 1 && g.p.forms.at(-1) === form, "through a gate with its part");
+    else assert(g.place === place && !g.gates && g.p.mods.length === fight + 1, "through a gate to its place");
+    // The newest part, shot at whoever is there.
+    if (form) {
+      g.keys.Fire = g.keys.Aim = true;
+      roll(2.5, () => {
+        const e = g.enemies.find((e) => e.hp > 0);
+        g.p.hp = 100;
+        if (e) Object.assign(g.p, { yaw: Math.atan2(g.p.x - e.x, g.p.z - e.z), pitch: Math.atan2(e.y + e.h / 2 - 1.62, Math.hypot(g.p.x - e.x, g.p.z - e.z)) });
+      });
+      g.keys.Fire = g.keys.Aim = false;
+    }
   }
 }
 roll(2);
@@ -147,5 +161,5 @@ roll(1);
 game.p.hp = 0;
 roll(0.5);
 assert(!ui.hidden && game.end !== "win");
-console.log("page: " + mode + " runs from its card to its card");
+console.log("page: " + query + " runs from its card to its card");
 process.exit(0);

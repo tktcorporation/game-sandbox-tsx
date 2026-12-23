@@ -351,6 +351,7 @@ function glow() {
 // What falls off with each limb, and where the bare joint is left.
 const pieces = { guard: ["guard"], gun: ["arm1"], head: ["head"], legs: ["knee1_0", "knee1_-1", "knee-1_-1"] };
 const mending = 0x4dff9a;
+const frosted = new T.Color(0.42, 0.82, 1.05);
 function outfit(type, links, lamp) {
   const add = (parent, geometry, material, x, y, z) => {
     const m = new T.Mesh(geometry, material);
@@ -573,6 +574,11 @@ export function robot(type, friendly = false, comesApart = false) {
     flare.scale.setScalar(warning ? 1.1 + winding * 0.65 : lunge ? 1.55 : 0.77);
     flare.material.opacity = disabled || dead ? 0 : pulse;
     armor.emissive.setHex(0xff9160).multiplyScalar(hit * 0.26 + (e.flash || 0) * 2.6 + winding * 0.055);
+    // The colder the hull, the whiter; frozen, its lamp is out as well.
+    if (e.chill && !dead) {
+      armor.emissive.lerp(frosted, e.chill * (e.chill < 1 ? 0.6 : 1));
+      if (e.chill === 1) lamp.color.copy(frosted), flare.material.color.copy(frosted);
+    }
     const stagger = hit * (tank ? 0.55 : 1);
     const crouch = 0.116 * load + 0.08 * rest + 0.081 * brace + 0.087 * cover + 0.3 * kneel;
     const lift = 0.11 * spring - crouch;

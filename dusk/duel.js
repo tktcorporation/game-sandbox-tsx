@@ -15,6 +15,8 @@ import { wavesCard } from "./ui/waves-card.js";
 import { runCard } from "./ui/run-card.js";
 import { mods } from "./mods.js";
 import { expedition } from "./run.js";
+import { forms } from "./forms.js";
+import { journey } from "./journey.js";
 import { view } from "./view.js";
 import "./shell.css";
 import "./bout.css";
@@ -29,8 +31,8 @@ const world = view(renderer, settings);
 const query = new URLSearchParams(location.search),
   gated = query.has("run"),
   run = gated || query.has("waves");
-const names = Object.fromEntries(Object.entries(mods).map(([k, m]) => [k, m.name]));
-let plain = [query.get("duel"), query.get("waves")].includes("old");
+const names = Object.fromEntries(Object.entries({ ...mods, ...forms }).map(([k, m]) => [k, m.name]));
+let plain = [query.get("duel"), query.get("waves"), query.get("run")].includes("old");
 let game,
   meter,
   running = false,
@@ -53,7 +55,7 @@ new ResizeObserver(resize).observe(renderer.domElement);
 
 function stand() {
   // Step the robot's place from bout to bout, so the opening is not the same every time.
-  game = window.game = gated ? expedition(Math.floor(Math.random() * 1e6)) : run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
+  game = window.game = gated ? (plain ? expedition : journey)(Math.floor(Math.random() * 1e6)) : run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
   game.keys = controls.keys;
   game.p.shake = settings.shake;
   world.raid(game);
@@ -79,7 +81,6 @@ function card(result) {
   show(ui, { waves, plain, round, fights: game.fights, first: waves[0], names, ...result }, {
     again: fight,
     swap() {
-      if (gated) return (location.href = "./?waves");
       plain = !plain;
       round = 0;
       stand();
@@ -112,6 +113,7 @@ function emit(kind, data) {
   // A held breath on the two moments that change the fight.
   if (kind === "sever") hold = 0.07;
   if (kind === "kill") hold = 0.1;
+  if (kind === "blast" || kind === "freeze") hold = Math.max(hold, 0.05);
 }
 stand();
 card();

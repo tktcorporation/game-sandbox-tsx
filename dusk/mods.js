@@ -1,4 +1,4 @@
-// Gun parts of the run (/dusk/?run), picked one at a gate. Only a player given `mods` uses this
+// Gun parts of the first run (/dusk/?run=old), picked one at a gate. Only a player given `mods` uses this
 // file, so a raid and its recorded tape shoot as before. Each part answers one kind of fight:
 // some a mix of robots, some a kind of place.
 import { wound } from "./parts.js";

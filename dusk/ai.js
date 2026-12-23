@@ -165,7 +165,8 @@ function travel(g, e, target, dt, pace = 1) {
       dz += (e.z - u.z) * push;
     }
   }
-  const f = Math.min(d, dt * e.speed * pace) / Math.max(1, Math.hypot(dx, dz));
+  const cold = e.chill ? 1 - 0.6 * e.chill : 1;
+  const f = Math.min(d, dt * e.speed * pace * cold) / Math.max(1, Math.hypot(dx, dz));
   const x = e.x + f * dx,
     z = e.z + f * dz;
   if (m.clear(x, e.z)) e.x = x;
@@ -524,6 +525,8 @@ function guard(g, e, dt, emit) {
     e.warn = 0;
     return;
   }
+  // Frozen by a part of the run: it neither moves, turns, aims nor mends.
+  if (e.frozen > t) return;
   // A robot that lost its gun fights as a Hound does: run up, commit, strike.
   const dog = e.type === "Hound" || e.charge;
   if (e.state === "lunge") return lunge(g, e, dt, emit);

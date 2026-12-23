@@ -225,6 +225,42 @@ export function sound(settings) {
         dust(data.mod === "burst" ? 1100 : 6400, data.mod === "burst" ? 90 : 2100, data.mod === "burst" ? 0.4 : 0.16, data.mod === "burst" ? 0.45 : 0.24);
         if (data.mod === "drain") note(520, 1040, 0.22, 0.14, "sine");
         break;
+      // The run's parts: each its own voice, laid over the shot.
+      case "ray":
+        note(1480, 640, 0.09, 0.05, "triangle", 0.012);
+        break;
+      case "lance":
+        note(2350, 330, 0.24, 0.11, "sawtooth");
+        dust(7800, 2600, 0.2, 0.13);
+        break;
+      case "arc":
+        note(1900 + 900 * Math.random(), 420, 0.09, 0.09, "square");
+        dust(8200, 5200, 0.07, 0.16, 0.01);
+        break;
+      case "stick": {
+        const f = 420 * 1.13 ** (data.n || 1);
+        note(f, f, 0.06, 0.13, "square");
+        break;
+      }
+      case "blast":
+        dust(1500, 60, 0.6, 0.75);
+        note(120, 30, 0.55, 0.62, "triangle");
+        note(330, 52, 0.26, 0.2, "sawtooth");
+        break;
+      case "chill":
+        note(2100 + 1500 * (data.chill || 0), 2300 + 1500 * (data.chill || 0), 0.05, 0.05);
+        break;
+      case "freeze":
+        for (let j = 0; j < 5; j++) note(2093 * [1, 1.26, 1.5, 1.89, 2][j], 1800, 0.42, 0.09, "sine", j * 0.028);
+        dust(9000, 3000, 0.3, 0.25);
+        break;
+      case "steal":
+        note(330, 1320, 0.32, 0.15, "triangle");
+        note(1320, 1320, 0.2, 0.1, "sine", 0.3);
+        break;
+      case "crew":
+        note(880, 300, 0.09, 0.1, "square");
+        break;
       case "mend":
         note(660, 990, 0.18, 0.4, "sine");
         note(990, 1320, 0.12, 0.4, "sine", 0.12);

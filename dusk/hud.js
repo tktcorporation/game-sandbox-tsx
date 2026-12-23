@@ -8,6 +8,7 @@ import { profiles, rush, callDelay } from "./ai.js";
 import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import { mods } from "./mods.js";
+import { forms } from "./forms.js";
 import { grounds, parts as partGlyphs, robots as robotGlyphs } from "./ui/glyphs.js";
 import "./hud.css";
 
@@ -143,6 +144,12 @@ export function hud(el, game, controls, pause, settings = {}) {
     until = -1;
   const bearing = (e) => Math.atan2(e.x - p.x, p.z - e.z) + p.yaw;
   function emit(event, data) {
+    const by = { ray: "split", lance: "lance", through: "lance", arc: "arc", stick: "blast", blast: "blast", chill: "frost", freeze: "frost", steal: "thief", crew: "thief" }[event];
+    if (by) {
+      // The steady ones glow; the ones that count, a blast or a freeze, flare.
+      const loud = ["blast", "freeze", "steal", "through"].includes(event);
+      lit[by] = Math.max(lit[by] ?? -9, game.t - (loud ? 0 : 0.2));
+    }
     if (event === "hurt") {
       impact = game.t;
       shielded = p.shield > 0;
@@ -333,7 +340,10 @@ export function hud(el, game, controls, pause, settings = {}) {
     c.restore();
   }
   // What a gate holds, hung over it: the part it gives, then the place and who stands there.
+  const lit = {};
+  const tint = (k) => "#" + forms[k].colour.toString(16).padStart(6, "0");
   function gateSign(gate, i, cam, X, Y, w) {
+    if (gate.form) return formSign(gate, i, cam, X, Y, w);
     const colour = i ? cyan : "#ffcd57";
     point.set(gate.x, 3.05, gate.z).project(cam);
     const behind = point.z > 1 || point.z < -1;
@@ -357,6 +367,28 @@ export function hud(el, game, controls, pause, settings = {}) {
     picture(grounds[gate.place], raw - half + 25, y - 27, 27, "#b2c6d3");
     const step = Math.min(26, 112 / gate.types.length);
     gate.types.forEach((type, k) => picture(robotGlyphs[type], raw - half + 58 + k * step, y - 27, Math.min(24, step), white));
+  }
+  // A gate that gives one part: its picture and name, no more. What it does plays inside the gate.
+  function formSign({ form, x, z }, i, cam, X, Y, w) {
+    const colour = tint(form);
+    point.set(x, 3.3, z).project(cam);
+    const raw = X * (1 + point.x);
+    if (point.z > 1 || point.z < -1 || raw < 40 || raw > w - 40) {
+      const right = Math.sin(Math.atan2(x - p.x, p.z - z) + p.yaw) > 0,
+        at = right ? w - 38 : 38;
+      rect(at - 28, Y - 28 + i * 62, 56, 56, navy);
+      rect(right ? at + 25 : at - 28, Y - 28 + i * 62, 3, 56, colour);
+      picture(partGlyphs[form], at, Y + i * 62, 40, white, colour);
+      return;
+    }
+    const y = clamp(Y * (1 - point.y), 96, Y * 2 - 150);
+    c.font = 'bold 17px Arial, "Noto Sans JP", sans-serif';
+    const half = Math.max(52, c.measureText(forms[form].name).width / 2 + 14),
+      mid = clamp(raw, half + 8, w - half - 8);
+    rect(mid - half, y - 82, half * 2, 82, navy);
+    rect(mid - half, y - 3, half * 2, 3, colour);
+    picture(partGlyphs[form], mid, y - 55, 42, white, colour);
+    label(forms[form].name, mid, y - 14, 17, white);
   }
   function update(cam) {
     const boxes = game.boxes;
@@ -769,6 +801,20 @@ export function hud(el, game, controls, pause, settings = {}) {
     (p.mods || []).forEach((k, i) => {
       rect(w - 185 + i * 56, y - 94, 48, 46, navy);
       picture(partGlyphs[k], w - 161 + i * 56, y - 71, 32, white);
+    });
+    // The run's parts now: each lights up when it does something, so what happened has a name.
+    (p.forms || []).forEach((k, i) => {
+      const fresh = i === p.forms.length - 1 ? clamp(1 - (t - (p.fitted ?? -9)) / 0.9, 0, 1) : 0,
+        on = Math.max(fresh, clamp(1 - (t - (lit[k] ?? -9)) / 0.35, 0, 1)),
+        colour = tint(k),
+        x = w - 185 + i * 56,
+        lift = 4 * on;
+      rect(x, y - 94 - lift, 48, 46, navy);
+      c.globalAlpha = 0.45 * on;
+      rect(x, y - 94 - lift, 48, 46, colour);
+      c.globalAlpha = 1;
+      rect(x, y - 51 - lift, 48, 3, colour);
+      picture(partGlyphs[k], x + 24, y - 73 - lift, 32 + 6 * on, white, on > 0.5 ? white : colour);
     });
     // Through a gate: the new place comes up out of the light.
     const since = t - (game.entered ?? -9);
