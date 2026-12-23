@@ -523,13 +523,15 @@ export function robot(type, friendly = false, comesApart = false) {
     const lunge = (dog || e.charge) && e.state === "lunge";
     const crippled = !!e.lost?.includes("legs");
     kneel = damp(kneel, crippled && !dead ? 1 : 0, 9, dt);
-    if (e.parts) for (const part in e.parts) for (const link of pieceOf(part)) link.visible = !e.lost.includes(part);
-    if (links.slit) links.slit.scale.x = Math.max(0.08, e.parts.guard / e.wholes.guard);
-    if (links.plate) links.plate.visible = !e.lost.length;
-    if (links.core) links.core.visible = !!e.lost.length;
-    if (e.lost?.length && links.core) {
-      links.core.rotation.y = t * 3;
-      links.core.scale.setScalar(1 + 0.12 * Math.sin(t * 11));
+    if (e.parts) {
+      for (const part in e.parts) for (const link of pieceOf(part)) link.visible = !e.lost.includes(part);
+      if (links.slit) links.slit.scale.x = Math.max(0.08, e.parts.guard / e.wholes.guard);
+      if (links.plate) links.plate.visible = !e.lost.length;
+      if (links.core) {
+        links.core.visible = !!e.lost.length;
+        links.core.rotation.y = t * 3;
+        links.core.scale.setScalar(1 + 0.12 * Math.sin(t * 11));
+      }
     }
     const guarding = tank && (e.state === "guard" || (!!e.parts && !e.lost.includes("guard")));
     const recovering = e.state === "recover";
