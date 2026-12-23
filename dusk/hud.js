@@ -461,7 +461,10 @@ export function hud(el, game, controls, pause, settings = {}) {
       rect(x - half, y - 17, half * 2, 23, navy);
       label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, i === -2 ? "#ffd07a" : outer || (i === 2 && !sealed) ? cyan : white);
     }
-    for (const e of enemies) {
+    // Robots standing one behind another would pile their figures up: the nearest keeps its own.
+    const figures = [];
+    const order = game.log ? [...enemies].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)) : enemies;
+    for (const e of order) {
       if (e.hp <= 0) continue;
       const block = game.blockers?.includes(e);
       const target = point.set(e.x, e.y + e.h * 0.78, e.z);
@@ -538,7 +541,10 @@ export function hud(el, game, controls, pause, settings = {}) {
         if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / (e.shieldFull || profiles[e.type][1]), 2, cyan);
         rect(x - 30, y - 2, (60 * e.hp) / (e.full || profiles[e.type][0] + 4 * ((e.level || 1) - 1)), 3, danger);
       }
-      if (e.parts) figure(e, x + 52, y - 6);
+      if (e.parts && !figures.some((f) => Math.abs(f.x - x) < 24 && Math.abs(f.y - y) < 40)) {
+        figures.push({ x, y });
+        figure(e, x + 52, y - 6);
+      }
     }
     const z = game.zone,
       healing = p.heal > 0,

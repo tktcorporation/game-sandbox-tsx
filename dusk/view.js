@@ -254,7 +254,7 @@ export function view(renderer, settings) {
   }
   // The mender's work: a green line from it to the limb it is putting back, thicker as it nears done.
   const welds = [],
-    weld = new T.MeshBasicMaterial({ color: new T.Color(0.35, 2.6, 1.1), transparent: true, opacity: 0.75, depthWrite: false }),
+    weld = new T.MeshBasicMaterial({ color: 0x35f08a, toneMapped: false }),
     tip = new V();
   function mendLine(e, i) {
     const line = welds[i];
