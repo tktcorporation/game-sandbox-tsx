@@ -29,7 +29,7 @@ else {
       if (guide.open) guide.close();
       if (!started) {
         started = true;
-        if (/[?&]duel/.test(location.search)) import("./duel.js");
+        if (/[?&](duel|waves)/.test(location.search)) import("./duel.js");
         else import("./app.js");
       }
     }

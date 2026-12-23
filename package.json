@@ -25,7 +25,7 @@
     "test:preview-auth-contract": "node scripts/ringfall-preview-auth-contract.test.mjs",
     "cf-typegen": "cf workers types",
     "sim:ringfall": "tsx scripts/ringfall-sim.ts",
-    "check:dusk": "node dusk/tests/base.mjs && node dusk/tests/objectives.mjs && node dusk/tests/pulse.mjs && node dusk/tests/match.mjs && node dusk/tests/replay.mjs && node dusk/tests/bout.mjs && node --import tsx dusk/tests/network.mjs && node --import tsx dusk/tests/settlement.mjs",
+    "check:dusk": "node dusk/tests/base.mjs && node dusk/tests/objectives.mjs && node dusk/tests/pulse.mjs && node dusk/tests/match.mjs && node dusk/tests/replay.mjs && node dusk/tests/bout.mjs && node dusk/tests/waves.mjs && node --import tsx dusk/tests/network.mjs && node --import tsx dusk/tests/settlement.mjs",
     "bench:ringfall": "tsx scripts/ringfall-bench.ts",
     "perf:ringfall": "node scripts/ringfall-perf.mjs",
     "test:ringfall-quality": "tsx scripts/ringfall-quality.ts",

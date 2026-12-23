@@ -349,8 +349,9 @@ function glow() {
   );
 }
 // What falls off with each limb, and where the bare joint is left.
-const pieces = { gun: "arm1", head: "head", legs: "knee1_0" };
-function outfit(links, armor, lamp) {
+const pieces = { guard: ["guard"], gun: ["arm1"], head: ["head"], legs: ["knee1_0", "knee1_-1", "knee-1_-1"] };
+const mending = 0x4dff9a;
+function outfit(type, links, lamp) {
   const add = (parent, geometry, material, x, y, z) => {
     const m = new T.Mesh(geometry, material);
     m.position.set(x, y, z);
@@ -360,6 +361,25 @@ function outfit(links, armor, lamp) {
   };
   const shell = new T.MeshStandardMaterial({ color: orange, roughness: 0.55, metalness: 0.5 });
   const steel = new T.MeshStandardMaterial({ color: carbon, roughness: 0.5, metalness: 0.7 });
+  if (type === "Hound") return;
+  if (type === "Wisp") {
+    // The mender's lamp is green, and it carries a cross under its hull.
+    for (const [w, d] of [[0.34, 0.1], [0.1, 0.34]]) add(links.torso, new T.BoxGeometry(w, 0.05, d), lamp, 0, -0.24, 0);
+    for (const s of sides) add(links.torso, new T.CylinderGeometry(0.02, 0.03, 0.26, 8), steel, s * 0.14, -0.3, -0.1).rotation.x = 0.5;
+    return;
+  }
+  if (type === "Bastion") {
+    // A slab from shin to chin: feet and head show past it. Its lit slit dims as it wears.
+    const guard = group(links.torso, 0, -0.08, -0.63);
+    guard.name = "guard";
+    links.guard = guard;
+    add(guard, new RoundedBoxGeometry(1.02, 1.06, 0.1, 1, 0.035), steel, 0, 0, 0);
+    add(guard, new RoundedBoxGeometry(0.9, 0.4, 0.05, 1, 0.02), shell, 0, 0.27, -0.055);
+    add(guard, new RoundedBoxGeometry(0.9, 0.42, 0.05, 1, 0.02), shell, 0, -0.24, -0.055);
+    links.slit = add(guard, new T.BoxGeometry(0.62, 0.05, 0.03), new T.MeshBasicMaterial({ color: 0xffa030, toneMapped: false }), 0, 0.02, -0.06);
+    for (const s of sides) add(guard, new T.BoxGeometry(0.07, 0.5, 0.16), steel, s * 0.3, 0.05, 0.12);
+    return;
+  }
   const cannon = new T.CylinderGeometry(0.075, 0.095, 0.62, 10),
     muzzle = new T.CylinderGeometry(0.05, 0.05, 0.03, 10);
   add(links.fore1, cannon, steel, 0, -0.52, -0.02);
@@ -400,7 +420,7 @@ export function robot(type, friendly = false, comesApart = false) {
     } else links[o.name] = o;
   });
   const { torso, head } = links;
-  if (comesApart) outfit(links, armor, lamp);
+  if (comesApart) outfit(type, links, lamp);
   const height = torso.position.y;
   const dog = type === "Hound",
     drone = type === "Wisp",
@@ -452,8 +472,9 @@ export function robot(type, friendly = false, comesApart = false) {
   const stride = dog ? 1.5 : 1;
   const damp = T.MathUtils.damp;
   // Take a limb off the body and hand it over as a loose object in world space.
+  const pieceOf = (part) => (pieces[part] || [part]).map((k) => links[k]).filter(Boolean);
   root.shed = (part) => {
-    const link = links[pieces[part] || part];
+    const [link, ...rest] = pieceOf(part);
     if (!link?.visible) return null;
     link.updateWorldMatrix(true, true);
     const loose = link.clone();
@@ -465,10 +486,11 @@ export function robot(type, friendly = false, comesApart = false) {
       if (o.isMesh) o.material = o.name === "lit" || o.material === lamp ? unlit : o.material === armor ? dark : o.material;
     });
     link.visible = false;
+    for (const other of rest) other.visible = false;
     return loose;
   };
   // World position of the joint a limb left, for its sparks.
-  root.joint = (part, out) => links[pieces[part]].getWorldPosition(out);
+  root.joint = (part, out) => pieceOf(part)[0].getWorldPosition(out);
   root.update = (e, t) => {
     const dt = Math.max(0.001, t - prev);
     const walk = e.walk || 0;
@@ -478,6 +500,8 @@ export function robot(type, friendly = false, comesApart = false) {
     else downAt = undefined;
     // Collapse in place at the end of a hit. Never move the visual past cover.
     const collapse = dead ? Math.min(1, (t - downAt) / 0.19) : 0;
+    // A wave drops in from above and takes the landing in its knees.
+    const falling = e.state === "landing" ? Math.max(0, e.ready - t - 0.35) : 0;
     root.visible = collapse < 1;
     if (!root.visible) return;
     speed = damp(speed, Math.min(1, Math.max(0, (walk - last) / (dt * 1.7))), 16, dt);
@@ -499,14 +523,15 @@ export function robot(type, friendly = false, comesApart = false) {
     const lunge = (dog || e.charge) && e.state === "lunge";
     const crippled = !!e.lost?.includes("legs");
     kneel = damp(kneel, crippled && !dead ? 1 : 0, 9, dt);
-    if (e.lost?.length) {
-      for (const part of e.lost) links[pieces[part]].visible = false;
-      links.plate.visible = false;
-      links.core.visible = true;
+    if (e.parts) for (const part in e.parts) for (const link of pieceOf(part)) link.visible = !e.lost.includes(part);
+    if (links.slit) links.slit.scale.x = Math.max(0.08, e.parts.guard / e.wholes.guard);
+    if (links.plate) links.plate.visible = !e.lost.length;
+    if (links.core) links.core.visible = !!e.lost.length;
+    if (e.lost?.length && links.core) {
       links.core.rotation.y = t * 3;
       links.core.scale.setScalar(1 + 0.12 * Math.sin(t * 11));
     }
-    const guarding = tank && e.state === "guard";
+    const guarding = tank && (e.state === "guard" || (!!e.parts && !e.lost.includes("guard")));
     const recovering = e.state === "recover";
     const scan = friendly || scanStates.has(e.state);
     const mobile = speed * sideways;
@@ -525,12 +550,14 @@ export function robot(type, friendly = false, comesApart = false) {
     }
     priorHealth = health;
     const pulse = warning ? 0.8 + 0.2 * Math.sin(t * 42) : 0.55 + 0.05 * Math.sin(t * 3);
-    root.position.set(e.x, e.y || 0, e.z);
+    root.position.set(e.x, (e.y || 0) + 26 * falling, e.z);
     root.rotation.y = yaw;
     lamp.color.setHex(
       disabled || dead
         ? 0x303443
-        : warning || lunge
+        : e.mends
+          ? mending
+          : warning || lunge
           ? 0xffbd21
           : friendly
             ? 0x2efaff

@@ -1,14 +1,16 @@
-// The practice bout, /dusk/?duel: one robot in the plaza, drawn, heard and handled as in a raid.
+// The practice bouts, drawn, heard and handled as in a raid: /dusk/?duel is one robot in the plaza,
+// /dusk/?waves a short run of fights whose robots cover for each other.
 // Nothing here saves, pays or reaches the server.
 import * as T from "three";
 import { load } from "./base.js";
-import { bout } from "./bout.js";
+import { bout, gauntlet, waves } from "./bout.js";
 import { releaseTrigger } from "./combat.js";
 import { hud } from "./hud.js";
 import { input } from "./input.js";
 import { tick, tuning } from "./sim.js";
 import { sound } from "./sound.js";
 import { boutCard } from "./ui/bout-card.js";
+import { wavesCard } from "./ui/waves-card.js";
 import { view } from "./view.js";
 import "./shell.css";
 import "./bout.css";
@@ -20,7 +22,9 @@ const settings = load().settings,
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 document.body.prepend(renderer.domElement);
 const world = view(renderer, settings);
-let plain = new URLSearchParams(location.search).get("duel") === "old";
+const query = new URLSearchParams(location.search),
+  run = query.has("waves");
+let plain = [query.get("duel"), query.get("waves")].includes("old");
 let game,
   meter,
   running = false,
@@ -43,7 +47,7 @@ new ResizeObserver(resize).observe(renderer.domElement);
 
 function stand() {
   // Step the robot's place from bout to bout, so the opening is not the same every time.
-  game = window.game = bout(plain, [1, -2, 5][round % 3]);
+  game = window.game = run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
   game.keys = controls.keys;
   game.p.shake = settings.shake;
   world.raid(game);
@@ -65,7 +69,7 @@ function fight() {
   play();
 }
 function card(result) {
-  boutCard(ui, { plain, round, ...result }, {
+  (run ? wavesCard : boutCard)(ui, { waves, plain, round, ...result }, {
     again: fight,
     swap() {
       plain = !plain;
@@ -123,5 +127,5 @@ renderer.setAnimationLoop((now) => {
     win = game.end === "win";
   audio.play(win ? "win" : "loss");
   stop();
-  card({ win, lost: e.lost, time: game.t - (game.after || 0), taken: game.p.taken });
+  card(run ? { win, log: game.log, wave: game.wave } : { win, lost: e.lost, time: game.t - (game.after || 0), taken: game.p.taken });
 });

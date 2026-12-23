@@ -139,7 +139,7 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   p.hits++;
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
-    enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
+    !enemy.parts && enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
   const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
   const damage = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1));
   const shield = enemy.shield ?? 0;

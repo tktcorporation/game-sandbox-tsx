@@ -5,7 +5,6 @@ import { currentLink, linkRules, linkSeconds } from "./link.js";
 import * as T from "three";
 import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush, callDelay } from "./ai.js";
-import { plan } from "./parts.js";
 import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import "./hud.css";
@@ -109,7 +108,8 @@ const relayBenefit = (i, game) => i === 0 ? "回復・補給" : game.pulseUsed ?
 const cyan = "#65f7ff",
   white = "#fffdf4",
   danger = "#ff6146",
-  navy = "#051125c9";
+  navy = "#051125c9",
+  mendGreen = "#4dff9a";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 export function hud(el, game, controls, pause, settings = {}) {
   const canvas = document.createElement("canvas");
@@ -233,7 +233,7 @@ export function hud(el, game, controls, pause, settings = {}) {
   function figure(e, x, y) {
     const wear = (part) => {
       if (e.lost.includes(part)) return null;
-      const left = e.parts[part] / plan[part].hp;
+      const left = e.parts[part] / e.wholes[part];
       return left > 0.99 ? white : left > 0.5 ? "#ffdf78" : "#ff9a3d";
     };
     const draw = (part, trace) => {
@@ -252,19 +252,54 @@ export function hud(el, game, controls, pause, settings = {}) {
     c.save();
     c.translate(x, y);
     c.lineCap = "round";
-    rect(-4, -7, 8, 12, e.lost.length ? "#ffae42" : "#93a5b2");
-    draw("head", () => c.arc(0, -13, 3, 0, 2 * Math.PI));
-    // Its gun is on its right: the left of the figure when it faces the player.
-    draw("gun", () => {
-      c.moveTo(-9, -6);
-      c.lineTo(-10, 5);
-    });
-    draw("legs", () => {
-      c.moveTo(-3, 9);
-      c.lineTo(-4, 18);
-      c.moveTo(3, 9);
-      c.lineTo(4, 18);
-    });
+    const { guard, gun, head, legs } = e.wholes;
+    if (e.type === "Hound") {
+      rect(-10, -4, 20, 8, "#ffae42");
+      draw("legs", () => {
+        c.moveTo(-8, 7);
+        c.lineTo(-10, 16);
+        c.moveTo(-3, 7);
+        c.lineTo(-3, 16);
+      });
+    } else if (e.mends) {
+      c.beginPath();
+      c.moveTo(-6, 0);
+      c.lineTo(6, 0);
+      c.moveTo(0, -6);
+      c.lineTo(0, 6);
+      c.strokeStyle = navy;
+      c.lineWidth = 7;
+      c.stroke();
+      c.strokeStyle = mendGreen;
+      c.lineWidth = 4;
+      c.stroke();
+    } else {
+      rect(-4, -7, 8, 12, e.lost.length || !e.plated ? "#ffae42" : "#93a5b2");
+      if (head) draw("head", () => c.arc(0, -13, 3, 0, 2 * Math.PI));
+      // Its gun is on its right: the left of the figure when it faces the player.
+      if (gun)
+        draw("gun", () => {
+          c.moveTo(-9, -6);
+          c.lineTo(-10, 5);
+        });
+      if (legs)
+        draw("legs", () => {
+          c.moveTo(-3, 9);
+          c.lineTo(-4, 18);
+          c.moveTo(3, 9);
+          c.lineTo(4, 18);
+        });
+      if (guard) draw("guard", () => c.rect(-9, -8, 18, 15));
+    }
+    // A limb on its way back: a ring closing round the figure.
+    const mender = enemies.find((u) => u.hp > 0 && u.mending > 0 && u.patient === e);
+    if (mender) {
+      c.beginPath();
+      c.arc(0, 2, 23, -Math.PI / 2, (2 * mender.mending - 0.5) * Math.PI);
+      c.strokeStyle = mendGreen;
+      c.lineWidth = 3;
+      c.stroke();
+    }
     c.restore();
   }
   function label(str, x, y, size, col = white, align = "center") {
@@ -348,6 +383,15 @@ export function hud(el, game, controls, pause, settings = {}) {
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     }
     }
+    // The run's fights: done, under way with a mark a robot left, still to come.
+    if (game.log && game.fights)
+      for (let i = 0; i < game.fights; i++) {
+        const x = X + (i - (game.fights - 1) / 2) * 58,
+          here = i === game.wave;
+        rect(x - 25, 16, 50, here ? 7 : 5, navy);
+        rect(x - 24, 17, 48, here ? 5 : 3, i < game.wave ? cyan : here ? white : "#ffffff30");
+        if (here) enemies.filter((e) => e.hp > 0).forEach((e, k, all) => rect(x + (k - (all.length - 1) / 2) * 11 - 3, 27, 6, 6, e.mends ? mendGreen : danger));
+      }
     const outer = advancing(game);
     const sealed = locked(game);
     const occupied = [];

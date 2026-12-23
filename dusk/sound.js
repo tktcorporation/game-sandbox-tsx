@@ -127,7 +127,7 @@ export function sound(settings) {
     let pan = 0,
       gain = 1,
       blocked = false;
-    if (enemy && p && ["dispatch", "uplink", "warn", "attack", "hurt"].includes(kind)) {
+    if (enemy && p && ["dispatch", "uplink", "warn", "attack", "hurt", "mend", "restore"].includes(kind)) {
       const dx = enemy.x - p.x,
         dz = enemy.z - p.z,
         d = Math.hypot(dx, dz);
@@ -207,6 +207,19 @@ export function sound(settings) {
         dust(5600, 710, 0.19, 0.28);
         note(1790, 370, 0.22, 0.23, "triangle");
         note(880, 1320, 0.18, 0.17, "sine", 0.07);
+        break;
+      case "wave":
+        dust(900, 120, 0.42, 0.42);
+        note(98, 44, 0.44, 0.5, "triangle");
+        break;
+      case "mend":
+        note(660, 990, 0.18, 0.4, "sine");
+        note(990, 1320, 0.12, 0.4, "sine", 0.12);
+        break;
+      case "restore":
+        note(523, 523, 0.2, 0.12, "triangle");
+        note(784, 784, 0.24, 0.16, "triangle", 0.09);
+        dust(5200, 2400, 0.12, 0.16);
         break;
       case "sever":
         dust(4200, 260, 0.34, 0.42);

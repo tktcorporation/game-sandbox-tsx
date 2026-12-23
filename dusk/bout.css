@@ -57,17 +57,89 @@
   color: var(--d-ally);
   font-style: normal;
 }
-.bc-side .bc-go {
+.bc-side .bc-go,
+.wc-side .bc-go {
   background: var(--d-act);
   color: var(--d-ground);
   font-size: var(--d-type-head);
 }
-.bc-side .bc-go:hover {
+.bc-side .bc-go:hover,
+.wc-side .bc-go:hover {
   background: color-mix(in srgb, var(--d-act) 84%, var(--d-ink));
   color: var(--d-ground);
 }
 .bout-card.down .bc-side strong {
   color: var(--d-danger);
+}
+.waves-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(16px, 5vh, 44px);
+  color: var(--d-ink);
+  background: color-mix(in srgb, var(--d-ground) 62%, transparent);
+}
+.waves-card ol {
+  display: flex;
+  gap: clamp(8px, 1.6vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wc-fight {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  gap: 4px;
+  width: clamp(76px, 15vw, 150px);
+  padding: 12px 8px;
+  background: var(--d-panel);
+  border-top: 4px solid var(--d-line);
+}
+.wc-fight div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: clamp(64px, 17vh, 112px);
+}
+.wc-fight svg {
+  width: clamp(26px, 4.4vw, 46px);
+}
+.wc-fight .wc-slab {
+  stroke: var(--d-prize);
+}
+.wc-fight .wc-mend {
+  stroke: var(--d-ally);
+  stroke-width: 4;
+}
+.wc-fight b {
+  font-size: var(--d-type-head);
+  font-weight: 800;
+}
+.wc-fight small,
+.wc-fight i {
+  color: var(--d-quiet);
+  font-size: var(--d-type-body);
+  font-style: normal;
+}
+.wc-fight.won {
+  border-color: var(--d-ally);
+}
+.wc-fight.down {
+  border-color: var(--d-danger);
+}
+.wc-fight.ahead {
+  opacity: 0.5;
+}
+.wc-side {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 #ui[hidden],
 #hud[hidden] {

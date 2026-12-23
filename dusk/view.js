@@ -14,7 +14,7 @@ import { tuning } from "./sim.js";
 import { lineClear } from "./combat.js";
 import { sparks } from "./sparks.js";
 import { unit, rush } from "./ai.js";
-import { shapes, limbs } from "./parts.js";
+import { shapes } from "./parts.js";
 
 const V = T.Vector3;
 export function view(renderer, settings) {
@@ -218,6 +218,7 @@ export function view(renderer, settings) {
     aimLines.forEach((beam) => {
       beam.visible = false;
     });
+    welds.forEach((beam) => (beam.visible = false));
     actors.forEach((a) => scene.remove(a));
     for (const f of fx) scene.remove(f);
     for (const s of scrap) scene.remove(s);
@@ -241,14 +242,35 @@ export function view(renderer, settings) {
     const gun = e.parts && shapes(e).find((v) => v.part === "gun");
     return gun ? new V(gun.x, gun.y + gun.h * 0.6, gun.z) : new V(e.x, e.y + e.h * 0.78, e.z);
   }
+  function join(e) {
+    const a = robot(e.type, false, !!e.parts);
+    scene.add(a);
+    actors.push(a);
+  }
   function raid(g) {
     game = g;
     clear();
-    actors = g.enemies.map((e) => {
-      const a = robot(e.type, false, !!e.parts);
-      scene.add(a);
-      return a;
-    });
+    g.enemies.forEach(join);
+  }
+  // The mender's work: a green line from it to the limb it is putting back, thicker as it nears done.
+  const welds = [],
+    weld = new T.MeshBasicMaterial({ color: new T.Color(0.35, 2.6, 1.1), transparent: true, opacity: 0.75, depthWrite: false }),
+    tip = new V();
+  function mendLine(e, i) {
+    const line = welds[i];
+    if (line) line.visible = false;
+    const host = e.patient;
+    if (!(e.hp > 0 && e.mending > 0 && host?.lost?.length)) return;
+    const beam = line || (welds[i] = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 6), weld));
+    if (!line) scene.add(beam);
+    actors[game.enemies.indexOf(host)].joint(host.lost.at(-1), tip);
+    const start = new V(e.x, e.y + 0.3, e.z),
+      v = tip.clone().sub(start);
+    beam.visible = true;
+    beam.scale.set(0.015 + 0.035 * e.mending, Math.max(0.01, v.length()), 0.015 + 0.035 * e.mending);
+    beam.position.copy(start).addScaledVector(v, 0.5);
+    beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v.normalize());
+    if (Math.random() < 0.12) debris.burst(tip, "break", false);
   }
   const debris = sparks(scene);
   let fresh = false;
@@ -336,6 +358,11 @@ export function view(renderer, settings) {
       flash.color.set(enemy ? 0xff3b15 : data.slot === 2 ? 0xff9d36 : 0x44ffff);
       flash.intensity = data.slot === 2 ? 26 * data.power : 12;
     }
+    if (kind === "wave") game.enemies.slice(actors.length).forEach(join);
+    if (kind === "restore") {
+      debris.burst(hit, "break", false);
+      debris.burst(hit, "break", false);
+    }
     if (kind === "sever") {
       const at = new V(data.x, data.y, data.z);
       debris.burst(at, "kill", false);
@@ -348,7 +375,7 @@ export function view(renderer, settings) {
       fresh = true;
     }
     if (kind === "kill" && data.enemy.parts)
-      for (const part of [...limbs, "plate"]) shed(data.enemy, part, data.origin, 1.35);
+      for (const part of [...Object.keys(data.enemy.parts), "plate"]) shed(data.enemy, part, data.origin, 1.35);
     if (kind === "link" || kind === "counter") debris.burst(hit, "break", false);
     if (["shot", "kill", "break"].includes(kind)) {
       debris.burst(hit, kind, data.slot === 2);
@@ -370,6 +397,7 @@ export function view(renderer, settings) {
         if (Math.abs(enemy.z - p.z) > 60) a.visible = false;
         else a.update(enemy, t);
         trackingBeam(enemy, i, g.boxes);
+        mendLine(enemy, i);
       });
       run = T.MathUtils.damp(run, p.sprint ? 1 : 0, 9, dt);
       cam.position.set(p.x, p.y + p.eye, p.z);

@@ -1,4 +1,5 @@
 import { counter, lineClear } from "./combat.js";
+import { lost, restore, rules } from "./parts.js";
 
 // Hull, shield, height, radius, speed, sight, arc (degrees), reach, windup, recovery, damage
 export const profiles = {
@@ -426,13 +427,16 @@ function reposition(g, e, dt) {
 function protect(g, e) {
   let goal = null,
     best = Infinity;
+  // One with a slab to break walks out to cover an ally, until the slab or its legs are gone.
+  if (e.lost?.length && (lost(e, "guard") || lost(e, "legs"))) return null;
+  const [near, stray] = e.parts ? [9, 14] : [5, 3.5];
   for (const [index, u] of g.enemies.entries()) {
     if (
       u.hp <= 0 ||
       u.type === "Bastion" ||
       u.type === "Wisp" ||
       u.state === "disabled" ||
-      distance(e, u) > 5
+      distance(e, u) > near
     )
       continue;
     const d = distance(u, e.last);
@@ -440,12 +444,45 @@ function protect(g, e) {
     const f = (e.r + u.r + 0.45) / d;
     const q = { x: u.x + (e.last.x - u.x) * f, z: u.z + (e.last.z - u.z) * f };
     const score = distance(e, q) + (u.flash > 0 ? 0 : 1);
-    if (score >= best || distance(e.home, q) > 3.5 || !direct(e, q, terrain(e, g.boxes))) continue;
+    if (score >= best || distance(e.home, q) > stray || !direct(e, q, terrain(e, g.boxes))) continue;
     e.protecting = index;
     best = score;
     goal = q;
   }
   return goal;
+}
+// The mender flies to a robot that has lost a limb and puts it back. Any hit on it
+// starts the work over, so it can be held off as well as shot down.
+function mend(g, e, dt, emit) {
+  const hurt = (u) => u !== e && u.hp > 0 && u.lost?.length && distance(e, u) < 22;
+  if (!e.patient || !hurt(e.patient)) {
+    e.patient = g.enemies.filter(hurt).sort((a, b) => distance(e, a) - distance(e, b))[0] || null;
+    e.mending = 0;
+  }
+  // With nothing to mend it keeps behind an ally, ready to.
+  const u = e.patient || g.enemies.find((u) => u !== e && u.hp > 0 && u.type !== "Wisp" && u.type !== "Hound");
+  if (!u) return false;
+  if (e.flash > 0) {
+    e.mending = 0;
+    e.shy = g.t + 0.7;
+  }
+  e.warn = 0;
+  e.aim = null;
+  e.state = "mend";
+  e.yaw += clamp(delta(angle(e, u) - e.yaw), 6 * dt);
+  // Work from the far side of the patient, out of the player's easy line.
+  const d = Math.max(0.1, distance(u, g.p));
+  const post = { x: u.x + ((u.x - g.p.x) / d) * 1.7, z: u.z + ((u.z - g.p.z) / d) * 1.7 };
+  travel(g, e, terrain(e, g.boxes).clear(post.x, post.z) ? post : u, dt, 1);
+  if (!e.patient || distance(e, u) > 3.4 || g.t < (e.shy || 0)) return true;
+  if (!e.mending) emit("mend", { ...eye(e), enemy: e, host: u });
+  e.mending += dt / rules.mend;
+  if (e.mending >= 1) {
+    e.mending = 0;
+    const part = restore(u);
+    emit("restore", { ...eye(u), enemy: u, part });
+  }
+  return true;
 }
 // Keep a consistent passing side. If the lane ends, turn away from the wall
 // rather than waiting for a timer. The last sighting is the only target input.
@@ -490,11 +527,12 @@ function guard(g, e, dt, emit) {
   // A robot that lost its gun fights as a Hound does: run up, commit, strike.
   const dog = e.type === "Hound" || e.charge;
   if (e.state === "lunge") return lunge(g, e, dt, emit);
-  if ((e.state === "recover" || e.state === "interrupted") && t < e.ready) return;
+  if ((e.state === "recover" || e.state === "interrupted" || e.state === "landing") && t < e.ready) return;
   if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
   e.sense -= dt;
   const d = distance(e, p);
   if (e.sense <= 0) sense(g, e, d, emit);
+  if (e.mends && mend(g, e, dt, emit)) return;
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
     // Commit the firing position for the entire final locked-ray window.
@@ -538,7 +576,8 @@ function guard(g, e, dt, emit) {
         lineClear(eye(e), at(p, p.eye), boxes)
       ) {
         e.protecting = -1;
-        g.nextWarning = t + 0.42;
+        // A wave of robots takes turns, so its shots stay readable.
+        g.nextWarning = t + (g.turns ?? 0.42);
         e.warn = e.windup;
         e.state = "warn";
         e.round = 0;
@@ -589,6 +628,8 @@ function guard(g, e, dt, emit) {
     if (e.tactics || !(e.callAt > t)) travel(g, e, goal, dt, pace);
   }
 }
+// Whether a robot of this kind can stand at a point: the waves land only on open ground.
+export const standable = (e, at, boxes) => terrain(e, boxes).clear(at.x, at.z);
 export function think(game, dt, emit = () => {}) {
   for (const e of game.enemies) {
     if (game.rules >= 4 && Math.abs(e.z - game.p.z) > 46 && !e.visible && !e.warn) continue;
