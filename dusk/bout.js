@@ -4,7 +4,7 @@ import { boxes } from "./map.js";
 import { dismantle } from "./parts.js";
 import { init } from "./sim.js";
 
-const field = (p, enemies, objectives) => ({
+export const field = (p, enemies, objectives) => ({
   drill: true,
   limit: Infinity,
   p,
@@ -46,10 +46,10 @@ export const waves = [
   ["Bastion", "Sentinel", "Hound", "Wisp"],
 ];
 // Robots share a wave, so each is lighter than the lone one of the bout.
-const share = { Sentinel: 0.55, Bastion: 1, Hound: 1, Wisp: 1 };
+export const share = { Sentinel: 0.55, Bastion: 1, Hound: 1, Wisp: 1 };
 const sting = 0.8;
 export const pace = { landing: 0.9, rest: 2.4, patch: 40, turns: 1.15 };
-const spots = [
+export const spots = [
   { x: 1, z: -30 },
   { x: -12, z: -28 },
   { x: 13, z: -30 },
@@ -59,12 +59,12 @@ const spots = [
 ];
 // Forward, sideways: the wall stands ahead of the rest, the mender behind.
 const ranks = { Bastion: [2.6, 0], Sentinel: [0, 0], Hound: [1, 4], Wisp: [-3, -2] };
-function land(g, types, plain) {
+export function land(g, types, plain) {
   const { p, boxes } = g;
   const from = (s) => Math.hypot(s.x - p.x, s.z - p.z);
   const eye = { x: p.x, y: 1.6, z: p.z };
   const score = (s) => Math.abs(from(s) - 17) + (lineClear(eye, { ...s, y: 1.6 }, boxes) ? 0 : 8) + (s === g.spot ? 4 : 0);
-  const at = (g.spot = [...spots].sort((a, b) => score(a) - score(b))[0]);
+  const at = (g.spot = [...(g.spots ?? spots)].sort((a, b) => score(a) - score(b))[0]);
   const yaw = Math.atan2(at.x - p.x, at.z - p.z),
     s = Math.sin(yaw),
     c = Math.cos(yaw);
@@ -72,7 +72,7 @@ function land(g, types, plain) {
   for (const type of types) {
     const twin = (seen[type] = (seen[type] || 0) + 1) - 1;
     const e = fieldUnit({ type, x: at.x, z: at.z, yaw, level: 1, patrol: 2 });
-    if (!plain) dismantle(e, share[type]);
+    if (!plain) dismantle(e, share[type] * (g.tough ?? 1));
     const [ahead, aside] = ranks[type];
     const side = aside + (types.filter((k) => k === type).length > 1 ? 5 * twin - 2.5 : 0);
     // Step back toward the spot until the ground is open.

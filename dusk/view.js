@@ -272,6 +272,66 @@ export function view(renderer, settings) {
     beam.quaternion.setFromUnitVectors(new V(0, 1, 0), v.normalize());
     if (Math.random() < 0.12) debris.burst(tip, "break", false);
   }
+  // The run's gates: a frame of light with the way on behind it, one gold and one cyan so that the
+  // two can be told apart from anywhere. What each holds is drawn over it by the overlay.
+  const doors = [0xffcd57, 0x4df3ff].map((colour) => {
+    const door = new T.Group(),
+      bar = new T.MeshBasicMaterial({ color: new T.Color(colour).multiplyScalar(1.5) });
+    for (const [x, y, w, h] of [
+      [-1.15, 1.35, 0.13, 2.7],
+      [1.15, 1.35, 0.13, 2.7],
+      [0, 2.75, 2.75, 0.16],
+      [0, 2.35, 2.3, 0.08],
+    ]) {
+      const post = new T.Mesh(new T.BoxGeometry(w, h, 0.13), bar);
+      post.position.set(x, y, 0);
+      door.add(post);
+    }
+    const sheet = new T.Mesh(
+      new T.PlaneGeometry(2.2, 2.3),
+      new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }),
+    );
+    sheet.position.y = 1.15;
+    const pool = new T.Mesh(
+      new T.CircleGeometry(1.5, 40),
+      new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending }),
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.04;
+    door.add(sheet, pool);
+    door.visible = false;
+    scene.add(door);
+    return { door, sheet };
+  });
+  function gates(g, t) {
+    doors.forEach(({ door, sheet }, i) => {
+      const at = g?.gates?.[i];
+      door.visible = !!at;
+      if (!at) return;
+      const up = Math.min(1, (t - g.opened) / 0.35);
+      door.position.set(at.x, 0, at.z);
+      door.rotation.y = at.yaw;
+      door.scale.set(1, 0.05 + 0.95 * (1 - (1 - up) ** 3), 1);
+      sheet.material.opacity = 0.17 + 0.05 * Math.sin(t * 3 + i * 2);
+    });
+  }
+  // A gun part at work: a line from the break to each robot it reached.
+  function reach({ mod, from, to }) {
+    const start = new V(from.x, from.y + from.h * 0.55, from.z);
+    debris.burst(start, mod === "burst" ? "kill" : "break", mod === "burst");
+    for (const e of to) {
+      const end = new V(e.x, e.y + e.h * 0.55, e.z),
+        v = end.clone().sub(start);
+      const line = new T.Mesh(trail, mats[mod === "burst" ? 2 : 1]);
+      line.position.lerpVectors(start, end, 0.5);
+      line.scale.set(2.2, v.length(), 2.2);
+      line.quaternion.setFromUnitVectors(new V(0, 1, 0), v.normalize());
+      line.life = 0.22;
+      scene.add(line);
+      fx.push(line);
+      debris.burst(end, "break", false);
+    }
+  }
   const debris = sparks(scene);
   let fresh = false;
   const trail = new T.CylinderGeometry(0.012, 0.007, 1, 5);
@@ -332,6 +392,9 @@ export function view(renderer, settings) {
       scene.add(sweep);
       fx.push(sweep);
     }
+    if (kind === "spark") return reach(data);
+    // Through a gate: another place, with none of the last one's wrecks.
+    if (kind === "enter") return raid(game);
     const hit = new V(data.x, data.y, data.z);
     if (kind === "shot" || kind === "attack") {
       const enemy = kind === "attack",
@@ -390,6 +453,7 @@ export function view(renderer, settings) {
     // A menu between (the garage, a portrait) cleared the raid's robots and lit the bay; a still frame
     // shown again (pause, result) puts the raid back as it was.
     if (g && (hero || bay.shown)) raid(g);
+    gates(g, t);
     if (g) {
       const p = g.p;
       actors.forEach((a, i) => {

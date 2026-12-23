@@ -1,3 +1,4 @@
+import { follow, worth } from "./mods.js";
 import { shapes, wound } from "./parts.js";
 
 // Units in metres and seconds. Slots are one-based to match the HUD.
@@ -86,6 +87,12 @@ export function releaseTrigger(p) {
   p.charge = 0;
 }
 function pulse(p, g, boxes, enemies, emit, power = 1) {
+  trace(p, g, boxes, enemies, emit, power);
+  const shot = p.fired;
+  p.fired = null;
+  if (shot) follow(p, shot, enemies, shot.reach, emit);
+}
+function trace(p, g, boxes, enemies, emit, power) {
   const a = { x: p.x, y: p.y + p.eye, z: p.z };
   const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
   const dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
@@ -137,13 +144,31 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
     return;
   }
   p.hits++;
+  // What the same line meets next, past the first robot or past the slab it holds.
+  const beyond = (host, first) => {
+    let near = limit,
+      found = null;
+    for (const e of enemies) {
+      if (e.hp <= 0 || !e.parts || (e === host && first !== "guard")) continue;
+      for (const volume of shapes(e)) {
+        if (e === host && volume.part === "guard") continue;
+        const t = contact(a, dx, dy, dz, volume);
+        if (t < dist || t >= near) continue;
+        near = t;
+        found = { enemy: e, part: volume.part, x: a.x + t * dx, y: a.y + t * dy, z: a.z + t * dz };
+      }
+    }
+    return found;
+  };
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
     !enemy.parts && enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
   const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
-  const damage = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1));
+  const plain = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1)),
+    damage = p.mods ? worth(p, enemy, plain) : plain,
+    behind = front < 0;
   const shield = enemy.shield ?? 0;
-  if (enemy.parts) Object.assign(data, { part }, wound(enemy, part, damage, front < 0));
+  if (enemy.parts) Object.assign(data, { part }, wound(enemy, part, damage, behind));
   else {
     data.damage = Math.min(shield + enemy.hp, damage);
     enemy.shield = Math.max(0, shield - damage);
@@ -151,6 +176,7 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   }
   enemy.flash = 0.1;
   emit("hit", data);
+  if (p.mods && enemy.parts) p.fired = { data, damage, behind, reach: beyond };
   if (shield && !enemy.shield) emit("break", data);
   if (!enemy.hp) {
     p.kills++;

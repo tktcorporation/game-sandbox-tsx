@@ -1,5 +1,6 @@
 // The practice bouts, drawn, heard and handled as in a raid: /dusk/?duel is one robot in the plaza,
-// /dusk/?waves a short run of fights whose robots cover for each other.
+// /dusk/?waves a short run of fights whose robots cover for each other, /dusk/?run the same with a
+// choice of gate after each fight.
 // Nothing here saves, pays or reaches the server.
 import * as T from "three";
 import { load } from "./base.js";
@@ -11,6 +12,9 @@ import { tick, tuning } from "./sim.js";
 import { sound } from "./sound.js";
 import { boutCard } from "./ui/bout-card.js";
 import { wavesCard } from "./ui/waves-card.js";
+import { runCard } from "./ui/run-card.js";
+import { mods } from "./mods.js";
+import { expedition } from "./run.js";
 import { view } from "./view.js";
 import "./shell.css";
 import "./bout.css";
@@ -23,7 +27,9 @@ const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-p
 document.body.prepend(renderer.domElement);
 const world = view(renderer, settings);
 const query = new URLSearchParams(location.search),
-  run = query.has("waves");
+  gated = query.has("run"),
+  run = gated || query.has("waves");
+const names = Object.fromEntries(Object.entries(mods).map(([k, m]) => [k, m.name]));
 let plain = [query.get("duel"), query.get("waves")].includes("old");
 let game,
   meter,
@@ -47,7 +53,7 @@ new ResizeObserver(resize).observe(renderer.domElement);
 
 function stand() {
   // Step the robot's place from bout to bout, so the opening is not the same every time.
-  game = window.game = run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
+  game = window.game = gated ? expedition(Math.floor(Math.random() * 1e6)) : run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
   game.keys = controls.keys;
   game.p.shake = settings.shake;
   world.raid(game);
@@ -69,9 +75,11 @@ function fight() {
   play();
 }
 function card(result) {
-  (run ? wavesCard : boutCard)(ui, { waves, plain, round, ...result }, {
+  const show = gated ? runCard : run ? wavesCard : boutCard;
+  show(ui, { waves, plain, round, fights: game.fights, first: waves[0], names, ...result }, {
     again: fight,
     swap() {
+      if (gated) return (location.href = "./?waves");
       plain = !plain;
       round = 0;
       stand();

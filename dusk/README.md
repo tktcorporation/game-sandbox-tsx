@@ -17,7 +17,7 @@ cd dusk
 ../node_modules/.bin/vite --port 3000
 ```
 
-射撃場は ?range、対警備機の練習は ?encounter、開発用の簡易マップは ?gray を付ける。部位が壊れる敵1機との1対1は ?duel、今までの歩哨との比較は ?duel=old（保存・報酬・通信なし。仕組みは parts.js、数字は tests/bout.mjs）。敵の組み合わせが変わる4連戦は ?waves、今までの敵での同じ4戦は ?waves=old（数字は tests/waves.mjs）。WebGL2、マウスとキーボード推奨。操作音と音楽は最初の決定操作で開始する。
+射撃場は ?range、対警備機の練習は ?encounter、開発用の簡易マップは ?gray を付ける。部位が壊れる敵1機との1対1は ?duel、今までの歩哨との比較は ?duel=old（保存・報酬・通信なし。仕組みは parts.js、数字は tests/bout.mjs）。敵の組み合わせが変わる4連戦は ?waves、今までの敵での同じ4戦は ?waves=old（数字は tests/waves.mjs）。勝つたびに2つの門から次の場所・敵・銃の部品を選ぶ連戦は ?run（run.js、mods.js、数字は tests/run.mjs）。WebGL2、マウスとキーボード推奨。操作音と音楽は最初の決定操作で開始する。
 
 ## 非同期対戦を試す
 

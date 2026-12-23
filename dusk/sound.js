@@ -212,6 +212,19 @@ export function sound(settings) {
         dust(900, 120, 0.42, 0.42);
         note(98, 44, 0.44, 0.5, "triangle");
         break;
+      case "gates":
+        note(392, 392, 0.5, 0.13, "triangle");
+        note(587, 587, 0.55, 0.12, "triangle", 0.09);
+        break;
+      case "enter":
+        dust(500, 5200, 0.34, 0.3);
+        note(294, 880, 0.36, 0.16, "sine");
+        note(1175, 1175, 0.4, 0.1, "sine", 0.2);
+        break;
+      case "spark":
+        dust(data.mod === "burst" ? 1100 : 6400, data.mod === "burst" ? 90 : 2100, data.mod === "burst" ? 0.4 : 0.16, data.mod === "burst" ? 0.45 : 0.24);
+        if (data.mod === "drain") note(520, 1040, 0.22, 0.14, "sine");
+        break;
       case "mend":
         note(660, 990, 0.18, 0.4, "sine");
         note(990, 1320, 0.12, 0.4, "sine", 0.12);

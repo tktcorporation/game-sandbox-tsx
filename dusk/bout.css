@@ -109,12 +109,36 @@
 .wc-fight svg {
   width: clamp(26px, 4.4vw, 46px);
 }
-.wc-fight .wc-slab {
+.wc-fight .gl-slab,
+.wc-fight .gl-act {
   stroke: var(--d-prize);
 }
-.wc-fight .wc-mend {
+.wc-fight .gl-mend {
   stroke: var(--d-ally);
   stroke-width: 4;
+}
+.wc-fight .rc-ground {
+  width: clamp(20px, 3vw, 30px);
+  color: var(--d-quiet);
+}
+/* What a gate gave after the fight: the way from one column to the next. */
+.wc-fight .rc-part {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 62px;
+  color: var(--d-prize);
+  font-size: var(--d-type-small);
+}
+.rc-part svg {
+  width: 34px;
+}
+.wc-fight .rc-unknown {
+  color: var(--d-quiet);
+}
+.rc-unknown svg {
+  opacity: 0.45;
 }
 .wc-fight b {
   font-size: var(--d-type-head);
