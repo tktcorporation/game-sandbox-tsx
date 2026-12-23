@@ -569,7 +569,7 @@ export function view(renderer, settings) {
     sky.site(terrain === castle || terrain === castleBoxes ? 1 : terrain === works || terrain === industrialBoxes ? 2 : 0);
     sky(t, cam, flash);
     renderer.render(scene, cam);
-    if (g) draw(renderer, g.p, t, aspect, settings);
+    if (g) draw(renderer, g.p, t, aspect, settings, !!chosen && !!g.gates);
   }
   return {
     render,

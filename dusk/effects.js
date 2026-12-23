@@ -46,12 +46,12 @@ export function effects(scene, sparks) {
     add(m, life, thin);
   }
   // A bolt: the line between two points, broken sideways, drawn again on every frame it lives.
-  function bolt(k, a, b, width = 0.022, life = 0.16) {
+  function bolt(k, a, b, width = 0.05, life = 0.2) {
     const n = Math.max(3, Math.min(9, Math.round(a.distanceTo(b) / 0.8)));
     let from = a;
     for (let i = 1; i <= n; i++) {
       const to = a.clone().lerp(b, i / n);
-      if (i < n) to.add(new V().randomDirection().multiplyScalar(width * 9));
+      if (i < n) to.add(new V().randomDirection().multiplyScalar(Math.min(0.32, width * 9)));
       const m = rodOf(light(k, 3), from, to, width);
       m.width = width;
       add(m, life * (0.6 + 0.4 * Math.random()), thin);
@@ -98,7 +98,7 @@ export function dress(actor, e, t) {
   const worn = (actor.worn ??= { bombs: [], shards: null });
   const s = actor.scale;
   while (worn.bombs.length < n) {
-    const m = new T.Mesh(ball, light("blast", 2));
+    const m = new T.Mesh(ball, light("blast", 1.3));
     actor.add(m);
     worn.bombs.push(m);
   }
@@ -142,9 +142,8 @@ export function crew(scene) {
     });
     loose.scale.multiplyScalar(0.5);
     const halo = new T.Mesh(hoop, light("thief", 2));
-    halo.scale.setScalar(0.24);
-    halo.rotation.x = -Math.PI / 2;
-    halo.position.y = -0.2;
+    // Behind the piece, facing the player: this one is on their side.
+    halo.position.z = 0.3;
     const seat = new T.Group();
     // Whatever joint it hung from, the piece turns about its own middle, muzzle forward.
     loose.position.set(0, 0, 0);

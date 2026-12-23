@@ -357,6 +357,7 @@ export function hands() {
   let last = "",
     run = 0,
     slide = 0,
+    aside = 0,
     dash = 0,
     swap = 0,
     prev = 0,
@@ -372,7 +373,7 @@ export function hands() {
     const u = T.MathUtils.clamp((x - a) / (b - a), 0, 1);
     return u * u * (3 - 2 * u);
   };
-  return (renderer, p, t, aspect, settings = {}) => {
+  return (renderer, p, t, aspect, settings = {}, choosing = false) => {
     const slot = p.slot || 1,
       { rig, body, left, cell, rotor } = models[slot],
       g = gear[slot];
@@ -404,7 +405,7 @@ export function hands() {
     const charge = p.charge || 0;
     if (previousPlayer !== p) {
       previousPlayer = p;
-      recoil = run = dash = slide = swap = lagX = lagY = spin = 0;
+      recoil = run = dash = slide = aside = swap = lagX = lagY = spin = 0;
       old = slot;
       yaw = p.yaw || 0;
       pitch = p.pitch || 0;
@@ -424,6 +425,8 @@ export function hands() {
     const ready = p.noise > 0 || p.ads > 0.05 || charge > 0 || p.reload > 0;
     run += ((p.sprint && !ready ? 1 : 0) - run) * (ready ? 1 - Math.exp(-36 * dt) : blend);
     slide += ((p.slide ? 1 : 0) - slide) * blend;
+    // At the gates the gun is lowered, clear of what they show.
+    aside += ((choosing && !ready ? 1 : 0) - aside) * (1 - Math.exp(-7 * dt));
     dash += ((p.dash ? 1 : 0) - dash) * blend;
     const phase = 1 - (p.reload || 0) / g.refill;
     const reload = smooth(0, 0.24, phase) * (1 - smooth(0.75, 1, phase));
@@ -441,7 +444,7 @@ export function hands() {
     const impulse = (p.kick || 0) ** 2 * (slot === 1 ? 1 : 2);
     recoil += (impulse - recoil) * (1 - Math.exp(-dt * (impulse > recoil ? 62 : 25)));
     const kick = 0.35 * impulse + 0.65 * recoil;
-    const drop = (swap + dash * 0.5 + Math.sin((p.heal || 0) * 2.33) * 0.75) * hip;
+    const drop = (aside * 0.95 + swap + dash * 0.5 + Math.sin((p.heal || 0) * 2.33) * 0.75) * hip;
     const carry = Math.min(1, aspect / 1.34);
     rig.position.set(
       (17 + wave * (0.8 + run) - run * 1.6) * hip * carry - reload * 2 + lagX * shake,

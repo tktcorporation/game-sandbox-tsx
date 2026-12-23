@@ -32,7 +32,7 @@ function pair({ p, boxes, place }) {
   for (let turn = 0; turn <= Math.PI; turn += 0.2)
     for (const way of turn ? [1, -1] : [1])
       for (const r of [7, 6, 8.5, 5])
-        for (const wide of [0.3, 0.38]) {
+        for (const wide of [0.36, 0.3]) {
           const both = [-1, 1].map((side) => {
             const yaw = p.yaw + way * turn - side * wide;
             return { side, x: p.x - Math.sin(yaw) * r, z: p.z - Math.cos(yaw) * r };

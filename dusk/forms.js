@@ -10,9 +10,9 @@ export const forms = {
   // Two more shots fan out beside the first.
   split: { name: "3つに割れる", colour: 0xffc94d, spread: 0.075, share: 0.8 },
   // The shot goes on through the limb, the hull behind it, the slab and every robot after.
-  lance: { name: "突き抜ける", colour: 0xf3ecff, share: 0.85 },
+  lance: { name: "突き抜ける", colour: 0xf3ecff, share: 1.4 },
   // It jumps from the robot hit to the ones near it, or to another limb of a lone one.
-  arc: { name: "飛び移る", colour: 0x5c9dff, reach: 13, share: 0.4, hops: 2 },
+  arc: { name: "飛び移る", colour: 0x4a86ff, reach: 13, share: 0.4, hops: 2 },
   // Shots stick to the robot and go off together.
   blast: { name: "貼りつく爆弾", colour: 0xff7a2a, full: 7, reach: 4.6, damage: 70, near: 40 },
   // Shots slow the robot down until it stands frozen, and a frozen limb breaks at half the shots.
@@ -97,6 +97,7 @@ function touch(w, e, at) {
   if (has(p, "frost") && e.hp > 0 && !frozen(e)) {
     e.chill = Math.min(1, (e.chill || 0) + (p.slot === 2 ? 0.6 : 1 / forms.frost.shots));
     e.chilled = forms.frost.linger;
+    if (e.chill > 0.999) e.chill = 1;
     if (e.chill < 1) emit("chill", { ...at, enemy: e, chill: e.chill });
     else {
       e.frozenAt = e.clock || 0;
