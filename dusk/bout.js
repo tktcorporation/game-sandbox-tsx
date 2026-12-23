@@ -99,7 +99,7 @@ export function gauntlet(plain = false) {
       const now = g.log[g.wave];
       if (g.enemies.some((e) => e.hp > 0)) {
         now.time += dt;
-        now.taken = Math.round((g.p.taken || 0) - g.before);
+        g.tally();
         return;
       }
       g.after += dt;
@@ -115,6 +115,8 @@ export function gauntlet(plain = false) {
     log: [],
     fights: waves.length,
     after: 0,
+    // Also called once a run is over: the hit that ends it lands after the last objectives step.
+    tally: () => (g.log[g.wave].taken = Math.round((g.p.taken || 0) - g.before)),
   });
   function next(g, emit) {
     g.wave++;

@@ -161,5 +161,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   cut();
   restore(a);
   assert.equal(a.speed, a.base.speed);
+
+  // The hit that ends a run counts in its fight.
+  const last = gauntlet();
+  Object.assign(last.p, { hp: 1, shield: 0 });
+  for (let i = 0; i < 6000 && !last.end; i++) tick(last, {});
+  assert(last.end && last.end !== "win");
+  last.tally();
+  assert.equal(last.log[0].taken, Math.round(last.p.taken));
   console.log("waves: the robots cover for each other");
 }

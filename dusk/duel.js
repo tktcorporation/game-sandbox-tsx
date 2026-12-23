@@ -127,5 +127,6 @@ renderer.setAnimationLoop((now) => {
     win = game.end === "win";
   audio.play(win ? "win" : "loss");
   stop();
+  if (run && !win) game.tally();
   card(run ? { win, log: game.log, wave: game.wave } : { win, lost: e.lost, time: game.t - (game.after || 0), taken: game.p.taken });
 });
