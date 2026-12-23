@@ -29,7 +29,7 @@ export function fit(p, k) {
   if (k === "thief") p.crew = [{ type: "Sentinel", part: "gun", cool: 0.3 }];
 }
 // Where a stolen limb floats: beside the player's view, the first on the left, the next on the right.
-const perches = [[-1.05, 0.42], [1.15, 0.62], [-1.45, 0.05], [0.55, 0.9], [-0.5, 0.95]];
+const perches = [[-1.05, 0.38], [1.2, 0.5], [-1.5, 0.08], [1.45, 0.12], [-1.3, 0.72]];
 export function perch(p, i) {
   const [side, up] = perches[i % perches.length],
     ahead = 2.1;

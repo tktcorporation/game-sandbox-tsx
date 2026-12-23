@@ -140,15 +140,17 @@ export function crew(scene) {
     loose.traverse((o) => {
       if (o.isMesh) o.castShadow = false;
     });
-    loose.scale.multiplyScalar(0.5);
     const halo = new T.Mesh(hoop, light("thief", 2));
     // Behind the piece, facing the player: this one is on their side.
-    halo.position.z = 0.3;
+    halo.position.z = 0.22;
     const seat = new T.Group();
     // Whatever joint it hung from, the piece turns about its own middle, muzzle forward.
     loose.position.set(0, 0, 0);
     loose.rotation.set(c.part === "gun" ? Math.PI / 2 : 0, 0, 0);
-    const box = new T.Box3().setFromObject(loose);
+    // All of one size beside the view, whatever they were on the robot.
+    let box = new T.Box3().setFromObject(loose);
+    loose.scale.multiplyScalar(0.36 / Math.max(0.01, ...box.getSize(new V()).toArray()));
+    box = new T.Box3().setFromObject(loose);
     loose.position.sub(box.getCenter(new V()));
     seat.add(loose, halo);
     seat.halo = halo;
@@ -175,7 +177,7 @@ export function crew(scene) {
         h.position.lerp(place, 1 - Math.exp(-9 * dt));
         h.kick *= Math.exp(-12 * dt);
         h.rotation.set((p.pitch || 0) + h.kick * 0.35, p.yaw || 0, 0, "YXZ");
-        h.halo.scale.setScalar(0.24 + 0.1 * h.kick);
+        h.halo.scale.setScalar(0.12 + 0.06 * h.kick);
       });
     },
     shoot(i) {
