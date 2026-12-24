@@ -16,7 +16,7 @@ import { runCard } from "./ui/run-card.js";
 import { mods } from "./mods.js";
 import { expedition } from "./run.js";
 import { forms } from "./forms.js";
-import { fights, journey, rungs, tiesOf } from "./journey.js";
+import { cellsOf, fights, journey, rungs } from "./journey.js";
 import { after, choices, fresh, load as loadKept, save as saveKept, start } from "./kept.js";
 import { journeyCard } from "./ui/journey-card.js";
 import { view } from "./view.js";
@@ -35,12 +35,12 @@ const query = new URLSearchParams(location.search),
   run = gated || query.has("waves");
 const names = Object.fromEntries(Object.entries({ ...mods, ...forms }).map(([k, m]) => [k, m.name]));
 let plain = [query.get("duel"), query.get("waves"), query.get("run")].includes("old");
-// What the last run left. An address may fix the two switches (?run=ties, ?run=keep, ?run=plain); without
+// What the last run left. An address may fix the two switches (?run=cells, ?run=keep, ?run=plain); without
 // one they stay as they were last set.
-const fixed = { ties: { tied: true, keep: false }, keep: { tied: false, keep: true }, plain: { tied: false, keep: false } }[query.get("run")];
+const fixed = { cells: { cells: true, keep: false }, keep: { cells: false, keep: true }, plain: { cells: false, keep: false } }[query.get("run")];
 const stored = gated ? loadKept(localStorage) : fresh;
 let kept = { ...stored, ...fixed };
-const keepIt = () => saveKept(localStorage, fixed ? { ...kept, tied: stored.tied, keep: stored.keep } : kept);
+const keepIt = () => saveKept(localStorage, fixed ? { ...kept, cells: stored.cells, keep: stored.keep } : kept);
 let game,
   meter,
   running = false,
@@ -89,7 +89,7 @@ function fight() {
 function runEnd(result, before = kept.rung) {
   const again = () => (keepIt(), stand(), runEnd(result, before));
   const { rung } = start(kept);
-  journeyCard(ui, { fights: fights.map((f, i) => ({ ...f, ties: kept.tied ? tiesOf(i, rung) : [], had: tiesOf(i, before).length })), names, kept, rungs: rungs.length, before, ...result }, {
+  journeyCard(ui, { fights: fights.map((f, i) => ({ ...f, cells: kept.cells ? cellsOf(i, rung) : [], had: cellsOf(i, before) })), names, kept, rungs: rungs.length, before, ...result }, {
     again: fight,
     pick: (k) => ((kept = { ...kept, carry: k }), again()),
     flip: (k) => ((kept = { ...kept, [k]: !kept[k] }), again()),
@@ -134,7 +134,7 @@ function emit(kind, data) {
   audio.play(kind, data, game.p, game.boxes);
   // A held breath on the two moments that change the fight.
   if (kind === "sever") hold = 0.07;
-  if (kind === "kill") hold = 0.1;
+  if (kind === "kill" || kind === "erupt") hold = 0.1;
   if (kind === "blast" || kind === "freeze") hold = Math.max(hold, 0.05);
 }
 stand();

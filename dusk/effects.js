@@ -3,7 +3,7 @@
 import * as T from "three";
 import { unit } from "./ai.js";
 import { forms, perch } from "./forms.js";
-import { dismantle, tie, tight } from "./parts.js";
+import { cell, dismantle, heart, open } from "./parts.js";
 import { robot } from "./robot.js";
 
 const V = T.Vector3,
@@ -87,16 +87,7 @@ export function effects(scene, sparks) {
     for (const m of live) scene.remove(m);
     live = [];
   }
-  // A line let go at one end: it shrinks back to the other.
-  function whip(mat, a, b) {
-    const m = rodOf(mat, a, b, 0.07);
-    add(m, 0.28, (m, s) => {
-      const from = b.clone().lerp(a, s);
-      m.position.lerpVectors(from, b, 0.5);
-      m.scale.set(0.07 * s, Math.max(0.01, from.distanceTo(b)), 0.07 * s);
-    });
-  }
-  return { beam, bolt, boom, whip, update, clear };
+  return { beam, bolt, boom, update, clear };
 }
 
 // What a robot wears: bombs where the shots landed, and ice once it is cold.
@@ -139,71 +130,127 @@ export function dress(actor, e, t) {
   }
 }
 
-// The line that holds two robots together (dusk/parts.js), arched over their heads and seen through
-// whatever stands between: burning while it holds, pale from the end that was hit while the other is
-// still to come, gone while parted, and growing back in from both ends as it is about to be whole again.
-const links = 12;
-export function ropes(scene, fx, sparks) {
-  const glow = (colour, force) =>
-    new T.MeshBasicMaterial({ color: new T.Color(colour).multiplyScalar(force), toneMapped: false, depthTest: false, transparent: true });
-  const hot = glow(0xff4a1e, 1.9),
-    pale = glow(0xffe2a0, 2.2);
-  const made = [];
-  const head = (e) => new V(e.x, e.y + e.h + 0.12, e.z);
-  // The point a share of the way along, above the straight line by the arch.
-  const arch = (a, b, f) => {
-    const q = a.clone().lerp(b, f);
-    q.y += 4 * f * (1 - f) * Math.min(1.3, 0.35 + 0.1 * a.distanceTo(b));
-    return q;
-  };
-  const lay = (m, a, b, w) => {
-    const v = b.clone().sub(a);
-    m.visible = true;
-    m.position.lerpVectors(a, b, 0.5);
-    m.scale.set(w, v.length() * 1.04, w);
-    m.quaternion.setFromUnitVectors(up, v.normalize());
-  };
-  const shown = (b) => b && b.pair.every((e) => e.hp > 0 && e.state !== "landing");
+// A power cell over a robot's head (dusk/cells.js). Shut, a small dark pod. Open, it swells to the size a
+// shot can meet, from ember to white, light falling into it from all round; its line reaches for the
+// player and the ground it is about to burst on is ringed. It is drawn where it is, so whatever hides the
+// robot's body leaves it in sight.
+const motes = 10;
+export function cells(scene, fx, sparks) {
+  const paint = (colour, force, more = {}) => new T.MeshBasicMaterial({ color: new T.Color(colour).multiplyScalar(force), toneMapped: false, ...more });
+  const glass = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
+  const steel = new T.MeshStandardMaterial({ color: 0x1b2733, roughness: 0.5, metalness: 0.7 }),
+    ember = paint(0xff5521, 1.4),
+    white = paint(0xfff1cf, 3),
+    mote = paint(0xffb066, 2.2),
+    ray = paint(0xff3a12, 2.4, { ...glass, opacity: 0.75 }),
+    floor = paint(0xff3a12, 1.8, { ...glass, opacity: 0.85, side: T.DoubleSide }),
+    burn = paint(0xff3a12, 1, { ...glass, opacity: 0.2, side: T.DoubleSide });
+  const disc = new T.CircleGeometry(1, 48),
+    band = new T.TorusGeometry(1, 0.13, 6, 28),
+    cold = new T.Color(0xff5521).multiplyScalar(1.3),
+    hot = new T.Color(0xffe9b8).multiplyScalar(3);
+  const made = new Map();
+  function build() {
+    const at = new T.Group(),
+      add = (geo, mat) => {
+        const m = new T.Mesh(geo, mat);
+        at.add(m);
+        return m;
+      };
+    const own = { at, stem: add(rod, steel), pod: add(ball, steel), slit: add(band, ember) };
+    own.orb = add(ball, paint(0xff5521, 1.3));
+    own.haze = add(ball, paint(0xff5521, 1.2, { ...glass, opacity: 0.35 }));
+    own.rings = [add(band, ember), add(band, ember)];
+    own.motes = Array.from({ length: motes }, () => add(rod, mote));
+    own.line = new T.Mesh(rod, ray);
+    own.ring = new T.Mesh(hoop, floor);
+    own.pool = new T.Mesh(disc, burn);
+    for (const m of [own.ring, own.pool]) m.rotation.x = -Math.PI / 2;
+    scene.add(at, own.line, own.ring, own.pool);
+    return own;
+  }
+  const hide = (own) => [own.at, own.line, own.ring, own.pool].forEach((m) => (m.visible = false));
   return {
-    update(bonds = [], t) {
-      while (made.length < bonds.length) {
-        const group = { line: [], ends: [new T.Mesh(ball, hot), new T.Mesh(ball, hot)] };
-        for (let i = 0; i < links; i++) group.line.push(new T.Mesh(rod, hot));
-        for (const m of [...group.line, ...group.ends]) (m.renderOrder = 5), scene.add(m);
-        made.push(group);
+    update(g, t) {
+      for (const [e, own] of made)
+        if (!g.enemies.includes(e)) {
+          scene.remove(own.at, own.line, own.ring, own.pool);
+          made.delete(e);
+        }
+      for (const e of g.enemies) {
+        if (!e.cell) continue;
+        if (!made.has(e)) made.set(e, build());
+        const own = made.get(e);
+        hide(own);
+        if (e.hp <= 0 || e.cell.state === "gone" || e.state === "landing") continue;
+        own.at.visible = true;
+        const v = heart(e),
+          lit = open(e),
+          held = e.frozen > t,
+          u = lit ? (held ? own.last ?? 1 : 1 - e.warn / cell.wind) : 0;
+        own.last = u;
+        own.at.position.set(v.x, v.y, v.z);
+        own.at.rotation.y = e.yaw;
+        const low = e.y + e.h - 0.1 - v.y;
+        own.stem.position.y = low / 2;
+        own.stem.scale.set(0.035, -low, 0.035);
+        own.pod.visible = own.slit.visible = !lit;
+        own.pod.scale.setScalar(0.15);
+        own.slit.scale.setScalar(0.15);
+        for (const m of [own.orb, own.haze, ...own.rings, ...own.motes]) m.visible = lit;
+        if (!lit) continue;
+        const grown = 1 - (1 - Math.min(1, u * 1.6)) ** 2,
+          beat = 1 + (0.05 + 0.1 * u) * Math.sin(t * (10 + 30 * u)),
+          size = (0.2 + 0.24 * grown) * beat;
+        own.orb.scale.setScalar(size);
+        own.orb.material.color.lerpColors(cold, hot, e.flash > 0 ? 1 : u ** 2);
+        own.haze.scale.setScalar(size * (1.5 + 0.5 * u));
+        own.rings.forEach((m, i) => {
+          m.scale.setScalar(size * 1.35);
+          m.rotation.set(t * (3 + 5 * u) + i * 1.6, t * 2 * (i ? -1 : 1), 0);
+        });
+        own.motes.forEach((m, i) => {
+          const f = 1 - ((t * (1.1 + u) + i / motes) % 1),
+            a = i * 2.4,
+            b = Math.sin(i * 5.1) * 0.9,
+            r = size + 1.5 * f;
+          m.position.set(Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r, Math.sin(a) * Math.cos(b) * r);
+          m.scale.set(0.014, 0.16 + 0.2 * f, 0.014);
+          m.quaternion.setFromUnitVectors(up, m.position.clone().normalize());
+        });
+        if (!e.aim || held) continue;
+        const set = e.warn <= cell.lock,
+          to = new V(e.aim.x, e.aim.y - 0.35, e.aim.z),
+          from = new V(v.x, v.y, v.z),
+          l = to.clone().sub(from);
+        own.line.visible = own.ring.visible = own.pool.visible = true;
+        own.line.position.lerpVectors(from, to, 0.5);
+        const w = set ? 0.05 : 0.006 + 0.016 * u;
+        own.line.scale.set(w, l.length(), w);
+        own.line.quaternion.setFromUnitVectors(up, l.normalize());
+        const y = Math.max(0, e.aim.y - 1.4) + 0.07;
+        own.ring.position.set(e.aim.x, y, e.aim.z);
+        own.pool.position.set(e.aim.x, y - 0.01, e.aim.z);
+        own.ring.scale.setScalar(cell.splash);
+        own.pool.scale.setScalar(cell.splash * (set ? 1 : u));
       }
-      made.forEach(({ line, ends }, i) => {
-        const b = bonds[i];
-        for (const m of [...line, ...ends]) m.visible = false;
-        if (!shown(b)) return;
-        const [p, q] = b.pair.map(head);
-        const whole = tight(b, t),
-          weak = b.hit.map((h) => whole && t - h < tie.window),
-          // How far in from each end it has grown back.
-          grown = whole ? 1 : 1 - (b.open - t) / 1.2;
-        if (grown <= 0) return;
-        ends.forEach((m, k) => {
-          m.visible = true;
-          m.material = weak[k] ? pale : hot;
-          m.position.copy(k ? q : p);
-          m.scale.setScalar(whole ? 0.13 + 0.03 * Math.sin(t * 9) : 0.08);
-        });
-        line.forEach((m, k) => {
-          const half = k < links / 2 ? 0 : 1,
-            out = half ? links - 1 - k : k;
-          if (out / (links / 2) >= grown) return;
-          m.material = weak[half] ? pale : hot;
-          lay(m, arch(p, q, k / links), arch(p, q, (k + 1) / links), whole ? (weak[half] ? 0.03 : 0.055) : 0.025);
-        });
-      });
     },
-    snap(pair) {
-      const [p, q] = pair.map(head),
-        mid = arch(p, q, 0.5);
-      for (const end of [p, q]) fx.whip(hot, mid, end);
-      sparks.burst(mid, "kill", true);
-      sparks.burst(p, "break", true);
-      sparks.burst(q, "break", true);
+    // The heavy shot itself, and where it lands.
+    shell({ x, y, z, from }) {
+      const at = new V(x, y, z);
+      fx.beam("blast", new V(from.x, from.y, from.z), at, 0.16, 0.22);
+      fx.boom("blast", at, cell.splash * 0.75, Math.max(0, y - 1.4));
+    },
+    // The cell shot open: its light goes out to everyone it reaches.
+    erupt({ x, y, z, enemy, to }) {
+      const at = new V(x, y, z);
+      fx.boom("split", at, 3.1, enemy.y);
+      for (const e of to) fx.bolt("split", at, new V(e.x, e.y + e.h * 0.55, e.z), 0.07, 0.34);
+      for (let i = 0; i < 3; i++) sparks.burst(at, "break", true);
+    },
+    clear() {
+      for (const own of made.values()) scene.remove(own.at, own.line, own.ring, own.pool);
+      made.clear();
     },
   };
 }

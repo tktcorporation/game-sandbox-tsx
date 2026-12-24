@@ -2,7 +2,7 @@
 // street or on the upper walk, from the side when asked) and aims as an ordinary player does. It
 // compares grounds and choices with each other; it says nothing of how a person would fare.
 import { lineClear } from "../combat.js";
-import { shapes, tie, tight, twin } from "../parts.js";
+import { heart, open, shapes } from "../parts.js";
 import { tick } from "../sim.js";
 
 const focus = { Sentinel: "head", Bastion: "legs", Hound: "legs", Wisp: "body" };
@@ -55,7 +55,7 @@ function steer(p, x, z) {
     right = (x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) / d;
   return { KeyW: ahead > 0.38, KeyS: ahead < -0.38, KeyD: right > 0.38, KeyA: right < -0.38 };
 }
-export function hand(g, { order = null, parts = focus, seed = 0, side = false, close = false, pick = null, swap = true, until = () => false, limit = 200, on = () => {} } = {}) {
+export function hand(g, { order = null, parts = focus, seed = 0, side = false, close = false, pick = null, pop = true, until = () => false, limit = 200, on = () => {} } = {}) {
   const { p } = g;
   Object.assign(p, { assist: 2, aspect: 16 / 9, fov: 104 });
   let target,
@@ -85,10 +85,10 @@ export function hand(g, { order = null, parts = focus, seed = 0, side = false, c
     if (n % 12 === 0 || !target) {
       const rank = (e) => (order ? order.indexOf(e.type) * 100 : 0) + (sees(e) ? 0 : 30) + far(e) - (e === target ? 3 : 0);
       let best = [...alive].sort((a, b) => rank(a) - rank(b))[0];
-      // Of two held together: once one is hit, on to the other while the line is weak.
-      if (swap) {
-        const fresh = alive.filter((e) => e.bond && tight(e.bond, g.t) && g.t - e.bond.hit[e.bond.pair.indexOf(e)] < tie.window - 0.2).sort((a, b) => b.bond.hit[b.bond.pair.indexOf(b)] - a.bond.hit[a.bond.pair.indexOf(a)])[0];
-        if (fresh && sees(twin(fresh))) best = twin(fresh);
+      // An open cell in sight is the one to shoot, once there has been time to see it.
+      if (pop) {
+        const bare = alive.filter((e) => open(e) && (e.frozen > g.t || e.warn < 1.55) && lineClear(eye, heart(e), g.boxes)).sort((a, b) => a.warn - b.warn)[0];
+        if (bare) best = bare;
       }
       if (best !== target) {
         target = best;
@@ -98,12 +98,12 @@ export function hand(g, { order = null, parts = focus, seed = 0, side = false, c
       const volumes = target.parts ? shapes(target) : [{ ...target, part: "body", y: target.y + target.h * 0.4, h: target.h * 0.4 }];
       // From above the slab hides the feet and leaves the head.
       const aim = level && target.type === "Bastion" ? "head" : parts[target.type];
-      const want = target.lost?.includes(aim) ? "body" : aim;
+      const want = pop && open(target) ? "cell" : target.lost?.includes(aim) ? "body" : aim;
       const v = volumes.find((v) => v.part === want) || volumes.find((v) => v.part === "body");
       p.yaw = Math.atan2(p.x - v.x, p.z - v.z) + 0.04 * Math.sin(5.3 * g.t + seed);
       p.pitch = Math.atan2(v.y + v.h / 2 - eye.y, Math.hypot(v.x - p.x, v.z - p.z)) + 0.02 * Math.cos(3.7 * g.t + seed);
     }
-    const see = sees(target);
+    const see = sees(target) || (pop && open(target) && lineClear(eye, heart(target), g.boxes));
     const aside = (q) => -Math.sin(target.yaw) * (q.x - target.x) - Math.cos(target.yaw) * (q.z - target.z) < 0.35 * Math.hypot(q.x - target.x, q.z - target.z);
     if (n % 36 === 0) {
       const good = (q) => {

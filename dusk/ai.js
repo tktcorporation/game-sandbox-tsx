@@ -1,5 +1,5 @@
-import { counter, lineClear } from "./combat.js";
-import { lost, restore, rules } from "./parts.js";
+import { counter, lineClear, wall } from "./combat.js";
+import { cell, heart, lost, restore, rules } from "./parts.js";
 
 // Hull, shield, height, radius, speed, sight, arc (degrees), reach, windup, recovery, damage
 export const profiles = {
@@ -273,6 +273,7 @@ function discharge(g, e, emit) {
   emit("attack", data);
   e.ready = t + e.recovery;
   e.state = "engage";
+  if (e.big) return land(g, e, data, emit);
   // Test the locked ray against the current pose. Moving along the beam is unsafe.
   const origin = eye(e);
   const dx = a.x - e.x,
@@ -304,6 +305,21 @@ function discharge(g, e, emit) {
     return;
   hurt(g, e, data, emit);
 }
+// The shot of a cell bursts where it lands: a step aside is not enough, it takes a run, a wall or the
+// cell itself.
+function land(g, e, data, emit) {
+  const { p, boxes, t } = g;
+  const from = heart(e),
+    hit = wall(from, data.x - from.x, data.y - from.y, data.z - from.z, boxes, 1);
+  const at = { x: from.x + hit * (data.x - from.x), y: from.y + hit * (data.y - from.y), z: from.z + hit * (data.z - from.z) };
+  emit("shell", { ...at, enemy: e, from });
+  const gap = Math.hypot(p.x - at.x, p.y + 0.9 - at.y, p.z - at.z);
+  // Seen from just short of where it landed, so that the wall it struck shields what is behind it.
+  const near = { x: at.x + 0.02 * (from.x - at.x), y: at.y + 0.02 * (from.y - at.y), z: at.z + 0.02 * (from.z - at.z) };
+  if (gap <= cell.splash && lineClear(near, eyeOf(p), boxes)) hurt(g, e, data, emit);
+  else if (gap < cell.splash + 2.5 && t - p.lastEvasive <= dodge.grace) creditDodge(g, data, emit);
+}
+const eyeOf = (p) => at(p, p.eye);
 function creditDodge(g, data, emit) {
   const { p, t } = g;
   if (t < (g.nextEvade || 0)) return;
@@ -319,7 +335,7 @@ function hurt(g, e, data, emit) {
   const { p, t } = g;
   if (t < (g.safeUntil || 0)) return;
   g.safeUntil = t + 0.42;
-  const damage = Math.min(e.damage, Math.floor(p.shield) + p.hp);
+  const damage = Math.min(e.big ? e.cell.damage : e.damage, Math.floor(p.shield) + p.hp);
   // Regeneration is continuous, but the HP display and damage accounting use whole points.
   const shield = Math.min(Math.floor(p.shield), damage);
   p.shield = shield === damage ? p.shield - shield : 0;
@@ -515,6 +531,10 @@ function maneuver(g, e, face, d) {
   }
   return step(0, toward || 1) || e;
 }
+function shut(e) {
+  e.big = false;
+  if (e.cell.state === "open") e.cell.state = "shut";
+}
 function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
   e.clock = t;
@@ -527,6 +547,8 @@ function guard(g, e, dt, emit) {
   }
   // Frozen by a part of the run: it neither moves, turns, aims nor mends.
   if (e.frozen > t) return;
+  // A cell left open by whatever stopped the robot shuts again.
+  if (e.big && !e.warn) shut(e);
   // A robot that lost its gun fights as a Hound does: run up, commit, strike.
   const dog = e.type === "Hound" || e.charge;
   if (e.state === "lunge") return lunge(g, e, dt, emit);
@@ -539,7 +561,7 @@ function guard(g, e, dt, emit) {
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
     // Commit the firing position for the entire final locked-ray window.
-    if (e.tactics && e.visible && !dog && e.speed && e.warn > counter.window) {
+    if (e.tactics && e.visible && !dog && !e.big && e.speed && e.warn > counter.window) {
       const face = angle(e, e.last);
       e.yaw += clamp(delta(face - e.yaw), e.tactics.turn * dt);
       travel(g, e, maneuver(g, e, face, d), dt, 0.7);
@@ -549,8 +571,12 @@ function guard(g, e, dt, emit) {
     if (!e.warn) {
       if (dog) launch(e, emit);
       else {
+        const { big } = e;
         discharge(g, e, emit);
-        follow(e, p);
+        if (big) {
+          e.ready += cell.rest;
+          shut(e);
+        } else follow(e, p);
       }
     }
     return;
@@ -585,6 +611,15 @@ function guard(g, e, dt, emit) {
         e.state = "warn";
         e.round = 0;
         e.aim = e.blind ? { x: e.last.x, z: e.last.z, y: e.y + 1.39 } : mark(e, p);
+        if (e.cell?.state === "shut" && !dog) {
+          e.big = true;
+          e.cell.state = "open";
+          e.warn = cell.wind;
+          // Its cell is the one way to stop it, so that there is one thing to look at.
+          e.counterLocked = true;
+          emit("swell", { ...eye(e), enemy: e });
+          return;
+        }
         emit("warn", { ...e.aim, enemy: e, damage: e.damage });
         return;
       }

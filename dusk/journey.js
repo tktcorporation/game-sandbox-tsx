@@ -1,31 +1,35 @@
 // The run with gates (/dusk/?run). The same four fights every time, on the same grounds, so that what
 // differs from one run to the next is what the player chose. A fight won opens two gates side by side;
 // each gives one gun part (dusk/forms.js) and nothing else, and the same fight is behind both.
-// Two things can be laid over it, each on its own so that they can be told apart: `tied` holds robots of
-// the later fights together in pairs (dusk/parts.js), and `carry` is a part kept from the run before.
+// Two things can be laid over it, each on its own so that they can be told apart: `cells` gives robots of
+// the later fights a heavy shot that can be shot down (dusk/cells.js), and `carry` is a part kept from the
+// run before.
 // Nothing here pays or reaches the server.
 import { fieldUnit, standable } from "./ai.js";
 import { field, land, pace } from "./bout.js";
 import { lineClear } from "./combat.js";
 import { fit, forms, tend } from "./forms.js";
 import { calm, patience, places, random, shuffle, threshold } from "./run.js";
-import { bind, tight } from "./parts.js";
+import { erupt } from "./cells.js";
+import { mount } from "./parts.js";
 import { init } from "./sim.js";
 
 // Each fight has one robot more than the waves': the parts show on whoever stands near the one shot at.
 export const fights = [
   { place: "town", types: ["Sentinel", "Hound"] },
   { place: "castle", types: ["Bastion", "Sentinel", "Hound"] },
-  { place: "works", types: ["Sentinel", "Sentinel", "Wisp", "Hound"], ties: [[0, 1]] },
-  { place: "town", types: ["Bastion", "Sentinel", "Sentinel", "Hound", "Hound", "Wisp"], ties: [[1, 2], [0, 3]] },
+  { place: "works", types: ["Sentinel", "Sentinel", "Wisp", "Hound"] },
+  { place: "town", types: ["Bastion", "Sentinel", "Sentinel", "Hound", "Hound", "Wisp"] },
 ];
 export const climb = { hull: 0.4, patch: 25 };
-// With pairs the hulls grow less and the robots take their turns quicker: what is hard is the fight,
-// not how long a robot lasts.
-export const hard = { hull: 0.2, turns: [1.15, 0.95, 0.7, 0.5], damage: 0.15 };
-// A run won adds one more pair to the next, in this order: [fight, robot, robot].
-export const rungs = [[1, 0, 1], [3, 4, 5], [2, 2, 3], [0, 0, 1]];
-export const tiesOf = (at, rung) => [...(fights[at].ties ?? []), ...rungs.slice(0, rung).filter(([n]) => n === at).map(([, a, b]) => [a, b])];
+// With cells the hulls grow less and the robots take their turns quicker: what is hard is the fight, not
+// how long a robot lasts.
+export const hard = { hull: 0.3, turns: [1.15, 0.95, 0.7, 0.5], damage: 0.15 };
+// Which robots of each fight carry a power cell (dusk/parts.js), and the one more that each run won adds
+// to the next: [fight, robot].
+export const bearers = [[], [1], [0], [0, 1]];
+export const rungs = [[2, 1], [3, 2], [1, 0], [0, 0]];
+export const cellsOf = (at, rung) => [...bearers[at], ...rungs.slice(0, rung).filter(([n]) => n === at).map(([, i]) => i)];
 const body = fieldUnit({ type: "Sentinel", x: 0, z: 0 });
 // Two points the player sees at once, as near to where they look as the ground allows.
 function pair({ p, boxes, place }) {
@@ -53,18 +57,14 @@ function pair({ p, boxes, place }) {
   return [-1, 1].map((side) => ({ side, x: x + side * 1.7, z: z - 1 }));
 }
 
-export function journey(seed = 0, { tied = false, carry = null, rung = 0 } = {}) {
+export function journey(seed = 0, { cells = false, carry = null, rung = 0 } = {}) {
   const roll = random(seed + 1);
   const deck = shuffle(Object.keys(forms).filter((k) => k !== carry), roll);
   const g = init({
     ...field({ ...places.town.start }, [], (g, dt, emit) => {
       const now = g.log[g.wave];
       tend(g, dt, emit);
-      for (const b of g.bonds) {
-        const now = tight(b, g.t);
-        if (now !== b.tight) emit(now ? "tie" : "cut", { pair: b.pair });
-        b.tight = now;
-      }
+      erupt(g, emit);
       if (g.enemies.some((e) => e.hp > 0)) {
         now.time += dt;
         g.tally();
@@ -92,8 +92,7 @@ export function journey(seed = 0, { tied = false, carry = null, rung = 0 } = {})
     fights: fights.length,
     after: 0,
     gates: null,
-    bonds: [],
-    tied,
+    cells,
     rung,
     tally: () => (g.log[g.wave].taken = Math.round((g.p.taken || 0) - g.before)),
   });
@@ -135,14 +134,13 @@ export function journey(seed = 0, { tied = false, carry = null, rung = 0 } = {})
     g.wave++;
     g.after = 0;
     g.before = g.p.taken || 0;
-    g.tough = 1 + (tied ? hard : climb).hull * g.wave;
-    if (tied) g.turns = hard.turns[g.wave];
-    g.sting = tied ? 1 + hard.damage * g.wave : 1;
+    g.tough = 1 + (cells ? hard : climb).hull * g.wave;
+    if (cells) g.turns = hard.turns[g.wave];
+    g.sting = cells ? 1 + hard.damage * g.wave : 1;
     const { types } = fights[g.wave];
-    const ties = tied ? tiesOf(g.wave, rung) : [];
     g.log.push({ time: 0, taken: 0, gap: 0, place: g.place, types });
     land(g, types, false);
-    g.bonds = ties.map(([a, b]) => Object.assign(bind(g.enemies[a], g.enemies[b]), { tight: true }));
+    if (cells) for (const i of cellsOf(g.wave, rung)) mount(g.enemies[i], g.wave);
     emit?.("wave", { index: g.wave });
   }
   fight();

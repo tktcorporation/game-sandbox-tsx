@@ -15,7 +15,7 @@ import { lineClear } from "./combat.js";
 import { sparks } from "./sparks.js";
 import { unit, rush } from "./ai.js";
 import { shapes } from "./parts.js";
-import { crew, dress, effects, gate, ropes } from "./effects.js";
+import { cells, crew, dress, effects, gate } from "./effects.js";
 import { forms } from "./forms.js";
 
 const V = T.Vector3;
@@ -198,6 +198,7 @@ export function view(renderer, settings) {
     if (paths[i]) paths[i].visible = false;
     let beam = aimLines[i];
     if (beam) beam.visible = false;
+    if (e.big) return;
     if (!(e.hp > 0 && e.warn > 0 && e.warn <= (e.type === "Hound" || e.charge ? rush.lock : 0.35) && e.aim)) return;
     const start = muzzle(e);
     if (!lineClear(start, e.aim, boxes)) return;
@@ -216,6 +217,7 @@ export function view(renderer, settings) {
   function clear() {
     bay.hide();
     debris.clear();
+    power.clear();
     shown.clear();
     paths.forEach((p) => (p.visible = false));
     aimLines.forEach((beam) => {
@@ -339,7 +341,7 @@ export function view(renderer, settings) {
   const shown = effects(scene, debris),
     stolen = crew(scene),
     choices = [gate(scene, shown), gate(scene, shown)],
-    held = ropes(scene, shown, debris);
+    power = cells(scene, shown, debris);
   const vec = (q) => new V(q.x, q.y, q.z);
   // Where the player's shots leave the gun on the screen, for a shot's data.
   const nozzle = (data) =>
@@ -443,11 +445,19 @@ export function view(renderer, settings) {
     }
     if (kind === "spark") return reach(data);
     if (["ray", "lance", "through", "arc", "blast", "freeze", "steal", "crew"].includes(kind)) return formed(kind, data);
-    if (kind === "stick" || kind === "chill" || kind === "tie") return;
-    if (kind === "cut") return held.snap(data.pair);
+    if (kind === "stick" || kind === "chill" || kind === "swell") return;
+    if (kind === "shell" || kind === "erupt") {
+      power[kind](data);
+      flash.position.set(data.x, data.y, data.z);
+      flash.color.set(0xffb347);
+      flash.intensity = kind === "erupt" ? 140 : 70;
+      fresh = true;
+      return;
+    }
     // Through a gate: another place, with none of the last one's wrecks.
     if (kind === "enter") return raid(game);
     const hit = new V(data.x, data.y, data.z);
+    if (kind === "attack" && data.enemy.big) return;
     if (kind === "shot" || kind === "attack") {
       const enemy = kind === "attack",
         e = data.enemy;
@@ -540,7 +550,7 @@ export function view(renderer, settings) {
       );
       debris.update(dt);
       shown.update(dt);
-      held.update(g.bonds, t);
+      power.update(g, t);
       stolen.update(p, t, dt, coming);
       if (dt) coming = null;
       tumble(dt);

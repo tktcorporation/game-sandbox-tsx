@@ -166,12 +166,22 @@
   gap: 12px;
 }
 /* The run now: robots held together share a bracket, a part that can go on is pressed. */
-.jc-tie {
+.jc-cell {
+  position: relative;
   display: inline-flex;
-  border-bottom: 3px solid var(--d-act);
 }
-.jc-tie.new {
-  border-color: var(--d-prize);
+.jc-cell::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--d-act);
+}
+.jc-cell.new::before {
+  background: var(--d-prize);
 }
 .journey-card button.rc-part {
   padding: 6px 4px;
@@ -218,7 +228,6 @@
 }
 .jc-switch .gl-slab {
   stroke: var(--d-act);
-  stroke-width: 4;
 }
 .jc-switch .gl-act {
   stroke: var(--d-prize);

@@ -127,7 +127,7 @@ export function sound(settings) {
     let pan = 0,
       gain = 1,
       blocked = false;
-    if (enemy && p && ["dispatch", "uplink", "warn", "attack", "hurt", "mend", "restore"].includes(kind)) {
+    if (enemy && p && ["dispatch", "uplink", "warn", "swell", "attack", "hurt", "mend", "restore"].includes(kind)) {
       const dx = enemy.x - p.x,
         dz = enemy.z - p.z,
         d = Math.hypot(dx, dz);
@@ -225,14 +225,21 @@ export function sound(settings) {
         dust(data.mod === "burst" ? 1100 : 6400, data.mod === "burst" ? 90 : 2100, data.mod === "burst" ? 0.4 : 0.16, data.mod === "burst" ? 0.45 : 0.24);
         if (data.mod === "drain") note(520, 1040, 0.22, 0.14, "sine");
         break;
-      // The line between two robots: it snaps, and later it is back.
-      case "cut":
-        dust(6800, 900, 0.22, 0.4);
-        note(1568, 392, 0.3, 0.24, "sawtooth");
-        note(784, 1568, 0.2, 0.16, "sine", 0.05);
+      // A power cell: it winds up, and ends in the robot's hands or in the player's.
+      case "swell":
+        note(90, 720, 2.1, 0.2, "sawtooth");
+        note(180, 1440, 2.1, 0.12, "triangle");
+        for (let j = 0; j < 9; j++) note(1320, 1320, 0.05, 0.1, "square", 2.1 * (1 - (1 - j / 9) ** 1.8));
         break;
-      case "tie":
-        note(233, 466, 0.22, 0.14, "sawtooth");
+      case "shell":
+        dust(2600, 50, 0.7, 0.8);
+        note(150, 28, 0.6, 0.6, "triangle");
+        break;
+      case "erupt":
+        dust(7200, 60, 0.9, 0.85);
+        note(98, 26, 0.8, 0.7, "triangle");
+        note(1568, 196, 0.5, 0.24, "sawtooth");
+        for (let j = 0; j < 4; j++) note(1175 * [1, 1.26, 1.5, 2][j], 900, 0.4, 0.11, "sine", 0.05 * j);
         break;
       // The run's parts: each its own voice, laid over the shot.
       case "ray":

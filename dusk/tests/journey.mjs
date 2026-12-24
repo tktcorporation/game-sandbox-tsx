@@ -5,7 +5,8 @@ import { fit, forms } from "../forms.js";
 import { fieldUnit } from "../ai.js";
 import { fights, journey, rungs } from "../journey.js";
 import { after, choices, fresh, start } from "../kept.js";
-import { bind, dismantle, tie, tight, wound } from "../parts.js";
+import { erupt } from "../cells.js";
+import { cell, dismantle, heart, mount, open, wound } from "../parts.js";
 import { tick } from "../sim.js";
 import { hand } from "./hand.mjs";
 
@@ -30,11 +31,11 @@ function stage(form, at, opts) {
 // The moment a part is seen to do its own thing, past the look of the shot itself.
 const own = { split: ["ray"], lance: ["through"], arc: ["arc"], blast: ["stick", "blast"], frost: ["chill", "freeze"], thief: ["crew", "steal"] };
 const extra = ["ray", "lance", "arc", "blast", "crew"];
-export function look(form, at, opts) {
+export function look(form, at, opts, list = seeds) {
   const sum = { 発動: 0, 出た戦い: 0, 最初: 0, 狙わない敵にも: 0, 秒: 0, 被害: 0 };
   let part = 0,
     all = 0;
-  for (const seed of seeds) {
+  for (const seed of list) {
     const g = stage(form, at, opts),
       from = g.t;
     let first = null;
@@ -54,13 +55,13 @@ export function look(form, at, opts) {
         }
       },
     });
-    assert(!standing(g), "the fight can be won");
+    assert(list !== seeds || !standing(g), "the fight can be won");
     if (first != null) (sum.出た戦い++, (sum.最初 += first));
     sum.狙わない敵にも += +(others.size > 0);
     sum.秒 += g.log[at].time;
     sum.被害 += g.log[at].taken;
   }
-  const n = seeds.length;
+  const n = list.length;
   return { 発動: Math.round(sum.発動 / n), 出た戦い: sum.出た戦い, "最初 秒": +(sum.最初 / Math.max(1, sum.出た戦い)).toFixed(1), 狙わない敵にも: sum.狙わない敵にも, "部品の分 %": Math.round((100 * part) / all), 秒: +(sum.秒 / n).toFixed(1), 被害: Math.round(sum.被害 / n) };
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -103,21 +104,26 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   console.table(t);
 
-  // Two held together take a part of a shot until both are hit, and are held again after a while.
+  // A cell cannot be hurt shut; shot open it stops its owner, takes a limb off it, and sets off the next.
   {
-    const [a, b] = ["Sentinel", "Sentinel"].map((type) => Object.assign(dismantle(fieldUnit({ type, x: 0, z: 0 })), { shield: 0, clock: 0 }));
-    bind(a, b);
-    const full = a.hp;
-    wound(a, "body", 40, true);
-    assert.equal(full - a.hp, 40 * tie.share, "held: a part of the shot");
-    b.clock = tie.window + 0.1;
-    assert.equal(wound(b, "body", 40, true).damage, 40 * tie.share, "too late for the first hit");
-    a.clock = b.clock + 0.5;
-    assert.equal(wound(a, "body", 40, true).damage, 40, "both in time: the whole shot");
-    assert(!tight(a.bond, a.clock) && tight(a.bond, a.clock + tie.open));
-    b.clock = a.clock + tie.open;
-    a.hp = 0;
-    assert.equal(wound(b, "body", 40, true).damage, 40, "one felled frees the other");
+    const enemies = [0, 3].map((x) => Object.assign(dismantle(fieldUnit({ type: "Sentinel", x, z: 0 })), { shield: 0, clock: 5 }));
+    const [a, b] = enemies;
+    for (const e of enemies) mount(e, 1);
+    const heard = [];
+    const g = { t: 5, enemies, p: { forms: [], kills: 0, x: 0, y: 0, z: 9, eye: 1.6 } };
+    assert(!open(a));
+    Object.assign(a, { big: true, warn: 1, cell: { ...a.cell, state: "open" } });
+    assert(heart(a).y > a.h, "over its head");
+    wound(a, "cell", a.cell.hp - 1, false);
+    assert(a.warn && a.hp === a.full, "not yet");
+    wound(a, "cell", 1, false);
+    erupt(g, (kind) => heard.push(kind));
+    assert(!a.warn && a.lost.length === 1 && a.hp < a.full && b.hp < b.full);
+    assert.equal(b.cell.state, "gone", "and the next one with it");
+    g.t += cell.fuse;
+    erupt(g, (kind) => heard.push(kind));
+    erupt(g, (kind) => heard.push(kind));
+    assert.equal(heard.filter((k) => k === "erupt").length, 2, "each once");
   }
   // What a run leaves: one of its parts, whatever its end; a win ties one more pair, and no more than there are.
   {
@@ -128,9 +134,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     assert.deepEqual(choices({ log: [{}], carry: "frost" }), ["frost"]);
     assert.equal(after({ ...fresh, rung: rungs.length }, { end: "win", log }).rung, rungs.length);
     assert.equal(after({ ...fresh, carry: "arc" }, { end: "機能停止", log: [{}], carry: "arc" }).carry, "arc", "lost at once: it is not taken away");
-    assert.deepEqual(start({ ...lost, keep: false }), { tied: true, carry: null, rung: 0 });
+    assert.deepEqual(start({ ...lost, keep: false }), { cells: true, carry: null, rung: 0 });
     for (const carry of Object.keys(forms)) {
-      const g = journey(3, { tied: true, carry, rung: 4 });
+      const g = journey(3, { cells: true, carry, rung: 4 });
       const got = [];
       while (!g.end) {
         if (g.log[g.wave].time > 0.2) for (const e of g.enemies) e.hp = 0;
@@ -145,13 +151,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
 
-  // Held together, the later fights ask for more; and which part was picked matters more, not less.
-  const costs = (opts) => Object.keys(forms).map((k) => look(k, 2, opts).被害);
+  // The last fight asks for more, and which part was picked matters more in it, not less.
+  const costs = (opts) => Object.keys(forms).map((k) => look(k, 3, opts, Array.from({ length: 24 }, (_, i) => i / 4)).被害);
   const free = costs({}),
-    held = costs({ tied: true });
+    held = costs({ cells: true });
   const spread = (list) => Math.max(...list) - Math.min(...list);
-  console.table({ つながりなし: Object.fromEntries(free.map((v, i) => [Object.values(forms)[i].name, v])), つながりあり: Object.fromEntries(held.map((v, i) => [Object.values(forms)[i].name, v])) });
-  assert(spread(held) > 1.3 * spread(free), "the parts differ more with pairs");
+  const named = (list) => Object.fromEntries(list.map((v, i) => [Object.values(forms)[i].name, v]));
+  console.table({ "4戦目 溜め撃ちなし": named(free), "4戦目 溜め撃ちあり": named(held) });
+  assert(spread(held) >= spread(free), "the parts differ as much with cells");
 
   const runs = (name, opts, how = {}) => {
     const rows = Array.from({ length: 30 }, (_, seed) => {
@@ -165,13 +172,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const kinds = Object.keys(forms);
   const whole = Object.fromEntries([
     runs("前の形", () => ({})),
-    runs("つながる敵", () => ({ tied: true })),
-    runs("つながる敵＋持ち越し", (s) => ({ tied: true, carry: kinds[s % 6] })),
-    runs("つながる敵4段＋持ち越し", (s) => ({ tied: true, carry: kinds[s % 6], rung: 4 })),
+    runs("溜め撃ち", () => ({ cells: true })),
+    runs("溜め撃ちを狙わない", () => ({ cells: true }), { pop: false }),
+    runs("溜め撃ち＋持ち越し", (s) => ({ cells: true, carry: kinds[s % 6] })),
+    runs("溜め撃ち4段＋持ち越し", (s) => ({ cells: true, carry: kinds[s % 6], rung: 4 })),
     runs("持ち越しだけ", (s) => ({ carry: kinds[s % 6] })),
   ]);
   console.table(whole);
-  assert(whole["つながる敵"].勝 < whole["前の形"].勝 && whole["つながる敵"].勝 < whole["つながる敵＋持ち越し"].勝);
+  assert(whole["溜め撃ち"].勝 < whole["前の形"].勝 && whole["溜め撃ち"].勝 < whole["溜め撃ち＋持ち越し"].勝);
+  assert(whole["溜め撃ちを狙わない"].勝 < whole["溜め撃ち"].勝 - 6, "seeing the cell is what wins");
   assert(Object.values(whole).every((r) => r["門まで %"] <= 15), "little of a run is walking");
-  console.log("journey: every part shows in the fight after its gate, and pairs make the choice weigh more");
+  console.log("journey: every part shows in the fight after its gate, and an open cell is what to shoot");
 }

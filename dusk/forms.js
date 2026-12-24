@@ -3,7 +3,7 @@
 // robot it touches. Only a player given `forms` uses this file, so a raid, its recorded tape and the
 // run before this one (dusk/mods.js, /dusk/?run=old) shoot as they did.
 import { contact, lineClear, wall } from "./combat.js";
-import { lost, part as loosen, shapes, twin, wound } from "./parts.js";
+import { heart, lost, open, shapes, wound } from "./parts.js";
 
 // `colour` is the part's own: its shots, its piece on the gun and its gate share it.
 export const forms = {
@@ -59,9 +59,9 @@ function along(a, d, enemies, limit) {
 }
 const middle = (e) => ({ x: e.x, y: e.y + e.h * 0.55, z: e.z });
 // A limb still on, so that what the player did not aim at visibly comes off. The slab only when shot at.
-const loose = (e, not) => ["gun", "legs", "head"].find((k) => e.parts[k] && !lost(e, k) && k !== not) ?? "body";
+export const loose = (e, not) => open(e) ? "cell" : ["gun", "legs", "head"].find((k) => e.parts[k] && !lost(e, k) && k !== not) ?? "body";
 
-function strike(w, e, part, damage, at) {
+export function strike(w, e, part, damage, at) {
   if (e.hp <= 0) return 0;
   const { p, emit } = w;
   const cold = frozen(e);
@@ -100,7 +100,6 @@ function touch(w, e, at) {
     if (e.chill > 0.999) e.chill = 1;
     if (e.chill < 1) emit("chill", { ...at, enemy: e, chill: e.chill });
     else {
-      loosen(e);
       e.frozenAt = e.clock || 0;
       e.frozen = e.frozenAt + forms.frost.hold;
       e.warn = 0;
@@ -117,7 +116,7 @@ function burst(w, e) {
   const share = Math.min(1, n / forms.blast.full);
   const near = enemies.filter((o) => o !== e && o.hp > 0 && flat(o, e) <= forms.blast.reach);
   let damage = 0;
-  const part = e.type === "Bastion" && !lost(e, "guard") ? "guard" : loose(e);
+  const part = !open(e) && e.type === "Bastion" && !lost(e, "guard") ? "guard" : loose(e);
   if (e.hp > 0) damage += strike(w, e, part, forms.blast.damage * share, at);
   for (const o of near) damage += strike(w, o, loose(o), forms.blast.near * share, middle(o));
   emit("blast", { ...at, enemy: e, to: near, damage });
@@ -211,11 +210,9 @@ export function tend(g, dt, emit) {
     if (c.cool || !(p.noise > 0)) return;
     const from = perch(p, i);
     const seen = (e) => e?.hp > 0 && flat(e, p) < forms.thief.range && lineClear(from, middle(e), boxes);
-    // Of two held together, the stolen limbs take the one the player is not on.
-    const other = p.quarry && twin(p.quarry);
-    const e = seen(other) ? other : seen(p.quarry) ? p.quarry : enemies.filter(seen).sort((a, b) => flat(a, p) - flat(b, p))[0];
+    const e = seen(p.quarry) ? p.quarry : enemies.filter(seen).sort((a, b) => flat(a, p) - flat(b, p))[0];
     if (!e) return;
-    const to = middle(e),
+    const to = open(e) ? heart(e) : middle(e),
       l = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     const d = { x: (to.x - from.x) / l, y: (to.y - from.y) / l, z: (to.z - from.z) / l };
     const got = along(from, d, enemies, l + 1)[0];

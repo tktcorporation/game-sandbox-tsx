@@ -52,11 +52,22 @@ export function dismantle(e, share = 1) {
   e.base = Object.fromEntries(fitted.map((k) => [k, e[k]]));
   return e;
 }
+// A power cell carried over the head by some robots of the run. Shut, it is a small dark pod no shot
+// can hurt. To fire it the robot stops and opens it: the cell swells in plain sight, above whatever the
+// robot stands behind, until one heavy shot leaves it. Shot while it is open it goes off on its owner
+// and on everyone near, and the next cell it reaches goes off too.
+export const cell = { hp: 60, wind: 2.2, lock: 0.35, damage: 40, splash: 3, rest: 1, own: 100, near: 60, reach: 6, fuse: 0.16 };
+const mounts = { Sentinel: { right: 0, up: 2.02, forward: -0.05, r: 0.36, h: 0.72 }, Bastion: { right: 0, up: 2.5, forward: 0, r: 0.4, h: 0.8 } };
+export function mount(e, stage = 3) {
+  e.cell = { hp: cell.hp + 30 * stage, damage: cell.damage + 8 * stage, state: "shut" };
+  e.volumes = null;
+}
+export const open = (e) => e.cell?.state === "open";
 export const lost = (e, part) => !!e.lost?.includes(part);
 
 // Hit volumes keep their identity between ticks, so aim assist can hold one.
 export function shapes(e) {
-  e.volumes ??= Object.entries(plans[e.type]).flatMap(([part, at]) =>
+  e.volumes ??= Object.entries({ ...plans[e.type], ...(e.cell && { cell: mounts[e.type] }) }).flatMap(([part, at]) =>
     [at].flat().map((at) => ({ part, at, host: e, r: at.r, h: at.h })),
   );
   const s = Math.sin(e.yaw),
@@ -68,7 +79,14 @@ export function shapes(e) {
     v.z = e.z - right * s - forward * c;
   }
   // Broken legs still carry the robot, and still stop a shot.
-  return e.volumes.filter((v) => v.part === "legs" || !lost(e, v.part));
+  return e.volumes.filter((v) => (v.part === "cell" ? open(e) : v.part === "legs" || !lost(e, v.part)));
+}
+
+// The middle of an cell, open or shut.
+export function heart(e) {
+  shapes(e);
+  const v = e.volumes.find((v) => v.part === "cell");
+  return { x: v.x, y: v.y + v.h / 2, z: v.z };
 }
 
 // What each loss does to the fight, on top of the whole robot's numbers.
@@ -100,35 +118,14 @@ function refit(e) {
   for (const part of ["guard", "gun", "legs", "head"]) if (lost(e, part)) effects[part](e);
 }
 
-// Two robots of the run held together by a line: while it holds, each takes a part of a shot only.
-// Hitting both within the window parts it for a while, and so does freezing one; felling one ends it.
-// Not a thicker hull: any gun can switch from one to the other, and a gun that reaches both does it
-// with one shot.
-export const tie = { window: 1.6, share: 0.25, open: 4 };
-export function bind(a, b) {
-  return (a.bond = b.bond = { pair: [a, b], hit: [-9, -9], open: -9 });
-}
-export const twin = (e) => e.bond?.pair[e.bond.pair[0] === e ? 1 : 0];
-export const tight = (bond, t) => bond.open <= t && bond.pair.every((e) => e.hp > 0);
-export function part(e) {
-  if (e.bond) e.bond.open = (e.clock || 0) + tie.open;
-}
-// True while the line still holds after this hit.
-function holds(e) {
-  const { bond } = e,
-    now = e.clock || 0;
-  if (!bond || !tight(bond, now)) return false;
-  const i = bond.pair[0] === e ? 0 : 1;
-  bond.hit[i] = now;
-  if (now - bond.hit[1 - i] > tie.window) return true;
-  part(e);
-  return false;
-}
-
 // Apply one shot. Returns what the shot did for the marker, the sound and the art.
 export function wound(e, part, damage, behind) {
-  const bound = holds(e);
-  if (bound) damage = Math.max(1, Math.round(damage * tie.share));
+  if (part === "cell") {
+    const taken = Math.min(e.cell.hp, damage);
+    e.cell.hp -= taken;
+    if (!e.cell.hp) blow(e, e.clock || 0);
+    return { damage: taken, plated: false, severed: null };
+  }
   const shield = e.shield || 0;
   const soaked = Math.min(shield, damage);
   e.shield = shield - soaked;
@@ -155,7 +152,12 @@ export function wound(e, part, damage, behind) {
     e.state = "interrupted";
     e.ready = (e.clock || 0) + rules.stagger;
   }
-  return { damage: soaked + taken, plated: plated || bound, severed: e.hp ? severed : null };
+  return { damage: soaked + taken, plated, severed: e.hp ? severed : null };
+}
+// The cell is about to go off: whatever its owner was doing stops here.
+export function blow(e, at) {
+  Object.assign(e.cell, { state: "gone", blown: at });
+  Object.assign(e, { warn: 0, aim: null, big: false, state: "interrupted", ready: at + 2 * rules.stagger });
 }
 // Put the limb lost last back on, weaker than it was, and patch some of the hull.
 export function restore(e) {
