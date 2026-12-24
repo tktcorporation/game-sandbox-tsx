@@ -828,7 +828,8 @@ export function hud(el, game, controls, pause, settings = {}) {
       const fresh = i === p.forms.length - 1 ? clamp(1 - (t - (p.fitted ?? -9)) / 0.9, 0, 1) : 0,
         on = Math.max(fresh, clamp(1 - (t - (lit[k] ?? -9)) / 0.35, 0, 1)),
         colour = tint(k),
-        x = w - 185 + i * 56,
+        // A kept part and three gates make four: the row grows inward from the panel's right end.
+        x = w - 185 + (i - Math.max(0, p.forms.length - 3)) * 56,
         lift = 4 * on;
       rect(x, y - 94 - lift, 48, 46, navy);
       c.globalAlpha = 0.45 * on;
