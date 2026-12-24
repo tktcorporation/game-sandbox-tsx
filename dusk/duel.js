@@ -89,7 +89,7 @@ function fight() {
 function runEnd(result, before = kept.rung) {
   const again = () => (keepIt(), stand(), runEnd(result, before));
   const { rung } = start(kept);
-  journeyCard(ui, { fights: fights.map((f, i) => ({ ...f, ties: kept.tied ? tiesOf(i, rung) : [] })), names, kept, rungs: rungs.length, before, ...result }, {
+  journeyCard(ui, { fights: fights.map((f, i) => ({ ...f, ties: kept.tied ? tiesOf(i, rung) : [], had: tiesOf(i, before).length })), names, kept, rungs: rungs.length, before, ...result }, {
     again: fight,
     pick: (k) => ((kept = { ...kept, carry: k }), again()),
     flip: (k) => ((kept = { ...kept, [k]: !kept[k] }), again()),

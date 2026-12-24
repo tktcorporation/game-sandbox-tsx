@@ -170,6 +170,9 @@
   display: inline-flex;
   border-bottom: 3px solid var(--d-act);
 }
+.jc-tie.new {
+  border-color: var(--d-prize);
+}
 .journey-card button.rc-part {
   padding: 6px 4px;
   border: 1px solid var(--d-line);
@@ -197,12 +200,15 @@
   align-items: center;
   gap: 8px;
   color: var(--d-quiet);
+  border: 1px solid transparent;
+  background: transparent;
 }
 .jc-switch svg {
   width: 22px;
   opacity: 0.5;
 }
 .jc-switch[aria-pressed="true"] {
+  background: var(--d-panel);
   color: var(--d-ink);
   border-color: var(--d-ally);
 }

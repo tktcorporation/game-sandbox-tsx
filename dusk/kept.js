@@ -1,12 +1,16 @@
 // What a run leaves behind (/dusk/?run), won or lost: one of the gun parts it had, on the gun from the
-// start of the next run and gone after it unless picked again. Never a lasting strength: a run is won by
+// start of the next run and gone after it. Never a lasting strength: a run is won by
 // what was chosen and how it was used. A run won also ties one more pair of robots in the next.
 import { forms } from "./forms.js";
 import { rungs } from "./journey.js";
 
 export const fresh = { carry: null, rung: 0, tied: true, keep: true };
-// Which of the parts of a run may go on, the newest first.
-export const choices = ({ log, carry }) => [carry, ...log.map((l) => l.form)].filter(Boolean).reverse();
+// Which parts may go on, the newest first: those the run's gates gave. The one it began with has had its
+// turn, unless the run gave nothing else.
+export function choices({ log, carry }) {
+  const got = log.map((l) => l.form).filter(Boolean).reverse();
+  return got.length || !carry ? got : [carry];
+}
 // After a run: the newest part goes on until the player picks another.
 export function after(kept, game) {
   if (!kept.keep) return kept;

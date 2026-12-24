@@ -124,7 +124,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const log = [{ form: "arc" }, { form: "blast" }, {}];
     const lost = after({ ...fresh, carry: "frost", rung: 1 }, { end: "機能停止", log, carry: "frost" });
     assert.deepEqual([lost.carry, lost.rung], ["blast", 1]);
-    assert.deepEqual(choices({ log, carry: "frost" }), ["blast", "arc", "frost"]);
+    assert.deepEqual(choices({ log, carry: "frost" }), ["blast", "arc"]);
+    assert.deepEqual(choices({ log: [{}], carry: "frost" }), ["frost"]);
     assert.equal(after({ ...fresh, rung: rungs.length }, { end: "win", log }).rung, rungs.length);
     assert.equal(after({ ...fresh, carry: "arc" }, { end: "機能停止", log: [{}], carry: "arc" }).carry, "arc", "lost at once: it is not taken away");
     assert.deepEqual(start({ ...lost, keep: false }), { tied: true, carry: null, rung: 0 });

@@ -11,10 +11,10 @@ const fork = [["M4 16h8M12 16l8-9h8M12 16l8 9h8M25 4l3 3-3 3M25 22l3 3-3 3"]];
 export function journeyCard(root, { fights, log, wave, win, names, kept, picks = [], rungs, before }, { again, pick, flip, home }) {
   const done = log != null;
   const state = (i) => (!done ? "" : win || i < wave ? " won" : i === wave ? " down" : " ahead");
-  const pair = (types, ties) => {
+  const pair = (types, ties, had) => {
     const tied = ties.flat();
     return [
-      ...ties.map(([a, b]) => `<span class="jc-tie">${svg(robots[types[a]], types[a])}${svg(robots[types[b]], types[b])}</span>`),
+      ...ties.map(([a, b], k) => `<span class="jc-tie${k >= had ? " new" : ""}">${svg(robots[types[a]], types[a])}${svg(robots[types[b]], types[b])}</span>`),
       ...types.filter((_, k) => !tied.includes(k)).map((t) => svg(robots[t], t)),
     ].join("");
   };
@@ -22,11 +22,11 @@ export function journeyCard(root, { fights, log, wave, win, names, kept, picks =
     picks.includes(k)
       ? `<button class="rc-part" data-pick="${k}" aria-pressed="${kept.carry === k}">${svg(parts[k])}${names[k]}</button>`
       : `<span class="rc-part">${svg(parts[k])}${names[k]}</span>`;
-  const column = ({ place, types, ties }, i) => {
+  const column = ({ place, types, ties, had }, i) => {
     const row = log?.[i];
     return `<li class="wc-fight${state(i)}">
       <span class="rc-ground">${svg(grounds[place])}</span>
-      <div>${pair(types, ties)}</div>
+      <div>${pair(types, ties, had)}</div>
       ${row ? `<b>${row.time.toFixed(0)}<small>秒</small></b><i>−${row.taken}</i>` : ""}
       ${row?.form ? part(row.form) : done ? '<span class="rc-part"></span>' : i < fights.length - 1 ? `<span class="rc-part rc-unknown">${svg(fork)}</span>` : '<span class="rc-part"></span>'}</li>`;
   };
