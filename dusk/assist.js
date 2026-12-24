@@ -1,5 +1,6 @@
 import { gear, lineClear } from "./combat.js";
 import { currentLink } from "./link.js";
+import { shapes } from "./parts.js";
 
 const rad = Math.PI / 180;
 const profiles = [
@@ -67,8 +68,11 @@ export function guide(g, keys, dt) {
   let best = Infinity,
     horizontal,
     vertical;
-  for (const e of g.enemies) {
-    if (!(e.hp > 0) || e.state === "disabled") continue;
+  // A robot with parts offers each of them, so the pull holds the one pointed at.
+  const targets = g.enemies.flatMap((e) =>
+    !(e.hp > 0) || e.state === "disabled" ? [] : e.parts ? shapes(e) : [e],
+  );
+  for (const e of targets) {
     const x = e.x - eye.x,
       z = e.z - eye.z,
       d = Math.hypot(x, z);

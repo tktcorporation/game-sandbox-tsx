@@ -17,7 +17,7 @@ cd dusk
 ../node_modules/.bin/vite --port 3000
 ```
 
-射撃場は ?range、対警備機の練習は ?encounter、開発用の簡易マップは ?gray を付ける。WebGL2、マウスとキーボード推奨。操作音と音楽は最初の決定操作で開始する。
+射撃場は ?range、対警備機の練習は ?encounter、開発用の簡易マップは ?gray を付ける。部位が壊れる敵1機との1対1は ?duel、今までの歩哨との比較は ?duel=old（保存・報酬・通信なし。仕組みは parts.js、数字は tests/bout.mjs）。敵の組み合わせが変わる4連戦は ?waves、今までの敵での同じ4戦は ?waves=old（数字は tests/waves.mjs）。勝つたびに2つの門から銃の部品を1つ選ぶ連戦は ?run（journey.js、部品は forms.js、見た目は effects.js、数字は tests/journey.mjs）。2戦目からの敵の一部は頭上に球を持ち、膨らませて大技を撃つ。膨らむ間に球を撃つと爆発して周りも巻き込み、近くの球も続けて爆発する（parts.js の cell、cells.js）。終わるとその回の部品を1つ次の回へ持ち越し、勝つと球を持つ敵が1機増える（kept.js、このブラウザーにだけ残る）。この2つは札の切り替えか、?run=cells（溜め撃ちだけ）・?run=keep（持ち越しだけ）・?run=plain（どちらもなし）で分けて遊べる。場所・敵・部品をまとめて選ぶ前の形は ?run=old（run.js、mods.js）。WebGL2、マウスとキーボード推奨。操作音と音楽は最初の決定操作で開始する。
 
 ## 非同期対戦を試す
 

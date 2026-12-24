@@ -1,3 +1,7 @@
+import { fire, worth as formed } from "./forms.js";
+import { follow, worth } from "./mods.js";
+import { shapes, wound } from "./parts.js";
+
 // Units in metres and seconds. Slots are one-based to match the HUD.
 export const gear = {
   1: { capacity: 30, interval: 0.1, refill: 1.45, damage: 15, range: 38 },
@@ -6,7 +10,7 @@ export const gear = {
 
 // Intersect the closed solid against a parametric ray. Handle parallel
 // components explicitly so an axis-aligned view does not produce 0 * Infinity.
-function wall(a, dx, dy, dz, boxes, limit) {
+export function wall(a, dx, dy, dz, boxes, limit) {
   let first = limit;
   for (const box of boxes) {
     const x = box.x - a.x,
@@ -36,7 +40,7 @@ export function lineClear(a, b, boxes) {
   return wall(a, b.x - a.x, b.y - a.y, b.z - a.z, boxes, 1) === 1;
 }
 
-function contact(a, dx, dy, dz, e) {
+export function contact(a, dx, dy, dz, e) {
   const x = e.x - a.x,
     z = e.z - a.z,
     y = e.y - a.y;
@@ -62,7 +66,7 @@ const optics = {
   Anchor: [0, 1.25, 0.4, 0.22],
 };
 export function counterTarget(e, from, boxes) {
-  if (!(e.hp > 0 && e.warn > 0 && e.warn <= counter.window) || e.counterLocked || !optics[e.type])
+  if (!(e.hp > 0 && e.warn > 0 && e.warn <= counter.window) || e.counterLocked || e.blind || !optics[e.type])
     return null;
   const [right, up, forward, r] = optics[e.type];
   const s = Math.sin(e.yaw),
@@ -84,6 +88,17 @@ export function releaseTrigger(p) {
   p.charge = 0;
 }
 function pulse(p, g, boxes, enemies, emit, power = 1) {
+  trace(p, g, boxes, enemies, emit, power);
+  const shot = p.fired;
+  p.fired = null;
+  if (!shot) return;
+  if (p.forms) fire(p, shot, boxes, enemies, emit);
+  else follow(p, shot, enemies, shot.reach, emit);
+}
+const fade = (p, g, dist) => Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
+// What a shot is worth to the other robots a part of the run brings it to.
+const worthOf = (p, g, power, dist) => formed(p, {}, g.damage * power * fade(p, g, dist));
+function trace(p, g, boxes, enemies, emit, power) {
   const a = { x: p.x, y: p.y + p.eye, z: p.z };
   const dx = -Math.sin(p.yaw) * Math.cos(p.pitch);
   const dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
@@ -91,13 +106,17 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   let dist = wall(a, dx, dy, dz, boxes, g.range);
   if (dy < 0) dist = Math.min(dist, -a.y / dy);
   const limit = dist;
-  let enemy = null;
+  let enemy = null,
+    part;
   for (const e of enemies) {
     if (e.hp <= 0) continue;
-    const t = contact(a, dx, dy, dz, e);
-    if (t < dist) {
-      dist = t;
-      enemy = e;
+    for (const volume of e.parts ? shapes(e) : [e]) {
+      const t = contact(a, dx, dy, dz, volume);
+      if (t < dist) {
+        dist = t;
+        enemy = e;
+        part = volume.part;
+      }
     }
   }
   const data = {
@@ -126,26 +145,56 @@ function pulse(p, g, boxes, enemies, emit, power = 1) {
   // A short impulse settles, while sustained bursts still require manual correction.
   p.settlePitch += (nextPitch - p.pitch) * (p.slot === 1 ? 0.62 : 0.81);
   p.pitch = nextPitch;
+  // A part of the run may send the shot on past what it met, or past nothing at all.
+  const onward = p.forms && { a, d: { x: dx, y: dy, z: dz }, limit, range: g.range, data };
   if (!enemy) {
     if (data.linkHit) p.hits++;
+    if (onward) p.fired = Object.assign(onward, { damage: worthOf(p, g, power, limit) });
     return;
   }
   p.hits++;
+  // What the same line meets next, past the first robot or past the slab it holds.
+  const beyond = (host, first) => {
+    let near = limit,
+      found = null;
+    for (const e of enemies) {
+      if (e.hp <= 0 || !e.parts || (e === host && first !== "guard")) continue;
+      for (const volume of shapes(e)) {
+        if (e === host && volume.part === "guard") continue;
+        const t = contact(a, dx, dy, dz, volume);
+        if (t < dist || t >= near) continue;
+        near = t;
+        found = { enemy: e, part: volume.part, x: a.x + t * dx, y: a.y + t * dy, z: a.z + t * dz };
+      }
+    }
+    return found;
+  };
   const front = -Math.sin(enemy.yaw) * (p.x - enemy.x) - Math.cos(enemy.yaw) * (p.z - enemy.z);
   const armored =
-    enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
-  const falloff = Math.max(0.38, Math.min(1, 1.52 - (dist / g.range) * (1.4 - 0.72 * p.ads)));
-  const damage = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1));
+    !enemy.parts && enemy.type.toLowerCase() === "bastion" && front > 0.55 * Math.hypot(p.x - enemy.x, p.z - enemy.z);
+  const falloff = fade(p, g, dist);
+  const plain = Math.round(g.damage * power * falloff * (armored ? 0.76 : 1)),
+    damage = p.forms ? formed(p, enemy, plain) : p.mods ? worth(p, enemy, plain) : plain,
+    behind = front < 0;
   const shield = enemy.shield ?? 0;
-  data.damage = Math.min(shield + enemy.hp, damage);
-  enemy.shield = Math.max(0, shield - damage);
-  enemy.hp = Math.max(0, enemy.hp - Math.max(0, damage - shield));
+  if (enemy.parts) Object.assign(data, { part }, wound(enemy, part, damage, behind));
+  else {
+    data.damage = Math.min(shield + enemy.hp, damage);
+    enemy.shield = Math.max(0, shield - damage);
+    enemy.hp = Math.max(0, enemy.hp - Math.max(0, damage - shield));
+  }
   enemy.flash = 0.1;
   emit("hit", data);
+  if (onward) p.fired = Object.assign(onward, { damage: worthOf(p, g, power, dist) });
+  else if (p.mods && enemy.parts) p.fired = { data, damage, behind, reach: beyond };
   if (shield && !enemy.shield) emit("break", data);
   if (!enemy.hp) {
     p.kills++;
     emit("kill", data);
+    return;
+  }
+  if (data.severed) {
+    emit("sever", data);
     return;
   }
   // Test only the first hull hit. The optic can sit behind its cylinder surface.

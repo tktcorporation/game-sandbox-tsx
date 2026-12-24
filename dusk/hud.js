@@ -7,6 +7,10 @@ import { gear, lineClear, counterTarget } from "./combat.js";
 import { profiles, rush, callDelay } from "./ai.js";
 import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
+import { mods } from "./mods.js";
+import { forms } from "./forms.js";
+import { cell, heart, open } from "./parts.js";
+import { grounds, parts as partGlyphs, robots as robotGlyphs } from "./ui/glyphs.js";
 import "./hud.css";
 
 function touch(root, { keys, look, press, release }, pause) {
@@ -108,7 +112,8 @@ const relayBenefit = (i, game) => i === 0 ? "回復・補給" : game.pulseUsed ?
 const cyan = "#65f7ff",
   white = "#fffdf4",
   danger = "#ff6146",
-  navy = "#051125c9";
+  navy = "#051125c9",
+  mendGreen = "#4dff9a";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 export function hud(el, game, controls, pause, settings = {}) {
   const canvas = document.createElement("canvas");
@@ -117,7 +122,7 @@ export function hud(el, game, controls, pause, settings = {}) {
   el.replaceChildren(canvas);
   const mobile = matchMedia("(pointer:coarse)").matches;
   const syncTouch = mobile && touch(el, controls, pause);
-  const { p, enemies, boxes } = game;
+  const { p, enemies } = game;
   function prompt(action) {
     if (mobile) return "";
     const binding = Object.keys(settings.bind || {}).find((key) => settings.bind[key] === action);
@@ -140,6 +145,12 @@ export function hud(el, game, controls, pause, settings = {}) {
     until = -1;
   const bearing = (e) => Math.atan2(e.x - p.x, p.z - e.z) + p.yaw;
   function emit(event, data) {
+    const by = { ray: "split", lance: "lance", through: "lance", arc: "arc", stick: "blast", blast: "blast", chill: "frost", freeze: "frost", steal: "thief", crew: "thief" }[event];
+    if (by) {
+      // The steady ones glow; the ones that count, a blast or a freeze, flare.
+      const loud = ["blast", "freeze", "steal", "through"].includes(event);
+      lit[by] = Math.max(lit[by] ?? -9, game.t - (loud ? 0 : 0.2));
+    }
     if (event === "hurt") {
       impact = game.t;
       shielded = p.shield > 0;
@@ -147,7 +158,7 @@ export function hud(el, game, controls, pause, settings = {}) {
     }
     if (event === "hit") {
       marker = game.t;
-      color = data.enemy.shield ? cyan : white;
+      color = data.plated ? "#93a5b2" : data.enemy.shield ? cyan : data.enemy.lost?.length ? "#ffae42" : white;
       // Accumulate a burst on one target; avoid a stack of duplicate floating labels.
       const prior = pop.at(-1);
       if (prior?.enemy === data.enemy && game.t - prior.time < 0.25) {
@@ -162,6 +173,10 @@ export function hud(el, game, controls, pause, settings = {}) {
     if (event === "break") {
       color = cyan;
       fracture = game.t;
+    }
+    if (event === "sever") {
+      color = "#ffae42";
+      kill = marker = game.t;
     }
     if (event === "kill") {
       color = danger;
@@ -209,7 +224,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       banner = data.alarm ? "コア到達" : "コア到達   /   波動停止";
       until = game.t + 1.2;
     }
-    if (["break", "kill", "capture", "regen"].includes(event)) {
+    if (["break", "kill", "capture", "regen"].includes(event) && !(game.drill && event === "break")) {
       notice = event;
       until = game.t + (event === "capture" ? 2 : 0.96);
       banner =
@@ -224,6 +239,79 @@ export function hud(el, game, controls, pause, settings = {}) {
               : "回復完了";
     }
   }
+  // The robot's own shape beside its health: a limb pales as it wears and is gone once it is off.
+  function figure(e, x, y) {
+    const wear = (part) => {
+      if (e.lost.includes(part)) return null;
+      const left = e.parts[part] / e.wholes[part];
+      return left > 0.99 ? white : left > 0.5 ? "#ffdf78" : "#ff9a3d";
+    };
+    const draw = (part, trace) => {
+      const colour = wear(part);
+      c.beginPath();
+      trace();
+      c.strokeStyle = navy;
+      c.lineWidth = 6;
+      c.stroke();
+      c.strokeStyle = colour || danger;
+      c.lineWidth = colour ? 3 : 1;
+      c.setLineDash(colour ? [] : [2, 2]);
+      c.stroke();
+      c.setLineDash([]);
+    };
+    c.save();
+    c.translate(x, y);
+    c.lineCap = "round";
+    const { guard, gun, head, legs } = e.wholes;
+    if (e.type === "Hound") {
+      rect(-10, -4, 20, 8, "#ffae42");
+      draw("legs", () => {
+        c.moveTo(-8, 7);
+        c.lineTo(-10, 16);
+        c.moveTo(-3, 7);
+        c.lineTo(-3, 16);
+      });
+    } else if (e.mends) {
+      c.beginPath();
+      c.moveTo(-6, 0);
+      c.lineTo(6, 0);
+      c.moveTo(0, -6);
+      c.lineTo(0, 6);
+      c.strokeStyle = navy;
+      c.lineWidth = 7;
+      c.stroke();
+      c.strokeStyle = mendGreen;
+      c.lineWidth = 4;
+      c.stroke();
+    } else {
+      rect(-4, -7, 8, 12, e.lost.length || !e.plated ? "#ffae42" : "#93a5b2");
+      if (head) draw("head", () => c.arc(0, -13, 3, 0, 2 * Math.PI));
+      // Its gun is on its right: the left of the figure when it faces the player.
+      if (gun)
+        draw("gun", () => {
+          c.moveTo(-9, -6);
+          c.lineTo(-10, 5);
+        });
+      if (legs)
+        draw("legs", () => {
+          c.moveTo(-3, 9);
+          c.lineTo(-4, 18);
+          c.moveTo(3, 9);
+          c.lineTo(4, 18);
+        });
+      if (guard) draw("guard", () => c.rect(-9, -8, 18, 15));
+    }
+    // A limb on its way back: a ring closing round the figure.
+    const mender = enemies.find((u) => u.hp > 0 && u.mending > 0 && u.patient === e);
+    if (mender) {
+      c.beginPath();
+      c.arc(0, 2, 23, -Math.PI / 2, (2 * mender.mending - 0.5) * Math.PI);
+      c.strokeStyle = mendGreen;
+      c.lineWidth = 3;
+      c.stroke();
+    }
+    c.restore();
+  }
   function label(str, x, y, size, col = white, align = "center") {
     c.textAlign = align;
     c.fillStyle = col;
@@ -237,7 +325,74 @@ export function hud(el, game, controls, pause, settings = {}) {
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
   }
+  // A picture of the runs (dusk/ui/glyphs.js) on the overlay, its middle at x, y.
+  const traced = new Map();
+  function picture(glyph, x, y, size, col, accent = "#ffd07a") {
+    c.save();
+    c.translate(x - size / 2, y - size / 2);
+    c.scale(size / 32, size / 32);
+    c.lineCap = c.lineJoin = "round";
+    for (const [d, mean] of glyph) {
+      if (!traced.has(d)) traced.set(d, new Path2D(d));
+      c.strokeStyle = mean === "mend" ? mendGreen : mean ? accent : col;
+      c.lineWidth = mean === "mend" ? 4 : 2.4;
+      c.stroke(traced.get(d));
+    }
+    c.restore();
+  }
+  // What a gate holds, hung over it: the part it gives, then the place and who stands there.
+  const lit = {};
+  const tint = (k) => "#" + forms[k].colour.toString(16).padStart(6, "0");
+  function gateSign(gate, i, cam, X, Y, w) {
+    if (gate.form) return formSign(gate, i, cam, X, Y, w);
+    const colour = i ? cyan : "#ffcd57";
+    point.set(gate.x, 3.05, gate.z).project(cam);
+    const behind = point.z > 1 || point.z < -1;
+    const half = 82,
+      raw = X * (1 + point.x);
+    if (behind || raw < half + 8 || raw > w - half - 8) {
+      // Off the screen: only the part, at the edge it is past.
+      const right = Math.sin(Math.atan2(gate.x - p.x, p.z - gate.z) + p.yaw) > 0,
+        x = right ? w - 34 : 34;
+      rect(x - 24, Y - 24 + i * 54, 48, 48, navy);
+      rect(right ? x + 21 : x - 24, Y - 24 + i * 54, 3, 48, colour);
+      picture(partGlyphs[gate.mod], x, Y + i * 54, 32, white, colour);
+      return;
+    }
+    const y = clamp(Y * (1 - point.y), 150, Y * 2 - 150);
+    rect(raw - half, y - 104, half * 2, 104, navy);
+    rect(raw - half, y - 3, half * 2, 3, colour);
+    picture(partGlyphs[gate.mod], raw - half + 27, y - 78, 38, white, colour);
+    label(mods[gate.mod].name, raw - half + 52, y - 72, 15, white, "left");
+    rect(raw - half + 10, y - 50, half * 2 - 20, 1, "#ffffff30");
+    picture(grounds[gate.place], raw - half + 25, y - 27, 27, "#b2c6d3");
+    const step = Math.min(26, 112 / gate.types.length);
+    gate.types.forEach((type, k) => picture(robotGlyphs[type], raw - half + 58 + k * step, y - 27, Math.min(24, step), white));
+  }
+  // A gate that gives one part: its picture and name, no more. What it does plays inside the gate.
+  function formSign({ form, x, z }, i, cam, X, Y, w) {
+    const colour = tint(form);
+    point.set(x, 3.3, z).project(cam);
+    const raw = X * (1 + point.x);
+    if (point.z > 1 || point.z < -1 || raw < 40 || raw > w - 40) {
+      const right = Math.sin(Math.atan2(x - p.x, p.z - z) + p.yaw) > 0,
+        at = right ? w - 38 : 38;
+      rect(at - 28, Y - 28 + i * 62, 56, 56, navy);
+      rect(right ? at + 25 : at - 28, Y - 28 + i * 62, 3, 56, colour);
+      picture(partGlyphs[form], at, Y + i * 62, 40, white, colour);
+      return;
+    }
+    const y = clamp(Y * (1 - point.y), 96, Y * 2 - 150);
+    c.font = 'bold 17px Arial, "Noto Sans JP", sans-serif';
+    const half = Math.max(52, c.measureText(forms[form].name).width / 2 + 14),
+      mid = clamp(raw, half + 8, w - half - 8);
+    rect(mid - half, y - 82, half * 2, 82, navy);
+    rect(mid - half, y - 3, half * 2, 3, colour);
+    picture(partGlyphs[form], mid, y - 55, 42, white, colour);
+    label(forms[form].name, mid, y - 14, 17, white);
+  }
   function update(cam) {
+    const boxes = game.boxes;
     const scale = clamp(innerWidth / 1280, 0.68, 1.45);
     const dpr = Math.min(devicePixelRatio, 2);
     const w = innerWidth / scale,
@@ -281,6 +436,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       c.stroke();
       c.restore();
     }
+    if (!game.drill) {
     const seconds = Math.ceil(Math.max(0, (game.limit ?? tuning.time) - t));
     rect(X - 95, 14, 190, 38, navy);
     label(
@@ -290,12 +446,11 @@ export function hud(el, game, controls, pause, settings = {}) {
       24,
       seconds <= 30 ? danger : white,
     );
-    const outer = advancing(game);
     if (game.rules >= 7) {
       label(locked(game) ? "解錠" : "解錠済", X - 70, 39, 15, locked(game) ? white : cyan);
       label("コア", X + 70, 39, 15, locked(game) ? white : cyan);
       rect(X - 95, 50, 95 * ((locked(game) ? 0 : 1) + (game.core || 0)), 3, cyan);
-    } else if (outer) {
+    } else if (advancing(game)) {
       label("前線", X - 70, 39, 15, cyan);
       label((game.front+1) + "/5", X + 70, 39, 16);
       rect(X - 95, 50, 190 * (game.front + game.progress[3+nearestPost(game)])/5, 3, cyan);
@@ -304,6 +459,17 @@ export function hud(el, game, controls, pause, settings = {}) {
     label("B", X + 70, 39, 17, game.b ? cyan : white);
     rect(X - 95, 50, 190 * (game.core || 0), 3, cyan);
     }
+    }
+    // The run's fights: done, under way with a mark a robot left, still to come.
+    if (game.log && game.fights)
+      for (let i = 0; i < game.fights; i++) {
+        const x = X + (i - (game.fights - 1) / 2) * 58,
+          here = i === game.wave;
+        rect(x - 25, 16, 50, here ? 7 : 5, navy);
+        rect(x - 24, 17, 48, here ? 5 : 3, i < game.wave ? cyan : here ? white : "#ffffff30");
+        if (here) enemies.filter((e) => e.hp > 0).forEach((e, k, all) => rect(x + (k - (all.length - 1) / 2) * 11 - 3, 27, 6, 6, e.mends ? mendGreen : danger));
+      }
+    const outer = advancing(game);
     const sealed = locked(game);
     const occupied = [];
     if (game.rules >= 3 && game.zone !== 2 && (t >= until || h >= 520)) {
@@ -372,7 +538,10 @@ export function hud(el, game, controls, pause, settings = {}) {
       rect(x - half, y - 17, half * 2, 23, navy);
       label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, i === -2 ? "#ffd07a" : outer || (i === 2 && !sealed) ? cyan : white);
     }
-    for (const e of enemies) {
+    // Robots standing one behind another would pile their figures up: the nearest keeps its own.
+    const figures = [];
+    const order = game.log ? [...enemies].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)) : enemies;
+    for (const e of order) {
       if (e.hp <= 0) continue;
       const block = game.blockers?.includes(e);
       const target = point.set(e.x, e.y + e.h * 0.78, e.z);
@@ -419,6 +588,8 @@ export function hud(el, game, controls, pause, settings = {}) {
         }
         continue;
       }
+      // An open cell has its own ring, below: no words over the one thing to look at.
+      if (e.cell && open(e)) continue;
       const x = X * (1 + point.x);
       const y = labelY(x, Y * (1 - point.y));
       if (e.callAt > t && !e.warn) {
@@ -429,7 +600,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       } else if (e.sentUntil > t) label("位置を送信", x, y - 26, 14, danger);
       if (e.callAt > t || e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
         label(
-          (e.warn > 0 && e.type === "Hound" && e.warn <= rush.lock
+          (e.warn > 0 && (e.type === "Hound" || e.charge) && e.warn <= rush.lock
             ? "突進  "
             : block
               ? "妨害  "
@@ -446,10 +617,32 @@ export function hud(el, game, controls, pause, settings = {}) {
           e.warn || block ? danger : e.state === "recover" || e.state === "interrupted" ? cyan : white,
         );
         rect(x - 31, y - 3, 62, 5, navy);
-        if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / profiles[e.type][1], 2, cyan);
-        rect(x - 30, y - 2, (60 * e.hp) / (profiles[e.type][0] + 4 * ((e.level || 1) - 1)), 3, danger);
+        if (e.shield) rect(x - 30, y + 1, (60 * e.shield) / (e.shieldFull || profiles[e.type][1]), 2, cyan);
+        rect(x - 30, y - 2, (60 * e.hp) / (e.full || profiles[e.type][0] + 4 * ((e.level || 1) - 1)), 3, danger);
+      }
+      if (e.parts && !figures.some((f) => Math.abs(f.x - x) < 24 && Math.abs(f.y - y) < 40)) {
+        figures.push({ x, y });
+        figure(e, x + 52, y - 6);
       }
     }
+    // An open cell: what to shoot, for as long as the ring takes to close.
+    for (const e of enemies) {
+      if (!(e.hp > 0 && e.cell && open(e))) continue;
+      const v = heart(e);
+      point.set(v.x, v.y, v.z).project(cam);
+      if (point.z > 1 || point.z < 0) continue;
+      const x = clamp(X * (1 + point.x), 40, w - 40),
+        y = clamp(Y * (1 - point.y), 40, h - 40),
+        r = clamp(620 / Math.hypot(v.x - p.x, v.z - p.z), 24, 90);
+      for (const [colour, width] of [[navy, 8], ["#ffd07a", 4]]) {
+        c.beginPath();
+        c.arc(x, y, r, -Math.PI / 2, (2 * (e.frozen > t ? 1 : e.warn / cell.wind) - 0.5) * Math.PI);
+        c.strokeStyle = colour;
+        c.lineWidth = width;
+        c.stroke();
+      }
+    }
+    game.gates?.forEach((gate, i) => gateSign(gate, i, cam, X, Y, w));
     const z = game.zone,
       healing = p.heal > 0,
       stuck = game.blockers?.length;
@@ -624,6 +817,33 @@ export function hud(el, game, controls, pause, settings = {}) {
     rect(w - 185, y - 40, 163, 64, navy);
     label(slot === 1 ? "01   PULSE" : "02   FLUX", w - 173, y - 14, 15, cyan, "left");
     label(" / " + g.capacity, w - 36, y + 10, 15, white, "right");
+    // The parts on the gun, over its panel.
+    (p.mods || []).forEach((k, i) => {
+      rect(w - 185 + i * 56, y - 94, 48, 46, navy);
+      picture(partGlyphs[k], w - 161 + i * 56, y - 71, 32, white);
+    });
+    // The run's parts now: each lights up when it does something, so what happened has a name.
+    (p.forms || []).forEach((k, i) => {
+      const fresh = i === p.forms.length - 1 ? clamp(1 - (t - (p.fitted ?? -9)) / 0.9, 0, 1) : 0,
+        on = Math.max(fresh, clamp(1 - (t - (lit[k] ?? -9)) / 0.35, 0, 1)),
+        colour = tint(k),
+        // A kept part and three gates make four: the row grows inward from the panel's right end.
+        x = w - 185 + (i - Math.max(0, p.forms.length - 3)) * 56,
+        lift = 4 * on;
+      rect(x, y - 94 - lift, 48, 46, navy);
+      c.globalAlpha = 0.45 * on;
+      rect(x, y - 94 - lift, 48, 46, colour);
+      c.globalAlpha = 1;
+      rect(x, y - 51 - lift, 48, 3, colour);
+      picture(partGlyphs[k], x + 24, y - 73 - lift, 32 + 6 * on, white, on > 0.5 ? white : colour);
+    });
+    // Through a gate: the new place comes up out of the light.
+    const since = t - (game.entered ?? -9);
+    if (since < 0.45) {
+      c.globalAlpha = (1 - since / 0.45) ** 2;
+      rect(0, 0, w, h, white);
+      c.globalAlpha = 1;
+    }
     label(p.ammo ?? g.capacity, w - 70, y + 10, 30, p.ammo <= g.capacity * 0.2 ? danger : white, "right");
   }
   return {

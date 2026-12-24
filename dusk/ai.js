@@ -1,4 +1,5 @@
-import { counter, lineClear } from "./combat.js";
+import { counter, lineClear, wall } from "./combat.js";
+import { cell, heart, lost, restore, rules } from "./parts.js";
 
 // Hull, shield, height, radius, speed, sight, arc (degrees), reach, windup, recovery, damage
 export const profiles = {
@@ -164,7 +165,8 @@ function travel(g, e, target, dt, pace = 1) {
       dz += (e.z - u.z) * push;
     }
   }
-  const f = Math.min(d, dt * e.speed * pace) / Math.max(1, Math.hypot(dx, dz));
+  const cold = e.chill ? 1 - 0.6 * e.chill : 1;
+  const f = Math.min(d, dt * e.speed * pace * cold) / Math.max(1, Math.hypot(dx, dz));
   const x = e.x + f * dx,
     z = e.z + f * dz;
   if (m.clear(x, e.z)) e.x = x;
@@ -219,6 +221,7 @@ function sense(g, e, d, emit) {
   const { p, t, boxes, enemies } = g;
   const anchor = e.type === "Anchor";
   e.visible =
+    !e.blind &&
     d < e.sight &&
     (Math.abs(delta(angle(e, p) - e.yaw)) < e.cone || (!anchor && d < 3)) &&
     lineClear(eye(e), at(p, p.eye), boxes);
@@ -237,12 +240,30 @@ function sense(g, e, d, emit) {
       }
     }
   } else if (!anchor && (e.flash > 0 || !e.reserve && d < (p.noise ? 19 : p.sprint ? (e.tactics && e.type === "Hound" ? 16 : 10) : 0))) {
-    remember(e, { x: Math.round(p.x / 2) * 2, z: Math.round(p.z / 2) * 2 }, t);
+    // A blind robot listens closer: it still hits a player who stands and shoots.
+    const grid = e.blind ? 1 : 2;
+    remember(e, { x: Math.round(p.x / grid) * grid, z: Math.round(p.z / grid) * grid }, t);
   }
   e.sense = 0.08;
 }
 // Award one close dodge per second. Ordinary movement can still avoid a hit.
 export const dodge = { refund: 2, shield: 10, grace: 0.16, interval: 1 };
+// Volleys: the first bolt goes where the player is, the rest where their run
+// would take them, so holding one direction is no longer a way out.
+function mark(e, p) {
+  const lead = e.volley && e.round ? Math.min(e.warn || e.volley.gap, counter.window) : 0;
+  return { x: p.x + (p.vx || 0) * lead, y: p.y + p.eye * 0.86, z: p.z + (p.vz || 0) * lead };
+}
+function follow(e, p) {
+  e.round = (e.round || 0) + 1;
+  if (!e.volley || e.charge || e.round >= e.volley.shots) {
+    e.round = 0;
+    return;
+  }
+  e.warn = e.volley.gap;
+  e.state = "warn";
+  if (!e.blind) e.aim = mark(e, p);
+}
 function discharge(g, e, emit) {
   // A precision interrupt cannot cancel the following attack, even if it misses.
   e.counterLocked = false;
@@ -252,6 +273,7 @@ function discharge(g, e, emit) {
   emit("attack", data);
   e.ready = t + e.recovery;
   e.state = "engage";
+  if (e.big) return land(g, e, data, emit);
   // Test the locked ray against the current pose. Moving along the beam is unsafe.
   const origin = eye(e);
   const dx = a.x - e.x,
@@ -283,6 +305,21 @@ function discharge(g, e, emit) {
     return;
   hurt(g, e, data, emit);
 }
+// The shot of a cell bursts where it lands: a step aside is not enough, it takes a run, a wall or the
+// cell itself.
+function land(g, e, data, emit) {
+  const { p, boxes, t } = g;
+  const from = heart(e),
+    hit = wall(from, data.x - from.x, data.y - from.y, data.z - from.z, boxes, 1);
+  const at = { x: from.x + hit * (data.x - from.x), y: from.y + hit * (data.y - from.y), z: from.z + hit * (data.z - from.z) };
+  emit("shell", { ...at, enemy: e, from });
+  const gap = Math.hypot(p.x - at.x, p.y + 0.9 - at.y, p.z - at.z);
+  // Seen from just short of where it landed, so that the wall it struck shields what is behind it.
+  const near = { x: at.x + 0.02 * (from.x - at.x), y: at.y + 0.02 * (from.y - at.y), z: at.z + 0.02 * (from.z - at.z) };
+  if (gap <= cell.splash && lineClear(near, eyeOf(p), boxes)) hurt(g, e, data, emit);
+  else if (gap < cell.splash + 2.5 && t - p.lastEvasive <= dodge.grace) creditDodge(g, data, emit);
+}
+const eyeOf = (p) => at(p, p.eye);
 function creditDodge(g, data, emit) {
   const { p, t } = g;
   if (t < (g.nextEvade || 0)) return;
@@ -298,7 +335,7 @@ function hurt(g, e, data, emit) {
   const { p, t } = g;
   if (t < (g.safeUntil || 0)) return;
   g.safeUntil = t + 0.42;
-  const damage = Math.min(e.damage, Math.floor(p.shield) + p.hp);
+  const damage = Math.min(e.big ? e.cell.damage : e.damage, Math.floor(p.shield) + p.hp);
   // Regeneration is continuous, but the HP display and damage accounting use whole points.
   const shield = Math.min(Math.floor(p.shield), damage);
   p.shield = shield === damage ? p.shield - shield : 0;
@@ -330,7 +367,9 @@ function launch(e, emit) {
 }
 function lunge(g, e, dt, emit) {
   const { p, boxes, t } = g;
-  const travel = Math.min(dt * rush.speed, e.rushLeft);
+  // One that is already at arm's length strikes from where it stands.
+  const near = e.contact && distance(e, p) <= e.contact;
+  const travel = near ? 0 : Math.min(dt * (e.rushSpeed ?? rush.speed), e.rushLeft);
   const x = e.x - Math.sin(e.yaw) * travel,
     z = e.z - Math.cos(e.yaw) * travel;
   const clear =
@@ -344,7 +383,7 @@ function lunge(g, e, dt, emit) {
     e.rushLeft -= travel;
   }
   const gap = distance(e, p);
-  const touch = gap <= rush.contact && p.y - e.y < rush.jump && lineClear(eye(e), at(p, 0.5), boxes);
+  const touch = gap <= (e.contact ?? rush.contact) && p.y - e.y < rush.jump && lineClear(eye(e), at(p, 0.5), boxes);
   const data = { ...e.aim, enemy: e, damage: 0 };
   if (t - p.lastEvasive <= dodge.grace && gap < 4.4 && lineClear(e.rushOrigin, at(p, p.eye), boxes))
     e.rushDodge = true;
@@ -382,7 +421,7 @@ function findCover(g, e) {
       }
 }
 function reposition(g, e, dt) {
-  if (e.type !== "Sentinel" || e.home.y > 0) return false;
+  if (e.type !== "Sentinel" || e.home.y > 0 || e.lost?.length) return false;
   if (!e.retreat && g.t < (e.pressuredUntil || 0) && g.t >= (e.tryCover || 0) && e.visible) {
     e.retreat = findCover(g, e);
     e.tryCover = g.t + (e.retreat ? 4 : 0.4);
@@ -405,13 +444,16 @@ function reposition(g, e, dt) {
 function protect(g, e) {
   let goal = null,
     best = Infinity;
+  // One with a slab to break walks out to cover an ally, until the slab or its legs are gone.
+  if (e.lost?.length && (lost(e, "guard") || lost(e, "legs"))) return null;
+  const [near, stray] = e.parts ? [9, 14] : [5, 3.5];
   for (const [index, u] of g.enemies.entries()) {
     if (
       u.hp <= 0 ||
       u.type === "Bastion" ||
       u.type === "Wisp" ||
       u.state === "disabled" ||
-      distance(e, u) > 5
+      distance(e, u) > near
     )
       continue;
     const d = distance(u, e.last);
@@ -419,12 +461,45 @@ function protect(g, e) {
     const f = (e.r + u.r + 0.45) / d;
     const q = { x: u.x + (e.last.x - u.x) * f, z: u.z + (e.last.z - u.z) * f };
     const score = distance(e, q) + (u.flash > 0 ? 0 : 1);
-    if (score >= best || distance(e.home, q) > 3.5 || !direct(e, q, terrain(e, g.boxes))) continue;
+    if (score >= best || distance(e.home, q) > stray || !direct(e, q, terrain(e, g.boxes))) continue;
     e.protecting = index;
     best = score;
     goal = q;
   }
   return goal;
+}
+// The mender flies to a robot that has lost a limb and puts it back. Any hit on it
+// starts the work over, so it can be held off as well as shot down.
+function mend(g, e, dt, emit) {
+  const hurt = (u) => u !== e && u.hp > 0 && u.lost?.length && distance(e, u) < 22;
+  if (!e.patient || !hurt(e.patient)) {
+    e.patient = g.enemies.filter(hurt).sort((a, b) => distance(e, a) - distance(e, b))[0] || null;
+    e.mending = 0;
+  }
+  // With nothing to mend it keeps behind an ally, ready to.
+  const u = e.patient || g.enemies.find((u) => u !== e && u.hp > 0 && u.type !== "Wisp" && u.type !== "Hound");
+  if (!u) return false;
+  if (e.flash > 0) {
+    e.mending = 0;
+    e.shy = g.t + 0.7;
+  }
+  e.warn = 0;
+  e.aim = null;
+  e.state = "mend";
+  e.yaw += clamp(delta(angle(e, u) - e.yaw), 6 * dt);
+  // Work from the far side of the patient, out of the player's easy line.
+  const d = Math.max(0.1, distance(u, g.p));
+  const post = { x: u.x + ((u.x - g.p.x) / d) * 1.7, z: u.z + ((u.z - g.p.z) / d) * 1.7 };
+  travel(g, e, terrain(e, g.boxes).clear(post.x, post.z) ? post : u, dt, 1);
+  if (!e.patient || distance(e, u) > 3.4 || g.t < (e.shy || 0)) return true;
+  if (!e.mending) emit("mend", { ...eye(e), enemy: e, host: u });
+  e.mending += dt / rules.mend;
+  if (e.mending >= 1) {
+    e.mending = 0;
+    const part = restore(u);
+    emit("restore", { ...eye(u), enemy: u, part });
+  }
+  return true;
 }
 // Keep a consistent passing side. If the lane ends, turn away from the wall
 // rather than waiting for a timer. The last sighting is the only target input.
@@ -456,6 +531,10 @@ function maneuver(g, e, face, d) {
   }
   return step(0, toward || 1) || e;
 }
+function shut(e) {
+  e.big = false;
+  if (e.cell.state === "open") e.cell.state = "shut";
+}
 function guard(g, e, dt, emit) {
   const { p, t, boxes } = g;
   e.clock = t;
@@ -466,26 +545,39 @@ function guard(g, e, dt, emit) {
     e.warn = 0;
     return;
   }
-  const dog = e.type === "Hound";
+  // Frozen by a part of the run: it neither moves, turns, aims nor mends.
+  if (e.frozen > t) return;
+  // A cell left open by whatever stopped the robot shuts again.
+  if (e.big && !e.warn) shut(e);
+  // A robot that lost its gun fights as a Hound does: run up, commit, strike.
+  const dog = e.type === "Hound" || e.charge;
   if (e.state === "lunge") return lunge(g, e, dt, emit);
-  if ((e.state === "recover" || e.state === "interrupted") && t < e.ready) return;
+  if ((e.state === "recover" || e.state === "interrupted" || e.state === "landing") && t < e.ready) return;
   if (e.flash > 0 && e.type === "Sentinel") e.pressuredUntil = t + 0.8;
   e.sense -= dt;
   const d = distance(e, p);
   if (e.sense <= 0) sense(g, e, d, emit);
+  if (e.mends && mend(g, e, dt, emit)) return;
   if (e.warn > 0) {
     e.warn = Math.max(0, e.warn - dt);
     // Commit the firing position for the entire final locked-ray window.
-    if (e.tactics && e.visible && !dog && e.speed && e.warn > counter.window) {
+    if (e.tactics && e.visible && !dog && !e.big && e.speed && e.warn > counter.window) {
       const face = angle(e, e.last);
       e.yaw += clamp(delta(face - e.yaw), e.tactics.turn * dt);
       travel(g, e, maneuver(g, e, face, d), dt, 0.7);
     }
     if (e.visible && e.warn > (dog ? rush.lock : counter.window) && lineClear(eye(e), at(p, p.eye), boxes))
-      e.aim = at(p, p.eye * 0.86);
+      e.aim = mark(e, p);
     if (!e.warn) {
       if (dog) launch(e, emit);
-      else discharge(g, e, emit);
+      else {
+        const { big } = e;
+        discharge(g, e, emit);
+        if (big) {
+          e.ready += cell.rest;
+          shut(e);
+        } else follow(e, p);
+      }
     }
     return;
   }
@@ -494,7 +586,8 @@ function guard(g, e, dt, emit) {
     base = e.home;
   const stationary = e.type === "Anchor";
   const turn = e.tactics?.turn ?? (e.type === "Bastion" ? 1.12 : 4);
-  const visible = e.visible && age < 0.12;
+  // A blind robot fires at the last place it heard, never at the player's own position.
+  const visible = e.blind ? age < 0.6 : e.visible && age < 0.12;
   let goal = base,
     face = base.yaw,
     pace = 0.65;
@@ -512,10 +605,21 @@ function guard(g, e, dt, emit) {
         lineClear(eye(e), at(p, p.eye), boxes)
       ) {
         e.protecting = -1;
-        g.nextWarning = t + 0.42;
+        // A wave of robots takes turns, so its shots stay readable.
+        g.nextWarning = t + (g.turns ?? 0.42);
         e.warn = e.windup;
         e.state = "warn";
-        e.aim = at(p, p.eye * 0.86);
+        e.round = 0;
+        e.aim = e.blind ? { x: e.last.x, z: e.last.z, y: e.y + 1.39 } : mark(e, p);
+        if (e.cell?.state === "shut" && !dog) {
+          e.big = true;
+          e.cell.state = "open";
+          e.warn = cell.wind;
+          // Its cell is the one way to stop it, so that there is one thing to look at.
+          e.counterLocked = true;
+          emit("swell", { ...eye(e), enemy: e });
+          return;
+        }
         emit("warn", { ...e.aim, enemy: e, damage: e.damage });
         return;
       }
@@ -533,7 +637,7 @@ function guard(g, e, dt, emit) {
         e.state = "guard";
       } else goal = e;
     } else {
-      goal = e.last;
+      goal = e.contact && distance(e, e.last) <= e.contact ? e : e.last;
       e.state = visible ? "pursue" : age < 0.35 ? "alert" : age < 1 ? "lost" : "investigate";
       pace = visible || responding || (dog && e.tactics) ? 1 : 0.72;
       if (distance(e, goal) < 0.5) face = e.yaw + 0.4;
@@ -562,6 +666,8 @@ function guard(g, e, dt, emit) {
     if (e.tactics || !(e.callAt > t)) travel(g, e, goal, dt, pace);
   }
 }
+// Whether a robot of this kind can stand at a point: the waves land only on open ground.
+export const standable = (e, at, boxes) => terrain(e, boxes).clear(at.x, at.z);
 export function think(game, dt, emit = () => {}) {
   for (const e of game.enemies) {
     if (game.rules >= 4 && Math.abs(e.z - game.p.z) > 46 && !e.visible && !e.warn) continue;

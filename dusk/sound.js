@@ -127,7 +127,7 @@ export function sound(settings) {
     let pan = 0,
       gain = 1,
       blocked = false;
-    if (enemy && p && ["dispatch", "uplink", "warn", "attack", "hurt"].includes(kind)) {
+    if (enemy && p && ["dispatch", "uplink", "warn", "swell", "attack", "hurt", "mend", "restore"].includes(kind)) {
       const dx = enemy.x - p.x,
         dz = enemy.z - p.z,
         d = Math.hypot(dx, dz);
@@ -208,7 +208,97 @@ export function sound(settings) {
         note(1790, 370, 0.22, 0.23, "triangle");
         note(880, 1320, 0.18, 0.17, "sine", 0.07);
         break;
+      case "wave":
+        dust(900, 120, 0.42, 0.42);
+        note(98, 44, 0.44, 0.5, "triangle");
+        break;
+      case "gates":
+        note(392, 392, 0.5, 0.13, "triangle");
+        note(587, 587, 0.55, 0.12, "triangle", 0.09);
+        break;
+      case "enter":
+        dust(500, 5200, 0.34, 0.3);
+        note(294, 880, 0.36, 0.16, "sine");
+        note(1175, 1175, 0.4, 0.1, "sine", 0.2);
+        break;
+      case "spark":
+        dust(data.mod === "burst" ? 1100 : 6400, data.mod === "burst" ? 90 : 2100, data.mod === "burst" ? 0.4 : 0.16, data.mod === "burst" ? 0.45 : 0.24);
+        if (data.mod === "drain") note(520, 1040, 0.22, 0.14, "sine");
+        break;
+      // A power cell: it winds up, and ends in the robot's hands or in the player's.
+      case "swell":
+        note(90, 720, 2.1, 0.2, "sawtooth");
+        note(180, 1440, 2.1, 0.12, "triangle");
+        for (let j = 0; j < 9; j++) note(1320, 1320, 0.05, 0.1, "square", 2.1 * (1 - (1 - j / 9) ** 1.8));
+        break;
+      case "shell":
+        dust(2600, 50, 0.7, 0.8);
+        note(150, 28, 0.6, 0.6, "triangle");
+        break;
+      case "erupt":
+        dust(7200, 60, 0.9, 0.85);
+        note(98, 26, 0.8, 0.7, "triangle");
+        note(1568, 196, 0.5, 0.24, "sawtooth");
+        for (let j = 0; j < 4; j++) note(1175 * [1, 1.26, 1.5, 2][j], 900, 0.4, 0.11, "sine", 0.05 * j);
+        break;
+      // The run's parts: each its own voice, laid over the shot.
+      case "ray":
+        note(1480, 640, 0.09, 0.05, "triangle", 0.012);
+        break;
+      case "lance":
+        note(2350, 330, 0.24, 0.11, "sawtooth");
+        dust(7800, 2600, 0.2, 0.13);
+        break;
+      case "arc":
+        note(1900 + 900 * Math.random(), 420, 0.09, 0.09, "square");
+        dust(8200, 5200, 0.07, 0.16, 0.01);
+        break;
+      case "stick": {
+        const f = 420 * 1.13 ** (data.n || 1);
+        note(f, f, 0.06, 0.13, "square");
+        break;
+      }
+      case "blast":
+        dust(1500, 60, 0.6, 0.75);
+        note(120, 30, 0.55, 0.62, "triangle");
+        note(330, 52, 0.26, 0.2, "sawtooth");
+        break;
+      case "chill":
+        note(2100 + 1500 * (data.chill || 0), 2300 + 1500 * (data.chill || 0), 0.05, 0.05);
+        break;
+      case "freeze":
+        for (let j = 0; j < 5; j++) note(2093 * [1, 1.26, 1.5, 1.89, 2][j], 1800, 0.42, 0.09, "sine", j * 0.028);
+        dust(9000, 3000, 0.3, 0.25);
+        break;
+      case "steal":
+        note(330, 1320, 0.32, 0.15, "triangle");
+        note(1320, 1320, 0.2, 0.1, "sine", 0.3);
+        break;
+      case "crew":
+        note(880, 300, 0.09, 0.1, "square");
+        break;
+      case "mend":
+        note(660, 990, 0.18, 0.4, "sine");
+        note(990, 1320, 0.12, 0.4, "sine", 0.12);
+        break;
+      case "restore":
+        note(523, 523, 0.2, 0.12, "triangle");
+        note(784, 784, 0.24, 0.16, "triangle", 0.09);
+        dust(5200, 2400, 0.12, 0.16);
+        break;
+      case "sever":
+        dust(4200, 260, 0.34, 0.42);
+        note(196, 41, 0.38, 0.4);
+        note(1320, 210, 0.42, 0.17, "sawtooth", 0.03);
+        note(1760, 1760, 0.22, 0.13, "sine", 0.05);
+        break;
       case "hit":
+        // A shot on the closed chest plate rings dull instead of biting.
+        if (data?.plated) {
+          dust(1900, 700, 0.05, 0.2);
+          note(410, 300, 0.09, 0.14, "triangle");
+          break;
+        }
         dust(7500, 3200, 0.062, 0.28);
         note(1490, 910, 0.07, 0.15);
         break;

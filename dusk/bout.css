@@ -1,0 +1,261 @@
+.bout-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: clamp(20px, 6vw, 72px);
+  color: var(--d-ink);
+  background: color-mix(in srgb, var(--d-ground) 62%, transparent);
+}
+.bout-card svg {
+  height: min(56vh, 380px);
+}
+.bout-card .bc-core {
+  stroke: var(--d-prize);
+}
+.bout-card .bc-limb {
+  color: var(--d-prize);
+}
+.bout-card .bc-lead {
+  stroke: var(--d-line);
+}
+.bout-card .bc-limb text {
+  fill: currentColor;
+  stroke: none;
+  text-anchor: middle;
+  font-weight: 800;
+}
+.bout-card .gone {
+  stroke: var(--d-danger);
+  stroke-dasharray: 3 5;
+}
+.bout-card .bc-limb.off {
+  color: var(--d-danger);
+}
+.bc-side {
+  display: grid;
+  gap: 12px;
+  min-width: 220px;
+}
+.bc-side strong {
+  font-size: var(--d-type-title);
+  font-weight: 800;
+}
+.bc-side small {
+  font-size: var(--d-type-body);
+}
+.bc-side p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--d-quiet);
+}
+.bc-side i {
+  color: var(--d-ally);
+  font-style: normal;
+}
+.bc-side .bc-go,
+.wc-side .bc-go {
+  background: var(--d-act);
+  color: var(--d-ground);
+  font-size: var(--d-type-head);
+}
+.bc-side .bc-go:hover,
+.wc-side .bc-go:hover {
+  background: color-mix(in srgb, var(--d-act) 84%, var(--d-ink));
+  color: var(--d-ground);
+}
+.bout-card.down .bc-side strong {
+  color: var(--d-danger);
+}
+.waves-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(16px, 5vh, 44px);
+  color: var(--d-ink);
+  background: color-mix(in srgb, var(--d-ground) 62%, transparent);
+}
+.waves-card ol {
+  display: flex;
+  gap: clamp(8px, 1.6vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wc-fight {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  gap: 4px;
+  width: clamp(76px, 15vw, 150px);
+  padding: 12px 8px;
+  background: var(--d-panel);
+  border-top: 4px solid var(--d-line);
+}
+.wc-fight div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: clamp(64px, 17vh, 112px);
+}
+.wc-fight svg {
+  width: clamp(26px, 4.4vw, 46px);
+}
+.wc-fight .gl-slab,
+.wc-fight .gl-act {
+  stroke: var(--d-prize);
+}
+.wc-fight .gl-mend {
+  stroke: var(--d-ally);
+  stroke-width: 4;
+}
+.wc-fight .rc-ground {
+  width: clamp(20px, 3vw, 30px);
+  color: var(--d-quiet);
+}
+/* What a gate gave after the fight: the way from one column to the next. */
+.wc-fight .rc-part {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 62px;
+  color: var(--d-prize);
+  font-size: var(--d-type-small);
+}
+.rc-part svg {
+  width: 34px;
+}
+.wc-fight .rc-unknown {
+  color: var(--d-quiet);
+}
+.rc-unknown svg {
+  opacity: 0.45;
+}
+.wc-fight b {
+  font-size: var(--d-type-head);
+  font-weight: 800;
+}
+.wc-fight small,
+.wc-fight i {
+  color: var(--d-quiet);
+  font-size: var(--d-type-body);
+  font-style: normal;
+}
+.wc-fight.won {
+  border-color: var(--d-ally);
+}
+.wc-fight.down {
+  border-color: var(--d-danger);
+}
+.wc-fight.ahead {
+  opacity: 0.5;
+}
+.wc-side {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+/* The run now: robots held together share a bracket, a part that can go on is pressed. */
+.jc-cell {
+  position: relative;
+  display: inline-flex;
+  padding-top: 11px;
+}
+.jc-cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--d-act);
+}
+.jc-cell.new::before {
+  background: var(--d-prize);
+}
+.journey-card button.rc-part {
+  padding: 6px 4px;
+  border: 1px solid var(--d-line);
+}
+.journey-card button.rc-part[aria-pressed="true"] {
+  border-color: var(--d-prize);
+  background: color-mix(in srgb, var(--d-prize) 20%, var(--d-panel));
+}
+.jc-carry {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--d-ink);
+  border: 1px solid var(--d-prize);
+  background: var(--d-panel);
+}
+.jc-carry svg {
+  width: 32px;
+}
+.jc-carry .gl-act {
+  stroke: var(--d-prize);
+}
+.jc-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--d-quiet);
+  border: 1px solid transparent;
+  background: transparent;
+}
+.jc-switch svg {
+  width: 22px;
+  opacity: 0.5;
+}
+.jc-switch[aria-pressed="true"] {
+  background: var(--d-panel);
+  color: var(--d-ink);
+  border-color: var(--d-ally);
+}
+.jc-switch[aria-pressed="true"] svg {
+  color: var(--d-ally);
+  opacity: 1;
+}
+.jc-switch .gl-slab {
+  stroke: var(--d-act);
+}
+.jc-switch .gl-act {
+  stroke: var(--d-prize);
+}
+.jc-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.jc-pips u {
+  width: 10px;
+  height: 10px;
+  background: var(--d-line);
+}
+.jc-pips .on {
+  background: var(--d-act);
+}
+.jc-pips .new {
+  animation: jc-land 0.5s 0.4s both;
+  background: var(--d-prize);
+}
+@keyframes jc-land {
+  from {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+#ui[hidden],
+#hud[hidden] {
+  display: none;
+}
