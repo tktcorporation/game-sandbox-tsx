@@ -59,17 +59,17 @@ export function effects(scene, sparks) {
     }
   }
   // A ball of light that opens and is gone, with a ring along the ground.
-  function boom(k, at, size, ground = 0) {
-    const core = new T.Mesh(ball, new T.MeshBasicMaterial({ color: new T.Color(forms[k].colour).multiplyScalar(3), transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }));
+  function boom(k, at, size, ground = 0, life = 0.3) {
+    const core = new T.Mesh(ball, new T.MeshBasicMaterial({ color: new T.Color(forms[k]?.colour ?? k).multiplyScalar(3), transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }));
     core.position.copy(at);
-    add(core, 0.3, (m, s) => {
+    add(core, life, (m, s) => {
       m.scale.setScalar(size * (1 - s ** 3));
       m.material.opacity = 0.9 * s;
     });
     const ring = new T.Mesh(hoop, core.material);
     ring.position.set(at.x, ground + 0.06, at.z);
     ring.rotation.x = -Math.PI / 2;
-    add(ring, 0.3, (m, s) => m.scale.setScalar(size * 2.1 * (1 - s ** 2)));
+    add(ring, life, (m, s) => m.scale.setScalar(size * 2.1 * (1 - s ** 2)));
     sparks.burst(at, "kill", false);
     if (size > 1) sparks.burst(at, "kill", true);
   }
@@ -244,7 +244,7 @@ export function cells(scene, fx, sparks) {
     // The cell shot open: its light goes out to everyone it reaches.
     erupt({ x, y, z, enemy, to }) {
       const at = new V(x, y, z);
-      fx.boom("split", at, 3.1, enemy.y);
+      fx.boom(0xff9a3d, at, 3.1, enemy.y, 0.5);
       for (const e of to) fx.bolt("split", at, new V(e.x, e.y + e.h * 0.55, e.z), 0.07, 0.34);
       for (let i = 0; i < 3; i++) sparks.burst(at, "break", true);
     },
