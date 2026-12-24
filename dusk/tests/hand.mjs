@@ -2,7 +2,7 @@
 // street or on the upper walk, from the side when asked) and aims as an ordinary player does. It
 // compares grounds and choices with each other; it says nothing of how a person would fare.
 import { lineClear } from "../combat.js";
-import { shapes } from "../parts.js";
+import { shapes, tie, tight, twin } from "../parts.js";
 import { tick } from "../sim.js";
 
 const focus = { Sentinel: "head", Bastion: "legs", Hound: "legs", Wisp: "body" };
@@ -55,7 +55,7 @@ function steer(p, x, z) {
     right = (x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) / d;
   return { KeyW: ahead > 0.38, KeyS: ahead < -0.38, KeyD: right > 0.38, KeyA: right < -0.38 };
 }
-export function hand(g, { order = null, parts = focus, seed = 0, side = false, close = false, pick = null, until = () => false, limit = 200, on = () => {} } = {}) {
+export function hand(g, { order = null, parts = focus, seed = 0, side = false, close = false, pick = null, swap = true, until = () => false, limit = 200, on = () => {} } = {}) {
   const { p } = g;
   Object.assign(p, { assist: 2, aspect: 16 / 9, fov: 104 });
   let target,
@@ -84,7 +84,12 @@ export function hand(g, { order = null, parts = focus, seed = 0, side = false, c
     const sees = (e, from = eye) => lineClear(from, { x: e.x, y: e.y + e.h * 0.6, z: e.z }, g.boxes);
     if (n % 12 === 0 || !target) {
       const rank = (e) => (order ? order.indexOf(e.type) * 100 : 0) + (sees(e) ? 0 : 30) + far(e) - (e === target ? 3 : 0);
-      const best = [...alive].sort((a, b) => rank(a) - rank(b))[0];
+      let best = [...alive].sort((a, b) => rank(a) - rank(b))[0];
+      // Of two held together: once one is hit, on to the other while the line is weak.
+      if (swap) {
+        const fresh = alive.filter((e) => e.bond && tight(e.bond, g.t) && g.t - e.bond.hit[e.bond.pair.indexOf(e)] < tie.window - 0.2).sort((a, b) => b.bond.hit[b.bond.pair.indexOf(b)] - a.bond.hit[a.bond.pair.indexOf(a)])[0];
+        if (fresh && sees(twin(fresh))) best = twin(fresh);
+      }
       if (best !== target) {
         target = best;
         since = g.t;

@@ -16,7 +16,9 @@ import { runCard } from "./ui/run-card.js";
 import { mods } from "./mods.js";
 import { expedition } from "./run.js";
 import { forms } from "./forms.js";
-import { journey } from "./journey.js";
+import { fights, journey, rungs, tiesOf } from "./journey.js";
+import { after, choices, fresh, load as loadKept, save as saveKept, start } from "./kept.js";
+import { journeyCard } from "./ui/journey-card.js";
 import { view } from "./view.js";
 import "./shell.css";
 import "./bout.css";
@@ -33,6 +35,12 @@ const query = new URLSearchParams(location.search),
   run = gated || query.has("waves");
 const names = Object.fromEntries(Object.entries({ ...mods, ...forms }).map(([k, m]) => [k, m.name]));
 let plain = [query.get("duel"), query.get("waves"), query.get("run")].includes("old");
+// What the last run left. An address may fix the two switches (?run=ties, ?run=keep, ?run=plain); without
+// one they stay as they were last set.
+const fixed = { ties: { tied: true, keep: false }, keep: { tied: false, keep: true }, plain: { tied: false, keep: false } }[query.get("run")];
+const stored = gated ? loadKept(localStorage) : fresh;
+let kept = { ...stored, ...fixed };
+const keepIt = () => saveKept(localStorage, fixed ? { ...kept, tied: stored.tied, keep: stored.keep } : kept);
 let game,
   meter,
   running = false,
@@ -53,9 +61,10 @@ function resize() {
 }
 new ResizeObserver(resize).observe(renderer.domElement);
 
+const seed = () => Math.floor(Math.random() * 1e6);
 function stand() {
   // Step the robot's place from bout to bout, so the opening is not the same every time.
-  game = window.game = gated ? (plain ? expedition : journey)(Math.floor(Math.random() * 1e6)) : run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
+  game = window.game = gated ? (plain ? expedition(seed()) : journey(seed(), start(kept))) : run ? gauntlet(plain) : bout(plain, [1, -2, 5][round % 3]);
   game.keys = controls.keys;
   game.p.shake = settings.shake;
   world.raid(game);
@@ -76,11 +85,24 @@ function fight() {
   round++;
   play();
 }
+// The run's own card: its switches and its picks change the next run, which then stands ready behind it.
+function runEnd(result, before = kept.rung) {
+  const again = () => (keepIt(), stand(), runEnd(result, before));
+  const { rung } = start(kept);
+  journeyCard(ui, { fights: fights.map((f, i) => ({ ...f, ties: kept.tied ? tiesOf(i, rung) : [] })), names, kept, rungs: rungs.length, before, ...result }, {
+    again: fight,
+    pick: (k) => ((kept = { ...kept, carry: k }), again()),
+    flip: (k) => ((kept = { ...kept, [k]: !kept[k] }), again()),
+    home: () => (location.href = "./"),
+  });
+}
 function card(result) {
+  if (gated && !plain) return runEnd(result);
   const show = gated ? runCard : run ? wavesCard : boutCard;
   show(ui, { waves, plain, round, fights: game.fights, first: waves[0], names, ...result }, {
     again: fight,
     swap() {
+      if (gated) return (location.href = "./?run");
       plain = !plain;
       round = 0;
       stand();
@@ -138,5 +160,12 @@ renderer.setAnimationLoop((now) => {
   audio.play(win ? "win" : "loss");
   stop();
   if (run && !win) game.tally();
+  if (gated && !plain) {
+    const { rung } = kept;
+    const picks = kept.keep ? choices(game) : [];
+    kept = after(kept, game);
+    keepIt();
+    return runEnd({ win, log: game.log, wave: game.wave, picks }, rung);
+  }
   card(run ? { win, log: game.log, wave: game.wave } : { win, lost: e.lost, time: game.t - (game.after || 0), taken: game.p.taken });
 });

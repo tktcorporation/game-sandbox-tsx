@@ -42,6 +42,11 @@ Object.assign(parts, {
   // An arm over the shoulder, shooting along.
   thief: [["M4 30v-8h10v8M6 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0"], ["M16 5h9v5h-9zM25 7.5h5M13 12l3-2", "act"]],
 });
+// The two things laid over a run: robots held together, and a part that goes on to the next.
+export const marks = {
+  tie: [["M4 6h6v20H4zM22 6h6v20h-6z"], ["M10 16h12", "slab"]],
+  keep: [["M5 13h22v14H5z"], ["M16 3v16M11 14l5 5 5-5", "act"]],
+};
 export const grounds = {
   // Low roofs side by side.
   town: [["M2 17l7-6 7 6v11H4V16M16 17l7-6 7 6M28 16v12H16M8 28v-6h4v6"]],

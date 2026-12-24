@@ -85,7 +85,7 @@ export function land(g, types, plain) {
     e.home = { ...e.home, x: e.x, z: e.z };
     e.tactics = { ...e.tactics, leash: 60 };
     if (e.base) {
-      e.damage = e.base.damage = Math.round(e.damage * sting);
+      e.damage = e.base.damage = Math.round(e.damage * sting * (g.sting ?? 1));
       e.base.tactics = e.tactics;
     }
     // They know where the player is: a wave is a fight, never a search.

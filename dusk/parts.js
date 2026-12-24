@@ -100,8 +100,35 @@ function refit(e) {
   for (const part of ["guard", "gun", "legs", "head"]) if (lost(e, part)) effects[part](e);
 }
 
+// Two robots of the run held together by a line: while it holds, each takes a part of a shot only.
+// Hitting both within the window parts it for a while, and so does freezing one; felling one ends it.
+// Not a thicker hull: any gun can switch from one to the other, and a gun that reaches both does it
+// with one shot.
+export const tie = { window: 1.6, share: 0.25, open: 4 };
+export function bind(a, b) {
+  return (a.bond = b.bond = { pair: [a, b], hit: [-9, -9], open: -9 });
+}
+export const twin = (e) => e.bond?.pair[e.bond.pair[0] === e ? 1 : 0];
+export const tight = (bond, t) => bond.open <= t && bond.pair.every((e) => e.hp > 0);
+export function part(e) {
+  if (e.bond) e.bond.open = (e.clock || 0) + tie.open;
+}
+// True while the line still holds after this hit.
+function holds(e) {
+  const { bond } = e,
+    now = e.clock || 0;
+  if (!bond || !tight(bond, now)) return false;
+  const i = bond.pair[0] === e ? 0 : 1;
+  bond.hit[i] = now;
+  if (now - bond.hit[1 - i] > tie.window) return true;
+  part(e);
+  return false;
+}
+
 // Apply one shot. Returns what the shot did for the marker, the sound and the art.
 export function wound(e, part, damage, behind) {
+  const bound = holds(e);
+  if (bound) damage = Math.max(1, Math.round(damage * tie.share));
   const shield = e.shield || 0;
   const soaked = Math.min(shield, damage);
   e.shield = shield - soaked;
@@ -128,7 +155,7 @@ export function wound(e, part, damage, behind) {
     e.state = "interrupted";
     e.ready = (e.clock || 0) + rules.stagger;
   }
-  return { damage: soaked + taken, plated, severed: e.hp ? severed : null };
+  return { damage: soaked + taken, plated: plated || bound, severed: e.hp ? severed : null };
 }
 // Put the limb lost last back on, weaker than it was, and patch some of the hull.
 export function restore(e) {

@@ -9,6 +9,7 @@ import { sites, locked, hunt, objectiveText } from "./raid.js";
 import { tuning } from "./sim.js";
 import { mods } from "./mods.js";
 import { forms } from "./forms.js";
+import { tie, tight } from "./parts.js";
 import { grounds, parts as partGlyphs, robots as robotGlyphs } from "./ui/glyphs.js";
 import "./hud.css";
 
@@ -621,6 +622,26 @@ export function hud(el, game, controls, pause, settings = {}) {
         figures.push({ x, y });
         figure(e, x + 52, y - 6);
       }
+    }
+    // One of a pair is hit: the other is the one to hit next, for as long as the ring takes to close.
+    for (const b of game.bonds ?? []) {
+      if (!tight(b, t)) continue;
+      const i = b.hit[0] > b.hit[1] ? 1 : 0,
+        left = 1 - (t - b.hit[1 - i]) / tie.window,
+        e = b.pair[i];
+      if (left <= 0) continue;
+      point.set(e.x, e.y + e.h * 0.55, e.z).project(cam);
+      if (point.z > 1 || point.z < 0) continue;
+      const x = clamp(X * (1 + point.x), 40, w - 40),
+        y = clamp(Y * (1 - point.y), 40, h - 40);
+      c.beginPath();
+      c.arc(x, y, 26, -Math.PI / 2, (2 * left - 0.5) * Math.PI);
+      c.strokeStyle = navy;
+      c.lineWidth = 8;
+      c.stroke();
+      c.strokeStyle = "#ffd07a";
+      c.lineWidth = 4;
+      c.stroke();
     }
     game.gates?.forEach((gate, i) => gateSign(gate, i, cam, X, Y, w));
     const z = game.zone,

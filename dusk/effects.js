@@ -3,7 +3,7 @@
 import * as T from "three";
 import { unit } from "./ai.js";
 import { forms, perch } from "./forms.js";
-import { dismantle } from "./parts.js";
+import { dismantle, tie, tight } from "./parts.js";
 import { robot } from "./robot.js";
 
 const V = T.Vector3,
@@ -87,7 +87,16 @@ export function effects(scene, sparks) {
     for (const m of live) scene.remove(m);
     live = [];
   }
-  return { beam, bolt, boom, update, clear };
+  // A line let go at one end: it shrinks back to the other.
+  function whip(mat, a, b) {
+    const m = rodOf(mat, a, b, 0.07);
+    add(m, 0.28, (m, s) => {
+      const from = b.clone().lerp(a, s);
+      m.position.lerpVectors(from, b, 0.5);
+      m.scale.set(0.07 * s, Math.max(0.01, from.distanceTo(b)), 0.07 * s);
+    });
+  }
+  return { beam, bolt, boom, whip, update, clear };
 }
 
 // What a robot wears: bombs where the shots landed, and ice once it is cold.
@@ -128,6 +137,63 @@ export function dress(actor, e, t) {
     worn.shards.visible = cold > 0.05;
     worn.shards.scale.setScalar(Math.max(0.05, cold));
   }
+}
+
+// The line that holds two robots together (dusk/parts.js): thick and burning while it holds, pale from
+// the end that was hit while the other is still to come, gone while parted, and growing back in from
+// both ends as it is about to be whole again.
+export function ropes(scene, fx, sparks) {
+  const hot = new T.MeshBasicMaterial({ color: new T.Color(0xff4a1e).multiplyScalar(2.2), toneMapped: false }),
+    pale = new T.MeshBasicMaterial({ color: new T.Color(0xffe2a0).multiplyScalar(2.4), toneMapped: false });
+  const made = [];
+  const chest = (e) => new V(e.x, e.y + e.h * 0.55, e.z);
+  const lay = (m, a, b, w) => {
+    const v = b.clone().sub(a),
+      l = v.length();
+    m.visible = l > 0.02;
+    if (!m.visible) return;
+    m.position.lerpVectors(a, b, 0.5);
+    m.scale.set(w, l, w);
+    m.quaternion.setFromUnitVectors(up, v.normalize());
+  };
+  return {
+    update(bonds = [], t) {
+      while (made.length < bonds.length) {
+        const two = [new T.Mesh(rod, hot), new T.Mesh(rod, hot)];
+        two.forEach((m) => scene.add(m));
+        made.push(two);
+      }
+      made.forEach(([m, n], i) => {
+        const b = bonds[i];
+        m.visible = n.visible = false;
+        if (!b || b.pair.some((e) => e.hp <= 0 || e.state === "landing")) return;
+        const [p, q] = b.pair.map(chest);
+        if (tight(b, t)) {
+          const mid = p.clone().lerp(q, 0.5),
+            weak = b.hit.map((h) => t - h < tie.window),
+            w = 0.045 + 0.01 * Math.sin(t * 9);
+          m.material = weak[0] ? pale : hot;
+          n.material = weak[1] ? pale : hot;
+          lay(m, p, mid, w * (weak[0] ? 0.55 : 1));
+          lay(n, mid, q, w * (weak[1] ? 0.55 : 1));
+          return;
+        }
+        const grown = 1 - (b.open - t) / 1.2;
+        if (grown <= 0) return;
+        m.material = n.material = hot;
+        lay(m, p, p.clone().lerp(q, grown / 2), 0.02);
+        lay(n, q.clone().lerp(p, grown / 2), q, 0.02);
+      });
+    },
+    snap(pair) {
+      const [p, q] = pair.map(chest),
+        mid = p.clone().lerp(q, 0.5);
+      for (const end of [p, q]) fx.whip(hot, mid, end);
+      sparks.burst(mid, "kill", true);
+      sparks.burst(p, "break", true);
+      sparks.burst(q, "break", true);
+    },
+  };
 }
 
 // The stolen limbs, each the robot's own piece, floating beside the player's view.

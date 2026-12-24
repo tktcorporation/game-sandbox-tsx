@@ -225,6 +225,15 @@ export function sound(settings) {
         dust(data.mod === "burst" ? 1100 : 6400, data.mod === "burst" ? 90 : 2100, data.mod === "burst" ? 0.4 : 0.16, data.mod === "burst" ? 0.45 : 0.24);
         if (data.mod === "drain") note(520, 1040, 0.22, 0.14, "sine");
         break;
+      // The line between two robots: it snaps, and later it is back.
+      case "cut":
+        dust(6800, 900, 0.22, 0.4);
+        note(1568, 392, 0.3, 0.24, "sawtooth");
+        note(784, 1568, 0.2, 0.16, "sine", 0.05);
+        break;
+      case "tie":
+        note(233, 466, 0.22, 0.14, "sawtooth");
+        break;
       // The run's parts: each its own voice, laid over the shot.
       case "ray":
         note(1480, 640, 0.09, 0.05, "triangle", 0.012);

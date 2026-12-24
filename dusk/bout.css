@@ -165,6 +165,80 @@
   justify-content: center;
   gap: 12px;
 }
+/* The run now: robots held together share a bracket, a part that can go on is pressed. */
+.jc-tie {
+  display: inline-flex;
+  border-bottom: 3px solid var(--d-act);
+}
+.journey-card button.rc-part {
+  padding: 6px 4px;
+  border: 1px solid var(--d-line);
+}
+.journey-card button.rc-part[aria-pressed="true"] {
+  border-color: var(--d-prize);
+  background: color-mix(in srgb, var(--d-prize) 20%, var(--d-panel));
+}
+.jc-carry {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--d-ink);
+  border: 1px solid var(--d-prize);
+  background: var(--d-panel);
+}
+.jc-carry svg {
+  width: 32px;
+}
+.jc-carry .gl-act {
+  stroke: var(--d-prize);
+}
+.jc-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--d-quiet);
+}
+.jc-switch svg {
+  width: 22px;
+  opacity: 0.5;
+}
+.jc-switch[aria-pressed="true"] {
+  color: var(--d-ink);
+  border-color: var(--d-ally);
+}
+.jc-switch[aria-pressed="true"] svg {
+  color: var(--d-ally);
+  opacity: 1;
+}
+.jc-switch .gl-slab {
+  stroke: var(--d-act);
+  stroke-width: 4;
+}
+.jc-switch .gl-act {
+  stroke: var(--d-prize);
+}
+.jc-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.jc-pips u {
+  width: 10px;
+  height: 10px;
+  background: var(--d-line);
+}
+.jc-pips .on {
+  background: var(--d-act);
+}
+.jc-pips .new {
+  animation: jc-land 0.5s 0.4s both;
+  background: var(--d-prize);
+}
+@keyframes jc-land {
+  from {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
 #ui[hidden],
 #hud[hidden] {
   display: none;

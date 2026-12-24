@@ -15,7 +15,7 @@ import { lineClear } from "./combat.js";
 import { sparks } from "./sparks.js";
 import { unit, rush } from "./ai.js";
 import { shapes } from "./parts.js";
-import { crew, dress, effects, gate } from "./effects.js";
+import { crew, dress, effects, gate, ropes } from "./effects.js";
 import { forms } from "./forms.js";
 
 const V = T.Vector3;
@@ -338,7 +338,8 @@ export function view(renderer, settings) {
   const debris = sparks(scene);
   const shown = effects(scene, debris),
     stolen = crew(scene),
-    choices = [gate(scene, shown), gate(scene, shown)];
+    choices = [gate(scene, shown), gate(scene, shown)],
+    held = ropes(scene, shown, debris);
   const vec = (q) => new V(q.x, q.y, q.z);
   // Where the player's shots leave the gun on the screen, for a shot's data.
   const nozzle = (data) =>
@@ -442,7 +443,8 @@ export function view(renderer, settings) {
     }
     if (kind === "spark") return reach(data);
     if (["ray", "lance", "through", "arc", "blast", "freeze", "steal", "crew"].includes(kind)) return formed(kind, data);
-    if (kind === "stick" || kind === "chill") return;
+    if (kind === "stick" || kind === "chill" || kind === "tie") return;
+    if (kind === "cut") return held.snap(data.pair);
     // Through a gate: another place, with none of the last one's wrecks.
     if (kind === "enter") return raid(game);
     const hit = new V(data.x, data.y, data.z);
@@ -538,6 +540,7 @@ export function view(renderer, settings) {
       );
       debris.update(dt);
       shown.update(dt);
+      held.update(g.bonds, t);
       stolen.update(p, t, dt, coming);
       if (dt) coming = null;
       tumble(dt);

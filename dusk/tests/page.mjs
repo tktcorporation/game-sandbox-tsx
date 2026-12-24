@@ -155,6 +155,7 @@ for (let fight = 0; fight < 4 && !g.end; fight++) {
 roll(2);
 assert.equal(g.end, "win");
 assert(!ui.hidden && ui.innerHTML.includes("もう一度"), "the card comes back with what happened");
+if (query === "run") assert(ui.innerHTML.includes("data-pick") && ui.innerHTML.includes("jc-carry") && ui.innerHTML.includes("new"), "with a part to take on and a pair more");
 // A lost one comes back to its card as well.
 ui.querySelector("[data-go]").onclick();
 roll(1);

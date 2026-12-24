@@ -3,7 +3,7 @@
 // robot it touches. Only a player given `forms` uses this file, so a raid, its recorded tape and the
 // run before this one (dusk/mods.js, /dusk/?run=old) shoot as they did.
 import { contact, lineClear, wall } from "./combat.js";
-import { lost, shapes, wound } from "./parts.js";
+import { lost, part as loosen, shapes, twin, wound } from "./parts.js";
 
 // `colour` is the part's own: its shots, its piece on the gun and its gate share it.
 export const forms = {
@@ -100,6 +100,7 @@ function touch(w, e, at) {
     if (e.chill > 0.999) e.chill = 1;
     if (e.chill < 1) emit("chill", { ...at, enemy: e, chill: e.chill });
     else {
+      loosen(e);
       e.frozenAt = e.clock || 0;
       e.frozen = e.frozenAt + forms.frost.hold;
       e.warn = 0;
@@ -210,7 +211,9 @@ export function tend(g, dt, emit) {
     if (c.cool || !(p.noise > 0)) return;
     const from = perch(p, i);
     const seen = (e) => e?.hp > 0 && flat(e, p) < forms.thief.range && lineClear(from, middle(e), boxes);
-    const e = seen(p.quarry) ? p.quarry : enemies.filter(seen).sort((a, b) => flat(a, p) - flat(b, p))[0];
+    // Of two held together, the stolen limbs take the one the player is not on.
+    const other = p.quarry && twin(p.quarry);
+    const e = seen(other) ? other : seen(p.quarry) ? p.quarry : enemies.filter(seen).sort((a, b) => flat(a, p) - flat(b, p))[0];
     if (!e) return;
     const to = middle(e),
       l = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
