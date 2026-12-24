@@ -59,7 +59,7 @@ export function effects(scene, sparks) {
     }
   }
   // A ball of light that opens and is gone, with a ring along the ground.
-  function boom(k, at, size, ground = 0, life = 0.3) {
+  function boom(k, at, size, ground = 0, life = 0.3, shards = true) {
     const core = new T.Mesh(ball, new T.MeshBasicMaterial({ color: new T.Color(forms[k]?.colour ?? k).multiplyScalar(3), transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }));
     core.position.copy(at);
     add(core, life, (m, s) => {
@@ -70,6 +70,7 @@ export function effects(scene, sparks) {
     ring.position.set(at.x, ground + 0.06, at.z);
     ring.rotation.x = -Math.PI / 2;
     add(ring, life, (m, s) => m.scale.setScalar(size * 2.1 * (1 - s ** 2)));
+    if (!shards) return;
     sparks.burst(at, "kill", false);
     if (size > 1) sparks.burst(at, "kill", true);
   }
@@ -239,7 +240,12 @@ export function cells(scene, fx, sparks) {
     shell({ x, y, z, from }) {
       const at = new V(x, y, z);
       fx.beam("blast", new V(from.x, from.y, from.z), at, 0.16, 0.22);
-      fx.boom("blast", at, cell.splash * 0.75, Math.max(0, y - 1.4));
+      // It lands about the player's own feet: shards that close would fill the screen, so they rise from
+      // the edge of the ring.
+      const ground = Math.max(0, y - 1.4);
+      fx.boom("blast", at, cell.splash * 0.75, ground, 0.4, false);
+      for (let a = 0; a < 8; a++)
+        sparks.burst(new V(x + cell.splash * Math.cos(a * 0.785), ground + 0.1, z + cell.splash * Math.sin(a * 0.785)), "shot", false);
     },
     // The cell shot open: its light goes out to everyone it reaches.
     erupt({ x, y, z, enemy, to }) {
