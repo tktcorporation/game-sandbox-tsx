@@ -169,11 +169,12 @@
 .jc-cell {
   position: relative;
   display: inline-flex;
+  padding-top: 11px;
 }
 .jc-cell::before {
   content: "";
   position: absolute;
-  top: -11px;
+  top: 0;
   left: calc(50% - 6px);
   width: 12px;
   height: 12px;

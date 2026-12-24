@@ -588,6 +588,8 @@ export function hud(el, game, controls, pause, settings = {}) {
         }
         continue;
       }
+      // An open cell has its own ring, below: no words over the one thing to look at.
+      if (e.cell && open(e)) continue;
       const x = X * (1 + point.x);
       const y = labelY(x, Y * (1 - point.y));
       if (e.callAt > t && !e.warn) {
