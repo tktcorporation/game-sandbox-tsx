@@ -139,55 +139,67 @@ export function dress(actor, e, t) {
   }
 }
 
-// The line that holds two robots together (dusk/parts.js): thick and burning while it holds, pale from
-// the end that was hit while the other is still to come, gone while parted, and growing back in from
-// both ends as it is about to be whole again.
+// The line that holds two robots together (dusk/parts.js), arched over their heads and seen through
+// whatever stands between: burning while it holds, pale from the end that was hit while the other is
+// still to come, gone while parted, and growing back in from both ends as it is about to be whole again.
+const links = 12;
 export function ropes(scene, fx, sparks) {
-  const hot = new T.MeshBasicMaterial({ color: new T.Color(0xff4a1e).multiplyScalar(2.2), toneMapped: false }),
-    pale = new T.MeshBasicMaterial({ color: new T.Color(0xffe2a0).multiplyScalar(2.4), toneMapped: false });
+  const glow = (colour, force) =>
+    new T.MeshBasicMaterial({ color: new T.Color(colour).multiplyScalar(force), toneMapped: false, depthTest: false, transparent: true });
+  const hot = glow(0xff4a1e, 1.9),
+    pale = glow(0xffe2a0, 2.2);
   const made = [];
-  const chest = (e) => new V(e.x, e.y + e.h * 0.55, e.z);
+  const head = (e) => new V(e.x, e.y + e.h + 0.12, e.z);
+  // The point a share of the way along, above the straight line by the arch.
+  const arch = (a, b, f) => {
+    const q = a.clone().lerp(b, f);
+    q.y += 4 * f * (1 - f) * Math.min(1.3, 0.35 + 0.1 * a.distanceTo(b));
+    return q;
+  };
   const lay = (m, a, b, w) => {
-    const v = b.clone().sub(a),
-      l = v.length();
-    m.visible = l > 0.02;
-    if (!m.visible) return;
+    const v = b.clone().sub(a);
+    m.visible = true;
     m.position.lerpVectors(a, b, 0.5);
-    m.scale.set(w, l, w);
+    m.scale.set(w, v.length() * 1.04, w);
     m.quaternion.setFromUnitVectors(up, v.normalize());
   };
+  const shown = (b) => b && b.pair.every((e) => e.hp > 0 && e.state !== "landing");
   return {
     update(bonds = [], t) {
       while (made.length < bonds.length) {
-        const two = [new T.Mesh(rod, hot), new T.Mesh(rod, hot)];
-        two.forEach((m) => scene.add(m));
-        made.push(two);
+        const group = { line: [], ends: [new T.Mesh(ball, hot), new T.Mesh(ball, hot)] };
+        for (let i = 0; i < links; i++) group.line.push(new T.Mesh(rod, hot));
+        for (const m of [...group.line, ...group.ends]) (m.renderOrder = 5), scene.add(m);
+        made.push(group);
       }
-      made.forEach(([m, n], i) => {
+      made.forEach(({ line, ends }, i) => {
         const b = bonds[i];
-        m.visible = n.visible = false;
-        if (!b || b.pair.some((e) => e.hp <= 0 || e.state === "landing")) return;
-        const [p, q] = b.pair.map(chest);
-        if (tight(b, t)) {
-          const mid = p.clone().lerp(q, 0.5),
-            weak = b.hit.map((h) => t - h < tie.window),
-            w = 0.045 + 0.01 * Math.sin(t * 9);
-          m.material = weak[0] ? pale : hot;
-          n.material = weak[1] ? pale : hot;
-          lay(m, p, mid, w * (weak[0] ? 0.55 : 1));
-          lay(n, mid, q, w * (weak[1] ? 0.55 : 1));
-          return;
-        }
-        const grown = 1 - (b.open - t) / 1.2;
+        for (const m of [...line, ...ends]) m.visible = false;
+        if (!shown(b)) return;
+        const [p, q] = b.pair.map(head);
+        const whole = tight(b, t),
+          weak = b.hit.map((h) => whole && t - h < tie.window),
+          // How far in from each end it has grown back.
+          grown = whole ? 1 : 1 - (b.open - t) / 1.2;
         if (grown <= 0) return;
-        m.material = n.material = hot;
-        lay(m, p, p.clone().lerp(q, grown / 2), 0.02);
-        lay(n, q.clone().lerp(p, grown / 2), q, 0.02);
+        ends.forEach((m, k) => {
+          m.visible = true;
+          m.material = weak[k] ? pale : hot;
+          m.position.copy(k ? q : p);
+          m.scale.setScalar(whole ? 0.13 + 0.03 * Math.sin(t * 9) : 0.08);
+        });
+        line.forEach((m, k) => {
+          const half = k < links / 2 ? 0 : 1,
+            out = half ? links - 1 - k : k;
+          if (out / (links / 2) >= grown) return;
+          m.material = weak[half] ? pale : hot;
+          lay(m, arch(p, q, k / links), arch(p, q, (k + 1) / links), whole ? (weak[half] ? 0.03 : 0.055) : 0.025);
+        });
       });
     },
     snap(pair) {
-      const [p, q] = pair.map(chest),
-        mid = p.clone().lerp(q, 0.5);
+      const [p, q] = pair.map(head),
+        mid = arch(p, q, 0.5);
       for (const end of [p, q]) fx.whip(hot, mid, end);
       sparks.burst(mid, "kill", true);
       sparks.burst(p, "break", true);
