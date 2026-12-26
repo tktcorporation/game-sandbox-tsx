@@ -11,7 +11,7 @@
     "test:notes":"npm run build:test && node tests/notes-browser.mjs && node tests/notes-browser.mjs touch",
     "test:art":"sh tests/art.sh",
     "test:release":"npm run build && node tests/release.mjs isolated",
-    "test:routes":"node tests/decisions.mjs long && node tests/counter.mjs long && node tests/tracking.mjs",
+    "test:routes":"node tests/decisions.mjs long && node tests/counter.mjs long && node tests/tracking.mjs && node tests/fork.mjs",
     "test:browser":"npm run build:test && node tests/browser.mjs storage && node tests/browser.mjs live && node tests/browser.mjs combat && node tests/browser.mjs chord && node tests/browser.mjs touch && node tests/browser.mjs fallback && node tests/layout.mjs && node tests/layout.mjs desktop"
   },
   "dependencies":{"three":"0.186.1"},
