@@ -466,3 +466,6 @@ for j in range(8):
 
 assemble('bay.py')
 assemble('interiors.py')
+
+if 'no-yard' not in args:assemble('yard.py')
+if 'no-berth' not in args:assemble('berth.py')

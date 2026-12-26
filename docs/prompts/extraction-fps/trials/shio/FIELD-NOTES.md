@@ -64,3 +64,29 @@
 [全入力条件・交戦時刻](measurements/forks.json)・[一行ずつの結果](measurements/forks.txt)。4つの巡回位相 × 補正3段階 × 照準の揺れ2段階。索敵後の待ち0.45秒、旋回毎秒2.38ラジアン、揺れの振幅0.09または0.155ラジアン。決まった経路と視界に入る敵の座標を知る自動操作。装備は救急。条件が異なる24組に4方針ずつ、計96回。冷却セルまで届いたのは20組、信号弾まで届いたのは14組。その14組で折り返しと全品を対にすると、両方帰還6、両方失敗5、全品だけ帰還3、折り返しだけ帰還0。最短距離と生還は一致しない。取得数による耐久増加等はない。経路と照準の組合せで先に狙った敵も異なる。人がこの差を見抜けるかは未確認。
 
 次に一つ試す。HUDを消した角の画面で、行き先として無線室と信号弾に加え、帰り道も分かるようにする。敵、障害物、カメラを固定し、桟橋の方角だけを港の案内で示す。案内が警備機や荷物の輪郭を隠す、体力や時刻が変わる、反対向きからも同じ矢印が出る場合は採用しない。
+
+## 製氷所の出口を撮り直した
+
+|最後に入力が同じ場面まで|変更前|港の案内板を二枚追加|
+|---|---|---|
+|階段手前。25.17秒、HUDあり|[柱と階段で船が見えない](screens/door-before.jpg)|[右折する前に側板が見える](screens/door-berth.jpg)|
+|クレーンの足元。27.425秒、HUDなし|[無線室と黄色の箱](screens/corner-before.jpg)|[無線室と帰る方角](screens/corner-berth.jpg)|
+
+階段の東面と西クレーン台車の東面に絞った。両方とも東から見たとき右が海。反対側から見える二面表示にはしていない。案内は桟橋の方角だけを示し、安全性、距離、巡回位置を断定しない。変更後も中央に黄のケース、右に黒い台車、左手に無線室の窓が見える。体力、弾数、時刻、視点、警戒中の敵、結末を含む [16枚分の状態](measurements/corner.json) が同じ。端末はChromiumのソフトウェア描画、1280×720の高画質。`tests/corner.mjs` の`no-markers`だけHUDを外した。
+
+実験時の地形は `37750ca8`。案内追加時の比較は以下のコマンドで再生できる。`data/level.json` と描画側の接続点、箱、判定を変更しないこと。試験は地図を知る自動操作で行き先を指定している。案内板から自分で判断できるかは人に別途確認する。
+
+```sh
+# 実行場所 shio/。no-yard は比較の後で加えた車両の追加部品を外す。
+sh art/generate.sh build/plain no-yard no-berth
+sh art/generate.sh build/plates no-yard
+for edition in plain plates; do
+  node build.mjs build/$edition build/$edition.html test
+  OUT=build/$edition-view PAGE=build/$edition.html node tests/corner.mjs
+done
+cmp build/plain-view/shots.json build/plates-view/shots.json
+```
+
+## 画面の左右に残る大きさの基準
+
+[台車の仕上げ前](screens/vehicle-before.jpg)から[仕上げ後](screens/vehicle-after.jpg)へ。右に見える搬送車の扉、乗降用の段、手すり、ホイールの中心部と、目の前の赤い台車の緩衝材を作った。運転席の寸法が読めること、まだ赤いセンサーが見えることを重視。路地の通過幅、射線、案内位置、指示時刻を固定。出荷データの[分岐の一枚](screens/corner-final.jpg)を再取得し、16件の状態を比較した。変更なし。
