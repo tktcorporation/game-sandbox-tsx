@@ -32,9 +32,19 @@ export function makeGlow(scene){
  }
 }
 
-function lettering(scene,[x,y,z,w,h,word,axis,style]){
- const height=192,width=Math.min(1536,Math.round(w/h*height))
- const c=canvas(width,height)
+function lettering(scene,signs){
+ // One atlas for the entire street. Four-pixel gutters prevent distant
+ // labels from bleeding into their neighbours. No per-frame canvas uploads.
+ const edge=2048,height=160,rows=[],positions=[],coords=[],indices=[]
+ const c=canvas(edge)
+ for(const [x,y,z,w,h,word,axis,style] of signs.slice().sort((a,b)=>b[3]/b[4]-a[3]/a[4])){
+ const width=Math.min(1280,Math.round(w/h*height))
+ let row=rows.findIndex(used=>used+width+8<=edge)
+ if(row<0){row=rows.length;rows.push(0)}
+ const sx=rows[row]+4,sy=row*(height+8)+4
+ rows[row]+=width+8
+ if(sy+height>edge)throw Error('Sign atlas is full')
+ c.save();c.translate(sx,sy)
  const bg=['#0c2531','#065d5a',null,null,'#e9ad38'][style]
  if(bg){
    c.fillStyle=bg;c.fillRect(0,0,width,height)
@@ -46,12 +56,24 @@ function lettering(scene,[x,y,z,w,h,word,axis,style]){
  c.font='900 '+Math.round(height*(bg?.69:.97))+'px "Noto Sans CJK JP","Yu Gothic",sans-serif'
  c.fillText(word,width*.5,height*.53,width*(bg?.88:.99))
  if(!bg){c.lineWidth=4;c.strokeStyle=c.fillStyle;c.strokeText(word,width*.5,height*.53,width*.99)}
+ c.restore()
+ const start=positions.length/3,angle=axis*Math.PI*.5
+ for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+   positions.push(x+(u-.5)*w*Math.cos(angle),z+(v-.5)*h,-y-(u-.5)*w*Math.sin(angle))
+   coords.push((sx+u*width)/edge,1-(sy+(1-v)*height)/edge)
+ }
+ indices.push(start,start+1,start+2,start+2,start+3,start)
+ }
+ if(!positions.length)return
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+ geometry.setIndex(indices);geometry.computeVertexNormals()
  const map=new T.CanvasTexture(c.canvas)
- map.anisotropy=8;map.colorSpace=T.SRGBColorSpace
- const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({
+ map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
+ const m=new T.Mesh(geometry,new T.MeshLambertMaterial({
    map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
  }))
- m.position.copy(point(x,y,z));m.rotation.y=axis*Math.PI*.5
  scene.add(m)
 }
 function vapour(scene){
@@ -82,7 +104,7 @@ function vapour(scene){
 export async function environment(scene,level,renderer,glow){
  const model=await loadScene()
  const {reflect,grain}=daybreak(scene,model,level,renderer)
- for(const label of level.signs)lettering(scene,label)
+ lettering(scene,level.signs)
  const steam=vapour(scene)
  lights(scene,level.lights)
  const lens=new T.Mesh(new T.CylinderGeometry(1.19,1.19,1.66,18),new T.MeshBasicMaterial({color:0xfff1ac}))

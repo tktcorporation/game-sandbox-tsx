@@ -271,12 +271,16 @@ export function daybreak(scene,model,level,renderer){
  }
  const sea=surroundings(scene,uniforms)
  const materials={},exclude=[sea],lite=new T.MeshBasicMaterial({vertexColors:true})
- const cheap=[]
+ const cheap=[],trim=[]
  model.traverse(o=>{
    if(!o.isMesh)return
    const kind=o.userData.surface
    o.material=materials[kind]??=surface(kind,uniforms,o.userData.daylight)
    if(kind==='road'||kind==='paint')exclude.push(o)
+   if(o.userData.trim)trim.push(o)
+   // Low resolution reflections need the silhouettes of structures, not the
+   // individual screws, hooks, wires and crates behind them.
+   if(kind==='steel'&&parseInt(o.name,10)>=6)o.layers.set(1)
    if(kind==='steel'||kind==='stone')cheap.push([o,o.material])
 
  })
@@ -291,6 +295,9 @@ export function daybreak(scene,model,level,renderer){
  function reflect(camera,time,low){
    if(active!==low){
      active=low
+     for(const o of trim)o.visible=!low
+     if(low)mirror.layers.disable(1)
+     else mirror.layers.enable(1)
      for(const [o,m] of cheap)o.material=low?lite:m
    }
    const width=Math.max(1,Math.min(low?288:836,renderer.domElement.width))

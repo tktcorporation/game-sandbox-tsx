@@ -41,7 +41,7 @@ def irradiance_at(p,n,hemi,lamps):
     ambient=(.26+.74*occ)*(1.-sky*.075)*(.524+.23*n.z)
     facing=max(0,n.dot(sun_dir))
     sun=0
-    if facing>0 and not tree.ray_cast(q,sun_dir,70)[0]:
+    if facing>0 and tree.ray_cast(q,sun_dir,70)[0] is None:
         sun=facing**.72
     red=ambient*.68+sun*1.41
     green=ambient*.813+sun*.812
@@ -54,7 +54,7 @@ def irradiance_at(p,n,hemi,lamps):
         if lambert<=0:continue
         d=sqrt(d2)
         f=(lambert/d)**.59*(.57 if delta.z<-.19 else 1)*(1-d2/32)**2*3.27/(.9+d2)
-        if f>.003 and not tree.ray_cast(q,delta,d-.027)[0]:
+        if f>.003 and tree.ray_cast(q,delta,d-.027)[0] is None:
             red+=col[0]*f
             green+=col[1]*f
             blue+=col[2]*f

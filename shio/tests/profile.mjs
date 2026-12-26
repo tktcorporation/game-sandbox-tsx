@@ -42,7 +42,7 @@ try{
       rows.push({frame:i,elapsed:Math.round(now-last),cpu:+cpu.toFixed(2),calls:info.render.calls,triangles:info.render.triangles,t:+app.g.time.toFixed(2)})
       last=now
     }
-    return {device,rendered:[canvas.width,canvas.height],resources:info.memory,rows}
+    return {device,rendered:[canvas.width,canvas.height],msaa:v.renderer.getContext().getContextAttributes().antialias,resources:info.memory,rows}
   },frames)
   const stats=field=>{
     const list=report.rows.map(r=>r[field]).sort((a,b)=>a-b)

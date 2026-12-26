@@ -48,7 +48,17 @@ def rgb(col,v=1):
     if col not in colors:colors[col]=tuple((int(col[i:i+2],16)/255)**2.2 for i in (0,2,4))
     return (*[min(1,k*v) for k in colors[col]],1)
 def mesh(verts,faces,c,kind='steel',var=.05):
-    v,f,t=batches.setdefault((section,kind),([],[],[]))
+    # Keep gameplay solids intact. Only the small shell parts placed after
+    # the walkable layout (catches, louvres, cables) can use the detail LOD.
+    bucket=section
+    if kind=='steel' and section[:2] in ('06','08','10','11','12','13','14','15'):
+        a,b,d=sorted(max(axis)-min(axis) for axis in zip(*verts))
+        # Do not strip the clock, crane cables, tote handles or paper tags.
+        details=(d<.24 or b*d<.058)
+        if section[:2]=='06' and c in ('102532','122430',cream):details=False
+        if details:
+            bucket+=' trim'
+    v,f,t=batches.setdefault((bucket,kind),([],[],[]))
     a=len(v);v.extend(verts)
     for face in faces:
         f.append(tuple(a+i for i in face));t.extend([rgb(c,rand(1-var,1+var))]*len(face))
@@ -137,6 +147,7 @@ for (groupname,kind),(verts,faces_,shades) in batches.items():
     layer.data.foreach_set("color",[c for col in shades for c in col])
     obj=bpy.data.objects.new(groupname+'_'+kind,model)
     obj['surface']=kind
+    if groupname.endswith(' trim'):obj['trim']=True
     obj['daylight']=not study and 'raw' not in args
     collections[groupname].objects.link(obj)
     obj.data.materials.append(materials[kind])

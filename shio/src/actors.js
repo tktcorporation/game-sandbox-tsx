@@ -18,10 +18,11 @@ function mesh(p,g,c,x,y,z){
  const m=new T.Mesh(g,material(c));p.add(m);m.position.set(x,y,z);return m;
 }
 function bx(p,c,x,y,z,w,h,d,r=0){
- const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
+ const g=r&&(!p.userData.simple||r>.043)?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
  return mesh(p,g,c,x,y,z);
 }
 function tube(p,c,x,y,z,r,len,axis='z',n=12){
+ if(p.userData.simple)n=Math.min(n,8)
  const m=mesh(p,new T.CylinderGeometry(r,r,len,n),c,x,y,z);
  if(axis==='z')m.rotation.x=Math.PI/2;
  if(axis==='x')m.rotation.z=Math.PI/2;
@@ -173,8 +174,9 @@ function gear(model,grain){
  return {flash,lever,cell,lamps};
 }
 // Cargo inspection rovers. The geometry of the chassis is shared within each family.
-function rover(root,type) {
+function rover(root,type,simple) {
  const pod=group(root),drive=group(root)
+ pod.userData.simple=drive.userData.simple=simple
  const high=type==='watch',fast=type==='rush',eye=types[type].eye
  const paint=high?'#d6cbb4':fast?'#f3a42f':'#cc5230'
  const r=high?.255:fast?.154:.206,span=high?.492:fast?.333:.379
@@ -238,7 +240,7 @@ export function models(scene,renderer,glow,grain){
  const edge=new T.DirectionalLight(0xa2d6ff,1.2);edge.position.set(-5,4,1.4);hands.add(edge)
  const gun=group(hands),{flash,lever,cell,lamps}=gear(gun,grain)
  const light=new T.PointLight(0xffad4a,0,.94);light.position.set(0,0,-.45);gun.add(light)
- const bots=[],prototypes={}
+ const fleets=[[],[]],prototypes={}
  const circles={}
  function disc(c,t,r){
    if(!circles[r])circles[r]=new T.RingGeometry(r-.048,r,64)
@@ -275,9 +277,10 @@ export function models(scene,renderer,glow,grain){
  const shadow=new T.Mesh(new T.PlaneGeometry(1.95,1.91),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadeCtx),color:0x081117,transparent:true,depthWrite:false,opacity:.83}))
  shadow.rotation.x=-Math.PI/2
  const dummy=new T.Vector3()
- function create(type){
-   if(!prototypes[type])prototypes[type]=rover(new T.Group(),type)
-   const {root:original}=prototypes[type],root=original.clone()
+ function create(type,simple){
+   const key=type+Number(simple)
+   if(!prototypes[key])prototypes[key]=rover(new T.Group(),type,simple)
+   const {root:original}=prototypes[key],root=original.clone()
    scene.add(root)
    const pod=root.children[0],lens=pod.children.at(-1)
    lens.material=lens.material.clone()
@@ -285,10 +288,12 @@ export function models(scene,renderer,glow,grain){
    return {root,pod,lens,sh,eye:glow(0xff4c24,1.18,.58)}
  }
  return {
-   update(g,time){
+   update(g,time,low){
+     for(const b of fleets[Number(!low)])b.root.visible=b.sh.visible=b.eye.visible=false
+     const bots=fleets[Number(low)]
      for(let i=0;i<Math.max(bots.length,g.guards.length);i++){
        const a=g.guards[i]
-       const {root,pod,lens,eye,sh}=bots[i]??=create(a.type)
+       const {root,pod,lens,eye,sh}=bots[i]??=create(a.type,low)
        root.visible=sh.visible=eye.visible=!!a
        if(!a)continue
        const fall=a.hp>0?0:Math.min((g.time-a.dead)*3.6,1)

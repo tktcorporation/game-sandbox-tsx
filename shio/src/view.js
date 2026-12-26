@@ -5,12 +5,13 @@ import {along,clamp,eyes,forward,trace} from './physics.js'
 import {lit} from './locker.js'
 import {rules} from './tuning.js'
 export async function view(field,level,mobile,profile){
- const renderer=new T.WebGLRenderer({canvas:field,antialias:!mobile&&profile.prefs.quality!=="low",powerPreference:'high-performance',alpha:false})
+ const renderer=new T.WebGLRenderer({canvas:field,powerPreference:'high-performance',alpha:false})
  renderer.autoClear=false
  const gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info')
  const hardware=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'unknown'
  const slow=/swiftshader|llvmpipe/i.test(hardware)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.045,500)
+ camera.layers.enable(1)
  const glow=makeGlow(scene),env=await environment(scene,level,renderer,glow)
  const actor=models(scene,renderer,glow,env.grain)
  const beams=Array.from({length:24},()=>{
@@ -26,8 +27,11 @@ export async function view(field,level,mobile,profile){
    scale=res;aspect=innerWidth/innerHeight
    const q=profile.prefs.quality
    low=q==='low'||q==='auto'&&(mobile||slow)
-   const cap=(low?(slow?740:1160):2048)*scale
-   const w=Math.floor(Math.min(innerWidth*devicePixelRatio,cap,aspect*cap))
+   // Explicit high quality supersamples where possible. Automatic resolution
+   // can back off without paying a fixed multisample cost on a software GPU.
+   const cap=(low?(slow?672:1160):q==='high'?2560:2112)*scale
+   const density=low?devicePixelRatio:Math.max(devicePixelRatio,q==='high'?1.5:1.22)
+   const w=Math.floor(Math.min(innerWidth*density,cap,aspect*cap))
    renderer.setSize(Math.max(w,1),Math.max(1,Math.round(w/aspect)),false)
    camera.aspect=aspect
  }
@@ -65,7 +69,7 @@ export async function view(field,level,mobile,profile){
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
    const near=1-trace(level,o,along(o,forward(p.yaw,p.pitch),1.18))
    lastNear+=ease*(near-lastNear)
-   actor.update(g,time)
+   actor.update(g,time,low)
    beams.forEach(x=>x.visible=false);marks.forEach(m=>m.visible=false)
    let n=0,j=0
    for(const a of g.guards){
