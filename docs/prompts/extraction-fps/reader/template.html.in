@@ -1,0 +1,130 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>脱出FPSを作る｜Astra 6.3 開発プロンプト</title>
+<style>
+:root{--ink:#172a2c;--faint:#465b5b;--rule:#bdc8bf;--amber:#ffc166;--green:#13564f;--light:#f7f6f1}
+*{box-sizing:border-box}html{scroll-padding-top:32px;line-break:strict;overflow-wrap:anywhere}body{background:var(--light);color:var(--ink);margin:0;font:16px/1.9 system-ui,"Noto Sans CJK JP",sans-serif}
+header{background:#14292b;color:white}header .wrap{display:grid;grid-template-columns:minmax(0,1fr) 46%;align-items:center;gap:4%}
+.wrap{max-width:1160px;width:90%;margin:auto}header .title{padding-block:32px}.eyebrow{color:var(--amber);font-weight:700;display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.4}.eyebrow:before{content:"";background:var(--amber);width:2em;height:3px}
+h1,h2,h3,h4{line-height:1.5;letter-spacing:-.02em}header h1{font-size:clamp(30px,3.65vw,48px);margin:16px 0 12px;line-height:1.28;letter-spacing:-.05em}header p{margin:0;color:#d3e3de;font-size:16px;max-width:30em}figure{margin:0;position:relative}img{display:block;width:100%;aspect-ratio:16/9}figcaption{position:absolute;bottom:0;right:0;color:white;background:#0e2123ec;font-size:13px;padding:4px 12px}
+button,textarea,summary{font:inherit;color:inherit}button,summary{cursor:pointer}button{min-height:46px;font-size:15px;font-weight:700;line-height:1.55;display:flex;align-items:center;justify-content:center;gap:9px;background:none;padding:9px 17px;border:1px solid #7f928d;border-radius:4px}
+button:hover{background:#e6ebe5}button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #c65416;outline-offset:3px}
+#modes{display:flex;border-bottom:1px solid var(--rule);padding-block:12px 0;gap:28px}
+#modes button{border:0;position:relative;padding:16px 2px;justify-content:flex-start;gap:10px;font-size:16px;border-radius:0}
+#modes button span{font-variant-numeric:tabular-nums;font-size:13px;color:var(--faint);letter-spacing:.035em}
+#modes button[aria-pressed=true]{color:var(--green)}#modes button[aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;background:var(--green);height:4px;left:0;right:0}
+#actions{padding:20px 0;display:flex;justify-content:space-between;gap:20px;align-items:center}#intent{font-weight:700;margin:0}#desc{font-size:15px;color:var(--faint);margin-top:.14em}
+.bts{display:flex;gap:10px;flex-shrink:0;flex-wrap:wrap}
+#copy,#again{background:var(--amber);border-color:#c78b32;color:#222d2d}#copy:hover,#again:hover{background:#ffd392}
+svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.options{border-block:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;padding-block:10px}
+details[open]{grid-column:1/-1}.options[aria-busy=true]{opacity:.7}summary{font-size:15px;font-weight:700}summary:hover{color:var(--green)}
+label{display:block;margin-top:6px;color:var(--faint);font-size:14px}textarea{width:100%;padding:12px;line-height:1.6;resize:vertical;background:white;border:1px solid #879e98}
+#manual{display:block;min-height:9em;grid-column:1/-1}#manual[hidden]{display:none}#status{font-size:14px;color:var(--green);font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:5%;padding-top:38px}
+aside{align-self:start;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;padding:0 6px 0 3px}aside b{display:block;letter-spacing:.045em}aside p{font-size:13px;color:var(--faint);margin:.85em 0 0}
+a{color:#135c58;text-underline-offset:3px}a:hover{color:#a4421d}nav{padding:10px 0 12px;border-bottom:1px solid var(--rule)}nav a{display:block;font-size:14px;line-height:1.65;padding:.46em 0;text-decoration:none}nav a:hover{text-decoration:underline}nav a.t{margin:10px 0 3px;font-weight:700;color:var(--ink)}nav a.t:first-child{margin-top:0}
+article{font-size:17px;line-height:1.95;min-width:0;padding-bottom:42px}article h1{font-size:clamp(24px,2.1vw,31px);margin:0;text-wrap:balance}article h1 span{display:block;letter-spacing:.04em;font-size:15px;color:var(--green);margin-bottom:8px}article h2,article .part{font-size:clamp(21px,1.8vw,27px);margin:2em 0 .62em;padding-top:13px;color:var(--green);border-top:1px solid var(--rule)}article h3,article h4{font-size:19px;margin:1.55em 0 .75em}p{margin:.82em 0}ul,ol{padding-inline-start:1.5em}li+li{margin-top:.53em}
+article hr{border:0}blockquote{padding:10px 24px;background:#e8ede6;border-left:4px solid #357366;margin:1.1em 0}blockquote p{margin:.5em 0}strong{font-weight:750}
+.wide{overflow:auto;margin:1.4em 0}table{border-collapse:collapse;min-width:620px;width:100%;font-size:.92em;line-height:1.75}th,td{border-bottom:1px solid var(--rule);text-align:left;padding:12px;vertical-align:top}
+th{background:var(--ink);color:white;white-space:nowrap}td:first-child{font-weight:700;width:21%}footer{border-top:1px solid var(--rule);display:flex;gap:14px;align-items:center;justify-content:space-between;padding:22px 0 54px}footer a{font-size:15px}
+@media(max-width:940px){#actions{align-items:start;flex-direction:column;gap:12px}.layout{grid-template-columns:194px minmax(0,1fr);gap:3%}#modes{gap:16px}#modes button{font-size:15px}header .wrap{grid-template-columns:1fr 40%}}
+@media(max-width:740px){header .wrap{display:block}header .title{padding:24px 0 18px}header p{font-size:15px}header h1{margin:12px 0}figure{margin-inline:-5.55%}img{object-fit:cover;aspect-ratio:2.4;object-position:50% 55%}#modes{gap:0;justify-content:space-between;padding:4px 0 0}#modes button{font-size:14px;display:block;text-align:left;padding:10px 0;max-width:37%;line-height:1.5}#modes button span{display:block;font-size:12px}#modes button em{font-style:normal;display:block}#actions{padding:16px 0}.bts{gap:6px;width:100%}.bts button{flex:auto;font-size:14px;gap:5px;padding:8px 6px}#desc{font-size:14px}summary{font-size:14px;min-height:32px}.options{grid-template-columns:1fr;gap:0}.layout{display:block;padding-top:23px}aside{position:static;padding:0 0 20px;overflow:visible;max-height:none}aside b,aside nav{display:none}aside p{margin:0}#modes em:first-letter{color:inherit}#intent{text-wrap:balance}article{font-size:16px}article h1{font-size:23px}.wide{margin-inline:-1vw}blockquote{padding:8px 17px}footer button{font-size:14px;padding:7px}.bts svg{width:16px;height:16px}}
+@media(min-width:741px){#modes button em{font-style:normal;display:inline}}
+@media print{header,#actions,.options,#modes,footer,aside{display:none}.layout{display:block;padding:0}.wrap{width:100%}article{font-size:10pt}.wide{overflow:visible}table{min-width:0}h1,h2,h3,h4{break-after:avoid}blockquote,li,tr{break-inside:avoid}}
+pre{overflow:auto;padding:16px;background:#e8ede6;line-height:1.65;font-size:15px}
+.reading{min-width:0}
+#trace{margin:0 0 36px;color:var(--ink);border-left:4px solid var(--green);padding:0 0 0 22px}
+#trace h2{font-size:21px;color:var(--green)}
+@media(max-width:430px){#modes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}#modes button{max-width:none;min-width:0}#modes button em{display:inline}}
+</style></head><body>
+<header id="top"><div class="wrap">
+<div class="title"><div class="eyebrow">Astra 6.3　開発プロンプト</div><h1>拾った後、<br>どの道で帰るか。</h1><p>地形とルールで、脱出FPSを作る。<br>使いたい章を選んで、そのまま渡せます。</p></div>
+<figure><img id="scene" alt=""><figcaption id="caption"></figcaption></figure>
+</div></header>
+<main class="wrap">
+<div id="modes" role="group" aria-label="使うプロンプト">
+<button data-ch="0" aria-pressed="true"><span>01</span><div>ビジュアル<em>・マップ</em></div></button>
+<button data-ch="1" aria-pressed="false"><span>02</span><div>ゲームシステム<em>・コンセプト</em></div></button>
+<button data-ch="2" aria-pressed="false"><span>01 ＋ 02</span><div>両方を<em>まとめる</em></div></button>
+<button data-ch="3" aria-pressed="false"><span>資料</span><div>観察の<em>残し方</em></div></button></div>
+<section id="actions"><div><p id="intent"></p><div id="desc"></div></div><div class="bts">
+<button id="copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg>全文をコピー</button>
+<button id="save"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v5h16v-5"/></svg>Markdownを保存</button>
+</div></section>
+<div class="options"><details id="custom"><summary>対象の作品や今回の条件を追加する</summary>
+<label for="memo">入力した条件はコピーと保存の先頭に入ります。再読み込みで消えます。</label>
+<textarea id="memo" rows="3" placeholder="例　舞台は明け方の魚市場。冷凍機の音に足音が紛れる間だけ、競り場を横切れるようにしたい。"></textarea></details>
+<div role="status" id="status"></div><textarea aria-label="手動コピー用テキスト" readonly hidden id="manual"></textarea></div>
+<div class="layout"><aside><b>この章の内容</b><nav aria-label="章の見出し" id="toc"></nav><p>収録版　%%SHA%%</p><p>図版は「潮待ち」のゲーム画面です。画像と目次はプロンプトに含みません。</p></aside>
+<div class="reading">
+<article id="body"></article>
+<section id="trace" hidden>
+<h2>試作で確かめた例　魚箱を1m動かす</h2>
+<p>無線室前の魚箱を動かした。同じ位置から前進すると、停止時のY座標が30.26mから32.68mに変わり、同じ照準で1発が通った。警備機もこちらを見つけた。</p>
+<p>一方、角の先を目指す警備機の経路は13地点から17地点に伸びた。人が通れたか、視線が通ったか、敵が次の角を曲がれるかは、一つずつ試す価値がある。</p>
+<p>制作キットの <code>shio/tests/roundtrip.mjs</code> に試験を、<code>trials/shio/measurements/blender.txt</code> に当時の結果を収録。</p>
+</section></div></div>
+<footer><a href="#top">章を選び直す ↑</a><button id="again">全文をコピー</button></footer></main>
+<script>
+const data=%%DATA%%;
+const get=id=>document.getElementById(id);
+let pos=0;
+const variants=[
+ ['帰りは、同じ角をどう曲がるか。','敵と装備を揃え、Blenderで二案を作り、一人称で比べます。'],
+ ['一品だけ持ち帰るか、もう一つ狙うか。','地形を固定し、物資、巡回、次の装備が判断にどう効くか試します。'],
+ ['二つの章を一本のゲームで試す。','最初の一往復を作り、地形の比較、ルールの調整、見た目の仕上げと進みます。'],
+ ['資料の一枚から、何を試すか。','資料の観察、図版の依頼、採用と撤回、その後のGitでの追い方をまとめます。']
+];
+const full=()=>{const note=get('memo').value.trim();return (note?'【今回の条件】\n'+note+'\n\n':'')+data.raw[pos]};
+function count(){
+ get('status').textContent=(get('memo').value.trim()?'追記込み　':'')+Array.from(full()).length.toLocaleString('ja-JP')+' 文字';
+ get('manual').hidden=true;get('manual').value='';get('again').textContent='全文をコピー';get('again').setAttribute('aria-label','全文をコピー');
+}
+function select(i){
+ pos=i;
+ document.querySelectorAll('[data-ch]').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ get('intent').textContent=variants[i][0];get('desc').textContent=variants[i][1];
+ const photo=data.photos[i];
+ get('scene').src=photo.src;
+ get('scene').alt=photo.alt;
+ get('caption').textContent='潮待ち　／　'+photo.caption;
+ get('trace').hidden=i!==3;
+ const art=get('body');art.innerHTML=data.toc[i];get('toc').replaceChildren();
+ const title=art.querySelector('h1'), [label,subject]=title.textContent.split('｜');
+ if(subject){
+  const prefix=document.createElement('span');prefix.textContent=label;
+  title.replaceChildren(prefix,document.createTextNode(subject));
+ }
+ const titles=art.querySelectorAll(pos===2?'h2,h3':'h2');
+ titles.forEach((h,j)=>{
+   const a=document.createElement('a');h.id='ch'+i+'-'+j;a.href='#'+h.id;a.textContent=h.textContent;
+   if(i===2&&h.tagName==='H2'){a.className='t';a.textContent=h.textContent.split('｜')[0]}
+   if(i===2&&h.tagName==='H3')h.className='part';
+   get('toc').appendChild(a);
+ });
+ count();
+}
+async function copy(e){
+ const body=full();
+ try{
+  await navigator.clipboard.writeText(body);
+  if(body!==full())return;
+  get('manual').hidden=true;
+  get('status').textContent='コピーしました　'+Array.from(body).length.toLocaleString('ja-JP')+' 文字';
+  get('again').textContent='コピーしました';get('again').setAttribute('aria-label','もう一度コピー');
+ }catch(_){
+  if(body!==full())return;
+  const m=get('manual');m.value=body;m.hidden=false;m.focus();m.select();m.scrollIntoView({block:'center'});
+  get('status').textContent='下の全文を選択しました。端末のコピー操作を使ってください。';
+ }
+}
+get('memo').addEventListener('input',count);
+for(const id of ['copy','again'])get(id).addEventListener('click',copy);
+get('save').onclick=()=>{
+ const x=document.createElement('a'),url=URL.createObjectURL(new Blob([full()],{type:'text/markdown;charset=utf-8'}));
+ x.href=url;x.download=data.names[pos];document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+document.querySelectorAll('[data-ch]').forEach((b,i)=>b.onclick=()=>{select(i);if(location.hash)history.replaceState(null,'',location.href.split('#')[0])});
+const anchor=location.hash.match(/^#ch([0-3])-[0-9]+$/);select(anchor?Number(anchor[1]):0);
+if(anchor)get(anchor[0].slice(1))?.scrollIntoView();
+</script></body></html>

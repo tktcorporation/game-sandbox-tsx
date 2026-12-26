@@ -14,6 +14,19 @@
 
 初版は `8e9c47b9`。初期の[汎用指示書と作品別メモ](origins/README.md)、[資料をどう読んだか](trials/shio/reference.md)、[実際の採否と試験結果](trials/shio/README.md)を分けて保存している。制作を続けるときは、作品固有の数値は試作側で更新し、別の場所でも使える検査を本文に戻す。
 
+## 章を選んでコピーする
+
+配布ファイルの `Astra63_Extraction_FPS.html` をブラウザで開く。「ビジュアル・マップ」「ゲームシステム・コンセプト」「両方をまとめる」「観察の残し方」から選び、対象や条件を追記して全文をコピーできる。追記はそのタブを閉じる前にMarkdownで保存する。書いた内容を外部へ送る処理はない。
+
+Git上で磨くときは、01、02、[資料の作り方](REFERENCES.md)、[両方を渡すときの冒頭文](reader/together.md)を直接直す。配布物はそこから生成する。Gitの履歴には重複した本文を作らず、実験の記録と対応する変更を残す。
+
+リポジトリのルートから、Python 3とPandocのある環境で次を実行する。2行目はPython版PlaywrightとChromiumで、各タブのコピー、保存、追記、狭い画面を確かめる任意の試験。
+
+```sh
+python3 docs/prompts/extraction-fps/reader/build.py shio/build/reader
+python3 docs/prompts/extraction-fps/reader/check.py shio/build/reader
+```
+
 ## そのまま使える依頼
 
 リポジトリを読めるエージェントには次の一つを渡す。チャットだけで使う場合は対象ファイルの全文を貼る。各ファイルは単独で使える。前の会話や霧沢のデータは不要。
