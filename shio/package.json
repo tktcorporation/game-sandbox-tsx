@@ -1,19 +1,24 @@
 {
-  "name":"shiomachi",
-  "private":true,
-  "version":"1.0.0",
-  "type":"module",
-  "scripts":{
-    "art":"sh art/generate.sh build/full && cp build/full/harbor.glb build/full/level.json data/",
-    "build":"node build.mjs",
-    "build:test":"node build.mjs data build/Test.html test",
-    "test":"node tests/loop.mjs && node tests/commitment.mjs && node tests/notes.mjs",
-    "test:notes":"npm run build:test && node tests/notes-browser.mjs && node tests/notes-browser.mjs touch",
-    "test:art":"sh tests/art.sh",
-    "test:release":"npm run build && node tests/release.mjs isolated",
-    "test:routes":"node tests/decisions.mjs long && node tests/counter.mjs long && node tests/tracking.mjs && node tests/fork.mjs",
-    "test:browser":"npm run build:test && node tests/browser.mjs storage && node tests/browser.mjs live && node tests/browser.mjs combat && node tests/browser.mjs chord && node tests/browser.mjs touch && node tests/browser.mjs fallback && node tests/layout.mjs && node tests/layout.mjs desktop"
+  "name": "shiomachi",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "art": "sh art/generate.sh build/full && cp build/full/harbor.glb build/full/level.json data/",
+    "build": "node build.mjs",
+    "build:test": "node build.mjs data build/Test.html test",
+    "test": "node tests/loop.mjs && node tests/commitment.mjs && node tests/notes.mjs",
+    "test:notes": "npm run build:test && node tests/notes-browser.mjs && node tests/notes-browser.mjs touch",
+    "test:art": "sh tests/art.sh",
+    "test:release": "npm run build && node tests/release.mjs isolated",
+    "test:routes": "node tests/decisions.mjs long && node tests/counter.mjs long && node tests/tracking.mjs && node tests/fork.mjs",
+    "test:browser": "npm run build:test && node tests/browser.mjs storage && node tests/browser.mjs live && node tests/browser.mjs combat && node tests/browser.mjs chord && node tests/browser.mjs touch && node tests/browser.mjs fallback && node tests/layout.mjs && node tests/layout.mjs desktop"
   },
-  "dependencies":{"three":"0.186.1"},
-  "devDependencies":{"esbuild":"0.28.2","playwright-core":"1.63.0"}
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.63.0"
+  }
 }
