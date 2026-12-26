@@ -1,4 +1,4 @@
-import {types,rules,patrols} from './tuning.js'
+import {types,rules,patrols,lure} from './tuning.js'
 import {pos,dt,distance,yawTo,turn,clamp,eyes,clear,trace} from './physics.js'
 import {graph} from './path.js'
 
@@ -34,13 +34,16 @@ export function hear(g,source,radius,reason){
     if(reason!=='step'||a.hear<2.2){
       a.last=pos(source);a.hear=2.8;a.next=0
       a.mode='listen';a.blame=reason
-      if(reason==='lure'){a.track=0;a.hear=4.55}
+      if(reason==='lure'){a.track=0;a.hear=lure.inspect}
     }
   }
 }
+export const distracted=a=>a.blame==='lure'&&a.hear>lure.inspect-lure.focus
 function scan(g,a,info){
   const self=eyes(a),p=g.p,eye=eyes(p),d=distance(p,a)
-  const fov=(info.fov+(a.hear>0||a.track>0?38:0))*Math.PI/360
+  // Ordinary sounds make a unit scan wider. A lure briefly draws the optics
+  // toward its source. Close targets and anything in that cone still register.
+  const fov=(distracted(a)?info.fov*lure.fov:info.fov+(a.hear>0||a.track>0?38:0))*Math.PI/360
   const hasAngle=d<2.45||Math.abs(turn(yawTo(a,p)-a.yaw))<fov
   const aware=a.track>0||a.hear>0
   const far=info.sight*(aware?1.17:p.crouch?.67:1)

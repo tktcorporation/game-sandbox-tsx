@@ -3,6 +3,43 @@ import {distance,yawTo,eyes,pos,clear} from './physics.js'
 import {compressor,nearPlant} from './guards.js'
 export function sound(app){
  let ctx,main,noise,motor,sea,rumble,prev=false
+ const rollers=[]
+ function wheel(){
+   const hiss=ctx.createBufferSource(),fan=ctx.createBiquadFilter()
+   const engine=ctx.createOscillator(),whine=ctx.createGain()
+   const volume=ctx.createGain(),cut=ctx.createBiquadFilter(),lr=ctx.createStereoPanner()
+   hiss.buffer=noise;hiss.loop=true
+   fan.type='bandpass';fan.Q.value=2.8
+   volume.gain.value=0
+   engine.type='triangle';whine.gain.value=.112
+   engine.connect(whine).connect(volume);hiss.connect(fan).connect(volume)
+   cut.type='lowpass'
+   volume.connect(cut).connect(lr).connect(main)
+   engine.start();hiss.start(0,Math.random())
+   return {fan,engine,volume,cut,lr}
+ }
+ // Keep a stable sound source per chassis. Distance is 3D, so a rover on
+ // the walkway is also audible below it, filtered by the floor and rail.
+ function rolling(g,playing,t){
+   for(let i=0;i<Math.max(rollers.length,g.guards.length);i++){
+     const a=g.guards[i],d=a?distance(a,g.p):Infinity
+     if(!playing||!a?.hp||!a.speed||d>17){
+       rollers[i]?.volume.gain.setTargetAtTime(0,t,.063)
+       continue
+     }
+     const {fan,engine,volume,cut,lr}=rollers[i]??=wheel()
+     const pitch=a.type==='rush'?174:a.type==='watch'?71:110
+     const open=clear(g.level,eyes(g.p),pos(a,a.eye*.61))
+     const turn=Math.sin(yawTo(g.p,a)-g.p.yaw)
+     const rotation=.8+.2*Math.cos(a.steps*11.5)
+     const amplitude=.178*(open?1:.39)*rotation/(1+(d*.22)**2)
+     volume.gain.setTargetAtTime(amplitude*Math.min(1,(17-d)*.24),t,.053)
+     engine.frequency.setTargetAtTime(pitch+a.speed*23+rotation*13,t,.051)
+     fan.frequency.setTargetAtTime(435+pitch*4+a.speed*186,t,.077)
+     cut.frequency.setTargetAtTime(open?2880:410,t,.042)
+     lr.pan.setTargetAtTime(turn*.92,t,.045)
+   }
+ }
  function begin(){
    if(!window.AudioContext)return
    if(ctx){ctx.resume()?.catch(()=>{});return}
@@ -74,6 +111,7 @@ export function sound(app){
  function update(g,playing){
    if(!ctx)return
    const t=ctx.currentTime
+   rolling(g,playing&&app.profile.prefs.noise>0,t)
    const on=playing&&compressor(g.time).on
    const volume=playing?(nearPlant(g.p)?1:.32):0
    if(on&&!prev)pulse(128,28,.65,.21,'triangle')

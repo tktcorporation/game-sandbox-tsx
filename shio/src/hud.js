@@ -1,5 +1,5 @@
 import {distance,turn,yawTo,eyes,pos,clear,clamp} from './physics.js'
-import {compressor,nearPlant} from './guards.js'
+import {compressor,distracted,nearPlant} from './guards.js'
 import {types,rules} from './tuning.js'
 import {$} from './panels.js'
 import {lit,order,needed} from './locker.js'
@@ -110,6 +110,15 @@ export function hud(app,view){
      if(!clear(g.level,eyes(p),eyes(a)))continue
      if(v.front&&v.x>10&&v.x<w-10&&v.y>=0){
        if(a.lock)caption(a.lock>rules.commit?'!':'!!',v.x,v.y-11,a.lock>rules.commit?alert:gold,22)
+       else if(distracted(a)){
+         ctx.save();ctx.translate(v.x,v.y-11);ctx.lineWidth=2.3
+         ctx.shadowColor='#081826';ctx.shadowBlur=4;ctx.strokeStyle=mint
+         for(let i=-2;i<=2;i++){
+           const b=i===0?10:Math.abs(i)===1?6:3
+           ctx.beginPath();ctx.moveTo(i*4,-b);ctx.lineTo(i*4,b);ctx.stroke()
+         }
+         ctx.restore()
+       }
        else if(a.hear&&!a.seen)caption('?',v.x,v.y-3,gold,18)
        if(a.flinch||a.lock){
          ctx.fillStyle='#061319';ctx.fillRect(v.x-24,v.y-5,48,5)

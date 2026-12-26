@@ -42,7 +42,7 @@ export function panels(app){
    s+=saveStatus(app,'変更は端末に自動で保存します。')+action([primary('back','戻る'),button('map','操作を見る')])
  }else if(mode==='kit'){
    s=head('持ち込む道具')+'<p>一つを選択。使えるのは一戦に一度。出撃時に補充されます。</p>'
-   for(const [key,info] of [['aid','体力を55回復。完了まで0.65秒。射撃で中断。'],['lure','投げた先で3回鳴り、音が届く機体の注意を引きます。']]){
+   for(const [key,info] of [['aid','体力を55回復。完了まで0.65秒。射撃で中断。'],['lure','投げた先で3回鳴ります。見つかる前に進路と違う方へ。反応中の機体には波形が出ます。']]){
       const locked=key==='lure'&&!p.escapes
       s+='<button class="kit" aria-pressed="'+(key===p.kit)+'" data-cmd="'+key+'" '+(locked?'disabled':'')+'>'+tool(key)+(key===p.kit?'　✓ 選択中':'')+'<p>'+info+'</p>'+(locked?'<small>一品持ち帰ると解放</small>':'')+'</button>'
    }

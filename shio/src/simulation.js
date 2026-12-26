@@ -1,6 +1,6 @@
 import {start,move,dt,distance,eyes,pos,forward,clamp,trace,clear,along} from './physics.js'
 import {guardSet,hear,guards} from './guards.js'
-import {rifle,rules,types} from './tuning.js'
+import {rifle,rules,types,lure} from './tuning.js'
 
 export function game(level,{phase=0,kit='aid',assist=2,roam=false,mask=true,onEvent=()=>{}}={}){
   const p=start()
@@ -119,7 +119,7 @@ function tool(g){
     // The displayed throw and sounds follow the same ballistic arc.
     const begin=eyes(g.p),v=forward(g.p.yaw,clamp(g.p.pitch+.31,-.5,1.24))
     g.used=true
-    g.decoy={...begin,vx:v.x*12,vy:v.y*12,vz:v.z*12,rest:false,next:0,beats:3}
+    g.decoy={...begin,vx:v.x*12,vy:v.y*12,vz:v.z*12,rest:false,next:0,beats:lure.beats}
     g.emit('toss')
   }
 }
@@ -136,8 +136,8 @@ function stepDecoy(g){
   }else if((d.next-=dt)<=0){
     if(!d.beats){g.decoy=null;return}
     g.emit('ping',{at:pos(d)})
-    hear(g,d,17,'lure')
-    d.next=.78;d.beats--
+    hear(g,d,lure.reach,'lure')
+    d.next=lure.spacing;d.beats--
   }
 }
 export function surface(p){
@@ -164,7 +164,9 @@ export function tick(g,k={}){
       const n=Math.min(g.reserve,rifle.mag-g.ammo)
       g.ammo+=n;g.reserve-=n;g.emit('loaded')
     }
-    if(k.kit)tool(g)
+    // A stray touch must not cancel a nearly complete handover. A deliberate
+    // release of the use key still cancels immediately and allows first aid.
+    if(k.kit&&(g.kit==='lure'||!k.use||!g.use))tool(g)
     if(g.heal>0){
       if(k.fire){g.heal=0;g.emit('cancel')}
       else if((g.heal=Math.max(0,g.heal-dt))===0){

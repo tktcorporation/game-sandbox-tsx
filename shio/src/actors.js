@@ -2,7 +2,8 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {point} from './world.js';
-import {types,rifle,rules} from './tuning.js';
+import {types,rifle,rules,lure as decoyRules} from './tuning.js';
+import {distracted} from './guards.js'
 import {coating} from './coating.js';
 const group=(parent)=>{const g=new T.Group();parent.add(g);return g};
 const materials=new Map();
@@ -260,7 +261,14 @@ export function models(scene,renderer,glow,grain){
    bake(m)
    return {m,halo:glow(0xffab32,1.72,.44)}
  })
- const lure=bx(scene,'!#70fff5',0,0,0,.21,.11,.18,.032)
+ const lure=group(scene)
+ tube(lure,graphite,0,0,0,.104,.13,'y')
+ tube(lure,'!#4afcd5',0,.013,0,.11,.035,'y')
+ tube(lure,metal,0,.072,0,.086,.02,'y')
+ tube(lure,'!#b3fffd',0,.088,0,.039,.02,'y')
+ bake(lure)
+ const echo=disc(0x83ffea,.82,1.1)
+ const flare=glow(0x5affca,1,.88)
  const shadeCtx=document.createElement('canvas');shadeCtx.width=shadeCtx.height=96
  const ctx=shadeCtx.getContext('2d'),grad=ctx.createRadialGradient(48,48,12,48,48,48)
  grad.addColorStop(0,'#000');grad.addColorStop(1,'#0000');ctx.fillStyle=grad;ctx.fillRect(0,0,96,96)
@@ -291,9 +299,9 @@ export function models(scene,renderer,glow,grain){
        pod.rotation.x=-fall*.72+a.flinch*.95+(a.lock?.035*Math.sin(32*time):0)
        pod.rotation.y=a.mode==='patrol'?.19*Math.sin(time*1.2+i):0
        const fixed=a.lock>0&&a.lock<=rules.commit
-       lens.material.color.set(!a.hp?0x291e1c:a.flash?0xffffff:fixed?0xffed93:a.seen?0xff3822:0xff682f)
+       lens.material.color.set(!a.hp?0x291e1c:a.flash?0xffffff:fixed?0xffed93:distracted(a)?0x8affe7:a.seen?0xff3822:0xff682f)
        lens.getWorldPosition(dummy);eye.position.copy(dummy)
-       eye.material.color.set(fixed?0xffc351:0xff4c24)
+       eye.material.color.set(fixed?0xffc351:distracted(a)?0x71ffde:0xff4c24)
        eye.material.opacity=a.hp?((a.lock?.97:a.track?.71:.5)+.08*Math.sin(i+time*8)):0
        eye.scale.setScalar(fixed?2.14:a.lock?1.77:1.1)
        sh.position.set(a.x,a.z+.026,-a.y)
@@ -310,8 +318,19 @@ export function models(scene,renderer,glow,grain){
        m.visible=g.casePoints>0||g.roam
        m.position.set(x.x,.026,-x.y)
      })
-     lure.visible=!!g.decoy
-     if(g.decoy)lure.position.copy(point(g.decoy.x,g.decoy.y,g.decoy.z))
+     const d=g.decoy
+     lure.visible=!!d
+     echo.visible=flare.visible=!!d?.rest
+     if(d){
+       lure.position.copy(point(d.x,d.y,d.z))
+       lure.rotation.z=d.rest?0:time*11
+       const beat=Math.max(0,d.next/decoyRules.spacing)
+       echo.position.copy(lure.position);echo.position.y-=.045
+       echo.scale.setScalar(.3+1.5*(1-beat))
+       echo.material.opacity=.84*beat*beat
+       flare.position.copy(lure.position);flare.position.y+=.19
+       flare.scale.setScalar(2.45*beat+.32);flare.material.opacity=.92*beat
+     }
    },
    drawHands(g,ratio,rest,time,motion,near,a,sprint,lean){
      if(g.roam)return

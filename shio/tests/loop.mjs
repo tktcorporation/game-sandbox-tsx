@@ -56,6 +56,10 @@ assert(roof.p.crouch&&roof.p.eye<1.25)
 const near=run(shore.slice(0,-1).concat([[-8.9,7.98]])).g
 for(let i=0;i<18;i++)tick(near,{use:true})
 assert(near.use>0)
+near.health=67
+const progress=near.use
+tick(near,{use:true,kit:true})
+assert(near.use>progress&&!near.heal&&!near.used)
 tick(near,{})
 assert.equal(near.use,0)
 assert.equal(near.casePoints,0)
