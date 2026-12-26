@@ -1,0 +1,101 @@
+import * as T from 'three'
+import {environment, makeGlow, point} from './world.js'
+import {models} from './actors.js'
+import {along,clamp,eyes,forward,trace} from './physics.js'
+import {lit} from './locker.js'
+export async function view(field,level,mobile,profile){
+ const renderer=new T.WebGLRenderer({canvas:field,antialias:!mobile,powerPreference:'high-performance',alpha:false})
+ renderer.autoClear=false
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFShadowMap
+ renderer.shadowMap.autoUpdate=false
+ renderer.shadowMap.needsUpdate=true
+ const gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info')
+ const hardware=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'unknown'
+ const slow=/swiftshader|llvmpipe/i.test(hardware)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.045,500)
+ const glow=makeGlow(scene),env=await environment(scene,level,renderer,glow)
+ const actor=models(scene,renderer,glow)
+ const beams=Array.from({length:24},()=>{
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3))
+   const line=new T.Line(geo,new T.LineBasicMaterial({transparent:true,color:0xffffff,depthWrite:false}))
+   line.frustumCulled=false;line.visible=false;scene.add(line)
+   return line
+ })
+ const marks=Array.from({length:14},()=>glow(0xff5b2e,1,0))
+ let aspect=1,low=true,scale=1,lastNear=0
+ function size(res=1){
+   scale=res;aspect=innerWidth/innerHeight
+   const q=profile.prefs.quality
+   low=q==='low'||q==='auto'&&(mobile||slow)
+   const cap=(low?(slow?784:1160):2048)*scale
+   const w=Math.floor(Math.min(innerWidth*devicePixelRatio,cap,aspect*cap))
+   renderer.setSize(Math.max(w,1),Math.max(1,Math.round(w/aspect)),false)
+   camera.aspect=aspect
+ }
+ size()
+ function line(i,from,to,color,alpha){
+   const s=beams[i],a=s.geometry.attributes.position
+   a.setXYZ(0,from.x,from.y,from.z);a.setXYZ(1,to.x,to.y,to.z);a.needsUpdate=true
+   s.visible=true;s.material.opacity=alpha;s.material.color.setHex(color)
+ }
+ const to3=v=>point(v.x,v.y,v.z)
+ const recent=[]
+ function event(e){
+   if(['shot','incoming','strike','down'].includes(e.what)){recent.unshift(e);recent.length=Math.min(10,recent.length)}
+ }
+ function draw(g,atHome,time){
+   const p=g.p,prefs=profile.prefs
+   const motion=prefs.motion
+   const speed=clamp(p.speed/7,0,1), run=p.running?speed:0
+   const bob=motion*(1-p.ads)*speed*(p.ground?Math.sin(3.16*p.step)*.019:0)
+   const o=eyes(p)
+   const drift=atHome?Math.sin(time*.28)*.014*motion:0
+   camera.position.set(o.x,o.z+bob-p.land*motion,-o.y)
+   camera.rotation.order='YXZ'
+   camera.rotation.set(p.pitch+g.kick,-p.yaw+drift,(-.008*run*Math.sin(p.step*1.58)-p.slide*.045)*motion)
+   const hfov=atHome?91:100+run*5*motion-p.ads*33
+   camera.fov=2*Math.atan(Math.tan(hfov*Math.PI/360)/clamp(aspect,1.18,2.08))*180/Math.PI
+   camera.updateProjectionMatrix();camera.updateMatrixWorld()
+   const near=1-trace(level,o,along(o,forward(p.yaw,p.pitch),1.18))
+   lastNear+=.24*(near-lastNear)
+   actor.update(g,time)
+   beams.forEach(x=>x.visible=false);marks.forEach(m=>m.visible=false)
+   let n=0,j=0
+   for(const a of g.guards){
+     if(a.lock>0&&a.fireAt&&a.hp>0){
+       const ep=eyes(a),f=trace(level,ep,a.fireAt)
+       const last=to3(ep).lerp(to3(a.fireAt),Math.min(f,.965))
+       line(n++,to3(ep),last,0xff4933,.73)
+     }
+   }
+   for(const e of recent){
+     const age=g.time-e.time
+     if(age<0||age>.22)continue
+     if(e.what==='shot'||e.what==='incoming'){
+       if(age>.068)continue
+       const a=e.what==='shot'?new T.Vector3(.156*(1-p.ads),-.116,-.78).applyMatrix4(camera.matrixWorld):to3(e.at)
+       const b=to3(e.to||e.end)
+       line(n++,a,b,e.what==='shot'?0xffe49b:0xff5126,.98*(1-age/.07))
+       const m=marks[j++];m.position.copy(b);m.visible=true;m.scale.setScalar(.69);m.material.color.set(0xffbd71);m.material.opacity=.9
+     }else{
+       const m=marks[j++]
+       m.visible=true;m.position.copy(to3(e.at));m.scale.setScalar(e.what==='down'?2.65:1.32)
+       m.material.color.set(e.what==='down'?0xff6322:0xffe088)
+       m.material.opacity=Math.max(0,1-age/.22)
+     }
+   }
+   env.update(camera,g,time,low,lit(profile))
+   renderer.setRenderTarget(null)
+   renderer.clear()
+   renderer.render(scene,camera)
+   actor.drawHands(g,aspect,Number(atHome),time,prefs.motion,lastNear)
+ }
+ const v=new T.Vector3()
+ function project(p,h=0){
+   v.set(p.x,p.z+h,-p.y).project(camera)
+   return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,front:v.z<1&&v.z>0}
+ }
+ return {draw,event,size,project,camera,hardware,renderer,reset(){recent.length=0},get low(){return low},get scale(){return scale}}
+}

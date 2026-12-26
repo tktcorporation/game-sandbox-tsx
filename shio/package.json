@@ -1,0 +1,13 @@
+{
+  "name":"shiomachi",
+  "private":true,
+  "version":"1.0.0",
+  "type":"module",
+  "scripts":{
+    "art":"sh art/generate.sh build/full && cp build/full/harbor.glb build/full/level.json data/",
+    "build":"node build.mjs",
+    "test":"node tests/loop.mjs"
+  },
+  "dependencies":{"three":"0.186.1"},
+  "devDependencies":{"esbuild":"0.28.2","playwright-core":"1.63.0"}
+}

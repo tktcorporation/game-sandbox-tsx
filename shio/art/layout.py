@@ -151,7 +151,7 @@ cover(-21,30.6,2.9,1.85,1.69,'basket')
 # Test post, shifted one metre when verifying the Blender round-trip.
 cover(-10.6+(1 if check else 0),31.5,1.76,1.83,1.68,'basket')
 meta['cases']=[
- ['manifest','水揚げ台帳',-9.3,9.66,1.01,1,'競り場'],
+ ['manifest','水揚げ台帳',-8.28,9.66,1.01,1,'競り場'],
  ['relay','起動リレー',13.2,9.35,4.37,2,'製氷所 2F'],
  ['pack','冷却セル',21.2,7.48,.973,2,'保冷庫 1F'],
  ['radio','無線基板',-21.1,42.18,1.01,4,'無線室'],
