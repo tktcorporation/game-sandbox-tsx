@@ -161,7 +161,9 @@ def cam(name,pos,at):
 sc.camera=cam('01 Street',(0,-5,1.635),(.7,32,3.45))
 cam('02 Mezzanine',(6.1,13,4.835),(-9,28,1.4))
 cam('03 Bay',(5,47,1.635),(-8,17,2.1))
-cam('04 Plan',(0,22,70),(0,22.001,0))
+plan=cam('04 Plan',(0,22,70),(0,22.001,0))
+plan.data.type='ORTHO'
+plan.data.ortho_scale=116
 sun=bpy.data.lights.new('Dawn','SUN');sun.energy=2.1;sun.angle=.13;sun.color=(1,.7,.4)
 ob=bpy.data.objects.new('Dawn',sun);sc.collection.objects.link(ob)
 ob.rotation_euler=Vector((-.27,-1,-.32)).to_track_quat('-Z','Y').to_euler()
@@ -170,8 +172,11 @@ for area in bpy.context.screen.areas if bpy.context.screen else []:
     if area.type=='VIEW_3D':
         s=area.spaces.active;s.shading.color_type='VERTEX';s.overlay.show_overlays=False
         s.region_3d.view_perspective='CAMERA'
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Shio.blend'))
 result=bpy.ops.export_scene.gltf(filepath=str(out/'harbor.glb'),export_format='GLB',export_yup=True,export_extras=True,export_cameras=False,export_lights=False,export_animations=False,export_all_vertex_colors=True)
 assert 'FINISHED' in result
 (out/'level.json').write_text(json.dumps(meta,ensure_ascii=False,separators=(',',':'))+'\n')
+# Inspection geometry belongs to the authoring file only. Runtime topology,
+# simulation and route metadata come from the same inputs as these guides.
+assemble('guides.py')
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Shio.blend'))
 print('OK',meta['variant'],len(batches),'meshes',len(meta['colliders']),'colliders',round(time.time()-start,1),'s')
