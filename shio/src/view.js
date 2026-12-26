@@ -5,12 +5,8 @@ import {along,clamp,eyes,forward,trace} from './physics.js'
 import {lit} from './locker.js'
 import {rules} from './tuning.js'
 export async function view(field,level,mobile,profile){
- const renderer=new T.WebGLRenderer({canvas:field,antialias:!mobile,powerPreference:'high-performance',alpha:false})
+ const renderer=new T.WebGLRenderer({canvas:field,antialias:!mobile&&profile.prefs.quality!=="low",powerPreference:'high-performance',alpha:false})
  renderer.autoClear=false
- renderer.shadowMap.enabled=true
- renderer.shadowMap.type=T.PCFShadowMap
- renderer.shadowMap.autoUpdate=false
- renderer.shadowMap.needsUpdate=true
  const gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info')
  const hardware=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'unknown'
  const slow=/swiftshader|llvmpipe/i.test(hardware)
@@ -30,7 +26,7 @@ export async function view(field,level,mobile,profile){
    scale=res;aspect=innerWidth/innerHeight
    const q=profile.prefs.quality
    low=q==='low'||q==='auto'&&(mobile||slow)
-   const cap=(low?(slow?784:1160):2048)*scale
+   const cap=(low?(slow?740:1160):2048)*scale
    const w=Math.floor(Math.min(innerWidth*devicePixelRatio,cap,aspect*cap))
    renderer.setSize(Math.max(w,1),Math.max(1,Math.round(w/aspect)),false)
    camera.aspect=aspect

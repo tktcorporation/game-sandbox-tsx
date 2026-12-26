@@ -25,6 +25,7 @@ const caches=new WeakMap()
 export function prepare(level){
   if(caches.has(level))return caches.get(level)
   const solid=level.colliders.slice(), sight=solid.filter(c=>c[6]!=='rail')
+  sight.push(...(level.sight||[]))
   for(const [x0,x1,y0,y1,h0,h1] of level.ramps){
     for(let i=0;i<18;i++){
       const t=(h0<h1?i+1:i)/18

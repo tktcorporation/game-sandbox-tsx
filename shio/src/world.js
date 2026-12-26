@@ -1,3 +1,6 @@
+import {lights} from './harbor-lights.js'
+import {daybreak} from "./daybreak.js"
+import {compressor} from "./guards.js"
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import glb from '../data/harbor.glb?url'
@@ -28,18 +31,67 @@ export function makeGlow(scene){
    sprite.scale.setScalar(size);scene.add(sprite);return sprite
  }
 }
+
+function lettering(scene,[x,y,z,w,h,word,axis,style]){
+ const height=192,width=Math.min(1536,Math.round(w/h*height))
+ const c=canvas(width,height)
+ const bg=['#0c2531','#065d5a',null,null,'#e9ad38'][style]
+ if(bg){
+   c.fillStyle=bg;c.fillRect(0,0,width,height)
+   c.lineWidth=6;c.strokeStyle=style===4?'#293333':'#ede9d3'
+   c.strokeRect(11,11,width-22,height-22)
+ }
+ c.fillStyle=style===3||style===4?'#142732':'#fff9e0'
+ c.textAlign='center';c.textBaseline='middle'
+ c.font='900 '+Math.round(height*(bg?.69:.97))+'px "Noto Sans CJK JP","Yu Gothic",sans-serif'
+ c.fillText(word,width*.5,height*.53,width*(bg?.88:.99))
+ if(!bg){c.lineWidth=4;c.strokeStyle=c.fillStyle;c.strokeText(word,width*.5,height*.53,width*.99)}
+ const map=new T.CanvasTexture(c.canvas)
+ map.anisotropy=8;map.colorSpace=T.SRGBColorSpace
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({
+   map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+ }))
+ m.position.copy(point(x,y,z));m.rotation.y=axis*Math.PI*.5
+ scene.add(m)
+}
+function vapour(scene){
+ const body=canvas(96)
+ const cloud=body.createRadialGradient(48,48,2,48,48,46)
+ cloud.addColorStop(0,'#fff');cloud.addColorStop(.43,'#fff8');cloud.addColorStop(1,'#fff0')
+ body.fillStyle=cloud;body.fillRect(0,0,96,96)
+ const tex=new T.CanvasTexture(body.canvas),puffs=[]
+ for(const [x,y,z] of [[3.93,10.8,2.83],[4.08,17.71,2.94],[24.94,11.3,2.81]]){
+   for(let k=0;k<10;k++){
+     const m=new T.Sprite(new T.SpriteMaterial({color:0xebeaff,transparent:true,map:tex,depthWrite:false}))
+     scene.add(m)
+     puffs.push({m,x:x+(k%2?.43:-.43),y,z,k})
+   }
+ }
+ return function(time){
+   const {on,remaining}=compressor(time)
+   for(const {m,x,y,z,k} of puffs){
+     m.visible=on
+     if(!on)continue
+     const a=(time*.69+k*.1)%1
+     m.position.set(x-a*.88+Math.sin(time*3+k)*a*.25,z+.84*a*a+.08*a*Math.sin(k+time*4),-y+1.34*a)
+     m.scale.setScalar(.44+1.52*a)
+     m.material.opacity=.35*(1-a)*Math.min(1,remaining*3)
+   }
+ }
+}
 export async function environment(scene,level,renderer,glow){
  const model=await loadScene()
- model.traverse(o=>{
-   if(!o.isMesh)return
-   o.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- })
- scene.add(model)
- scene.background=new T.Color(0xb7cee6)
- scene.fog=new T.FogExp2(0xd3ccd1,.009)
- scene.add(new T.HemisphereLight(0xfff9fe,0x817568,1.6))
- const light=new T.DirectionalLight(0xffdc9c,2.45)
- light.position.set(17,25,-45)
- scene.add(light)
- return {model,update(){}}
+ const reflect=daybreak(scene,model,level,renderer)
+ for(const label of level.signs)lettering(scene,label)
+ const steam=vapour(scene)
+ lights(scene,level.lights)
+ const lens=new T.Mesh(new T.CylinderGeometry(1.19,1.19,1.66,18),new T.MeshBasicMaterial({color:0xfff1ac}))
+ lens.position.copy(point(25,115,14.17));scene.add(lens)
+ const beam=glow(0xffc555,19,1.4);beam.position.copy(point(25,112.34,14.17))
+ return {model,update(camera,g,time,low,lit){
+   lens.visible=beam.visible=lit
+   beam.material.opacity=.52+1.51*Math.pow(.5+.5*Math.sin(time*2.66),6)
+   steam(time)
+   reflect(camera,time,low)
+ }}
 }

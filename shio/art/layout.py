@@ -157,3 +157,9 @@ meta['cases']=[
  ['radio','無線基板',-21.1,42.18,1.01,4,'無線室'],
  ['flare','信号弾',-2.56,38.73,1.53,1,'クレーン奥']]
 meta['exits']=[['van','搬出車',-22.12,-.56,0],['boat','桟橋',20.42,49.67,0]]
+# The furniture below these screens already stops a moving body. A ray above
+# the work surface can still hit a monitor. Kept in the greybox as well.
+meta['sight']=[]
+for x,y,z in [(11.379,8.887,4.374),(-22.966,42.827,1.015)]:
+    box(x,y,z+.148,1.143,.281,.72,'122430')
+    meta['sight'].append([round(k,4) for k in (x-.5715,x+.5715,y-.1405,y+.1405,z+.148,z+.868)]+['screen'])

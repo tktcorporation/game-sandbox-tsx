@@ -109,6 +109,7 @@ assemble('layout.py')
 if not study:
     layout=json.dumps([meta['colliders'],meta['ramps']])
     assemble('finish.py')
+    if 'raw' not in args:assemble('irradiance.py')
     assert layout == json.dumps([meta['colliders'],meta['ramps']]), 'Only layout.py can change gameplay geometry.'
 for i,b in enumerate(meta['colliders']): b[6]=b[6] or 'wall'
 
@@ -136,6 +137,7 @@ for (groupname,kind),(verts,faces_,shades) in batches.items():
     layer.data.foreach_set("color",[c for col in shades for c in col])
     obj=bpy.data.objects.new(groupname+'_'+kind,model)
     obj['surface']=kind
+    obj['daylight']=not study and 'raw' not in args
     collections[groupname].objects.link(obj)
     obj.data.materials.append(materials[kind])
     obj.active_material_index=0
