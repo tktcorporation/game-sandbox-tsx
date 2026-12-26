@@ -7,9 +7,13 @@ export function controls(canvas,app){
   const locked=()=>document.pointerLockElement===canvas
   const play=()=>app.mode==='play'
   const setToggle=(key,state)=>document.getElementById(key)?.setAttribute('aria-pressed',String(state))
+  function centrePad(){
+    analog=[0,0]
+    joystick.style.left=joystick.style.top=knob.style.transform=''
+  }
   const reset=()=>{
-    keys.clear();one.clear();holds.clear();analog=[0,0]
-    aim=false;crouch=false;knob.style.transform=''
+    keys.clear();one.clear();holds.clear();centrePad()
+    aim=false;crouch=false
     setToggle('lower',false);setToggle('aim',false)
     document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'))
   }
@@ -121,9 +125,7 @@ export function controls(canvas,app){
       if(e.button===2)keys.delete('Aim')
     }
     if(!p)return
-    if(p.action==='move'){
-      analog=[0,0];knob.style.transform='';joystick.style.left=joystick.style.top=''
-    }
+    if(p.action==='move')centrePad()
     if(!p.realTouch&&p.action==='look'&&e.type==='pointerup'&&e.button===0&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<5)one.add('Shoot')
     p.btn?.classList.remove('held');holds.delete(e.pointerId)
   }

@@ -62,6 +62,11 @@ async function walk(x,y){
 try{
  const single=process.argv.includes('live')
  const storage=process.argv.includes('storage')
+ const fallback=process.argv.includes('fallback')
+ if(fallback)await page.addInitScript(()=>{
+   // A site embedded without user-agent permission must remain navigable.
+   HTMLCanvasElement.prototype.requestPointerLock=()=>Promise.reject(new DOMException('Fixture','NotAllowedError'))
+ })
  if(storage)await page.addInitScript(()=>{
     const put=Storage.prototype.setItem
     window.denySave=true
@@ -88,6 +93,39 @@ try{
    assert(st.y>-5&&st.ammo<18&&st.mode==='pause')
    await click('[data-cmd="back"].primary')
    await page.waitForTimeout(320);assert.equal((await state()).mode,'play')
+ }else if(fallback){
+   await step(1)
+   assert.equal(await page.evaluate(()=>document.pointerLockElement),null)
+   assert.match(await $('#note').innerText(),/ドラッグ/)
+   const look=()=>page.evaluate(()=>__study.app.g.p.yaw)
+   const start=await look()
+   await page.mouse.move(500,340)
+   await page.mouse.down()
+   await page.mouse.move(572,339,{steps:4})
+   await page.mouse.up()
+   await step(24)
+   const after=await look()
+   assert(after-start>.23)
+   assert.equal((await state()).ammo,18,'drag must not fire')
+   await page.mouse.click(575,330)
+   await step(15)
+   assert.equal((await state()).ammo,17)
+   await hold(['ArrowLeft','f'],75)
+   assert((await look())<start)
+   await down('f')
+   await page.evaluate(()=>dispatchEvent(new Event('blur')))
+   assert.equal((await state()).mode,'pause')
+   const paused=await state()
+   await step(120)
+   assert.deepEqual(await state(),paused)
+   await page.keyboard.press('Enter')
+   await page.keyboard.down('Enter')
+   await step(90)
+   await up('Enter');await up('f')
+   const resumed=await state()
+   assert.equal(resumed.ammo,paused.ammo,'held fire survived pause')
+   assert.equal(resumed.mode,'play')
+   report('pointer lock denied',{turn:after-start,paused,resumed})
  }else if(process.argv.includes('combat')){
    // The scout crosses in front of the crane. Use the sight and a real mouse
    // delta under pointer lock, then release left while keeping the sight up.
@@ -147,6 +185,27 @@ try{
    const st=await state();report('touch',st);assert(st.y>-3&&st.ammo<18)
    await step(80);assert.equal((await state()).ammo,st.ammo)
    await click('#pauseButton');await snap('phone-pause')
+   await click('.primary[data-cmd=back]')
+   await click('#lower')
+   await send('touchStart',[{x:210,y:203,id:3}])
+   await send('touchMove',[{x:254,y:198,id:3}])
+   await step(12)
+   await page.evaluate(()=>dispatchEvent(new Event('blur')))
+   await send('touchEnd',[])
+   assert.equal((await state()).mode,'pause')
+   await click('.primary[data-cmd=back]')
+   await step(50)
+   const reset=await page.evaluate(()=>({
+     x:document.querySelector('#pad').style.left,
+     y:document.querySelector('#pad').style.top,
+     lowered:__study.app.g.p.crouch,
+     held:document.querySelectorAll('.held').length
+   }))
+   report('touch interruption',reset)
+   assert.deepEqual(reset,{x:'',y:'',lowered:false,held:0})
+   await page.touchscreen.tap(545,230)
+   await page.touchscreen.tap(545,230)
+   assert.deepEqual(await page.evaluate(()=>[visualViewport.scale,getSelection().toString()]),[1,''])
  }else{
    await step(1);report('start',await state());await snap('start')
    await walk(-1,1);await walk(-4,5.2);await walk(-8.9,7.98)
