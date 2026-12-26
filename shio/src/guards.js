@@ -1,6 +1,7 @@
 import {types,rules,patrols,lure} from './tuning.js'
 import {pos,dt,distance,yawTo,turn,clamp,eyes,clear,trace} from './physics.js'
 import {graph} from './path.js'
+import {noteTrail} from './trail.js'
 
 export function guardSet(level,phase){
   const nav=graph(level)
@@ -49,6 +50,7 @@ function scan(g,a,info){
   const far=info.sight*(aware?1.17:p.crouch?.67:1)
   const sees=d<=far&&hasAngle&&clear(g.level,self,eye)
   if(sees){
+    if(!a.seen)noteTrail(g,{what:'sight',type:a.type})
     const interval=g.time-(a.observed??-1)
     if(a.seen&&a.last&&interval>0&&interval<.14){
       // Lead from two consecutive, visible samples only. Reversing or

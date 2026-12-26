@@ -154,3 +154,45 @@ button>*{pointer-events:none}
  #story{margin:4px 0 9px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* One trip, opened only from its return slip. */
+.result .quiet{margin-top:6px}
+.track,.events,.sheet.map>div{min-width:0}
+.track #plan{display:block;cursor:crosshair;max-height:71vh}
+.track .legend{margin:6px 0 0;justify-content:center}
+.events h1{margin:0}
+.timeline{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:270px;overflow:auto;padding:3px}
+.timeline button{min-width:0;text-align:left;justify-content:space-between;white-space:nowrap;font-size:15px;min-height:46px;padding:7px 10px;gap:4px}
+.timeline button span{font-size:14px;color:var(--sub);font-weight:550}
+.timeline button[aria-pressed=true]{transform:none;border:1px solid var(--gold);box-shadow:inset 3px 0 var(--gold);background:#3e3525;color:var(--gold)}
+.timeline button:focus-visible{outline-offset:-2px}
+#review{margin:20px 2px;padding:12px 0;border-block:1px solid #c7dfeb42}
+#review>b{font-size:19px}
+#review>div{color:var(--sub);font-size:15px}
+@media(max-height:610px),(max-width:735px){
+ .sheet.trail{padding:9px 12px}
+ .timeline{gap:3px;max-height:158px}
+ .timeline button{font-size:14px;padding:6px;min-height:44px}
+ .timeline button span{font-size:13px}
+ .events h1{font-size:22px;margin:0}
+ #review{margin:6px 2px;padding:4px 0}
+ #review>b{font-size:16px}
+ #review>div{font-size:14px}
+ .track .legend{line-height:1.3;font-size:13px}
+ .sheet.trail .row button{padding-inline:8px;min-height:44px;min-width:0;flex:auto}
+}
+@media(max-height:434px) and (min-width:540px){
+ .sheet.trail{display:grid;grid-template-columns:1fr 1.32fr;gap:12px}
+ .timeline{max-height:max(92px,calc(100dvh - 235px))}
+ .timeline button{line-height:1.2;padding-inline:6px}
+ .track #plan{max-height:66vh}
+}
+@media(max-width:735px){
+ .timeline button{flex-direction:column;justify-content:center;gap:1px;line-height:1.2}
+ .events .row{gap:6px}
+ .sheet.trail .row button{font-size:14px}
+}
+@media(max-width:620px) and (min-height:435px){
+ .track #plan{max-height:40vh}
+ .track .legend{margin-bottom:8px}
+}

@@ -47,7 +47,7 @@ export function controls(canvas,app){
     }
     if(!play()){
       if(e.repeat){if(e.code==='Space'||e.code==='Enter')e.preventDefault();return}
-      if(e.code==='KeyM'&&['map','home'].includes(app.mode)){e.preventDefault();app.mode==='home'?app.map():app.back();return}
+      if(e.code==='KeyM'&&['map','home','result','trail'].includes(app.mode)){e.preventDefault();['home','result'].includes(app.mode)?app.map():app.back();return}
       if(e.code==='Enter'&&!e.target.closest('button,input,select,summary'))app.primary()
       return
     }

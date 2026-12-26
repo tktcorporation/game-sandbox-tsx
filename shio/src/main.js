@@ -4,7 +4,7 @@ import {game,end,tick} from './simulation.js'
 import {controls} from './controls.js'
 import {load,save,settle} from './locker.js'
 import {sound} from './sound.js'
-import {homeText,panels,$} from './panels.js'
+import {homeText,panels,downloadNotes,$} from './panels.js'
 import {view} from './view.js'
 import {hud} from './hud.js'
 
@@ -20,7 +20,8 @@ async function init(){
       toast=setTimeout(()=>$('note').classList.remove('shown'),2500)},
     back(){if(app.mode==='play')app.pause();else if(app.mode==='result')home();else if(stack.length)pop()},
     pause(){if(app.mode==='play')push('pause')},
-    map(){if(app.mode==='play'||app.mode==='home')push('map')},
+    map(){if(app.mode==='play'||app.mode==='home')push('map')
+      else if(app.mode==='result')command('trail')},
     primary(){if(app.mode==='home')launch();else if(app.mode==='pause')pop();else if(app.mode==='result')launch(false,app.g.end!=='escaped')}
  }
  const input=controls($('field'),app),audio=sound(app)
@@ -47,6 +48,10 @@ async function init(){
    else input.release()
    if(m==='home')homeText(app)
    panels(app)
+   if(prior==='trail'&&m==='result'){
+     $('panel').scrollTop=app.beforeTrail
+     $('panel').querySelector('[data-cmd="trail"]').focus({preventScroll:true})
+   }
    if(prior==='play'||m==='play')audio.update(app.g,m==='play')
    if(m==='pause')$('panel').querySelector('.primary')?.focus({preventScroll:true})
  }
@@ -71,6 +76,9 @@ async function init(){
  function finish(){
    stack.length=0
    app.report=settle(app.g,profile,runId)
+   const marks=app.g.trail.marks
+   const inspect=marks.find(m=>m.what===(app.g.end==='escaped'?'found':'hurt'))
+   app.review=inspect?marks.indexOf(inspect):marks.length-1
    if(app.report)remember()
    setMode('result')
  }
@@ -82,6 +90,14 @@ async function init(){
      case 'retry':launch(false,true);break
      case 'pause':app.pause();break
      case 'back':app.back();break
+     case 'trail':
+       if(app.mode!=='result')return
+       app.beforeTrail=$('panel').scrollTop
+       push('trail')
+       break
+     case 'notes':
+       if(app.mode==='trail')downloadNotes(app)
+       break
      case 'abandon':
        if(app.g.roam)home()
        else {end(app.g,'retreat','撤退');finish()}

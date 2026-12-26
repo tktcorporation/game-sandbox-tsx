@@ -1,6 +1,7 @@
 import {start,move,dt,distance,eyes,pos,forward,clamp,trace,clear,along} from './physics.js'
 import {guardSet,hear,guards} from './guards.js'
 import {rifle,rules,types,lure} from './tuning.js'
+import {beginTrail,noteTrail,walkTrail} from './trail.js'
 
 export function game(level,{phase=0,kit='aid',assist=2,roam=false,mask=true,onEvent=()=>{}}={}){
   const p=start()
@@ -13,8 +14,10 @@ export function game(level,{phase=0,kit='aid',assist=2,roam=false,mask=true,onEv
     emit(what,data={}){
       const event={what,time:g.time,...data}
       if(!['step','shot','strike','incoming'].includes(what))g.events.push(event)
+      noteTrail(g,event)
       onEvent(event)
     }}
+  beginTrail(g)
   return g
 }
 export function end(g,outcome,cause){
@@ -150,6 +153,7 @@ export function tick(g,k={}){
   g.time=++g.ticks*dt
   const p=g.p,air=!p.ground
   move(g.level,p,k)
+  walkTrail(g)
   g.attackGap=Math.max(0,g.attackGap-dt)
   g.kick*=Math.exp(-dt*(k.fire?6.6:17))
   if(air&&p.ground||p.step-g.steps>(p.running?1.96:1.57)){

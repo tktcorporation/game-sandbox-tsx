@@ -1,4 +1,7 @@
 import {lit,needed,order} from './locker.js'
+import {drawPlan,pinAt} from './chart.js'
+import {seconds,fieldNotes} from './trail.js'
+const chart='<canvas width="1296" height="1404" id="plan" aria-label="港の平面図"></canvas>'
 export const $=s=>document.getElementById(s)
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const button=(cmd,text,c='')=>'<button data-cmd="'+cmd+'" class="'+c+'">'+text+'</button>'
@@ -26,7 +29,7 @@ function setting(key,title,choices,value){
 export function panels(app){
  const {profile:p,mode,g,report,prev}=app
  const el=$('panel'),prefs=p.prefs
- el.className=mode
+ el.className=mode==='trail'?'map trail':mode
  let s=''
  if(mode==='pause'){
    s=head('一時停止')+'<p>'+(g.roam?'散策中　記録は残りません。':'持ち物　'+(lost(g).join('・')||'なし')+'　／　'+g.casePoints+'点')+'</p>'
@@ -54,13 +57,19 @@ export function panels(app){
    if(app.volatile)s+=saveStatus(app)
    s+=action([primary('back','戻る')])
  }else if(mode==='map'){
-   s='<canvas width="648" height="702" id="plan" aria-label="港の平面図"></canvas><div>'+head('汐見魚市場')
+   s=chart+'<div>'+head('汐見魚市場')
     +'<div class="legend"><b>▲ 現在地</b><strong>◆ 回収品</strong><b class="positive">◎ 出口</b></div>'
-    +'<p>黄色いケースを一品以上回収し、<b class="positive">搬出車</b>か<b class="positive">桟橋</b>で長押しして搬出。倒れると今回の荷を失います。</p>'
+    +(g.roam?'<p>散策中は戦闘と回収がありません。出撃すると、同じ位置にある黄色いケースを持ち帰れます。</p>':'<p>黄色いケースを一品以上回収し、<b class="positive">搬出車</b>か<b class="positive">桟橋</b>で長押しして搬出。倒れると今回の荷を失います。</p>')
     +'<p>製氷機の蒸気で道路と製氷所の足音が紛れます。銃声は響きます。警備機の赤い線が黄色に変わったら、横へかわすか切り返しましょう。</p>'
     +'<p>'+(app.touch?'左ドラッグで移動、外まで倒して走る。右で視点、射撃しながら照準、弾数タップで再装填。回収と搬出は長押し。':'WASD 移動　Shift 走る　C 低姿勢・滑走　Space 跳ぶ　マウス 視点　左 射撃　右 照準　R 再装填　Q 道具　E 長押しで回収・搬出　M 地図　Esc 中断')+'</p>'
     +'<small>'+(app.touch?'横向き推奨。':'視点を固定できない時はドラッグか矢印キー、F で射撃。')+'</small>'
     +action([primary('back',prev==='play'?'再開':'戻る')])+'</div>'
+ }else if(mode==='trail'){
+   const marks=g.trail.marks
+   s='<div class="track">'+chart+'<div class="legend"><b>▲ 自分</b>'+(marks.some(m=>m.what==='hurt')?'<b class="negative">× 初被弾</b>':'')+(g.casePoints?'<strong>━ 回収後</strong>':'')+(g.trail.path.some(p=>p.z>=2.91)?'<b>┄ 上階</b>':'')+'</div></div>'
+   s+='<div class="events">'+head('今回の足取り <small id="readStep"></small>')+'<div id="review" aria-live="polite"></div>'
+   s+='<div class="timeline">'+marks.map((m,i)=>'<button data-step="'+i+'"><span>'+seconds(m)+'秒</span>'+m.label+'</button>').join('')+'</div>'
+   s+=action([primary('back','戦果へ'),button('notes','試遊メモを保存')])+'</div>'
  }else if(mode==='result'){
    const won=g.end==='escaped'
    s='<b class="'+(won?'positive':'negative')+'">'+(won?g.cause+'から脱出':g.end==='retreat'?'自ら撤退':g.cause+'で停止')+'</b><h1>'+(won?'生還':'未帰還')+'</h1>'
@@ -76,37 +85,54 @@ export function panels(app){
    s+='<p><strong>'+news.join('<br>')+'</strong></p>'
    if(app.volatile)s+=saveStatus(app)
    s+=action([primary(won?'next':'retry',won?'次の出撃':'再挑戦'),button('kit',tool(p.kit)+'　変更'),button('home','港に戻る')])
+   s+=button('trail',svg('chart')+'今回の足取り','quiet')
  }
  el.hidden=!s
- el.innerHTML=s?'<section class="sheet '+mode+'">'+s+'</section>':''
+ el.innerHTML=s?'<section class="sheet '+el.className+'">'+s+'</section>':''
  el.scrollTop=0
- if(mode==='map')plan(g)
+ if(mode==='map')drawPlan($('plan'),g)
+ if(mode==='trail')showTrail(app,el)
 }
-function plan(g){
- const ctx=$('plan').getContext('2d')
- ctx.fillStyle='#102b38';ctx.fillRect(0,0,648,702)
- const xy=({x,y})=>[324+x*10.55,575-y*10.55]
- function rect(x,y,w,h,c){
-   const [u,v]=xy({x,y})
-   ctx.fillStyle=c;ctx.fillRect(u,v,w*10.55,-h*10.55)
+
+function showTrail(app,el){
+ const {g}=app,{marks}=g.trail
+ const canvas=$('plan'),buttons=[...el.querySelectorAll('[data-step]')]
+ function focus(i){
+   const m=marks[i]
+   if(!m)return
+   app.review=i
+   $('readStep').textContent=(i+1)+' / '+marks.length
+   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)))
+   const a=m.z>0?'高さ '+m.z.toFixed(1)+' m':'地上'
+   const detail=m.what==='found'?m.label+'　+'+ (m.points-marks[i-1].points)+' 点':m.detail
+   $('review').innerHTML='<b>'+seconds(m)+' 秒　'+text(detail)+'</b><div>'+a+'　体力 '+m.hp+'　残弾 '+m.ammo+'　携行 '+m.points+' 点</div>'
+   const b=buttons[i],list=b.parentElement
+   const row=b.offsetTop-list.offsetTop
+   if(row<list.scrollTop)list.scrollTop=row
+   else if(row+b.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row+b.offsetHeight-list.clientHeight
+   drawPlan(canvas,g,i)
  }
- rect(-27,-8,54,60,'#516167')
- for(const [x,X,y,Y,h,z,type] of g.level.colliders){
-   if(type==='rail'||h>2.2)continue
-   rect(x,y,X-x,Y-y,z>3?'#1c3541':z>1.5?'#2a4953':'#39535d')
- }
- for(const [x,X,y,Y] of g.level.ramps)for(let i=0;i<12;i++)rect(x,y+i*.5,X-x,.34,'#a59167')
- const text=(w,p,c,font='bold 22px sans-serif',dy=0)=>{
-   const [u,v]=xy(p);ctx.font=font;ctx.textAlign='center';ctx.fillStyle=c;ctx.strokeStyle='#0a212b';ctx.lineWidth=5
-   ctx.strokeText(w,u,v+dy);ctx.fillText(w,u,v+dy)
- }
- for(const [x,y,w] of [[-12,20,'競り場'],[0,34,'クレーン'],[17,17,'製氷所'],[-18,36,'無線室']])text(w,{x,y},'#d0dfdc')
- for(const c of g.cases){
-   text(c.got?'✓':'◆',c,c.got?'#bcd1d6':'#ffcc51','28px sans-serif')
-   if(!c.got)text(c.name+' '+c.value+(c.id==='relay'?'　2F':''),{...c,x:clampLabel(c.x)},'#ffda82','bold 18px sans-serif',c.id==='relay'?-31:18)
- }
- for(const e of g.exits){text('◎',e,'#75f9e1','34px sans-serif');text(e.name,e,'#75f9e1',undefined,23)}
- const [x,y]=xy(g.p);ctx.translate(x,y);ctx.rotate(g.p.yaw)
- ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(-12,13);ctx.lineTo(0,8);ctx.lineTo(12,13);ctx.closePath();ctx.stroke();ctx.fillStyle='white';ctx.fill()
+ focus(app.review)
+ buttons.forEach((b,i)=>{
+   b.onclick=()=>focus(i)
+   b.onkeydown=e=>{
+     const key=e.key
+     if(key.startsWith('Arrow')){
+       e.preventDefault()
+       const j=Math.min(buttons.length-1,Math.max(0,i+(['ArrowRight','ArrowDown'].includes(key)?1:-1)))
+       buttons[j].focus()
+       focus(j)
+     }
+   }
+ })
+ canvas.onclick=e=>focus(pinAt(canvas,marks,e.clientX,e.clientY,app.review))
 }
-function clampLabel(x){return Math.min(Math.max(x,-22),22)}
+
+export function downloadNotes(app){
+ const a=document.createElement('a')
+ const url=URL.createObjectURL(new Blob([fieldNotes(app.g,app.review)],{type:'text/markdown;charset=utf-8'}))
+ a.href=url;a.download='潮待ち-巡回'+app.g.phase+'-'+app.g.ticks+'.md'
+ document.body.append(a)
+ a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
