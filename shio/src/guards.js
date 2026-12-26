@@ -46,7 +46,16 @@ function scan(g,a,info){
   const far=info.sight*(aware?1.17:p.crouch?.67:1)
   const sees=d<=far&&hasAngle&&clear(g.level,self,eye)
   if(sees){
+    const interval=g.time-(a.observed??-1)
+    if(a.seen&&a.last&&interval>0&&interval<.14){
+      // Lead from two consecutive, visible samples only. Reversing or
+      // stopping after the sensor commits causes the predicted shot to miss.
+      a.vx=clamp((p.x-a.last.x)/interval,-7.12,7.12)
+      a.vy=clamp((p.y-a.last.y)/interval,-7.12,7.12)
+    }else a.vx=a.vy=0
+    a.observed=g.time
     if(!a.seen&&a.track<=0){
+      a.burst=0
       g.emit('spot',{id:a.id,at:pos(a)})
       a.cool=Math.max(a.cool,.33)
     }
@@ -80,9 +89,15 @@ function steer(g,a,goal,speed,look){
   a.speed=speed
   if(heading!=null)a.yaw+=clamp(turn(heading-a.yaw),-5*dt,5*dt)
 }
-function target(g,a){
+function target(g,a,info){
   const eye=eyes(g.p),torso=pos(g.p,g.p.eye*.76)
-  return clear(g.level,eyes(a),torso)?torso:eye
+  const goal=clear(g.level,eyes(a),torso)?torso:clear(g.level,eyes(a),eye)?eye:null
+  if(!goal)return a.fireAt
+  if(info.lead&&a.burst>=(info.calibrate||0)){
+    goal.x+=a.vx*info.lead
+    goal.y+=a.vy*info.lead
+  }
+  return goal
 }
 function fire(g,a,info,hurt){
   const o=eyes(a),p=g.p,goal=a.fireAt
@@ -94,7 +109,7 @@ function fire(g,a,info,hurt){
   const hit=wall>=f-.0001&&Math.hypot(cross.x-p.x,cross.y-p.y)<.43&&cross.z>=p.z&&cross.z<=p.z+p.eye+.13
   g.emit('incoming',{id:a.id,at:o,end:hit?cross:{x:o.x+wall*vx,y:o.y+wall*vy,z:o.z+wall*vz},hit})
   a.flash=.108;a.fireAt=null
-  a.cool=info.interval
+  a.cool=info.interval;a.burst++
   if(hit)hurt(g,a,info.damage)
 }
 function flank(g,a,info){
@@ -118,8 +133,9 @@ export function guards(g,hurt){
     if(a.stun>0){a.mode='stunned';a.speed=0;continue}
     if(a.check<=0){scan(g,a,info);a.check=.075}
     if(a.lock>0){
+      if(a.lock>rules.commit&&a.lock-dt<=rules.commit)g.emit('commit',{id:a.id,at:eyes(a)})
       a.lock=Math.max(0,a.lock-dt);a.speed=0
-      if(a.seen&&a.lock>.38)a.fireAt=target(g,a)
+      if(a.seen&&a.lock>rules.commit)a.fireAt=target(g,a,info)
       if(!a.lock)fire(g,a,info,hurt)
       continue
     }
@@ -127,7 +143,9 @@ export function guards(g,hurt){
       const d=distance(a,a.last),aim=yawTo(a,a.last)
       a.mode='pursue'
       if(a.cool<=0&&locks<rules.maxShooters&&Math.abs(turn(aim-a.yaw))<.35&&g.attackGap<=0){
-        a.lock=info.wind;a.fireAt=target(g,a);a.mode='warn';a.speed=0;locks++
+        a.fireAt=target(g,a,info)
+        if(!a.fireAt)continue
+        a.lock=info.wind;a.mode='warn';a.speed=0;locks++
         g.attackGap=.43
         g.emit('warn',{id:a.id,at:eyes(a)})
         continue

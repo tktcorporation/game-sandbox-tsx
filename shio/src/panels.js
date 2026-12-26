@@ -55,7 +55,7 @@ export function panels(app){
    s='<canvas width="648" height="702" id="plan" aria-label="港の平面図"></canvas><div>'+head('汐見魚市場')
     +'<div class="legend"><b>▲ 現在地</b><strong>◆ 回収品</strong><b class="positive">◎ 出口</b></div>'
     +'<p>黄色いケースを一品以上回収し、<b class="positive">搬出車</b>か<b class="positive">桟橋</b>で長押しして搬出。倒れると今回の荷を失います。</p>'
-    +'<p>蒸気が出ている間、道路と製氷所では足音が小さくなります。視線や銃声には注意。</p>'
+    +'<p>製氷機の蒸気で道路と製氷所の足音が紛れます。銃声は響きます。警備機の赤い線が黄色に変わったら、横へかわすか切り返しましょう。</p>'
     +'<p>'+(app.touch?'左ドラッグで移動、外まで倒して走る。右で視点、射撃しながら照準、弾数タップで再装填。回収と搬出は長押し。':'WASD 移動　Shift 走る　C 低姿勢・滑走　Space 跳ぶ　マウス 視点　左 射撃　右 照準　R 再装填　Q 道具　E 長押しで回収・搬出　M 地図　Esc 中断')+'</p>'
     +'<small>'+(app.touch?'横向き推奨。':'視点を固定できない時はドラッグか矢印キー、F で射撃。')+'</small>'
     +action([primary('back',prev==='play'?'再開':'戻る')])+'</div>'

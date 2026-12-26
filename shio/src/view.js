@@ -3,6 +3,7 @@ import {environment, makeGlow, point} from './world.js'
 import {models} from './actors.js'
 import {along,clamp,eyes,forward,trace} from './physics.js'
 import {lit} from './locker.js'
+import {rules} from './tuning.js'
 export async function view(field,level,mobile,profile){
  const renderer=new T.WebGLRenderer({canvas:field,antialias:!mobile,powerPreference:'high-performance',alpha:false})
  renderer.autoClear=false
@@ -67,7 +68,8 @@ export async function view(field,level,mobile,profile){
      if(a.lock>0&&a.fireAt&&a.hp>0){
        const ep=eyes(a),f=trace(level,ep,a.fireAt)
        const last=to3(ep).lerp(to3(a.fireAt),Math.min(f,.965))
-       line(n++,to3(ep),last,0xff4933,.73)
+       const locked=a.lock<=rules.commit
+       line(n++,to3(ep),last,locked?0xffe077:0xff4933,locked?.98:.73)
      }
    }
    for(const e of recent){

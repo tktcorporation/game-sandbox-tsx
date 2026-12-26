@@ -1,0 +1,14 @@
+near run 8/8 health 71 42 58 100 87 58 42 84 blocked 0
+near aim 8/8 health 100 100 84 100 100 84 100 100 blocked 0
+cold run 2/8 health 0 0 0 29 0 23 0 0 blocked 0
+cold aim 8/8 health 71 100 84 84 84 84 87 100 blocked 0
+balcony run 3/8 health 55 20 0 0 7 0 0 0 blocked 0
+balcony aim 8/8 health 100 100 55 55 71 100 71 71 blocked 0
+office run 2/8 health 55 0 0 0 23 0 0 0 blocked 0
+office aim 8/8 health 100 100 55 42 58 84 71 71 blocked 0
+radioTrip run 3/8 health 0 0 7 0 7 7 0 0 blocked 0
+radioTrip aim 8/8 health 55 84 84 100 84 84 100 84 blocked 0
+many run 0/8 health 0 0 0 0 0 0 0 0 blocked 0
+many aim 8/8 health 100 100 84 100 100 84 100 71 blocked 0
+five run 2/8 health 0 0 10 55 0 0 0 0 blocked 0
+five aim 8/8 health 100 100 71 100 100 84 100 100 blocked 0

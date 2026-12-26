@@ -2,7 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {point} from './world.js';
-import {types,rifle} from './tuning.js';
+import {types,rifle,rules} from './tuning.js';
 const group=(parent)=>{const g=new T.Group();parent.add(g);return g};
 const materials=new Map();
 function material(c){
@@ -242,10 +242,12 @@ export function models(scene,renderer,glow){
        pod.position.y=a.eye+.022*Math.sin(time*3.1+i)+.012*Math.sin(a.steps*7)-fall*a.eye*.41
        pod.rotation.x=-fall*.72+a.flinch*.95+(a.lock?.035*Math.sin(32*time):0)
        pod.rotation.y=a.mode==='patrol'?.19*Math.sin(time*1.2+i):0
-       lens.material.color.set(!a.hp?0x291e1c:a.lock?0xffed93:a.seen?0xff3822:0xff682f)
+       const fixed=a.lock>0&&a.lock<=rules.commit
+       lens.material.color.set(!a.hp?0x291e1c:a.flash?0xffffff:fixed?0xffed93:a.seen?0xff3822:0xff682f)
        lens.getWorldPosition(dummy);eye.position.copy(dummy)
+       eye.material.color.set(fixed?0xffc351:0xff4c24)
        eye.material.opacity=a.hp?((a.lock?.97:a.track?.71:.5)+.08*Math.sin(i+time*8)):0
-       eye.scale.setScalar(a.lock?1.77:1.1)
+       eye.scale.setScalar(fixed?2.14:a.lock?1.77:1.1)
        sh.position.set(a.x,a.z+.026,-a.y)
      }
      packages.forEach(({m,halo},i)=>{

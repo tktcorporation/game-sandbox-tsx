@@ -1,6 +1,6 @@
 import {distance,turn,yawTo,eyes,pos,clear,clamp} from './physics.js'
 import {compressor,nearPlant} from './guards.js'
-import {types,rifle} from './tuning.js'
+import {types,rules} from './tuning.js'
 import {$} from './panels.js'
 const show=(id,yes)=>$(id).hidden=!yes
 const set=(node,word)=>{if(node.textContent!==word)node.textContent=word}
@@ -102,7 +102,7 @@ export function hud(app,view){
      const v=view.project(a,a.eye+.57)
      if(!clear(g.level,eyes(p),eyes(a)))continue
      if(v.front&&v.x>10&&v.x<w-10&&v.y>=0){
-       if(a.lock)caption('!',v.x,v.y-11,alert,22)
+       if(a.lock)caption(a.lock>rules.commit?'!':'!!',v.x,v.y-11,a.lock>rules.commit?alert:gold,22)
        else if(a.hear&&!a.seen)caption('?',v.x,v.y-3,gold,18)
        if(a.flinch||a.lock){
          ctx.fillStyle='#061319';ctx.fillRect(v.x-24,v.y-5,48,5)

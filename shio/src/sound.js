@@ -57,6 +57,7 @@ export function sound(app){
      case 'spot':pulse(410,710,.22,.21,'triangle',0,p);break
      case 'listen':pulse(511,288,.197,.12,'sine',0,p);break
      case 'warn':pulse(327,1233,.57,.32,'sawtooth',0,p);pulse(288,860,.45,.23,'sine',.11,p);break
+     case 'commit':pulse(2423,1680,.093,.26,'triangle',0,p);pulse(3710,610,.109,.15,'noise',0,p);break
      case 'incoming':pulse(132,39,.43,.62,'sawtooth',0,p);pulse(2756,443,.22,.84,'noise',0,p);break
      case 'hurt':pulse(153,51,.32,.45,'triangle');pulse(1024,138,.24,.62,'noise');break
      case 'down':pulse(923,170,.39,.36,'square',0,p);pulse(814,62,.72,.93,'noise',.018,p);break
