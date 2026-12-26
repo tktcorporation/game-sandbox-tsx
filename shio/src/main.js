@@ -148,8 +148,15 @@ async function init(){
  }
  function clampFrame(k){return Math.max(0,Math.min(100,k))}
  if(typeof __SHIO_TEST__!=='undefined'&&__SHIO_TEST__){
-   window.__study={app,v,profile,step:(count)=>{for(let n=0;n<count&&app.mode==='play';n++){
-     tick(app.g,input.read(app.g));if(app.g.end)finish()
+   window.__study={app,v,profile,step:(count,tape)=>{for(let n=0;n<count&&app.mode==='play';n++){
+     let controls
+     if(tape){
+       const [yaw,pitch,k]=tape[n]
+       app.g.p.yaw=yaw;app.g.p.pitch=pitch;controls=k
+     }else controls=input.read(app.g)
+     tick(app.g,controls)
+     if(app.g.ticks%10===0)audio.update(app.g,true)
+     if(app.g.end)finish()
    }draw(performance.now())},draw:()=>draw(performance.now())}
  }
  home()
