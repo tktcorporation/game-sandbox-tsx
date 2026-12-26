@@ -12,6 +12,17 @@ args=sys.argv[sys.argv.index('--')+2:]
 compare='A' in args
 study='study' in args
 check='shift' in args
+desk='desk' in args
+source=next((Path(k[10:]) for k in args if k.startswith('placement=')),
+            Path(__file__).resolve().parents[1]/'data/placement.json')
+placement=json.loads(source.read_text(encoding='utf8'))
+if set(placement)!={'radio_stack_x'} or not -11.6<=placement['radio_stack_x']<=-9.6:
+    raise ValueError("Expected radio_stack_x between -11.6 and -9.6 metres")
+stack_x=round(placement['radio_stack_x']+(1 if check else 0),4)
+if check and stack_x != -9.6:
+    raise ValueError("The fixed +1 m shift trial starts at -10.6 m. Use placement=PATH for other coordinates.")
+if desk and study:
+    raise ValueError("The desk needs the detailed basket assembly. Omit study.")
 sc=bpy.context.scene
 sc.unit_settings.system='METRIC'
 sc.unit_settings.scale_length=1
@@ -178,5 +189,6 @@ assert 'FINISHED' in result
 # Inspection geometry belongs to the authoring file only. Runtime topology,
 # simulation and route metadata come from the same inputs as these guides.
 assemble('guides.py')
+if desk:assemble('desk.py')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Shio.blend'))
 print('OK',meta['variant'],len(batches),'meshes',len(meta['colliders']),'colliders',round(time.time()-start,1),'s')

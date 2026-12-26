@@ -185,9 +185,12 @@ def cab(x,y,w,d,z,h,kind):
         caged(x+.68,y,2.48,.1)
 
 group('06 Landing equipment')
-for x0,x1,y0,y1,z0,z1,kind in meta['colliders']:
+for n,(x0,x1,y0,y1,z0,z1,kind) in enumerate(meta['colliders']):
     x=(x0+x1)/2;y=(y0+y1)/2;w=x1-x0;d=y1-y0;h=z1-z0
-    if kind=='basket':rack(x,y,w,d,z0,h)
+    if kind=='basket':
+        if desk and n==stack_index:group('16 Radio stack')
+        rack(x,y,w,d,z0,h)
+        if desk and n==stack_index:group('06 Landing equipment')
     if kind=='cargo':container(x,y,w,d,z0,h,pick([ocean,copper,red]))
     if kind=='stall':stall(x,y,w,d,z0,h)
     if kind=='cooler':cooler(x,y,w,d,z0,h)

@@ -148,8 +148,11 @@ cover(-16,38.55,2.4,3.85,1.7,'cargo',ocean)
 cover(-21.7,42.5,3.66,1.46,1,'console','296470')
 cover(-9.3,44,3,1.5,1.62,'basket')
 cover(-21,30.6,2.9,1.85,1.69,'basket')
-# Test post, shifted one metre when verifying the Blender round-trip.
-cover(-10.6+(1 if check else 0),31.5,1.76,1.83,1.68,'basket')
+# One editable stack. Its location drives the hull, visible edges and nav.
+if desk:group('16 Radio stack')
+stack_index=len(meta['colliders'])
+cover(stack_x,31.5,1.76,1.83,1.68,'basket')
+if desk:group('05 Radio shed')
 meta['cases']=[
  ['manifest','水揚げ台帳',-8.28,9.66,1.01,1,'競り場'],
  ['relay','起動リレー',13.2,9.35,4.37,2,'製氷所 2F'],

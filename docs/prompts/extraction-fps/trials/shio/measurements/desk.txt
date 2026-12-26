@@ -1,0 +1,41 @@
+MOVE_X changed to -9.6
+MOVE_X -9.6 saved to placement.json
+MOVE_X changed to -10.6
+MOVE_X -10.6 saved to placement.json
+MOVE_X changed to -8.6
+ValueError: MOVE_X must be between -11.6 and -9.6 metres
+PASS B 61 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+PASS shift 60 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+PASS edition 60 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+{
+  name: 'B',
+  meshes: 61,
+  meshFace: '30.540',
+  body: '30.260',
+  detected: false,
+  hits: 0,
+  nodes: 13,
+  xAtStack: '-9.20'
+}
+{
+  name: 'shift',
+  meshes: 60,
+  meshFace: '-',
+  body: '32.680',
+  detected: true,
+  hits: 1,
+  nodes: 17,
+  xAtStack: '-8.12'
+}
+{
+  name: 'edition',
+  meshes: 60,
+  meshFace: '30.540',
+  body: '30.260',
+  detected: false,
+  hits: 0,
+  nodes: 13,
+  xAtStack: '-9.20'
+}
+same gameplay after restoring the stack and adding detail
+PASS Blender move, return, collision, rebake, byte-identical HTML, overwrite and bounds checks

@@ -80,8 +80,9 @@ async function check(name, shifted, detailed) {
   console.log(entry)
   return entry
 }
-const base = await check('B', false, false),
-  shift = await check('shift', true, false)
+const detailedTest = process.argv.includes('desk')
+const base = await check('B', false, detailedTest),
+  shift = await check('shift', true, detailedTest)
 assert(shift.nodes > base.nodes)
 assert(Number(shift.xAtStack) > Number(base.xAtStack) + 0.9)
 const final = await check('edition', false, true)

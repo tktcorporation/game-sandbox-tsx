@@ -1,0 +1,45 @@
+{
+  "shots": [
+    {
+      "variant": "edition",
+      "camera": {
+        "eye": [
+          -11.26,
+          1.635,
+          -29.7
+        ],
+        "pitch": -0.174028047077456,
+        "yaw": 0,
+        "assist": 0
+      },
+      "state": {
+        "time": 0.016666666666666666,
+        "hits": 0,
+        "seen": false,
+        "ammo": 17,
+        "hp": 91
+      }
+    },
+    {
+      "variant": "shift",
+      "camera": {
+        "eye": [
+          -11.26,
+          1.635,
+          -29.7
+        ],
+        "pitch": -0.174028047077456,
+        "yaw": 0,
+        "assist": 0
+      },
+      "state": {
+        "time": 0.016666666666666666,
+        "hits": 1,
+        "seen": true,
+        "ammo": 17,
+        "hp": 61
+      }
+    }
+  ],
+  "errors": []
+}
