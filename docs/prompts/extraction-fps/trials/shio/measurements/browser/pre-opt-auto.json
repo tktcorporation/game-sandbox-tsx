@@ -1,0 +1,236 @@
+{
+  "quality": "auto",
+  "viewport": [
+    1120,
+    630
+  ],
+  "init": 8782,
+  "firstScreenshot": 9406,
+  "bytes": 3262547,
+  "frames": 24,
+  "elapsed": [
+    917,
+    1267,
+    1350
+  ],
+  "cpu": [
+    16.9,
+    51.9,
+    91.2
+  ],
+  "calls": [
+    137,
+    272,
+    277
+  ],
+  "triangles": [
+    216010,
+    400684,
+    400694
+  ],
+  "above50": 24,
+  "errors": [],
+  "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "rendered": [
+    740,
+    416
+  ],
+  "resources": {
+    "geometries": 115,
+    "textures": 37
+  },
+  "rows": [
+    {
+      "frame": 0,
+      "elapsed": 1217,
+      "cpu": 91.2,
+      "calls": 277,
+      "triangles": 400694,
+      "t": 0.13
+    },
+    {
+      "frame": 1,
+      "elapsed": 1033,
+      "cpu": 19.4,
+      "calls": 144,
+      "triangles": 217316,
+      "t": 0.25
+    },
+    {
+      "frame": 2,
+      "elapsed": 1267,
+      "cpu": 16.3,
+      "calls": 144,
+      "triangles": 217316,
+      "t": 0.38
+    },
+    {
+      "frame": 3,
+      "elapsed": 1267,
+      "cpu": 29.2,
+      "calls": 143,
+      "triangles": 217314,
+      "t": 0.5
+    },
+    {
+      "frame": 4,
+      "elapsed": 1350,
+      "cpu": 35.8,
+      "calls": 272,
+      "triangles": 400684,
+      "t": 0.63
+    },
+    {
+      "frame": 5,
+      "elapsed": 1233,
+      "cpu": 12.5,
+      "calls": 142,
+      "triangles": 217312,
+      "t": 0.75
+    },
+    {
+      "frame": 6,
+      "elapsed": 1183,
+      "cpu": 24.6,
+      "calls": 141,
+      "triangles": 217310,
+      "t": 0.88
+    },
+    {
+      "frame": 7,
+      "elapsed": 850,
+      "cpu": 34.8,
+      "calls": 140,
+      "triangles": 217094,
+      "t": 1
+    },
+    {
+      "frame": 8,
+      "elapsed": 917,
+      "cpu": 14.4,
+      "calls": 261,
+      "triangles": 397648,
+      "t": 1.13
+    },
+    {
+      "frame": 9,
+      "elapsed": 750,
+      "cpu": 9.8,
+      "calls": 137,
+      "triangles": 216010,
+      "t": 1.25
+    },
+    {
+      "frame": 10,
+      "elapsed": 800,
+      "cpu": 3.1,
+      "calls": 135,
+      "triangles": 215974,
+      "t": 1.38
+    },
+    {
+      "frame": 11,
+      "elapsed": 750,
+      "cpu": 16.9,
+      "calls": 134,
+      "triangles": 215972,
+      "t": 1.5
+    },
+    {
+      "frame": 12,
+      "elapsed": 917,
+      "cpu": 27.5,
+      "calls": 253,
+      "triangles": 397600,
+      "t": 1.63
+    },
+    {
+      "frame": 13,
+      "elapsed": 850,
+      "cpu": 7.8,
+      "calls": 134,
+      "triangles": 215972,
+      "t": 1.75
+    },
+    {
+      "frame": 14,
+      "elapsed": 933,
+      "cpu": 38.8,
+      "calls": 132,
+      "triangles": 214276,
+      "t": 1.88
+    },
+    {
+      "frame": 15,
+      "elapsed": 867,
+      "cpu": 19.4,
+      "calls": 130,
+      "triangles": 214116,
+      "t": 2
+    },
+    {
+      "frame": 16,
+      "elapsed": 967,
+      "cpu": 51.9,
+      "calls": 233,
+      "triangles": 387522,
+      "t": 2.13
+    },
+    {
+      "frame": 17,
+      "elapsed": 750,
+      "cpu": 10,
+      "calls": 119,
+      "triangles": 207290,
+      "t": 2.25
+    },
+    {
+      "frame": 18,
+      "elapsed": 700,
+      "cpu": 8.3,
+      "calls": 118,
+      "triangles": 207288,
+      "t": 2.38
+    },
+    {
+      "frame": 19,
+      "elapsed": 750,
+      "cpu": 12.2,
+      "calls": 117,
+      "triangles": 207286,
+      "t": 2.5
+    },
+    {
+      "frame": 20,
+      "elapsed": 967,
+      "cpu": 38.4,
+      "calls": 221,
+      "triangles": 380630,
+      "t": 2.63
+    },
+    {
+      "frame": 21,
+      "elapsed": 1000,
+      "cpu": 11.6,
+      "calls": 114,
+      "triangles": 207282,
+      "t": 2.75
+    },
+    {
+      "frame": 22,
+      "elapsed": 917,
+      "cpu": 15.3,
+      "calls": 114,
+      "triangles": 207282,
+      "t": 2.88
+    },
+    {
+      "frame": 23,
+      "elapsed": 1000,
+      "cpu": 22.2,
+      "calls": 132,
+      "triangles": 207316,
+      "t": 3
+    }
+  ]
+}

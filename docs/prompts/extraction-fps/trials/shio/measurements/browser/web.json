@@ -1,0 +1,29 @@
+{
+  "variant": "web",
+  "notes": [
+    {
+      "pointerLocked": true
+    },
+    {
+      "fire": "15\n/ 54"
+    },
+    {
+      "roamUnrecorded": true,
+      "retried": true,
+      "recordsAfterReload": 2,
+      "motion": 0,
+      "debug": false
+    }
+  ],
+  "errors": [],
+  "requests": [
+    "/shio/",
+    "/assets/shio-D5liLvLa.js",
+    "/assets/shio-CckeVoaA.css",
+    "/assets/harbor-QsskoFKX.glb",
+    "/shio/",
+    "/assets/shio-D5liLvLa.js",
+    "/assets/shio-CckeVoaA.css",
+    "/assets/harbor-QsskoFKX.glb"
+  ]
+}

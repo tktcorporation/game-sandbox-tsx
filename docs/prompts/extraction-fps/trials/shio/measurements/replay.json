@@ -1,0 +1,62 @@
+[
+  {
+    "hz": 30,
+    "frames": 761,
+    "ticks": 3043,
+    "events": 47,
+    "id": "quay",
+    "phase": 0,
+    "kit": "aid",
+    "won": true,
+    "end": "桟橋",
+    "items": [
+      "manifest",
+      "relay"
+    ],
+    "points": 3,
+    "seconds": 25.36,
+    "downs": 6,
+    "hits": 26,
+    "shots": 30
+  },
+  {
+    "hz": 60,
+    "frames": 1522,
+    "ticks": 3043,
+    "events": 47,
+    "id": "quay",
+    "phase": 0,
+    "kit": "aid",
+    "won": true,
+    "end": "桟橋",
+    "items": [
+      "manifest",
+      "relay"
+    ],
+    "points": 3,
+    "seconds": 25.36,
+    "downs": 6,
+    "hits": 26,
+    "shots": 30
+  },
+  {
+    "hz": 120,
+    "frames": 3043,
+    "ticks": 3043,
+    "events": 47,
+    "id": "quay",
+    "phase": 0,
+    "kit": "aid",
+    "won": true,
+    "end": "桟橋",
+    "items": [
+      "manifest",
+      "relay"
+    ],
+    "points": 3,
+    "seconds": 25.36,
+    "downs": 6,
+    "hits": 26,
+    "shots": 30
+  }
+]

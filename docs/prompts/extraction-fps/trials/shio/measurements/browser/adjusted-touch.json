@@ -1,0 +1,2217 @@
+{
+  "checks": [
+    {
+      "sized": "390x844",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 116.9375,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 189.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 282,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 331,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 666.09375,
+          "w": 358.796875,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 698.75,
+          "w": 358.796875,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 736,
+          "w": 213.90625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 238.90625,
+          "y": 736,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 15,
+          "y": 785,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "844x390",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 202.546875,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 637.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 733,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 785,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 263.09375,
+          "w": 316.890625,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 293.75,
+          "w": 316.890625,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 326,
+          "w": 172,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 197,
+          "y": 326,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 478.84375,
+          "y": 15,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "360x780",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 116.9375,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 159.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 252,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 301,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 602.09375,
+          "w": 330,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 634.75,
+          "w": 330,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 672,
+          "w": 185.109375,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 210.109375,
+          "y": 672,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 15,
+          "y": 721,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "320x640",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 76.9375,
+          "h": 23,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 119.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 212,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 261,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 462.09375,
+          "w": 290,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 494.75,
+          "w": 290,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 532,
+          "w": 145.109375,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 170.109375,
+          "y": 532,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 15,
+          "y": 581,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "667x375",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 202.546875,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 460.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 556,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 608,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 248.09375,
+          "w": 316.890625,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 278.75,
+          "w": 316.890625,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 311,
+          "w": 172,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 197,
+          "y": 311,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 301.84375,
+          "y": 15,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "568x320",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 116.9375,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 367.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 460,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 509,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 142.09375,
+          "w": 522.546875,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 174.75,
+          "w": 522.546875,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 212,
+          "w": 377.65625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 402.65625,
+          "y": 212,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 15,
+          "y": 261,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "932x430",
+      "label": "home",
+      "issues": [],
+      "mode": "home",
+      "boxes": [
+        {
+          "id": "mast",
+          "x": 15,
+          "y": 15,
+          "w": 202.546875,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "locker",
+          "x": 725.765625,
+          "y": 15,
+          "w": 87.234375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "browse",
+          "x": 821,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "config",
+          "x": 873,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "brief",
+          "x": 15,
+          "y": 303.09375,
+          "w": 316.890625,
+          "h": 26.65625,
+          "button": false
+        },
+        {
+          "id": "story",
+          "x": 15,
+          "y": 333.75,
+          "w": 316.890625,
+          "h": 23.25,
+          "button": false
+        },
+        {
+          "id": "deploy",
+          "x": 15,
+          "y": 366,
+          "w": 172,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "equip",
+          "x": 197,
+          "y": 366,
+          "w": 134.890625,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "roam",
+          "x": 566.84375,
+          "y": 15,
+          "w": 131.15625,
+          "h": 44,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "390x844",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 282,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 331,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 115.8203125,
+          "y": 99,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 795,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 291.640625,
+          "y": 785,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 20.296875,
+          "y": 656,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 239,
+          "y": 672,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 179,
+          "y": 664,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 199,
+          "y": 720,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 321,
+          "y": 728,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 590,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "844x390",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 733,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 785,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 342.8203125,
+          "y": 332,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 341,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 745.640625,
+          "y": 331,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 56.71875,
+          "y": 216.09375,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 693,
+          "y": 218,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 633,
+          "y": 210,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 653,
+          "y": 266,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 775,
+          "y": 274,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 175.71875,
+          "y": 261,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "360x780",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 252,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 301,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 100.8203125,
+          "y": 99,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 731,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 261.640625,
+          "y": 721,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 15.1875,
+          "y": 592,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 209,
+          "y": 608,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 149,
+          "y": 600,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 169,
+          "y": 656,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 291,
+          "y": 664,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 526,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "320x640",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 212,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 261,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 80.8203125,
+          "y": 99,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 591,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 221.640625,
+          "y": 581,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 8.390625,
+          "y": 452,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 169,
+          "y": 468,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 109,
+          "y": 460,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 129,
+          "y": 516,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 251,
+          "y": 524,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 386,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "667x375",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 556,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 608,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 254.3203125,
+          "y": 317,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 326,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 568.640625,
+          "y": 316,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 40,
+          "y": 205.75,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 516,
+          "y": 203,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 456,
+          "y": 195,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 476,
+          "y": 251,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 598,
+          "y": 259,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 158,
+          "y": 246,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "568x320",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 460,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 509,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 204.8203125,
+          "y": 262,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 271,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 469.640625,
+          "y": 261,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 40,
+          "y": 155,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 417,
+          "y": 148,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 357,
+          "y": 140,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 377,
+          "y": 196,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 499,
+          "y": 204,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 158,
+          "y": 191,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "932x430",
+      "label": "first",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 124.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 821,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 873,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "onboard",
+          "x": 386.8203125,
+          "y": 372,
+          "w": 158.359375,
+          "h": 40,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 381,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 833.640625,
+          "y": 371,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 68.15625,
+          "y": 243.6875,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 781,
+          "y": 258,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 721,
+          "y": 250,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 741,
+          "y": 306,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 863,
+          "y": 314,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 187.15625,
+          "y": 301,
+          "w": 49,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "390x844",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 282,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 331,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 87.6953125,
+          "y": 531.484375,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 795,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 291.640625,
+          "y": 785,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 20.296875,
+          "y": 656,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 239,
+          "y": 672,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 179,
+          "y": 664,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 199,
+          "y": 720,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 321,
+          "y": 728,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 590,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 201,
+          "y": 607,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "844x390",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 733,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 785,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 314.6953125,
+          "y": 266.3125,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 341,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 745.640625,
+          "y": 331,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 56.71875,
+          "y": 216.09375,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 693,
+          "y": 218,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 633,
+          "y": 210,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 653,
+          "y": 266,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 775,
+          "y": 274,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 175.71875,
+          "y": 261,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 655,
+          "y": 153,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "360x780",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 252,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 301,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 72.6953125,
+          "y": 482,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 731,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 261.640625,
+          "y": 721,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 15.1875,
+          "y": 592,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 209,
+          "y": 608,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 149,
+          "y": 600,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 169,
+          "y": 656,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 291,
+          "y": 664,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 526,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 171,
+          "y": 543,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "320x640",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 212,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 261,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 52.6953125,
+          "y": 342,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 591,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 221.640625,
+          "y": 581,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 8.390625,
+          "y": 452,
+          "w": 92,
+          "h": 92,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 169,
+          "y": 468,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 109,
+          "y": 460,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 129,
+          "y": 516,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 251,
+          "y": 524,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 15,
+          "y": 386,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 131,
+          "y": 403,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "667x375",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 556,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 608,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 226.1953125,
+          "y": 326,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 326,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 568.640625,
+          "y": 316,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 40,
+          "y": 205.75,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 516,
+          "y": 203,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 456,
+          "y": 195,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 476,
+          "y": 251,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 598,
+          "y": 259,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 158,
+          "y": 246,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 478,
+          "y": 138,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "568x320",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 460,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 509,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 176.6953125,
+          "y": 271,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 271,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 469.640625,
+          "y": 261,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 40,
+          "y": 155,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 417,
+          "y": 148,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 357,
+          "y": 140,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 377,
+          "y": 196,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 499,
+          "y": 204,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 158,
+          "y": 191,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 379,
+          "y": 83,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    },
+    {
+      "sized": "932x430",
+      "label": "pickup",
+      "issues": [
+        "fire lower 23 27"
+      ],
+      "mode": "play",
+      "boxes": [
+        {
+          "id": "items",
+          "x": 15,
+          "y": 15,
+          "w": 132.078125,
+          "h": 32,
+          "button": false
+        },
+        {
+          "id": "compressor",
+          "x": 15,
+          "y": 52,
+          "w": 111.828125,
+          "h": 28,
+          "button": false
+        },
+        {
+          "id": "mapButton",
+          "x": 821,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pauseButton",
+          "x": 873,
+          "y": 15,
+          "w": 44,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "focus",
+          "x": 358.6953125,
+          "y": 297.109375,
+          "w": 214.609375,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "health",
+          "x": 15,
+          "y": 381,
+          "w": 106,
+          "h": 34,
+          "button": false
+        },
+        {
+          "id": "ammo",
+          "x": 833.640625,
+          "y": 371,
+          "w": 83.359375,
+          "h": 44,
+          "button": true
+        },
+        {
+          "id": "pad",
+          "x": 68.15625,
+          "y": 243.6875,
+          "w": 106,
+          "h": 106,
+          "button": false
+        },
+        {
+          "id": "fire",
+          "x": 781,
+          "y": 258,
+          "w": 75,
+          "h": 75,
+          "button": true
+        },
+        {
+          "id": "aim",
+          "x": 721,
+          "y": 250,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "lower",
+          "x": 741,
+          "y": 306,
+          "w": 63,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "jump",
+          "x": 863,
+          "y": 314,
+          "w": 54,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "useKit",
+          "x": 187.15625,
+          "y": 301,
+          "w": 49,
+          "h": 49,
+          "button": true
+        },
+        {
+          "id": "use",
+          "x": 743,
+          "y": 193,
+          "w": 87,
+          "h": 49,
+          "button": true
+        }
+      ]
+    }
+  ],
+  "errors": []
+}
