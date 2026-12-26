@@ -137,7 +137,7 @@ export function controls(canvas,app){
       side:key('KeyD')-key('KeyA')+analog[0],forward:key('KeyW')-key('KeyS')+analog[1],
       jump:one.has('Space'),crouch:crouch||keys.has('KeyC')||keys.has('ControlLeft'),
       sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||analog[1]>.84,
-      aim:aim||keys.has('Aim'),fire:(pressed('Shoot')||keys.has('KeyF')||one.has('Shoot')),
+      aim:aim||keys.has('Aim'),fire:(pressed('Shoot')||keys.has('KeyF')||one.has('Shoot')||one.has('KeyF')),
       use:pressed('KeyE'),reload:one.has('KeyR'),kit:one.has('KeyQ')}
     one.clear()
     return input

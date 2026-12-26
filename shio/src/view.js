@@ -12,7 +12,7 @@ export async function view(field,level,mobile,profile){
  const slow=/swiftshader|llvmpipe/i.test(hardware)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.045,500)
  const glow=makeGlow(scene),env=await environment(scene,level,renderer,glow)
- const actor=models(scene,renderer,glow)
+ const actor=models(scene,renderer,glow,env.grain)
  const beams=Array.from({length:24},()=>{
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3))
@@ -21,7 +21,7 @@ export async function view(field,level,mobile,profile){
    return line
  })
  const marks=Array.from({length:14},()=>glow(0xff5b2e,1,0))
- let aspect=1,low=true,scale=1,lastNear=0
+ let aspect=1,low=true,scale=1,lastNear=0,active,lastTime=0,sprint=0,lean=0
  function size(res=1){
    scale=res;aspect=innerWidth/innerHeight
    const q=profile.prefs.quality
@@ -45,18 +45,26 @@ export async function view(field,level,mobile,profile){
  function draw(g,atHome,time){
    const p=g.p,prefs=profile.prefs
    const motion=prefs.motion
-   const speed=clamp(p.speed/7,0,1), run=p.running?speed:0
-   const bob=motion*(1-p.ads)*speed*(p.ground?Math.sin(3.16*p.step)*.019:0)
+   if(active!==g){active=g;lastNear=sprint=lean=0;lastTime=time}
+   const delta=Math.max(0,Math.min(time-lastTime,.19))
+   lastTime=time
+   const ease=1-Math.exp(-delta*17)
+   const speed=clamp(p.speed/7,0,1)
+   sprint+=((p.running?speed:0)-sprint)*ease
+   lean+=(clamp((p.dx*Math.cos(p.yaw)-p.dy*Math.sin(p.yaw))*.17,-1,1)-lean)*ease
+   const aim=p.ads*p.ads*(3-2*p.ads)
+   const run=sprint*(1-aim)
+   const bob=motion*(1-aim)*speed*(p.ground?Math.sin(3.16*p.step)*.019:0)
    const o=eyes(p)
    const drift=atHome?Math.sin(time*.28)*.014*motion:0
    camera.position.set(o.x,o.z+bob-p.land*motion,-o.y)
    camera.rotation.order='YXZ'
-   camera.rotation.set(p.pitch+g.kick,-p.yaw+drift,(-.008*run*Math.sin(p.step*1.58)-p.slide*.045)*motion)
-   const hfov=atHome?91:100+run*5*motion-p.ads*33
+   camera.rotation.set(p.pitch+g.kick,-p.yaw+drift,(-.008*run*Math.sin(p.step*1.58)-(1-aim)*(p.slide*.045+lean*.016))*motion)
+   const hfov=atHome?91:100+run*5*motion-aim*33
    camera.fov=2*Math.atan(Math.tan(hfov*Math.PI/360)/clamp(aspect,1.18,2.08))*180/Math.PI
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
    const near=1-trace(level,o,along(o,forward(p.yaw,p.pitch),1.18))
-   lastNear+=.24*(near-lastNear)
+   lastNear+=ease*(near-lastNear)
    actor.update(g,time)
    beams.forEach(x=>x.visible=false);marks.forEach(m=>m.visible=false)
    let n=0,j=0
@@ -88,7 +96,7 @@ export async function view(field,level,mobile,profile){
    renderer.setRenderTarget(null)
    renderer.clear()
    renderer.render(scene,camera)
-   actor.drawHands(g,aspect,Number(atHome),time,prefs.motion,lastNear)
+   actor.drawHands(g,aspect,Number(atHome),time,prefs.motion,lastNear,aim,run,lean)
  }
  const v=new T.Vector3()
  function project(p,h=0){

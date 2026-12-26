@@ -288,7 +288,7 @@ export function daybreak(scene,model,level,renderer){
  sun.position.set(14,24,-105);sun.target.position.set(0,0,-22)
  scene.add(sun,sun.target)
  let updated=-Infinity,active=null
- return function reflect(camera,time,low){
+ function reflect(camera,time,low){
    if(active!==low){
      active=low
      for(const [o,m] of cheap)o.material=low?lite:m
@@ -312,4 +312,5 @@ export function daybreak(scene,model,level,renderer){
    renderer.render(scene,mirror)
    for(const o of exclude)o.visible=true
  }
+ return {reflect,grain:uniforms.mist.value}
 }

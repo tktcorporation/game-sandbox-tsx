@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {point} from './world.js';
 import {types,rifle,rules} from './tuning.js';
+import {coating} from './coating.js';
 const group=(parent)=>{const g=new T.Group();parent.add(g);return g};
 const materials=new Map();
 function material(c){
@@ -26,7 +27,7 @@ function tube(p,c,x,y,z,r,len,axis='z',n=12){
  return m;
 }
 // Bake static parts into a handful of draws without flattening animated joints.
-function bake(g){
+function bake(g,grain){
  const batches={lit:[],plain:[]};
  for(const m of g.children.slice()){
     if(!m.isMesh)continue;
@@ -43,13 +44,14 @@ function bake(g){
  for(const [k,v] of Object.entries(batches)){
    if(!v.length)continue;
    const material=k==='plain'?new T.MeshPhongMaterial({vertexColors:true,specular:0x272929,shininess:24}):new T.MeshBasicMaterial({vertexColors:true});
+   if(grain&&k==='plain')coating(material,grain)
    const merged=new T.Mesh(mergeGeometries(v),material);
    g.add(merged);
    for(const b of v)b.dispose();
  }
 }
 const graphite='#303433',rubber='#121717',metal='#595f5a',olive='#b5b8a3',dark='#344552',moss='#1d434b',alum='#9c9a88',brass='#eea834',yellow='#c78232';
-function gear(model){
+function gear(model,grain){
  const g=group(model);
  // Fore-end, casing, cooling fins, separate latch, cable duct and optics.
  bx(g,graphite,0,0,-.069,.105,.122,.426,.017);
@@ -66,7 +68,10 @@ function gear(model){
    for(let i=0;i<8;i++){
       bx(g,rubber,s*.048,.019,-.428+.021*i,.004,.028,.012,.002).rotation.x=.25;
    }
-   for(let i=0;i<4;i++)tube(g,metal,s*.063,.004,-.154+.066*i,.007,.008,'x');
+   for(const z of [-.153,.008]){
+     tube(g,metal,s*.063,.004,z,.007,.008,'x');
+     tube(g,rubber,s*.067,.004,z,.0038,.002,'x',6)
+   }
  }
  for(let i=0;i<25;i++)bx(g,graphite,0,.079,.091-.021*i,.078,.016,.014,.003);
  // Open reflex frame with chamfered guards
@@ -80,7 +85,7 @@ function gear(model){
  }
  bx(g,graphite,0,.209,-.08,.079,.013,.067,.004);
  bx(g,metal,0,.105,-.017,.073,.015,.033,.004);
- bx(g,'!#e97d49',0,.108,.001,.015,.006,.006);
+ bx(g,rubber,0,.107,.002,.033,.01,.005,.001)
  tube(g,metal,0,.009,-.472,.033,.081);
  tube(g,graphite,0,.009,-.557,.029,.14);
  for(let i=0;i<6;i++)tube(g,metal,0,.009,-.51-.018*i,.032,.006);
@@ -107,21 +112,64 @@ function gear(model){
  bx(g,rubber,-.097,-.031,-.33,.035,.059,.073,.013).rotation.x=-.28
  bx(g,graphite,-.085,-.02,-.279,.04,.068,.079,.016).rotation.x=.55
  for(const s of [-1,1]){
-   for(let j=0;j<4;j++)bx(g,'!#58d5c1',s*.064,.011,-.111+j*.019,.004,.016,.011,.001)
+   bx(g,graphite,s*.064,.011,-.081,.003,.023,.094,.001)
    bx(g,brass,s*.054,-.004,-.253,.019,.105,.035,.006)
-   tube(g,rubber,s*.05,.06,.039,.013,.053,'x')
-   tube(g,olive,s*.087,.06,.039,.012,.022,'x')
+   // Knurled turret, fasteners, split front ring and factory witness marks.
+   tube(g,alum,s*.084,.124,-.081,.013,.005,'x',20)
+   tube(g,rubber,s*.087,.124,-.081,.009,.004,'x',12)
+   bx(g,metal,s*.09,.124,-.081,.003,.002,.014).rotation.x=.52
+   for(let j=0;j<10;j++){
+     const a=j*Math.PI/5
+     bx(g,metal,s*.075,.124+.017*Math.sin(a),-.081+.017*Math.cos(a),.014,.002,.003).rotation.x=-a
+   }
+   for(const y of [.143,.19]){
+     tube(g,rubber,s*.052,y,-.046,.0037,.002)
+     tube(g,alum,s*.052,y,-.045,.0017,.002,'z',6)
+   }
+   bx(g,moss,s*.052,.168,-.047,.006,.026,.006,.002)
+   bx(g,'!#f0cf96',s*.052,.159,-.043,.004,.0019,.002)
+   bx(g,metal,s*.04,.106,-.02,.008,.015,.036,.003)
+   for(let j=0;j<4;j++)bx(g,j===3?yellow:alum,s*.056,.167+j*.005,-.085,.003,.002,.026)
+ }
+ for(let i=0;i<7;i++)bx(g,i===4?yellow:metal,-.024+i*.008,.209,-.046,.005,.004,.003,.001)
+ // Overlapping pads and stitch lines on the glove, and a band on the wrist.
+ for(let i=0;i<5;i++){
+   bx(g,dark,-.116,-.052-i*.012,-.341,.015,.009,.064,.003).rotation.z=.22
+   bx(g,moss,-.087,-.012-i*.009,-.273,.04,.005,.01,.002).rotation.x=.4
+ }
+ for(let i=0;i<9;i++){
+   const t=i*.009
+   bx(g,'#967a52',-.111-t*.42,-.102-t*.52,-.262+t*.66,.01,.002,.003).rotation.set(-.4,-.56,.12)
  }
  bx(g,'#9b7348',.027,-.201,.02,.107,.116,.219,.025).rotation.x=.41
  bx(g,rubber,.047,-.162,.04,.107,.091,.166,.029).rotation.x=.27
  for(let j=0;j<4;j++)bx(g,graphite,.004,-.115-j*.019,-.032,.089,.021,.062,.007)
  bx(g,rubber,0,.001,.22,.12,.12,.065,.018)
  bx(g,metal,0,.056,.207,.139,.027,.103,.01)
- for(let j=0;j<3;j++)bx(g,'!#69ffe4',0,.009-j*.015,.254,.066,.009,.009,.001)
-
- bake(g);
+ bx(g,graphite,0,.057,.261,.098,.014,.009,.002)
+ for(let j=0;j<10;j++)bx(g,j===4||j===5?yellow:metal,-.039+j*.0086,.057,.266,.004,.008,.002)
+ bake(g,grain);
+ const cell=group(model),lever=group(model)
+ bx(cell,graphite,0,-.134,-.108,.084,.18,.111,.016)
+ bx(cell,moss,0,-.211,-.108,.091,.042,.122,.006)
+ for(let i=0;i<3;i++)bx(cell,yellow,0,-.156+i*.015,-.108,.086,.005,.107)
+ for(const s of [-1,1]){
+   tube(lever,rubber,s*.05,.06,.039,.013,.053,'x')
+   tube(lever,olive,s*.087,.06,.039,.012,.022,'x')
+   for(let k=0;k<4;k++)tube(lever,k===0?yellow:metal,s*(.08+k*.005),.06,.039,.013,.002,'x')
+ }
+ bake(cell,grain);bake(lever,grain)
+ const lamps=[]
+ for(let j=0;j<4;j++){
+   const band=group(model)
+   bx(band,'!#58d5c1',-.067,.011,-.113+j*.021,.004,.014,.014,.001)
+   bx(band,'!#58d5c1',-.011+j*.007,.107,.005,.005,.004,.003,.001)
+   bake(band)
+   const m=band.children[0].material
+   lamps.push(m)
+ }
  const flash=bx(model,'!#ffedb0',0,.009,-.68,.068,.068,.25,.031);
- return flash;
+ return {flash,lever,cell,lamps};
 }
 // Cargo inspection rovers. The geometry of the chassis is shared within each family.
 function rover(root,type) {
@@ -181,13 +229,13 @@ function rover(root,type) {
  return {root,pod,drive,lens}
 }
 
-export function models(scene,renderer,glow){
+export function models(scene,renderer,glow,grain){
  const hands=new T.Scene(),view=new T.PerspectiveCamera(52,1,.015,3.3)
  hands.add(new T.HemisphereLight(0xd1e9ff,0x9a9286,1.65))
  const sun=new T.DirectionalLight(0xffc488,2.84)
  sun.position.set(4,3,-2.5);hands.add(sun)
  const edge=new T.DirectionalLight(0xa2d6ff,1.2);edge.position.set(-5,4,1.4);hands.add(edge)
- const gun=group(hands),flash=gear(gun)
+ const gun=group(hands),{flash,lever,cell,lamps}=gear(gun,grain)
  const light=new T.PointLight(0xffad4a,0,.94);light.position.set(0,0,-.45);gun.add(light)
  const bots=[],prototypes={}
  const circles={}
@@ -265,16 +313,27 @@ export function models(scene,renderer,glow){
      lure.visible=!!g.decoy
      if(g.decoy)lure.position.copy(point(g.decoy.x,g.decoy.y,g.decoy.z))
    },
-   drawHands(g,ratio,rest,time,motion,near){
+   drawHands(g,ratio,rest,time,motion,near,a,sprint,lean){
      if(g.roam)return
-     const p=g.p,a=p.ads,walk=Math.min(1,p.speed*.175)*Number(p.ground),lift=Math.sin(Math.PI*g.reload/rifle.reload),lower=Math.sin(Math.PI*g.heal/.65)
+     const p=g.p,walk=Math.min(1,p.speed*.175)*Number(p.ground),lift=Math.sin(Math.PI*g.reload/rifle.reload),lower=Math.sin(Math.PI*g.heal/rules.healTime)
      const kick=Math.max(0,g.weaponTime/rifle.period)**2
-     const run=(p.running?walk:0)*(1-a)*motion
+     const run=sprint*motion
+     const part=g.reload?1-g.reload/rifle.reload:0
+     cell.position.y=-.12*Math.sin(Math.PI*Math.min(1,Math.max(0,part-.11)/.55))**2
+     lever.position.z=.083*Math.sin(Math.PI*Math.min(1,Math.max(0,part-.57)/.3))**2+.017*kick
+     lamps.forEach((m,j)=>{
+       const n=g.ammo/rifle.mag
+       m.color.set(g.reload?0xffab44:n<=.25?0xff7045:0x62ffe4)
+       m.color.multiplyScalar(g.reload?(.21+.74*Math.sin(part*12-j*.77)**2):j<n*4?.84:.036)
+     })
+     const angle=p.yaw+.14
+     sun.position.set(4*Math.sin(angle),2.6,-4*Math.cos(angle))
+     const recoil=kick*(1-a*.84)
      const side=(ratio<1?.134:.218)*(1-a)
-     gun.position.set(side+Math.sin(p.step*1.58)*.011*walk*motion*(1-a)-.041*run-.087*lift,
-       -.159-(1-a)*(.054+rest*.026+motion*(.013*walk*Math.sin(p.step*3.16)+.004*Math.sin(time*2.8)+.038*p.dz/6+p.land*.31))-.116*lift+.014*kick-.24*lower-.034*run-.094*near*(1-a),
-       -.49+.104*a+.065*kick+.057*lift+.041*near*(1-a))
-     gun.rotation.set(.049*(1-a)+.058*kick+.38*lift-.29*lower-.15*near*(1-a),.157*(1-a)+.26*lift+.32*run,-.55*lift-.076*(1-a)-.32*run)
+     gun.position.set(side+(Math.sin(p.step*1.58)*.011*walk-.011*lean)*motion*(1-a)-.041*run-.087*lift,
+       -.159-(1-a)*(.06+rest*.026+motion*(.013*walk*Math.sin(p.step*3.16)+.004*Math.sin(time*2.8)+.038*p.dz/6+p.land*.31))-.065*lift+.014*recoil-.24*lower-.034*run-.094*near*(1-a),
+       -.536+.15*a+.047*kick+.028*lift+.041*near*(1-a))
+     gun.rotation.set(.049*(1-a)+.058*recoil+.31*lift-.29*lower-.15*near*(1-a),.157*(1-a)+.26*lift+.32*run,-.59*lift-(.076+motion*lean*.046)*(1-a)-.32*run)
      flash.visible=kick>.42;light.intensity=kick*.59
      view.aspect=ratio
      view.fov=ratio<1?69:ratio<1.45?59:52;view.updateProjectionMatrix()

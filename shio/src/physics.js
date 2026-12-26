@@ -128,6 +128,8 @@ export function move(level,p,k){
   p.speed=Math.hypot(p.dx,p.dy)
   if(p.ground)p.step+=p.speed*dt
   p.eye+=((p.crouch?1.0:1.635)-p.eye)*decay(24,dt)
-  p.eye=Math.min(p.eye,H-.09)
+  // Keep the camera below a physical overhang, without snapping it down
+  // half a metre on the first tick of an ordinary crouch or slide.
+  p.eye=Math.min(p.eye,ceil+H-p.z-.09)
   p.ads=clamp(p.ads+(k.aim?1:-1)*dt/.168,0,1)
 }

@@ -44,6 +44,15 @@ for(const hz of [30,60,120]){
   assert(peak>.7&&slide>.4)
 }
 assert.deepEqual(frame[0],frame[1]);assert.deepEqual(frame[0],frame[2])
+const duck=game(data,{roam:true})
+const upright=duck.p.eye
+tick(duck,{crouch:true})
+assert(duck.p.eye<upright&&duck.p.eye>upright-.15,'avoid instant crouch camera snap')
+for(let i=0;i<36;i++)tick(duck,{crouch:true})
+assert(Math.abs(duck.p.eye-1)<.005)
+const roof=game({...data,colliders:[...data.colliders,[-1,1,-6,-4,1.25,2,'roof']]},{roam:true})
+tick(roof,{})
+assert(roof.p.crouch&&roof.p.eye<1.25)
 const near=run(shore.slice(0,-1).concat([[-8.9,7.98]])).g
 for(let i=0;i<18;i++)tick(near,{use:true})
 assert(near.use>0)

@@ -81,14 +81,14 @@ function vapour(scene){
 }
 export async function environment(scene,level,renderer,glow){
  const model=await loadScene()
- const reflect=daybreak(scene,model,level,renderer)
+ const {reflect,grain}=daybreak(scene,model,level,renderer)
  for(const label of level.signs)lettering(scene,label)
  const steam=vapour(scene)
  lights(scene,level.lights)
  const lens=new T.Mesh(new T.CylinderGeometry(1.19,1.19,1.66,18),new T.MeshBasicMaterial({color:0xfff1ac}))
  lens.position.copy(point(25,115,14.17));scene.add(lens)
  const beam=glow(0xffc555,19,1.4);beam.position.copy(point(25,112.34,14.17))
- return {model,update(camera,g,time,low,lit){
+ return {model,grain,update(camera,g,time,low,lit){
    lens.visible=beam.visible=lit
    beam.material.opacity=.52+1.51*Math.pow(.5+.5*Math.sin(time*2.66),6)
    steam(time)
