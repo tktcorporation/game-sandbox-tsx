@@ -1,0 +1,13 @@
+side road with van lost 0 1 19.1
+loading road with van 西門 25 1 24.2
+side dogleg no van lost 0 1 19.1
+side dogleg with van 西門 25 1 21.8
+loading dogleg with van 西門 50 1 24.7
+side road with van lost 0 1 19.1
+escapes 0 of 8 - - - - - - - -
+side dogleg with van 西門 25 1 21.8
+escapes 5 of 8 25 25 25 25 25 - - -
+loading dogleg with van 西門 50 1 24.7
+escapes 8 of 8 50 50 50 50 50 50 50 50
+side dogleg no van lost 0 1 19.1
+escapes 0 of 8 - - - - - - - -

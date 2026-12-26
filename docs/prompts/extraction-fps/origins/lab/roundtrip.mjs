@@ -1,0 +1,33 @@
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [root,...files]=process.argv.slice(2);
+const load=p=>import(pathToFileURL(p).href);
+const {move}=await load(join(root,'dusk/move.js'));
+const {lineClear}=await load(join(root,'dusk/combat.js'));
+const req=createRequire(join(root,'package.json'));
+const {GLTFLoader}=await load(req.resolve('three/addons/loaders/GLTFLoader.js'));
+const {Vector3,Raycaster}=await load(join(req.resolve('three'),'..','three.module.js'));
+const records=[];
+for(const f of files){
+  const {boxes}=JSON.parse(await readFile(f+'.json','utf8'));
+  const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(await readFile(f+'.glb')).buffer,"");
+  scene.updateMatrixWorld(true);
+  const meshes=[];
+  scene.traverse(o=>{if(o.isMesh&&o.userData.role==='solid') meshes.push(o)});
+  const p={x:.7,y:0,z:-2,yaw:0};
+  const a=new Vector3(.7,1.64,-2), b=new Vector3(.7,1.64,-22);
+  const ray=new Raycaster(a,new Vector3(0,0,-1),0,20);
+  const hits=ray.intersectObjects(meshes,false);
+  const clear=lineClear(a,b,boxes);
+  assert.equal(clear,hits.length===0);
+  for(let i=0;i<240;i++) move(p,{KeyW:true,ShiftLeft:true},1/120,boxes);
+  records.push({pillar:boxes.find(b=>b.id==='PIER_move').x,clear,hit:hits[0]?.object.userData.map_id??null,playerZ:+p.z.toFixed(3)});
+}
+assert.deepEqual(records[0], records[2]);
+assert.equal(records[1].hit,'PIER_move');
+assert(records[0].clear && records[0].playerZ < -15);
+assert(Math.abs(records[1].playerZ+9.67)<.001);
+console.log(JSON.stringify(records,null,2));
