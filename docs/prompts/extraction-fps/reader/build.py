@@ -69,9 +69,16 @@ source = {
         photo("t0146", "台帳を回収中の売台から見える警備機", "台帳を持ち上げる"),
         photo("t0591", "2品を持ち、桟橋を探す。前方には灯台と船", "船を目指して岸壁へ"),
         photo("t0196", "道路を横断した先の階段。左手の上階には止めた巡回機", "製氷所の正面"),
-    ]
+    ],
+    "corner": [
+        photo("corner-before", "画面左に無線室、その手前に赤いクレーン。中央の魚箱に黄色いケース。右には船の一部が見える。",
+              "無線室が読める。船に乗る場所はどちらだろう。"),
+        photo("corner-berth", "同じ構図。無線室の文字の左下、クレーンの足元に「桟橋 →」の案内板。",
+              "クレーンの足元に「桟橋 →」。右へ入ると船、左奥へ回ると無線室。"),
+    ],
 }
 template = (here/"template.html.in").read_text()
+template = template.replace("%%TRIAL%%", (here/"trial.js").read_text())
 data = json.dumps(source, ensure_ascii=False, separators=(",", ":")).replace("<","\\u003c")
 result = template.replace("%%SHA%%", revision()).replace("%%DATA%%", data)
 assert "%%DATA%%" not in result and "%%SHA%%" not in result

@@ -35,6 +35,22 @@ pre{overflow:auto;padding:16px;background:#e8ede6;line-height:1.65;font-size:15p
 .reading{min-width:0}
 #trace{margin:0 0 36px;color:var(--ink);border-left:4px solid var(--green);padding:0 0 0 22px}
 #trace h2{font-size:21px;color:var(--green)}
+#trace .example{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--green)}
+#trace h2{margin:6px 0 12px}#trace h3{margin:30px 0 8px}
+#trace img{width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--ink)}
+#trace[hidden],[hidden]#casejump,[hidden]#addTrial{display:none}
+#casejump{display:inline-block;font-size:15px;font-weight:650;margin-bottom:12px}
+.compare{display:flex;margin-bottom:10px;gap:6px;flex-wrap:wrap}
+.compare button{min-width:110px;flex:auto}
+.compare [aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+.compare [aria-pressed=true]::before{content:'✓'}
+#explanation{display:block;font-size:15px;min-height:4.2em;padding:8px 0 0}
+.numbers{font-size:15px;color:var(--faint)}
+.trial{padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.trial p{font-size:14px;color:var(--faint);margin:0;flex:1 1 280px}
+#fileStatus{white-space:pre-line;color:var(--green);flex-basis:100%}
+#fileStatus:empty{display:none}#addTrial{background:var(--green);color:white}
+@media(max-width:460px){#trace{padding-left:0;border:0}#trace img{margin-inline:-5.55%;width:111.1%}.compare button{padding:7px}.trial button{width:100%}}
 @media(max-width:430px){#modes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}#modes button{max-width:none;min-width:0}#modes button em{display:inline}}
 </style></head><body>
 <header id="top"><div class="wrap">
@@ -53,13 +69,31 @@ pre{overflow:auto;padding:16px;background:#e8ede6;line-height:1.65;font-size:15p
 </div></section>
 <div class="options"><details id="custom"><summary>対象の作品や今回の条件を追加する</summary>
 <label for="memo">入力した条件はコピーと保存の先頭に入ります。再読み込みで消えます。</label>
-<textarea id="memo" rows="3" placeholder="例　舞台は明け方の魚市場。冷凍機の音に足音が紛れる間だけ、競り場を横切れるようにしたい。"></textarea></details>
+<textarea id="memo" rows="3" placeholder="例　舞台は明け方の魚市場。冷凍機の音に足音が紛れる間だけ、競り場を横切れるようにしたい。"></textarea>
+<div class="trial"><input hidden type="file" id="trial" accept=".md,text/markdown">
+<button id="chooseTrial">試遊メモを開く</button>
+<p>「潮待ち」の戦果から保存した .md を端末内で読みます。注目した時点と結果を確認してから追記できます。自由記入欄は取り込みません。</p>
+<p role="status" id="fileStatus"></p><button hidden id="addTrial">この時点を条件に追記</button>
+</div></details>
 <div role="status" id="status"></div><textarea aria-label="手動コピー用テキスト" readonly hidden id="manual"></textarea></div>
 <div class="layout"><aside><b>この章の内容</b><nav aria-label="章の見出し" id="toc"></nav><p>収録版　%%SHA%%</p><p>図版は「潮待ち」のゲーム画面です。画像と目次はプロンプトに含みません。</p></aside>
 <div class="reading">
+<a href="#trace" hidden id="casejump">試作例へ　同じ角で、帰る方角が分かるか ↓</a>
 <article id="body"></article>
 <section id="trace" hidden>
-<h2>試作で確かめた例　魚箱を1m動かす</h2>
+<div class="example">潮待ち｜試作の比較</div>
+<h2>あと一品。船に戻るなら、どちらへ曲がる？</h2>
+<p class="numbers">27.425 秒　／　体力 26　／　携行 5 点　／　案内用のHUDを非表示</p>
+<div class="compare" role="group" aria-label="同じ場面を切り替える">
+<button data-shot="0" aria-pressed="true">変更前</button>
+<button data-shot="1" aria-pressed="false">案内板を追加</button>
+</div>
+<img id="comparison" alt="">
+<span id="explanation" aria-live="polite"></span>
+<p>この角から桟橋へ向かうと、体力13で5点を持ち帰れた。正面の信号弾を取ってから折り返すと、31.71秒で倒れた。最後の無線基板を諦めるだけでは遅かった。</p>
+<p>そこで、判断を変えられた一つ手前の角を撮り直した。板を付ける前後で、視点、敵、手持ち、時刻を固定。行き先を知る自動操作で同じ入力を再生した。初めて来た人が板に気づくかは、別に試す必要がある。</p>
+<p class="numbers">制作キットの <code>FIELD-NOTES.md</code> に4つの進み方と24条件の結果を収録。</p>
+<h3>別の比較　魚箱を1m動かす</h3>
 <p>無線室前の魚箱を動かした。同じ位置から前進すると、停止時のY座標が30.26mから32.68mに変わり、同じ照準で1発が通った。警備機もこちらを見つけた。</p>
 <p>一方、角の先を目指す警備機の経路は13地点から17地点に伸びた。人が通れたか、視線が通ったか、敵が次の角を曲がれるかは、一つずつ試す価値がある。</p>
 <p>制作キットの <code>shio/tests/roundtrip.mjs</code> に試験を、<code>trials/shio/measurements/blender.txt</code> に当時の結果を収録。</p>
@@ -89,6 +123,8 @@ function select(i){
  get('scene').alt=photo.alt;
  get('caption').textContent='潮待ち　／　'+photo.caption;
  get('trace').hidden=i!==3;
+ get('casejump').hidden=i!==3;
+ if(i===3&&!get('comparison').hasAttribute('src'))swapShot(0);
  const art=get('body');art.innerHTML=data.toc[i];get('toc').replaceChildren();
  const title=art.querySelector('h1'), [label,subject]=title.textContent.split('｜');
  if(subject){
@@ -118,6 +154,15 @@ async function copy(e){
   get('status').textContent='下の全文を選択しました。端末のコピー操作を使ってください。';
  }
 }
+function swapShot(i){
+ const shot=data.corner[i];
+ get('comparison').src=shot.src;
+ get('comparison').alt=shot.alt;
+ get('explanation').textContent=shot.caption;
+ document.querySelectorAll('[data-shot]').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+}
+document.querySelectorAll('[data-shot]').forEach((b,i)=>b.onclick=()=>swapShot(i));
+%%TRIAL%%
 get('memo').addEventListener('input',count);
 for(const id of ['copy','again'])get(id).addEventListener('click',copy);
 get('save').onclick=()=>{
@@ -125,6 +170,7 @@ get('save').onclick=()=>{
  x.href=url;x.download=data.names[pos];document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 document.querySelectorAll('[data-ch]').forEach((b,i)=>b.onclick=()=>{select(i);if(location.hash)history.replaceState(null,'',location.href.split('#')[0])});
-const anchor=location.hash.match(/^#ch([0-3])-[0-9]+$/);select(anchor?Number(anchor[1]):0);
+const anchor=location.hash.match(/^#ch([0-3])-[0-9]+$/);select(anchor?Number(anchor[1]):location.hash==='#trace'?3:0);
 if(anchor)get(anchor[0].slice(1))?.scrollIntoView();
+else if(location.hash==='#trace')get('trace').scrollIntoView();
 </script></body></html>
