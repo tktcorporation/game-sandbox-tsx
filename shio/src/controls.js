@@ -47,7 +47,7 @@ export function controls(canvas,app){
     }
     if(!play()){
       if(e.repeat){if(e.code==='Space'||e.code==='Enter')e.preventDefault();return}
-      if(e.code==='KeyM'&&app.mode==='map'){e.preventDefault();app.back();return}
+      if(e.code==='KeyM'&&['map','home'].includes(app.mode)){e.preventDefault();app.mode==='home'?app.map():app.back();return}
       if(e.code==='Enter'&&!e.target.closest('button,input,select,summary'))app.primary()
       return
     }
@@ -70,17 +70,24 @@ export function controls(canvas,app){
   document.addEventListener('mousemove',e=>{
     if(locked())look(e.movementX,e.movementY,.00215)
   })
+  // Pointer events only report the first button down and the last one up.
+  // Under pointer lock both mouse buttons must work in either order.
+  document.addEventListener('mousedown',e=>{
+    if(!play()||!locked())return
+    const code=e.button===0?'Shoot':e.button===2?'Aim':''
+    if(code){keys.add(code);one.add(code);e.preventDefault()}
+  })
+  document.addEventListener('mouseup',e=>{
+    if(e.button===0)keys.delete('Shoot')
+    if(e.button===2)keys.delete('Aim')
+  })
   function down(e){
     if(!play())return
     const btn=e.target.closest('[data-hold]')
     if(e.target!==canvas&&!btn)return
-    e.preventDefault()
     const realTouch=e.pointerType!=='mouse'
-    if(!realTouch&&locked()){
-      const code=e.button===0?'Shoot':e.button===2?'Aim':''
-      if(code){keys.add(code);one.add(code)}
-      return
-    }
+    if(!realTouch&&locked())return
+    e.preventDefault()
     const {clientX:x,clientY:y}=e
     const action=btn?.dataset.hold||(realTouch&&x<innerWidth*.43?'move':'look')
     if(action==='move'&&[...holds.values()].some(h=>h.action==='move'))return

@@ -79,6 +79,24 @@ try{
    assert(st.y>-5&&st.ammo<18&&st.mode==='pause')
    await click('[data-cmd="back"].primary')
    await page.waitForTimeout(320);assert.equal((await state()).mode,'play')
+ }else if(process.argv.includes('chord')){
+   // Two mouse buttons must remain independent in Pointer Lock.
+   await page.waitForFunction(()=>document.pointerLockElement?.id==='field')
+   for(const [first,second] of [['right','left'],['left','right']]){
+      await page.mouse.down({button:first})
+      await step(24)
+      await page.mouse.down({button:second})
+      await step(27)
+      const both=await state()
+      report('both '+first,both);await snap('both-'+first)
+      assert(both.ads===1&&both.ammo<18)
+      await page.mouse.up({button:'left'});await step(30)
+      const hold=await state()
+      report('only aim',hold)
+      assert(hold.ads===1&&hold.ammo===both.ammo)
+      await page.mouse.up({button:'right'});await step(28)
+      assert.equal((await state()).ads,0)
+   }
  }else if(mobile){
    await step(1)
    await snap('phone-play')
