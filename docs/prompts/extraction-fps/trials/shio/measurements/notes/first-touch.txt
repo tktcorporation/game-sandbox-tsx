@@ -1,0 +1,19 @@
+PASS escaped touch 6 marks notes length 4858
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+3 !== 4
+
+    at file:///workspace/game-sandbox-tsx/shio/tests/notes-browser.mjs:83:11 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 4,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.19.0
