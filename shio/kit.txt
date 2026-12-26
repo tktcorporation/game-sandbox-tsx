@@ -1,0 +1,31 @@
+潮待ち　汐見魚市場
+
+1　遊んでみる
+展開したフォルダの Shiomachi.html を最近のChromeかEdgeで開く。
+PC＋マウスを推奨。出撃前に「敵のいない港を歩く」で下見もできます。
+まずは左の競り場で黄色いケースを回収し、搬出車で一品持ち帰る。
+次は製氷機が鳴る間に道を渡り、黄色い階段へ向かう。
+
+WASD 移動　Shift 走る　マウス 視点　右ボタン 照準　左ボタン / F 射撃
+E 長押しで回収・搬出　Q 道具　M 地図　Esc 一時停止
+環境でHTMLを直接開けないときは shio/README.md のローカル起動手順を参照。
+
+2　次の依頼に活かす
+戦果で「今回の足取り」を開き、気になった時点で試遊メモを保存。
+Astra63_Extraction_FPS.html を開き、地形かゲームシステムを選択。
+「対象の作品や今回の条件を追加する」に試遊メモを読み込む。
+自分がそう動いた理由を書き足し、全文コピーまたはMarkdownで保存。
+見本は docs/prompts/extraction-fps/trials/shio/measurements/notes/ の2本。
+
+3　地形を変更して確かめる
+観察用は Shiomachi.blend。選択した魚箱が動かせる作業用は Shiomachi_Edit.blend。
+shio/art/README.md で、変更後の地形を別のHTMLにして遊ぶ手順を確認。
+編集でゲーム側に反映するのは指定した魚箱のX位置だけです。全体の生成元は shio/art/。
+
+4　Gitで続ける
+docs/prompts/extraction-fps/ の 01-visuals-map.md、02-concept-systems.md、REFERENCES.md が正本。
+trials/shio/PLAYTEST.md にブラウザの試験、FIELD-NOTES.md に一度失敗した角の調整を記録。
+HISTORY.txt に元のGit版と履歴の一覧。SHA256SUMS は展開したフォルダ内のファイル検査用。
+このZIPには独立してビルドできる潮待ちと研究資料を収録。元リポジトリの .git は含みません。
+別ゲームは直接参照した資料のみ。親のVite統合と過去のDUSK用実験は元リポジトリで実行します。
+利用素材の出典と依存ライセンスは shio/LICENSES.md を参照。

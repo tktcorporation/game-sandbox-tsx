@@ -97,3 +97,17 @@ node tests/http.mjs      # Viteが入った親リポジトリ内で /shio/ を�
 ```
 
 ブラウザ試験は `CHROME` 環境変数または `/usr/bin/chromium` のChromiumを使用。ブラウザ・Blenderの一部の検査にはPOSIXシェルを使います。Vite、親リポジトリのWorker、API、外部アカウントは単体版のビルドには不要です。
+
+## 次の版を残す
+
+変更したい判断を一つ選び、試遊メモと変更前後の画面を `docs/prompts/extraction-fps/trials/` に残します。共通の手順は [REFERENCES.md](../docs/prompts/extraction-fps/REFERENCES.md) で更新します。プロンプトを変更した理由を追うにはリポジトリのルートで `git log -p -- docs/prompts/extraction-fps/01-visuals-map.md` などを使えます。
+
+元のGitリポジトリで変更をコミットしたら、`shio/` から `python3 pack.py build/delivery01`。Python 3、Pandoc、Blender 4.3.2と上記のNode依存が必要です。新しい出力先へ本体、Blenderの2版、閲覧ページ、正本と試験資料を含む `Shiomachi_Kit.zip` を出します。`build/` 内の過去の実験や `node_modules/` は含みません。生成した地形と判定がGitの版から変わった場合は停止します。
+
+今回の差分用 `Shiomachi.bundle` は親コミット `bdde3341cd13953f469ae667685a87c1a5ab5f51` がある元リポジトリで使います。展開用ZIPとは別配布です。以下はローカルの空いている名前へ読み、現在の作業ツリーを変えずに確認する例です。
+
+```sh
+git bundle verify /path/to/Shiomachi.bundle
+git fetch /path/to/Shiomachi.bundle refs/heads/codex/shio-fps:refs/heads/review/shio-fps
+git log --oneline bdde3341..review/shio-fps
+```
