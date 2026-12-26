@@ -2,6 +2,7 @@ import {distance,turn,yawTo,eyes,pos,clear,clamp} from './physics.js'
 import {compressor,nearPlant} from './guards.js'
 import {types,rules} from './tuning.js'
 import {$} from './panels.js'
+import {lit,order,needed} from './locker.js'
 const show=(id,yes)=>$(id).hidden=!yes
 const set=(node,word)=>{if(node.textContent!==word)node.textContent=word}
 const gold='#ffca5e',mint='#82ffe1',alert='#ff7150'
@@ -19,7 +20,8 @@ export function hud(app,view){
  }
  function reset(){
    markers=[];injury=hit=kill=0
-   hint(app.g.roam?'散策中　　敵・回収・記録なし':app.profile.runs?'一品以上回収して搬出':'競り場の黄色いケースへ'+(app.touch?'':'　　E 長押しで回収'),3.6)
+   const next=order(app.g,app.profile)
+   hint(app.g.roam?'散策中　　敵・回収・記録なし':!app.profile.escapes?'競り場の黄色いケースへ'+(app.touch?'':'　　E 長押しで回収'):next?next.area+'　'+next.name+'　／　一品から搬出可':'一品から搬出可　／　最高 '+app.profile.best+'点',3.6)
  }
  function event(e){
    const g=app.g
@@ -28,8 +30,10 @@ export function hud(app,view){
      markers.push(e)
      if(e.down)kill=e.time+.32
    }else if(e.what==='found'){
-     const first=g.casePoints===e.value
-     hint(e.name+'　+'+e.value+' 点\n'+(first?'搬出できます。奥の無線基板は4点。':'搬出車か桟橋で持ち帰れます。'),3.1)
+     const left=needed(g,app.profile)
+     const radio=g.cases.find(c=>c.id==='radio')
+     const bonus=!lit(app.profile)&&!left.length?'帰還で灯台が復旧します':g.casePoints===e.value&&!radio.got?'搬出可能　／　奥の無線基板は'+radio.value+'点':'搬出車か桟橋で持ち帰れます'
+     hint(e.name+'　+'+e.value+' 点\n'+bonus,3.1)
    }else if(e.what==='hurt'){injury=e.time+.51}
    else if(e.what==='down')hint(e.kind+'　停止',1.2)
    else if(e.what==='tip')hint(e.text,1.1)
@@ -41,20 +45,23 @@ export function hud(app,view){
    ctx.strokeStyle='#071724d4';ctx.lineJoin='round';ctx.strokeText(text,x,y)
    ctx.fillStyle=c;ctx.fillText(text,x,y)
  }
- function pointer(item,exit){
+ function pointer(item,exit,goal=false){
    const g=app.g,d=Math.round(distance(item,g.p)),v=view.project(item,exit?1.35:1.03)
    const color=exit?mint:gold
-   const name=item.name+'  '+d+'m'
+   const visible=exit||clear(g.level,eyes(g.p),pos(item,.34))
+   if(!visible&&!goal)return
+   const name=visible?item.name+'  '+d+'m':item.area
    const left=turn(yawTo(g.p,item)-g.p.yaw)<0
    const off=!v.front||v.x<76||v.x>w-76||v.y<20||v.y>h*.82
    if(off){
-     if(!exit&&g.casePoints)return
-     const side=left?-1:1,x=left?73:w-73
-     caption((left?'‹  ':'')+name+(left?'':'  ›'),x,h*(item.id==='van'?.38:.48),color,13)
+     if(!exit&&!goal)return
+     const x=left?73:w-73
+     caption((left?'‹  ':'')+name+(left?'':'  ›'),x,h*(item.id==='van'?.34:.43),color,14)
      return
    }
-   const x=v.x,y=clamp(v.y,78,h-90)
-   if(!exit&&!clear(g.level,eyes(g.p),pos(item,.34)))return
+   // A single bearing identifies the building. A case glyph needs line of sight.
+   if(!visible){caption('⌄  '+name,v.x,Math.max(92,h*.235),color,14);return}
+   const x=v.x,y=clamp(v.y,93,h-90)
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI*.25);ctx.fillStyle='#081826c9';ctx.strokeStyle=color;ctx.lineWidth=2
    ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore()
    if(exit||d<15||!g.casePoints)caption(name,x,y-17,color)
@@ -77,7 +84,7 @@ export function hud(app,view){
    }
    show('use',req&&!g.heal)
    if(req)set($('use'),item.exit?'搬出':'回収')
-   show('onboard',t<labelUntil&&!action&&!g.heal)
+   show('onboard',t<labelUntil&&!action&&!g.heal&&p.ads<.7)
    set($('onboard'),tip)
    set($('health').querySelector('b'),String(g.health))
    $('health').style.setProperty('--hp',g.health+'%')
@@ -90,11 +97,11 @@ export function hud(app,view){
    set($('ammo').children[1],g.reload?g.reload.toFixed(1):'/ '+g.reserve)
    $('aiming').classList.toggle('ads',p.ads>.84)
    $('aiming').style.setProperty('--spread',(6+Math.max(g.weaponTime,0)*56+Math.min(4,p.speed*.57))+'px')
-   if(!g.roam){
+   if(!g.roam&&p.ads<.7){
      if(g.casePoints)for(const e of g.exits)if(e!==item)pointer(e,true)
-     const list=g.cases.filter(c=>!c.got&&c!==item).sort((a,b)=>distance(a,p)-distance(b,p))
-     if(!item)for(const c of list){
-       if(distance(p,c)<18||!g.casePoints&&c.id==='manifest')pointer(c,false)
+     const goal=g.casePoints?null:order(g,app.profile)
+     if(!item)for(const c of g.cases){
+       if(!c.got&&(distance(p,c)<18||c===goal))pointer(c,false,c===goal)
      }
    }
    for(const a of g.guards){

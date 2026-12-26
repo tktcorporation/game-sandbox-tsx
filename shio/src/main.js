@@ -31,8 +31,10 @@ async function init(){
  $('field').addEventListener('webglcontextlost',e=>{e.preventDefault();app.pause();app.say('描画を中断しました')})
  $('field').addEventListener('webglcontextrestored',()=>{dirty=true})
  function remember(){
+   if(!store)try{store=localStorage}catch{}
    app.volatile=!save(profile,store)
    if($('storage'))$('storage').textContent=app.volatile?'端末に保存できません。ページを閉じるまで有効です。':'保存しました'
+   if($('saveRetry'))$('saveRetry').hidden=!app.volatile
  }
  function setMode(m){
    const prior=app.mode;app.mode=m
@@ -85,6 +87,10 @@ async function init(){
        else {end(app.g,'retreat','撤退');finish()}
        break
      case 'home':home();break
+     case 'save':
+       remember()
+       app.say(app.volatile?'端末に保存できません。ページを開いたままお試しください。':'保存しました')
+       break
      case 'aid':case 'lure':
        if(cmd==='lure'&&!profile.escapes)return
        profile.kit=cmd;remember();panels(app);break

@@ -32,7 +32,7 @@ const step=async n=>page.evaluate(n=>window.__study.step(n),n)
 const state=()=>page.evaluate(()=>{
   const {app}=window.__study,{g}=app,{x,y,z,ads}=g.p
   return {mode:app.mode,x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),ads,time:+g.time.toFixed(2),
-    hp:g.health,kit:g.kit,phase:g.phase,goods:g.casePoints,ammo:g.ammo,aim:g.hits,focus:g.focus?.id,score:app.profile.best,records:app.profile.records.length}
+    hp:g.health,kit:g.kit,phase:g.phase,goods:g.casePoints,ammo:g.ammo,aim:g.hits,downs:g.downs,focus:g.focus?.id,score:app.profile.best,records:app.profile.records.length}
 })
 const down=k=>page.keyboard.down(k),up=k=>page.keyboard.up(k)
 async function hold(keys,frames){
@@ -61,6 +61,15 @@ async function walk(x,y){
 }
 try{
  const single=process.argv.includes('live')
+ const storage=process.argv.includes('storage')
+ if(storage)await page.addInitScript(()=>{
+    const put=Storage.prototype.setItem
+    window.denySave=true
+    Storage.prototype.setItem=function(k,v){
+      if(k==='shiomachi.1'&&window.denySave)throw new DOMException('Fixture','QuotaExceededError')
+      return put.call(this,k,v)
+    }
+ })
  if(!single)await page.addInitScript(()=>{
    // Keep the browser animation clock for DOM and driver events, pause game scheduling.
    window.__SHIO_MANUAL__=true
@@ -79,6 +88,33 @@ try{
    assert(st.y>-5&&st.ammo<18&&st.mode==='pause')
    await click('[data-cmd="back"].primary')
    await page.waitForTimeout(320);assert.equal((await state()).mode,'play')
+ }else if(process.argv.includes('combat')){
+   // The scout crosses in front of the crane. Use the sight and a real mouse
+   // delta under pointer lock, then release left while keeping the sight up.
+   await page.waitForFunction(()=>document.pointerLockElement?.id==='field')
+   await page.mouse.down({button:'right'})
+   await step(36)
+   const pitch=()=>page.evaluate(()=>__study.app.g.p.pitch)
+   const before=await pitch()
+   const mouse=await $('#deploy').evaluate(e=>({x:innerWidth/2,y:innerHeight/2}))
+   await page.mouse.move(mouse.x,mouse.y)
+   const adjusted=await pitch()
+   const target=await page.evaluate(()=>{
+      const {g}=__study.app
+      return [-.025-g.p.pitch,.014-g.p.yaw]
+   })
+   await page.mouse.move(mouse.x+Math.round(target[1]/(.00215*.68)),mouse.y-Math.round(target[0]/(.00215*.68)))
+   const after=await pitch()
+   report('move',{before,adjusted,after})
+   assert(Math.abs(after+.025)<.003,'mouse did not aim down')
+   await step(6);await snap('sighted')
+   await page.mouse.down();await step(3);await snap('contact')
+   await step(53);await page.mouse.up();await step(1);await snap('stopped')
+   const fought=await state();report('scout',fought)
+   assert.equal(fought.downs,1);assert(fought.aim>=4&&fought.ads===1)
+   await page.mouse.up({button:'right'})
+   await hold(['r'],64);await snap('cell');await step(118)
+   assert.equal((await state()).ammo,18)
  }else if(process.argv.includes('chord')){
    // Two mouse buttons must remain independent in Pointer Lock.
    await page.waitForFunction(()=>document.pointerLockElement?.id==='field')
@@ -120,8 +156,21 @@ try{
    report('by-van',await state());await hold(['e'],240)
    report('result',await state());await snap('success')
    assert.equal((await state()).score,1)
+   if(storage){
+     assert(await $('#saveRetry').isVisible())
+     assert.equal(await page.evaluate(()=>localStorage.getItem('shiomachi.1')),null)
+     await click('#saveRetry')
+     assert(await $('#saveRetry').isVisible())
+     await page.evaluate(()=>window.denySave=false)
+     await click('#saveRetry')
+     assert(!await $('#saveRetry').isVisible())
+     report('resaved',await state())
+     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('shiomachi.1')).records.length),1)
+   }
    await click('[data-cmd=kit]');await click('[data-cmd=lure]');await click('[data-cmd=back].primary')
    await click('[data-cmd=next]');await step(5)
+   await snap('second')
+   assert.match(await $('#onboard').textContent(),/起動リレー/)
    assert.equal((await state()).kit,'lure')
    await hold(['q'],48)
    assert(await page.evaluate(()=>__study.app.g.used))

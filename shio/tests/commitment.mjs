@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {run,five,shore,truck} from './journey.mjs'
 import data from '../data/level.json' with {type:'json'}
-import {defaults,lit,settle} from '../src/locker.js'
+import {defaults,lit,settle,order,load} from '../src/locker.js'
 import {game,tick} from '../src/simulation.js'
 import {rules} from '../src/tuning.js'
 import {dt,eyes,pos} from '../src/physics.js'
@@ -47,14 +47,29 @@ for(const fatal of [false,true]){
   assert.equal(settle(g,defaults(),'id').record.points,fatal?0:1)
 }
 const back=defaults()
+assert.equal(order(game(data),back).id,'manifest')
 const near=run([...shore,...truck]).g
 const basic=settle(near,back,'1')
 assert(basic.unlock&&!basic.beacon)
+assert.equal(order(near,back).id,'relay')
+const missed=game(data)
+missed.cases.find(c=>c.id==='relay').got=true
+missed.casePoints=2
+assert.equal(order(missed,back).id,'pack')
+missed.end='lost'
+assert.equal(order(missed,back).id,'relay')
 const deep=run(five,{fight:true}).g
 const news=settle(deep,back,'2')
 assert.equal(news.record.points,10)
 assert(lit(back)&&news.beacon&&!news.unlock)
 assert.equal(news.newItems.length,4)
+assert.equal(order(deep,back),undefined)
+const repaired=load({getItem:()=>JSON.stringify({prefs:{assist:'broken',motion:0},records:[null],kit:'lure',rescued:['pack','pack','other']})})
+assert.deepEqual(repaired.rescued,['pack'])
+assert.equal(repaired.records.length,0)
+assert.equal(repaired.kit,'aid')
+assert.equal(repaired.prefs.assist,2)
+assert.equal(repaired.prefs.motion,0)
 const repeat=settle(run(five,{fight:true}).g,back,'3')
 assert(!repeat.beacon&&!repeat.unlock&&!repeat.newBest)
 assert.equal(repeat.newItems.length,0)

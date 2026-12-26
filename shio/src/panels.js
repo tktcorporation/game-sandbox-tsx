@@ -1,4 +1,4 @@
-import {lit} from './locker.js'
+import {lit,needed,order} from './locker.js'
 export const $=s=>document.getElementById(s)
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const button=(cmd,text,c='')=>'<button data-cmd="'+cmd+'" class="'+c+'">'+text+'</button>'
@@ -6,17 +6,18 @@ const primary=(cmd,text)=>button(cmd,text+svg('arrow'),'primary')
 const head=title=>'<header><h1>'+title+'</h1><button aria-label="閉じる" data-cmd="back" class="close">'+svg('close')+'</button></header>'
 const action=buttons=>'<div class="row">'+buttons.join('')+'</div>'
 const row=(title,value)=>'<div class="line"><b>'+title+'</b><span>'+value+'</span></div>'
+const text=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const saveStatus=(app,message='')=>'<small id="storage">'+(app.volatile?'端末に保存できません。記録はページを閉じるまで有効です。':message)+'</small><button data-cmd="save" id="saveRetry" '+(app.volatile?'':'hidden')+'>保存を再試行</button>'
 const tool=k=>k==='aid'?'救急キット':'デコイ'
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const lost=g=>g.cases.filter(c=>c.got).map(c=>c.name)
-const needed=(g,p)=>g.cases.filter(c=>['relay','radio','pack'].includes(c.id)&&!p.rescued.includes(c.id))
 export function homeText(app){
   const {g,profile:p}=app
   $('shelf').textContent=p.rescued.length+' / 5'
   $('equip').innerHTML=svg(p.kit==='aid'?'cross':'tone')+'<span>'+tool(p.kit)+'</span>'
   $('order').textContent=!p.escapes?'一品持って、港を出る。':!lit(p)?'灯台をもう一度ともす。':p.best===10?'夜明けの港を駆ける。':'一度に何点持ち帰れるか。'
-  const next=needed(g,p)[0]
-  $('story').textContent=!p.escapes?'黄色いケースを回収し、搬出車か桟橋へ。':next?next.area+'の'+next.name+'を回収　・　残り'+needed(g,p).length+'品':'灯台が復旧　／　最高搬出 '+p.best+' 点　／　生還 '+p.escapes+' 回'
+  const next=order(g,p)
+  $('story').textContent=!p.escapes?'黄色いケースを回収し、搬出車か桟橋へ。':!lit(p)?next.area+'の'+next.name+'を回収　・　残り'+needed(g,p).length+'品':next?'未回収　'+next.area+'の'+next.name+'　／　最高 '+p.best+' 点':'灯台が復旧　／　最高搬出 '+p.best+' 点　／　生還 '+p.escapes+' 回'
   $('starter').textContent=app.touch?'':'WASD　移動　　 E　回収　　 M　地図'
 }
 function setting(key,title,choices,value){
@@ -38,7 +39,7 @@ export function panels(app){
    for(const [key,name,min,max] of [['sensitivity','視点感度',.2,2.8],['noise','音量',0,1]]){
       s+='<label><span>'+name+'　<b id="read'+key+'">'+Math.round(prefs[key]*100)+'%</b></span><input type="range" data-pref="'+key+'" min="'+min+'" max="'+max+'" step="0.01" value="'+prefs[key]+'"></label>'
    }
-   s+='<small id="storage">'+(app.volatile?'保存不可。このページでのみ有効。':'変更は端末に自動で保存します。')+'</small>'+action([primary('back','戻る'),button('map','操作を見る')])
+   s+=saveStatus(app,'変更は端末に自動で保存します。')+action([primary('back','戻る'),button('map','操作を見る')])
  }else if(mode==='kit'){
    s=head('持ち込む道具')+'<p>一つを選択。使えるのは一戦に一度。出撃時に補充されます。</p>'
    for(const [key,info] of [['aid','体力を55回復。完了まで0.65秒。射撃で中断。'],['lure','投げた先で3回鳴り、音が届く機体の注意を引きます。']]){
@@ -49,7 +50,8 @@ export function panels(app){
  }else if(mode==='locker'){
    s=head('回収記録')+'<p>最高 '+p.best+' 点　／　生還 '+p.escapes+' 回</p><strong>'+(lit(p)?'灯台が復旧しました':'リレー、セル、基板を持ち帰ると灯台が復旧')+'</strong>'
    for(const c of g.cases)s+=row((p.rescued.includes(c.id)?'<span class="positive">✓</span> ':'◇ ')+c.name,c.area+'　'+c.value+' 点')
-   if(p.records.length)s+='<h2>直近の出撃</h2>'+p.records.slice(0,3).map(r=>row((r.won?'生還':'未帰還')+'　'+r.end,fmt(r.seconds)+'　'+r.points+' 点')).join('')
+   if(p.records.length)s+='<h2>直近の出撃</h2>'+p.records.map(r=>row((r.won?'生還':'未帰還')+'　'+text(r.end),fmt(r.seconds)+'　'+r.points+' 点')).join('')
+   if(app.volatile)s+=saveStatus(app)
    s+=action([primary('back','戻る')])
  }else if(mode==='map'){
    s='<canvas width="648" height="702" id="plan" aria-label="港の平面図"></canvas><div>'+head('汐見魚市場')
@@ -64,14 +66,15 @@ export function panels(app){
    s='<b class="'+(won?'positive':'negative')+'">'+(won?g.cause+'から脱出':g.end==='retreat'?'自ら撤退':g.cause+'で停止')+'</b><h1>'+(won?'生還':'未帰還')+'</h1>'
    s+='<p class="gain">'+(won?'持ち帰り':'失った荷')+'　<b>'+g.casePoints+' 点</b></p><p>'+(lost(g).join('・')||'回収品なし')+'</p>'
    s+='<small>'+fmt(g.time)+'　／　撃破 '+g.downs+'　／　命中 '+g.hits+'発 / '+g.shots+'発</small>'
-   const next=needed(g,p)[0]
+   // Lost cargo is eligible on the very next trip.
+   const next=order(g,p)
    const news=[]
    if(report?.unlock)news.push('デコイ解放　道具で選択できます')
    if(report?.beacon)news.push('灯台が復旧　光が港に戻りました')
    if(report?.newBest)news.push('最高搬出を更新')
-   if(!report?.beacon&&next)news.push('灯台の部品　'+next.area+'に'+next.name)
+   if(!report?.beacon&&next)news.push((!p.escapes?'最寄りの品　':lit(p)?'未回収　':'灯台の部品　')+next.area+'に'+next.name)
    s+='<p><strong>'+news.join('<br>')+'</strong></p>'
-   if(app.volatile)s+='<p>端末に保存できません。記録はページを閉じるまで有効です。</p>'
+   if(app.volatile)s+=saveStatus(app)
    s+=action([primary(won?'next':'retry',won?'次の出撃':'再挑戦'),button('kit',tool(p.kit)+'　変更'),button('home','港に戻る')])
  }
  el.hidden=!s
