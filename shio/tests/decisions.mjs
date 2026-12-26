@@ -1,7 +1,8 @@
 // Fixed trajectories, no teleportation, no reward edits. Restrict vision before
 // selecting an aim point; the driver knows the map and perfect enemy positions.
 import assert from 'node:assert/strict'
-import {writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {dirname} from 'node:path'
 import {run,shore,truck,stairs,upper,berth,all,cold,five,office,radioTrip} from './journey.mjs'
 const routes={near:[...shore,...truck],cold,balcony:[...stairs,...upper,...berth],office,radioTrip,many:all,five}
 const out=[],n=v=>Number(v.toFixed(2))
@@ -33,6 +34,6 @@ for(const [route,path] of Object.entries(routes)){
  }
 }
 const dest=process.env.TO||'build/decisions.json'
+mkdirSync(dirname(dest),{recursive:true})
 writeFileSync(dest,JSON.stringify(out,null,0)+'\n')
 assert(!out.some(r=>typeof r.result!=='string'),'route could not be completed')
-

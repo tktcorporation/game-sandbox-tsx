@@ -1,0 +1,9 @@
+wave 0 assist 0 escaped 16 of 16 4/4/4/4 hit 284 of 413 returned 88
+wave 0 assist 1 escaped 16 of 16 4/4/4/4 hit 295 of 357 returned 88
+wave 0 assist 2 escaped 16 of 16 4/4/4/4 hit 298 of 315 returned 88
+wave 0.09 assist 0 escaped 9 of 16 4/3/1/1 hit 173 of 750 returned 31
+wave 0.09 assist 1 escaped 14 of 16 4/4/3/3 hit 276 of 681 returned 70
+wave 0.09 assist 2 escaped 16 of 16 4/4/4/4 hit 335 of 498 returned 88
+wave 0.155 assist 0 escaped 3 of 16 2/1/0/0 hit 97 of 625 returned 5
+wave 0.155 assist 1 escaped 3 of 16 2/1/0/0 hit 128 of 627 returned 5
+wave 0.155 assist 2 escaped 6 of 16 2/2/1/1 hit 128 of 483 returned 26

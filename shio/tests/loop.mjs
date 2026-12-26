@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {run,shore,truck,stairs,upper,berth,all} from './journey.mjs'
 import {save,load,settle,defaults} from '../src/locker.js'
 import {game,tick,end,aimTarget} from '../src/simulation.js'
-import {forward,eyes,dt,pos,distance} from '../src/physics.js'
+import {forward,eyes,dt} from '../src/physics.js'
 import {hear,nearPlant,compressor} from '../src/guards.js'
 import {graph} from '../src/path.js'
 import data from '../data/level.json' with {type:'json'}

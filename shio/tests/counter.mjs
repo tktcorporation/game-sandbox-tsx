@@ -3,7 +3,8 @@
 // the lure. No actors are spawned or removed artificially.
 import {run,shore,truck,radioTrip} from './journey.mjs'
 import assert from 'node:assert/strict'
-import {writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {dirname} from 'node:path'
 const rows=[],round=n=>Math.round(n*100)/100
 const routes={close:[...shore,...truck],far:radioTrip}
 const waits=process.argv.includes('long')?[0,1,2,3,4,5,6,7]:[0,3,6]
@@ -52,4 +53,6 @@ const changes=rows.filter(x=>x.approach==='north'&&x.hits.length<pair(x).hits.le
 assert(changes.length,'no throw ever avoided a shot')
 assert(rows.some(x=>x.approach==='heal'&&x.score&&!pair(x).score))
 assert(rows.some(x=>x.approach==='intercept'&&x.downs.length&&x.hits.length<pair(x).hits.length))
-writeFileSync(process.env.TO||'build/counter.json',JSON.stringify(rows)+'\n')
+const dest=process.env.TO||'build/counter.json'
+mkdirSync(dirname(dest),{recursive:true})
+writeFileSync(dest,JSON.stringify(rows)+'\n')

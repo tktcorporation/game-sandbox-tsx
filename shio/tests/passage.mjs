@@ -3,11 +3,11 @@
 // centres of visible rovers (no image recognition, no human play claim).
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
-import {writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {turn,dt,clamp,yawTo,distance,clear,eyes} from '../src/physics.js'
 import {tick,game} from '../src/simulation.js'
 import level from '../data/level.json' with {type:'json'}
-import {all,five,shore,truck,upper,berth} from './journey.mjs'
+import {all,five,shore,truck,berth} from './journey.mjs'
 
 const cut=all.findIndex(t=>t[2]==='relay')+3
 const quay=[...all.slice(0,cut),[6.4,24],[6.4,31],...berth.slice(1)]
@@ -91,5 +91,6 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     other.p.yaw=yaw;other.p.pitch=pitch;tick(other,k)
   }
   for(const k of ['end','cause','health','shots','hits','time','casePoints','downs','events'])assert.deepEqual(other[k],g[k])
+  mkdirSync('build',{recursive:true})
   writeFileSync('build/passage.json',JSON.stringify({summary,stops,tape})+'\n')
 }

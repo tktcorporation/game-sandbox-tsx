@@ -74,4 +74,3 @@ const repeat=settle(run(five,{fight:true}).g,back,'3')
 assert(!repeat.beacon&&!repeat.unlock&&!repeat.newBest)
 assert.equal(repeat.newItems.length,0)
 console.log('fatal tick precedence, two-floor trip, five prizes, light and previous rewards OK')
-
