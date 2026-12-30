@@ -1,0 +1,89 @@
+{
+  "traces": [
+    {
+      "event": "gpu",
+      "values": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "event": "both right",
+      "values": {
+        "mode": "play",
+        "x": 0,
+        "y": -5,
+        "z": 0,
+        "ads": 1,
+        "time": 0.42,
+        "hp": 100,
+        "kit": "aid",
+        "phase": 0,
+        "goods": 0,
+        "ammo": 15,
+        "aim": 0,
+        "downs": 0,
+        "score": 0,
+        "records": 0
+      }
+    },
+    {
+      "event": "only aim",
+      "values": {
+        "mode": "play",
+        "x": 0,
+        "y": -5,
+        "z": 0,
+        "ads": 1,
+        "time": 0.68,
+        "hp": 100,
+        "kit": "aid",
+        "phase": 0,
+        "goods": 0,
+        "ammo": 15,
+        "aim": 0,
+        "downs": 0,
+        "score": 0,
+        "records": 0
+      }
+    },
+    {
+      "event": "both left",
+      "values": {
+        "mode": "play",
+        "x": 0,
+        "y": -5,
+        "z": 0,
+        "ads": 1,
+        "time": 1.33,
+        "hp": 100,
+        "kit": "aid",
+        "phase": 0,
+        "goods": 0,
+        "ammo": 11,
+        "aim": 0,
+        "downs": 0,
+        "score": 0,
+        "records": 0
+      }
+    },
+    {
+      "event": "only aim",
+      "values": {
+        "mode": "play",
+        "x": 0,
+        "y": -5,
+        "z": 0,
+        "ads": 1,
+        "time": 1.58,
+        "hp": 84,
+        "kit": "aid",
+        "phase": 0,
+        "goods": 0,
+        "ammo": 11,
+        "aim": 0,
+        "downs": 0,
+        "score": 0,
+        "records": 0
+      }
+    }
+  ],
+  "errors": []
+}

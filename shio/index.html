@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142630">
+<title>潮待ち｜汐見魚市場</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%230b1f29'/%3E%3Cpath d='M11 14a9 9 0 0 1 18 0' fill='%23ffbf41'/%3E%3Cpath d='M4 23l8-4 8 4 8-4 8 4M4 31l8-4 8 4 8-4 8 4' fill='none' stroke='%23ffbf41' stroke-width='3.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-mode="loading">
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol viewBox="0 0 40 40" id="wave"><path d="M2 21 12 16l8 4 8-4 10 5M2 28l10-5 8 4 8-4 10 5M2 35l10-5 8 4 8-4 10 5"/><path d="M12 12a8 8 0 0 1 16 0z" fill="currentColor" stroke="none"/></symbol>
+<symbol viewBox="0 0 24 24" id="cog"><path d="M5 8V4m0 16v-8m7-1V4m0 16v-5m7 5V9m0-4V4M3 8h4v4H3zm7 3h4v4h-4zm7-6h4v4h-4z"/></symbol>
+<symbol viewBox="0 0 24 24" id="bag"><path d="M4 8h16l1 13H3zm5 0V4h6v4M3 14h18M9 12v4m6-4v4"/></symbol>
+<symbol viewBox="0 0 24 24" id="chart"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></symbol>
+<symbol viewBox="0 0 24 24" id="cross"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+<symbol viewBox="0 0 24 24" id="arrow"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol viewBox="0 0 24 24" id="pause"><path d="M8 4v16m8-16v16" stroke-width="4"/></symbol>
+<symbol viewBox="0 0 24 24" id="scope"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+<symbol viewBox="0 0 24 24" id="tone"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+<symbol viewBox="0 0 24 24" id="close"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+</defs></svg>
+<canvas id="field" aria-label="汐見魚市場の一人称画面"></canvas>
+<div id="shade"></div>
+<div id="loading"><svg class="mark"><use href="#wave"/></svg><span id="waiting">港を準備しています</span></div>
+<section id="home">
+  <div class="mast"><svg class="mark"><use href="#wave"/></svg><strong>潮待ち</strong><span>汐見魚市場</span></div>
+  <nav class="icons">
+    <button id="locker" title="回収記録"><svg><use href="#bag"/></svg><b id="shelf">0 / 5</b></button>
+    <button id="browse" title="地図と操作" aria-label="地図と操作"><svg><use href="#chart"/></svg></button>
+    <button id="config" title="設定" aria-label="設定"><svg><use href="#cog"/></svg></button>
+  </nav>
+  <div id="departure">
+    <div class="brief"><span class="diamond"></span><b id="order">一品持って、港を出る。</b></div>
+    <p id="story">黄色いケースを回収し、搬出車か桟橋へ。</p>
+    <div class="row"><button id="deploy" class="primary">出撃する<svg><use href="#arrow"/></svg></button>
+    <button id="equip" class="minor"><svg><use href="#cross"/></svg><span>救急キット</span></button></div>
+    <button class="quiet" id="roam">敵のいない港を歩く</button>
+  </div>
+  <div id="starter"></div>
+</section>
+<div id="play">
+  <canvas id="guides"></canvas>
+  <div id="items"><svg><use href="#bag"/></svg><span id="held"></span></div>
+  <div id="compressor"><svg><use href="#tone"/></svg><span></span></div>
+  <div id="pauseBtns" class="icons"><button id="mapButton" aria-label="地図"><svg><use href="#chart"/></svg></button><button id="pauseButton" aria-label="中断"><svg><use href="#pause"/></svg></button></div>
+  <div class="reticle" id="aiming"><i></i><i></i><i></i><i></i></div>
+  <div id="focus"><b></b><span></span><i></i></div>
+  <div id="onboard"></div>
+  <div id="health"><div><svg><use href="#cross"/></svg> <b>100</b></div><i></i></div>
+  <div id="supply"><span id="qkey"></span><button data-hold="KeyR" id="ammo"><b></b><span></span></button></div>
+  <div id="touch"><div id="pad"><i></i></div>
+    <button data-hold="Shoot" id="fire">射撃</button><button data-hold="Aim" id="aim" aria-label="照準"><svg><use href="#scope"/></svg></button>
+    <button data-hold="Low" id="lower">低姿勢</button><button data-hold="Space" id="jump">跳ぶ</button>
+    <button data-hold="KeyQ" id="useKit">回復</button><button data-hold="KeyE" id="use">回収</button>
+  </div>
+</div>
+<main id="panel" hidden></main>
+<div id="note" role="status"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

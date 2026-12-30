@@ -1,0 +1,24 @@
+route,variant,shoot,status,time,hp,goods,shots,hits
+gap,A,0,blocked,14.44,20,2,0,0
+gap,A,1,blocked,14.99,100,2,15,15
+gap,B,0,escaped,13.70,68,2,0,0
+gap,B,1,escaped,14.31,100,2,16,15
+reverse,A,0,escaped,14.88,71,2,0,0
+reverse,A,1,escaped,15.61,100,2,16,15
+reverse,B,0,escaped,14.88,71,2,0,0
+reverse,B,1,escaped,15.61,100,2,16,15
+berth,A,0,escaped,14.56,71,2,0,0
+berth,A,1,escaped,15.95,100,2,18,17
+berth,B,0,escaped,14.56,71,2,0,0
+berth,B,1,escaped,15.95,100,2,18,17
+short,A,0,escaped,7.13,71,1,0,0
+short,A,1,escaped,7.78,100,1,14,12
+short,B,0,escaped,7.13,71,1,0,0
+short,B,1,escaped,7.78,100,1,14,12
+many,A,0,escaped,26.86,30,8,0,0
+many,A,1,escaped,28.97,100,8,31,27
+many,B,0,escaped,26.86,30,8,0,0
+many,B,1,escaped,28.97,100,8,31,27
+mask true []
+mask false [ 'listen@4.36', 'spot@4.69', 'warn@5.03', 'commit@5.49' ]
+shot at x=-11.26 hits the stack, then passes after the 1m shift

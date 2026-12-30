@@ -1,0 +1,10 @@
+close save carried 32/32 no-hit 3 hits 50 HP 78
+close north carried 32/32 no-hit 5 hits 45 HP 80.5
+close road carried 32/32 no-hit 6 hits 49 HP 78.31
+close heal carried 32/32 no-hit 3 hits 50 HP 78
+close intercept carried 32/32 no-hit 9 hits 36 HP 83.78
+far save carried 27/32 no-hit 1 hits 131 HP 33.91
+far north carried 25/32 no-hit 0 hits 123 HP 37.94
+far road carried 27/32 no-hit 1 hits 118 HP 39.44
+far heal carried 32/32 no-hit 1 hits 134 HP 72.34
+far intercept carried 29/32 no-hit 1 hits 100 HP 48.97

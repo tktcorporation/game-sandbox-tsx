@@ -1,0 +1,109 @@
+{
+  "A": {
+    "solids": 35,
+    "views": {
+      "01_Entry": [
+        "Far",
+        "Near"
+      ],
+      "02_Upper": [
+        "Far"
+      ],
+      "03_Right": [
+        "Far",
+        "Near"
+      ]
+    },
+    "trips": [
+      {
+        "hz": 30,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 30,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.467
+      },
+      {
+        "hz": 60,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 60,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.45
+      },
+      {
+        "hz": 120,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 120,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.425
+      }
+    ]
+  },
+  "B": {
+    "solids": 35,
+    "views": {
+      "01_Entry": [
+        "Near"
+      ],
+      "02_Upper": [
+        "Far"
+      ],
+      "03_Right": [
+        "Far",
+        "Near"
+      ]
+    },
+    "trips": [
+      {
+        "hz": 30,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 30,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.467
+      },
+      {
+        "hz": 60,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 60,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.45
+      },
+      {
+        "hz": 120,
+        "upper": false,
+        "peak": 0,
+        "seconds": 2.9
+      },
+      {
+        "hz": 120,
+        "upper": true,
+        "peak": 3,
+        "seconds": 4.425
+      }
+    ]
+  }
+}

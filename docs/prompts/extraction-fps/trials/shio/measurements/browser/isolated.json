@@ -1,0 +1,23 @@
+{
+  "variant": "isolated",
+  "notes": [
+    {
+      "pointerLocked": true
+    },
+    {
+      "fire": "15\n/ 54"
+    },
+    {
+      "roamUnrecorded": true,
+      "retried": true,
+      "recordsAfterReload": 2,
+      "motion": 0,
+      "debug": false
+    }
+  ],
+  "errors": [],
+  "requests": [
+    "/",
+    "/"
+  ]
+}

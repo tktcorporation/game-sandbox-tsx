@@ -1,0 +1,20 @@
+[
+  {
+    "pillar": 2.2,
+    "clear": true,
+    "hit": null,
+    "playerZ": -16.853
+  },
+  {
+    "pillar": 1.2000000000000002,
+    "clear": false,
+    "hit": "PIER_move",
+    "playerZ": -9.67
+  },
+  {
+    "pillar": 2.2,
+    "clear": true,
+    "hit": null,
+    "playerZ": -16.853
+  }
+]

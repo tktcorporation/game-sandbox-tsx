@@ -1,0 +1,46 @@
+OK A 12 meshes 146 colliders 2.1 s
+Blender 4.3.2
+OK B 12 meshes 145 colliders 0.6 s
+Blender 4.3.2
+OK B 12 meshes 145 colliders 0.7 s
+Blender 4.3.2
+OK B 60 meshes 145 colliders 37.4 s
+Blender 4.3.2
+PASS B 12 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+Blender 4.3.2
+PASS shift 12 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+Blender 4.3.2
+PASS edition 60 meshes, 145 body volumes, 8 patrols, 5 cases, 4 cameras
+Blender 4.3.2
+shot at x=-11.26 hits the stack, then passes after the 1m shift
+{
+  name: 'B',
+  meshes: 12,
+  meshFace: '30.585',
+  body: '30.260',
+  detected: false,
+  hits: 0,
+  nodes: 13,
+  xAtStack: '-9.20'
+}
+{
+  name: 'shift',
+  meshes: 12,
+  meshFace: '-',
+  body: '32.680',
+  detected: true,
+  hits: 1,
+  nodes: 17,
+  xAtStack: '-8.12'
+}
+{
+  name: 'edition',
+  meshes: 60,
+  meshFace: '30.540',
+  body: '30.260',
+  detected: false,
+  hits: 0,
+  nodes: 13,
+  xAtStack: '-9.20'
+}
+same gameplay after restoring the stack and adding detail

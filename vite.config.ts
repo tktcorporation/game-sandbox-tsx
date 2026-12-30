@@ -7,7 +7,7 @@ export default defineConfig({
     client: {
       build: {
         rolldownOptions: {
-          input: { dusk: "dusk/index.html", main: "index.html", ringfall: "ringfall/index.html" },
+          input: { shio: "shio/index.html", dusk: "dusk/index.html", main: "index.html", ringfall: "ringfall/index.html" },
         },
       },
     },
