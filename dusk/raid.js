@@ -101,6 +101,9 @@ export function objectiveText(g) {
   return g.enemies.filter(e => e.post == null && e.hp > 0 && e.state !== "disabled").length >= left
     ? other + " または あと " + left + " 機撃破" : other;
 }
+// The rules whose ground a record was fought on. An editor drill keeps the short
+// fight of rules 3 but stands on the same castle or works as a rules 9 raid.
+export const groundRules = (r) => (r.drill ? 9 : (r.rules ?? 2));
 export function raid(specs, entry = 0, district = false, rules = 2, drill = false) {
   const hill = rules >= 9 && !industrial(specs);
   const long = rules >= 4, fork = rules >= 6;
@@ -109,6 +112,7 @@ export function raid(specs, entry = 0, district = false, rules = 2, drill = fals
     ...(long ? { front: 0, limit: rules >= 7 ? tuning.time : tuning.campaignTime } : {}),
     district,
     rules,
+    ...(drill && !long ? { drill } : {}),
     p: { ...(hill ? mount : rules >= 8 ? arrival(specs) : rules >= 7 ? { x: 2, z: 153 } : long ? streetStart : entries[entry]) },
     entry,
     boxes: drill && !long ? districtOf(specs) : hill ? castleBoxes : rules >= 9 ? industrialBoxes : rules >= 8 ? stationBoxes : fork ? forkBoxes : long ? battleBoxes : boxes,

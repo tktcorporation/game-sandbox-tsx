@@ -196,6 +196,22 @@ for (const n of [0, 1, 2, 3, 7, 12]) {
 const only = live[0];
 assert.equal(rotation({ ...recent, attack: 1000 }, [only])[0].target.id, only.id);
 assert.equal(rotation(db, [{ ...only, practice: true }]).length, 0);
+// With every reserve on cooldown the server offers them for practice. Having just met
+// all three must not empty that offer, and people stay out of it.
+const drilled = districts.slice(0, 3).map((d) => ({
+  id: "cpu:" + d.key,
+  version: 1,
+  specs: d.specs,
+  cpu: true,
+  rating: 1000,
+  practice: true,
+}));
+const tired = { ...db, recent: drilled.map((t) => t.id) };
+assert.deepEqual(new Set(ids(rotation(tired, drilled))), new Set(tired.recent));
+assert.equal(rotation(tired, drilled, [], drilled[0].id).length, 2);
+assert(rotation(tired, [...drilled, { ...only, practice: true }]).every((r) => r.target.cpu));
+// A reserve off cooldown is still offered alone, ahead of any practice.
+assert.deepEqual(ids(rotation(tired, [...drilled, { ...drilled[0], id: "cpu:fresh", practice: false }])), ["cpu:fresh"]);
 assert(!ids(rotation(db, live, [], only.id)).includes(only.id));
 assert.deepEqual(ids(rotation(db, [only, { ...only, version: 3, private: true }])), []);
 assert(!ids(rotation(ratedDB, [{ ...only, rating: 1251 }])).length);

@@ -3,6 +3,7 @@ import { locations, options, nextPost } from "./junctions.js";
 import { posts } from "./approach.js";
 import { board } from "./board.js";
 import { tuning } from "./sim.js";
+import { groundRules } from "./raid.js";
 import { inbox } from "./net.js";
 import "./history.css";
 
@@ -13,7 +14,7 @@ const escapeText = (value) =>
     .replaceAll(">", "&gt;");
 const clock = (seconds) =>
   [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
-const route = (r) => r.rules >= 9 ? placeName(r.specs) : r.rules >= 8 ? "夕凪町駅" : r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
+const route = (r) => groundRules(r) >= 9 ? placeName(r.specs) : r.rules >= 8 ? "夕凪町駅" : r.rules >= 4 ? "南街区" : ["中央街路", "西路地", "東駐車場"][r.entry];
 const stoleKey = r => r.events.some(([,title]) => title === "鍵を奪取");
 const front = (r) => r.rules >= 7
   ? stoleKey(r) ? "鍵を奪取" : r.a || r.b ? "中継で解錠" : "未解錠"
@@ -122,7 +123,7 @@ function playback(panel, r, session = {}) {
       title.textContent = r.units[index] ? "#" + (index + 1) + "　" + r.units[index].type : "機体を選択";
   }
   const boardView = board(panel.querySelector(".kr-map"), r.specs, {
-    rules: r.rules ?? 2,
+    rules: groundRules(r),
     path: r.path,
     entry: r.entry,
     events: r.events,

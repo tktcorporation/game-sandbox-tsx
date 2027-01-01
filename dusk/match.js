@@ -190,12 +190,15 @@ export function picks(db, targets, seen = []) {
 export function rotation(db, targets, seen = [], exclude, random = Math.random) {
   const allowed = candidates(db, targets).filter((t) => key(t) !== exclude);
   const pool = allowed.filter((t) => !t.practice);
-  if (!pool.length)
+  // Everything left is on cooldown, so the cooldown must not empty the practice offer too.
+  if (!pool.length) {
+    const open = { ...db, recent: [] };
     return picks(
-      db,
-      allowed.filter((t) => t.cpu && t.practice),
+      open,
+      candidates(open, targets).filter((t) => t.cpu && t.practice && key(t) !== exclude),
       seen,
     );
+  }
   const queue = [];
   const used = new Set();
   for (const publicBase of [true, false]) {
