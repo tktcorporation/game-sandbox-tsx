@@ -116,6 +116,7 @@ export function settle(db, g, target) {
     win,
     time: Math.round(t),
     ...(g.rules >= 4 ? { rules: g.rules, front: g.front, limit: g.limit } : {}),
+    ...(g.drill ? { drill: true } : {}),
     kills: p.kills || 0,
     accuracy: Math.round((100 * (p.hits || 0)) / (p.shots || 1)),
     reward,

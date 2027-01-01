@@ -1241,7 +1241,7 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   const scope = ui.querySelector("dialog[open]") || ui;
   const items = [...scope.querySelectorAll("button:not(:disabled),input,select,a,summary")].filter(
-    (b) => b.offsetWidth,
+    (b) => b.offsetWidth && !b.closest("[inert]"),
   );
   const cur = document.activeElement;
   if (!items.includes(cur)) return items[0]?.focus();

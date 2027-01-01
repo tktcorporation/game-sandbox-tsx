@@ -1,4 +1,5 @@
 import { spring } from "./move.js";
+import { COLOURS } from "./ui/tokens.js";
 import { locations, options, nearestPost } from "./junctions.js";
 import { advancing, holdTime } from "./front.js";
 import { currentLink, linkRules, linkSeconds } from "./link.js";
@@ -105,6 +106,7 @@ function touch(root, { keys, look, press, release }, pause) {
 
 // Show the tradeoff on the street, without revealing the enemy roster.
 const relayBenefit = (i, game) => i === 0 ? "回復・補給" : game.pulseUsed ? "砲台停止" : "波動・砲台停止";
+const prize = COLOURS.prize.value;
 const cyan = "#65f7ff",
   white = "#fffdf4",
   danger = "#ff6146",
@@ -370,7 +372,7 @@ export function hud(el, game, controls, pause, settings = {}) {
       c.font = "bold 14px sans-serif";
       const half = Math.max(45, Math.ceil(c.measureText(tag).width/2)+15);
       rect(x - half, y - 17, half * 2, 23, navy);
-      label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, i === -2 ? "#ffd07a" : outer || (i === 2 && !sealed) ? cyan : white);
+      label((x === margin ? "‹ " : "") + tag + (x === w - margin ? " ›" : ""), x, y, 14, i === -2 ? prize : outer || (i === 2 && !sealed) ? cyan : white);
     }
     for (const e of enemies) {
       if (e.hp <= 0) continue;
@@ -422,10 +424,9 @@ export function hud(el, game, controls, pause, settings = {}) {
       const x = X * (1 + point.x);
       const y = labelY(x, Y * (1 - point.y));
       if (e.callAt > t && !e.warn) {
-        const amber = "#ffd07a";
-        label("通信中 ・ 撃破で阻止", x, y - 36, 14, amber);
+        label("通信中 ・ 撃破で阻止", x, y - 36, 14, prize);
         rect(x - 38, y - 29, 76, 4, navy);
-        rect(x - 37, y - 28, 74 * (e.callAt - t) / callDelay, 2, amber);
+        rect(x - 37, y - 28, 74 * (e.callAt - t) / callDelay, 2, prize);
       } else if (e.sentUntil > t) label("位置を送信", x, y - 26, 14, danger);
       if (e.callAt > t || e.warn > 0 || block || e.flash > 0 || e.state === "recover" || e.state === "interrupted") {
         label(

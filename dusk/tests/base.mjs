@@ -1,5 +1,6 @@
 import { load, save, upgrade, settle, problem } from "../base.js";
-import { raid, presets } from "../raid.js";
+import { groundRules, raid, presets } from "../raid.js";
+import { districtOf } from "../districts-geometry.js";
 import assert from "node:assert/strict";
 globalThis.localStorage = {
   setItem(k, v) {
@@ -31,6 +32,18 @@ db = load();
 assert.equal(db.credits, 190);
 assert.equal(db.records.length, 1);
 assert.equal(db.specs[0].level, 3);
+// An editor drill is fought on the new ground, so its record must name that ground
+// for the map that reviews it. Plain records keep theirs.
+for (const specs of [db.specs, [...db.specs, { type: "Anchor", x: 0, z: -24, yaw: 0, level: 1 }]]) {
+  const drill = raid(specs, 0, false, 3, true);
+  assert.equal(drill.boxes, districtOf(specs));
+  drill.end = "win";
+  settle(db, drill, { test: true, name: "drill", specs });
+  assert.equal(groundRules(load().records[0]), 9);
+}
+assert.equal(groundRules(load().records.at(-1)), 2);
+assert.equal(groundRules({ rules: 8 }), 8);
+assert.equal(raid(db.specs, 0, false, 9, true).drill, undefined);
 localStorage.setItem = () => {
   throw Error();
 };
