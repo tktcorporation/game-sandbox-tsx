@@ -45,22 +45,22 @@
     "world:ringfall": "tsx scripts/ringfall-world.ts"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.1.1",
-    "@cloudflare/workers-types": "5.20261121.1",
-    "@types/node": "24.19.2",
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/workers-types": "5.20261229.1",
+    "@types/node": "24.19.5",
     "@types/three": "0.187.0",
-    "cf": "1.1.0",
-    "playwright-core": "1.65.1",
-    "tsx": "4.23.15",
+    "cf": "1.4.0",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.18",
     "typescript": "7.1.2",
-    "vite": "8.3.8"
+    "vite": "8.4.6"
   },
   "dependencies": {
     "three": "0.187.0"
   },
   "overrides": {
     "sharp": "0.35.5",
-    "undici": "7.30.2",
-    "ws": "8.23.1"
+    "undici": "8.14.1",
+    "ws": "8.23.4"
   }
 }
