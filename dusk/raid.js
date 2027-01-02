@@ -43,8 +43,9 @@ export const presets = [
     throw Error("blocked " + type);
   }),
 );
-export function raid(specs, entry = 0) {
+export function raid(specs, entry = 0, district = false) {
   return init({
+    district,
     p: { ...entries[entry] },
     entry,
     boxes,

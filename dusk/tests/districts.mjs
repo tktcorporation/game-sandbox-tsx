@@ -1,61 +1,9 @@
 import assert from "node:assert/strict";
 import { districts } from "../districts.js";
 import { problem, total } from "../base.js";
-import { lineClear } from "../combat.js";
+import { run } from "./route-pilot.mjs";
 import { presets, raid } from "../raid.js";
 import { tick } from "../sim.js";
-import { paths } from "./map.mjs";
-
-// Isolate layout effects. Same known paths, 20 Hz all-around target selection,
-// 250 ms reaction and deterministic aim error. No deliberate heals, counters, links,
-// dodge or tactical retreat. This measures pressure, not human win rates.
-function run(specs, entry, relay) {
-  const g = raid(specs, entry);
-  const p = g.p;
-  const path = paths[entry];
-  let point = 0,
-    target,
-    delay = 0;
-  for (let step = 0; !g.end; step++) {
-    assert(step < 19000, "simulation time limit");
-    const keys = {};
-    if (step % 6 === 0) {
-      const from = { x: p.x, y: p.y + p.eye, z: p.z };
-      let next = null,
-        limit = 19;
-      for (const e of g.enemies) {
-        if (e.hp <= 0 || e.state === "disabled") continue;
-        const d = Math.hypot(e.x - p.x, e.z - p.z);
-        if (d < limit && lineClear(from, { x: e.x, y: e.y + e.h * 0.62, z: e.z }, g.boxes)) {
-          next = e;
-          limit = d;
-        }
-      }
-      if (next !== target) delay = g.t + 0.25;
-      target = next;
-    }
-    if (target) {
-      const dx = p.x - target.x,
-        dz = p.z - target.z;
-      p.yaw = Math.atan2(dx, dz) + 0.033 * Math.sin(17 * g.t);
-      p.pitch =
-        Math.atan2(target.y + target.h * 0.62 - p.y - p.eye, Math.hypot(dx, dz)) + 0.021 * Math.cos(9 * g.t);
-      keys.Aim = true;
-      keys.Fire = g.t >= delay;
-    } else if (point < path.length) {
-      const [x, z] = path[point];
-      if (Math.hypot(p.x - x, p.z - z) < 0.7) {
-        if (!relay || z !== 0 || (entry === 1 ? g.a : g.b)) point++;
-      } else {
-        p.yaw = Math.atan2(p.x - x, p.z - z);
-        p.pitch = 0;
-        keys.KeyW = keys.ShiftLeft = true;
-      }
-    }
-    tick(g, keys);
-  }
-  return { win: g.end === "win", damage: Math.round(p.taken), time: Math.round(g.t) };
-}
 
 assert.equal(districts.length, 12);
 for (const field of ["name", "key", "specs"]) {
@@ -78,7 +26,7 @@ for (const [i, d] of districts.entries()) {
   assert(d.hint.length > 0 && d.hint.length < 19);
   assert.equal(problem(d.specs), "", d.name);
   for (const entry of [0, 1, 2]) {
-    const g = raid(d.specs, entry);
+    const g = raid(d.specs, entry, true);
     for (let frame = 0; frame < 240; frame++) tick(g, {});
     assert.equal(g.p.taken, 0, d.name);
   }
